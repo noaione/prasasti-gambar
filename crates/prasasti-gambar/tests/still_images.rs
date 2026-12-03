@@ -72,10 +72,7 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             .collect();
         assert_eq!(actual, digest, "{kind}");
         if matches!(kind, "JNG" | "MNG") {
-            assert_eq!(
-                network_graphics_images(&output),
-                network_graphics_images(data)
-            );
+            assert_eq!(image_chunks(&output), image_chunks(data));
         }
         let edited = read_bytes(&output, &Default::default()).unwrap();
         for selector in [&artist, &title] {
@@ -101,12 +98,12 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
     }
 }
 
-fn network_graphics_images(mut bytes: &[u8]) -> Vec<&[u8]> {
+fn image_chunks(mut bytes: &[u8]) -> Vec<&[u8]> {
     let mut payloads = Vec::new();
     bytes = &bytes[8..];
     while !bytes.is_empty() {
         let size = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
-        if matches!(&bytes[4..8], b"IDAT" | b"JDAT" | b"JDAA") {
+        if matches!(&bytes[4..8], b"IDAT" | b"fdAT" | b"JDAT" | b"JDAA") {
             payloads.push(&bytes[8..8 + size]);
         }
         bytes = &bytes[12 + size..];
@@ -172,4 +169,69 @@ fn adds_comment_xmp_and_icc_to_an_animated_gif() {
     let mut reset = Vec::new();
     rewrite(&mut Cursor::new(output), &mut reset, &edits, &options).unwrap();
     assert_eq!(reset, original);
+}
+
+#[test]
+fn rewrites_legacy_png_raw_profiles() {
+    use metagambar::Value;
+
+    let mut profile = vec![0; 132];
+    profile[..4].copy_from_slice(&132u32.to_be_bytes());
+    profile[12..24].copy_from_slice(b"scnrRGB XYZ ");
+    profile[36..40].copy_from_slice(b"acsp");
+    let artist = Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Frames");
+    let title = Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Frames");
+    let icc = Edit::set(TagSelector::named("ICC_Profile"), Value::Bytes(profile));
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (input, edit, expected) in [
+        (
+            include_bytes!("data/raw-app1.png").as_slice(),
+            artist.clone(),
+            "64dcd396e46412991284cfc89fd4fe9e",
+        ),
+        (
+            include_bytes!("data/raw-exif.png").as_slice(),
+            artist,
+            "820abc2394b4b4bbedfed140d823a1b6",
+        ),
+        (
+            include_bytes!("data/raw-xmp.png").as_slice(),
+            title,
+            "3951490acae405ae4c5fcd5b74bbdd37",
+        ),
+        (
+            include_bytes!("data/raw-icm.png").as_slice(),
+            icc,
+            "be3e1a2756e90f2f97b17035e158eacb",
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert!(report.changed());
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+        assert_eq!(image_chunks(&output), image_chunks(input));
+    }
+
+    let input = include_bytes!("data/raw-exif.png");
+    let mut output = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(input),
+        &mut output,
+        &EditPlan::from([Edit::ClearExif]),
+        &options,
+    )
+    .unwrap();
+    assert!(!report.changed());
+    assert_eq!(output, input);
 }

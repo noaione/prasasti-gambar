@@ -16,6 +16,9 @@ const MNG: &[u8; 8] = b"\x8aMNG\r\n\x1a\n";
 const JNG: &[u8; 8] = b"\x8bJNG\r\n\x1a\n";
 const XMP_KEY: &[u8] = b"XML:com.adobe.xmp";
 const IPTC_KEY: &[u8] = b"Raw profile type iptc";
+const EXIF_APP1: &[u8] = b"Exif\0\0";
+const XMP_APP1: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+const EDIT_FAMILIES: &[Family] = &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp];
 
 struct Chunk {
     id: [u8; 4],
@@ -658,15 +661,122 @@ fn encode_text(key: &[u8], value: Option<&String>) -> Result<Vec<u8>, Error> {
 }
 
 fn encode_iptc(irb: &[u8]) -> Result<Vec<u8>, Error> {
-    let mut raw = format!("\nIPTC profile\n{:8}\n", irb.len()).into_bytes();
-    for line in irb.chunks(36) {
+    encode_profile(IPTC_KEY, b"IPTC profile", irb)
+}
+
+fn encode_profile(key: &[u8], name: &[u8], block: &[u8]) -> Result<Vec<u8>, Error> {
+    let mut raw = vec![b'\n'];
+    raw.extend_from_slice(name);
+    raw.extend(format!("\n{:8}\n", block.len()).as_bytes());
+    for line in block.chunks(36) {
         raw.extend(photoshop::hex(line).as_bytes());
         raw.push(b'\n');
     }
-    let mut data = IPTC_KEY.to_vec();
+    let mut data = key.to_vec();
     data.extend([0, 0]);
     data.extend(compress(&raw)?);
     encoded(b"zTXt", &data)
+}
+
+fn rewrite_profiles(
+    input: &mut (impl Read + Seek),
+    chunks: &[Chunk],
+    keys: &[Vec<u8>],
+    edits: &[Edit],
+    options: &WriteOptions,
+    budget: &mut u64,
+    report: &mut WriteReport,
+) -> Result<Vec<(usize, Family, Vec<u8>)>, Error> {
+    let mut replacements = Vec::new();
+    let routes: Vec<_> = edits
+        .iter()
+        .map(|edit| {
+            EDIT_FAMILIES
+                .iter()
+                .copied()
+                .find(|family| family.writes(edit))
+        })
+        .collect();
+    for (index, (chunk, key)) in chunks.iter().zip(keys).enumerate() {
+        let Some(raw_kind) = key.strip_prefix(b"Raw profile type ") else {
+            continue;
+        };
+        let candidates: &[Family] = match raw_kind {
+            b"exif" => &[Family::Exif],
+            b"APP1" => &[Family::Exif, Family::Xmp],
+            b"xmp" => &[Family::Xmp],
+            b"icc" | b"icm" => &[Family::Icc],
+            _ => continue,
+        };
+        if !routes
+            .iter()
+            .flatten()
+            .any(|family| candidates.contains(family))
+        {
+            continue;
+        }
+        let data = blocks::bytes(input, chunk.data.clone(), budget)?;
+        let invalid = || Error::InvalidContainer("invalid PNG raw profile");
+        let (_, text) = split(&data).ok_or_else(invalid)?;
+        let (text, _) = text_payload(&chunk.id, text, budget)?;
+        let name = text
+            .split(|&byte| byte == b'\n')
+            .nth(1)
+            .ok_or_else(invalid)?;
+        let block = raw_profile(&text).ok_or_else(invalid)?;
+        let (family, prefix, body) = if let Some(data) = block.strip_prefix(EXIF_APP1) {
+            (Family::Exif, EXIF_APP1, data)
+        } else if let Some(data) = block.strip_prefix(XMP_APP1) {
+            (Family::Xmp, XMP_APP1, data)
+        } else if let [family] = candidates {
+            (*family, &[][..], block.as_slice())
+        } else {
+            continue;
+        };
+        let selected: Vec<_> = routes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, route)| (*route == Some(family)).then_some(index))
+            .collect();
+        if family == Family::Exif
+            && selected
+                .iter()
+                .any(|&index| matches!(edits[index], Edit::ClearExif))
+        {
+            // The reference removes legacy EXIF only if a write is published.
+            replacements.push((index, family, Vec::new()));
+            continue;
+        }
+        let edits: Vec<_> = selected.iter().map(|&index| edits[index].clone()).collect();
+        let (changes, raw_report) = blocks::rewrite(
+            &edits,
+            &[family],
+            options,
+            false,
+            xmp::Carrier::Embedded,
+            |_| Ok(Some(body.to_vec())),
+        )?;
+        for (index, outcome) in selected.into_iter().zip(raw_report.outcomes) {
+            if outcome == EditOutcome::Applied {
+                report.outcomes[index] = EditOutcome::Applied;
+            }
+        }
+        for warning in raw_report.warnings {
+            if !report.warnings.contains(&warning) {
+                report.warnings.push(warning);
+            }
+        }
+        for (_, block) in changes {
+            let bytes = if block.is_empty() {
+                Vec::new()
+            } else {
+                let block = [prefix, &block].concat();
+                encode_profile(key, name, &block)?
+            };
+            replacements.push((index, family, bytes));
+        }
+    }
+    Ok(replacements)
 }
 
 fn copy(
@@ -752,7 +862,7 @@ pub(crate) fn rewrite(
     let mut iptc_irb = Vec::new();
     let (changes, mut report) = blocks::rewrite(
         &shared,
-        &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp],
+        EDIT_FAMILIES,
         options,
         false,
         xmp::Carrier::ReadOnly,
@@ -805,6 +915,17 @@ pub(crate) fn rewrite(
             }
         },
     )?;
+    // Non-standard EXIF and XMP profiles are updated in place alongside the
+    // standard chunks. An existing raw ICC profile is a standard edit target.
+    let raw = rewrite_profiles(
+        input,
+        chunks,
+        &keys,
+        &shared,
+        options,
+        &mut budget,
+        &mut report,
+    )?;
     for (index, applied) in shared_positions.into_iter().zip(report.outcomes) {
         text_outcomes[index] = applied;
     }
@@ -855,6 +976,10 @@ pub(crate) fn rewrite(
 
     let mut added = vec![Vec::new(); chunks.len()];
     let mut replacements = vec![None; chunks.len()];
+    let raw_icc = raw.iter().any(|(_, family, _)| *family == Family::Icc);
+    for (index, _, bytes) in raw {
+        replacements[index] = Some(bytes);
+    }
     for (key, value) in text {
         let mut found = false;
         for (index, stored) in keys.iter().enumerate() {
@@ -873,6 +998,9 @@ pub(crate) fn rewrite(
             continue;
         };
         let old = kinds.iter().position(|kind| *kind == Some(family));
+        if family == Family::Icc && raw_icc && old.is_none() {
+            continue;
+        }
         let mut bytes = Vec::new();
         if !data.is_empty() || (family == Family::Iptc && !iptc_irb.is_empty()) {
             bytes = match family {

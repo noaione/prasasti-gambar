@@ -91,7 +91,7 @@ impl Family {
             }));
     }
 
-    fn writes(self, edit: &Edit) -> bool {
+    pub(super) fn writes(self, edit: &Edit) -> bool {
         let selector = match edit {
             Edit::ClearExif => return self == Self::Exif,
             Edit::Set(selector, _) | Edit::Remove(selector) => selector,
