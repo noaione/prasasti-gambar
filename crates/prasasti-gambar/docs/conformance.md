@@ -1,0 +1,163 @@
+# conformance and fixtures
+
+## reference
+
+Use ExifTool 13.64 from the repository root at
+`sandbox/exiftool-13.64/exiftool`. It corresponds to [upstream revision
+`3d7a0538324e9b04aa8930201b007009491321d2`](https://github.com/exiftool/exiftool/tree/3d7a0538324e9b04aa8930201b007009491321d2).
+Check `-ver` before each run. Set `LC_ALL=C` and `TZ=UTC`, disable
+user configuration with `-config ''` as the first CLI option, and record the
+OS, Perl version, optional modules, and reference data. Extraction modes that
+depend on optional resources get their own profiles and fixtures.
+
+The [extension baseline](exiftool-13.64-formats.tsv) comes from
+`Image::ExifTool::GetFileType`, `CanWrite`, and `CanCreate`. The read and write
+columns were checked against `-listf` and `-listwf`. Detection candidates are
+extension-based hints from the API. Record detected formats from real inputs
+and test creation recipes separately. Use `-listx` for a versioned tag inventory
+with namespace, group, type, and writable flags. Inventory options and tag
+exceptions from the API documentation and upstream tests.
+
+## local corpus
+
+| Set | Location | Scope |
+| --- | --- | --- |
+| Reference fixtures | `sandbox/exiftool-13.64/t/images` | 195 bundled fixture files. The accompanying 115 Perl test scripts and their expected outputs supply read, edit and create scenarios. Carry applicable scenarios into the differential suite. |
+| MakerNote JPEGs | `sandbox/exiftool-raw-collection/makernotes-jpeg` | All 109 archives from the [ExifTool sample page](https://exiftool.org/sample_images.html) are saved in `makernotes-archives` and pinned in [the archive manifest](makernotes-archives.tsv). They hold 7,119 files named `.jpg`. ExifTool identifies 7,118 replacement JPEGs with original camera metadata and reports one empty `FujiFilmISPro.jpg`. Keep that file as a negative case. |
+| Native camera RAW | `sandbox/exiftool-raw-collection/native-raw` | 34 files from the [PIXLS.US RAW collection](https://raw.pixls.us/) selected from rows marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [The RAW manifest](native-raw.tsv) records the source, published SHA-256, byte count, model, variant and ExifTool's detected type. It includes CR2/sRAW, CR3/CRAW, RAF variants, proprietary RAW and DNG. The `3978.dng` entry is identified as JPEG and exercises extension/signature disagreement. |
+
+Both download sets and their extracted files live in the ignored sandbox.
+The native set is 759 MB and the MakerNote archives are 159 MB before
+extraction. Expand the RAW set by detected subtype and write policy, with
+particular attention to legacy families missing from the native set such as
+K25, MEF, and RWZ. Use the compact upstream samples where available, add
+redistributable native fixtures, and record coverage gaps by subtype. Keep
+originals immutable during tests and take disposable copies for every write.
+
+### restore the local corpus
+
+Run from the repository root with Python 3.12 or later and `curl`. The command
+uses existing files when present and checks every input against its manifest.
+If a publisher changes a file, review the change and its provenance before
+updating the pinned hash.
+
+```sh
+python3 - <<'PY'
+import csv
+import hashlib
+from pathlib import Path
+import subprocess
+import tarfile
+
+docs = Path("crates/metagambar/docs")
+root = Path("sandbox/exiftool-raw-collection")
+for manifest in ("makernotes-archives.tsv", "native-raw.tsv"):
+    with (docs / manifest).open(newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t"):
+            path = root / row["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            cached = path.exists()
+            candidate = path if cached else path.with_suffix(path.suffix + ".part")
+            if not cached:
+                subprocess.run(
+                    ["curl", "-fLsS", "--retry", "3", "-o", candidate, row["url"]],
+                    check=True,
+                )
+            with candidate.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if digest != row["sha256"] or candidate.stat().st_size != int(row["bytes"]):
+                raise SystemExit(f"Fixture differs from its manifest: {candidate}")
+            if not cached:
+                candidate.replace(path)
+            if manifest == "makernotes-archives.tsv":
+                dest = root / "makernotes-jpeg" / path.name.removesuffix(".tar.gz")
+                with tarfile.open(path) as archive:
+                    members = archive.getmembers()
+                    if any(not (member.isdir() or member.isfile()) for member in members):
+                        raise SystemExit(f"Unexpected archive member: {path}")
+                    archive.extractall(dest, members=members, filter="data")
+PY
+```
+
+## read comparisons
+
+For each case record the fixture hash, read options, format and MIME type,
+ordered tag occurrences, diagnostics and status. Include default selection
+and ordering, grouped duplicates, unknown tags, composites, embedded
+documents, and explicit binary capture. Compare decoded raw values, converted
+values and display values separately. Preserve array order, duplicate tags,
+rational numerators and denominators, and structured XMP field identities.
+
+Run the command below in both numeric and display modes by running it with and
+without `-n`. Group families disambiguate occurrences, and `JSONQ` prevents
+the CLI from coercing numeric-looking text to JSON numbers. Run a separate default extract
+for tag selection and display precedence. The project's comparison records
+need an ordered occurrence stream. Use an oracle adapter over the Perl API for
+raw values, ordering, or identity that the CLI JSON projection cannot preserve.
+Compare binary output using explicit `-b` selectors and record byte lengths
+and SHA-256.
+
+```sh
+export LC_ALL=C TZ=UTC
+oracle=./sandbox/exiftool-13.64/exiftool
+"$oracle" -config '' -ver
+"$oracle" -config '' -j -a -G0:1:2:3:4:5:6:7:8:9 -s -struct \
+  -api StructFormat=JSONQ -n sandbox/exiftool-13.64/t/images/Canon.jpg
+```
+
+Normalize declared environmental fields, such as source path, access time or
+platform-specific file permissions, only in tests for embedded metadata.
+Verify those fields independently in controlled filesystem cases. Preserve
+ExifTool warnings, missing tags, different values, and a change in precedence
+as comparison outcomes. Record the mode and context when the reference emits
+multiple tags with identical names or distinguishes absent and empty values.
+
+## write comparisons
+
+Use identical starting bytes in independent scratch paths. Run the same
+operations and options through both implementations, then compare:
+
+1. Status, diagnostics, and filesystem effects under the specified policy.
+2. Full output bytes or their SHA-256 digests. Control volatile inputs and
+   document any proven nondeterministic reference fields with dedicated
+   assertions. Unexplained byte differences fail deterministic cases.
+3. ExifTool reads of both files and metagambar reads of both files under the
+   same extraction profiles. Compare the edited values and surrounding metadata.
+4. The relevant unchanged ranges or payload digests, including compressed
+   images, RAW strips or tiles, previews, media tracks, and opaque blocks.
+   Use ExifTool's `ImageDataHash` where supported and independent range checks
+   where needed. Test what the reference actually preserves, including its
+   documented changes to layout, padding, or trailers.
+
+Test explicit and preferred-group writes, creation, replacement, append and
+removal, tag copy, group deletions, conflicting operations, malformed data,
+read-only cases and repeated edits. Determine updated or unchanged status
+from ExifTool. Assigning the same `IFD0:Artist` twice to the bundled JPEG was
+observed to report an update twice.
+
+## test tiers and reporting
+
+- Run small synthetic and approved fixture tests through `cargo test -p
+  metagambar`, with formatter and Clippy checks. Add a minimal regression case
+  for each fixed parsing, conversion or write bug.
+- Run a pinned reference suite against upstream fixtures, then a separate
+  extended suite for every MakerNote JPEG and the native RAW set. An explicitly
+  requested reference run fails if the oracle or required fixtures are missing.
+  Run filesystem profiles on Linux, macOS and Windows where applicable.
+- Maintain rows keyed by format, variant, metadata family, operation, and
+  option profile. Track passed, mismatched, unimplemented, missing fixture,
+  and reference unavailable separately. Attach a reproducible command and
+  fixture hash to each mismatch.
+- Exercise corrupt files, truncated offsets, recursive inputs, decompression
+  limits, and write failures. Use fuzzing and large-file runs to check that
+  traversal and allocation stay bounded and path updates retain originals on
+  failures before publication.
+- Treat an oracle upgrade as a new baseline. Rebuild inventories and snapshots,
+  classify upstream differences, and review them before updating fixtures or
+  changing metagambar behavior.
+
+## references
+
+- [ExifTool API documentation](https://exiftool.org/ExifTool.html)
+- [ExifTool application options](https://exiftool.org/exiftool_pod.html)
+- [ExifTool data hash tag](https://exiftool.org/TagNames/Extra.html)
