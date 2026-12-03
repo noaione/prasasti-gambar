@@ -123,7 +123,19 @@ def file_kind(filename: str) -> tuple[str, str]:
     if filename == "JXL.jxl":
         return ("JXL", "JXL Codestream")
     suffix = filename.rsplit(".", 1)[-1].lower()
-    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF"), "jp2": ("JP2", "JP2"), "j2c": ("J2C", "J2C"), "jxl": ("JXL", "JXL"), "heic": ("HEIC", "HEIF"), "avif": ("AVIF", "MIF3")}.get(suffix, ("JPG", "JPEG"))
+    return {
+        "xmp": ("XMP", "XMP"),
+        "tif": ("TIF", "TIFF"),
+        "btf": ("BTF", "BTF"),
+        "webp": ("WEBP", "Extended WEBP"),
+        "png": ("PNG", "PNG"),
+        "gif": ("GIF", "GIF"),
+        "jp2": ("JP2", "JP2"),
+        "j2c": ("J2C", "J2C"),
+        "jxl": ("JXL", "JXL"),
+        "heic": ("HEIC", "HEIF"),
+        "avif": ("AVIF", "MIF3"),
+    }.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -245,34 +257,25 @@ JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Com
 HEIF_READ = ("File:", "QuickTime:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
 
 
-
 def heif_edit(
     case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
 ) -> Scenario:
     return scenario_edit(case_id, filename, reference_args, edits, metadata="HEIF", include=HEIF_READ, **kwargs)
 
 
-def jp2_edit(
-    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
-) -> Scenario:
+def jp2_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
     return scenario_edit(case_id, "Jpeg2000.jp2", reference_args, edits, metadata="JP2", include=JP2_READ, **kwargs)
 
 
-def gif_edit(
-    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
-) -> Scenario:
+def gif_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
     return scenario_edit(case_id, "GIF.gif", reference_args, edits, metadata="GIF", include=GIF_READ, **kwargs)
 
 
-def png_edit(
-    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
-) -> Scenario:
+def png_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
     return scenario_edit(case_id, "PNG.png", reference_args, edits, metadata="PNG", include=PNG_READ, **kwargs)
 
 
-def webp_edit(
-    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
-) -> Scenario:
+def webp_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
     scenario = scenario_edit(case_id, "RIFF.webp", reference_args, edits, metadata="WebP", include=WEBP_READ, **kwargs)
     scenario.exclude = WEBP_EXCLUDE
     return scenario
@@ -374,15 +377,23 @@ def scenarios() -> list[Scenario]:
             for mode in ("numeric", "display")
         ),
         scenario_read(
-            "jpeg-trailer-google", "Google.jpg", "jpeg-flat-numeric",
-            include=("Trailer:Google:", "ExifTool:Warning"), metadata="JPEG Google trailer",
+            "jpeg-trailer-google",
+            "Google.jpg",
+            "jpeg-flat-numeric",
+            include=("Trailer:Google:", "ExifTool:Warning"),
+            metadata="JPEG Google trailer",
         ),
         scenario_read(
-            "jpeg-trailer-vivo", "ExifTool.jpg", "jpeg-grouped-numeric",
-            include=("Trailer:Vivo:",), metadata="JPEG Vivo trailer",
+            "jpeg-trailer-vivo",
+            "ExifTool.jpg",
+            "jpeg-grouped-numeric",
+            include=("Trailer:Vivo:",),
+            metadata="JPEG Vivo trailer",
         ),
         scenario_read(
-            "jpeg-trailer-compound", "ExifTool.jpg", "jpeg-grouped-numeric",
+            "jpeg-trailer-compound",
+            "ExifTool.jpg",
+            "jpeg-grouped-numeric",
             include=("MakerNotes:Samsung:", "PhotoMechanic:", "FotoStation:", "AFCP:", "IPTC:IPTC2:", "IPTC:IPTC3:"),
             metadata="JPEG compound trailers",
         ),
@@ -505,7 +516,14 @@ def scenarios() -> list[Scenario]:
         ),
         xmp_edit("xmp-replace", "XMP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
         *[
-            scenario_read(f"webp-{mode}", "RIFF.webp", f"jpeg-grouped-{mode}", include=WEBP_READ, exclude=WEBP_EXCLUDE, metadata="WebP")
+            scenario_read(
+                f"webp-{mode}",
+                "RIFF.webp",
+                f"jpeg-grouped-{mode}",
+                include=WEBP_READ,
+                exclude=WEBP_EXCLUDE,
+                metadata="WebP",
+            )
             for mode in ("numeric", "display")
         ],
         *[
@@ -529,28 +547,41 @@ def scenarios() -> list[Scenario]:
             for mode in ("numeric", "display")
         ],
         *[
-            scenario_read(f"{Path(name).stem.lower()}-{mode}", name, f"jpeg-grouped-{mode}", include=HEIF_READ, metadata="HEIF")
+            scenario_read(
+                f"{Path(name).stem.lower()}-{mode}", name, f"jpeg-grouped-{mode}", include=HEIF_READ, metadata="HEIF"
+            )
             for name in ("QuickTime.heic", "Mini.avif")
             for mode in ("numeric", "display")
         ],
         heif_edit("heif-exif-create", "QuickTime.heic", ["-Artist=A"], [set_tag("Artist", "A")]),
         heif_edit("heif-xmp-create", "QuickTime.heic", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
-        heif_edit("heif-exif-xmp-create", "QuickTime.heic", ["-Artist=A", "-XMP:Title=A"], [set_tag("Artist", "A"), set_tag("Title", "A", "XMP")]),
+        heif_edit(
+            "heif-exif-xmp-create",
+            "QuickTime.heic",
+            ["-Artist=A", "-XMP:Title=A"],
+            [set_tag("Artist", "A"), set_tag("Title", "A", "XMP")],
+        ),
         heif_edit("avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]),
         heif_edit("avif-xmp-edit", "Mini.avif", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
         heif_edit("avif-xmp-delete", "Mini.avif", ["-XMP:Subject="], [remove_tag("Subject", "XMP")]),
         heif_edit("avif-icc-delete", "Mini.avif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
         *[
             scenario_read(
-                f"jxl-boxed-{mode}", "JXL2.jxl", f"jpeg-grouped-{mode}",
+                f"jxl-boxed-{mode}",
+                "JXL2.jxl",
+                f"jpeg-grouped-{mode}",
                 include=("File:FileType", "File:FileTypeExtension", "File:MIMEType", "Jpeg2000:", "Composite:"),
                 metadata="JPEG XL boxed codestream header",
             )
             for mode in ("numeric", "display")
         ],
         scenario_edit(
-            "jxl-wrap-exif-xmp", "JXL.jxl", ["-m", "-Artist=A", "-XMP:Title=Box"],
-            [set_tag("Artist", "A"), set_tag("Title", "Box", "XMP")], metadata="JXL", include=JP2_READ,
+            "jxl-wrap-exif-xmp",
+            "JXL.jxl",
+            ["-m", "-Artist=A", "-XMP:Title=Box"],
+            [set_tag("Artist", "A"), set_tag("Title", "Box", "XMP")],
+            metadata="JXL",
+            include=JP2_READ,
         ),
         jp2_edit("jp2-exif-edit", ["-Artist=Updated"], [set_tag("Artist", "Updated")]),
         jp2_edit("jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]),
@@ -594,32 +625,12 @@ def scenarios() -> list[Scenario]:
             ["-XMP:Rating=3", "-EXIF:Artist=Both"],
             [set_tag("Rating", 3, "XMP"), set_tag("Artist", "Both", "IFD0")],
         ),
-        tiff_edit(
-            "tiff-iptc-replace",
-            "ExifTool.tif",
-            ["-IPTC:City=Toronto"],
-            [set_tag("City", "Toronto", "IPTC")],
-        ),
-        tiff_edit(
-            "tiff-iptc-create",
-            "GeoTiff.tif",
-            ["-IPTC:City=Toronto"],
-            [set_tag("City", "Toronto", "IPTC")],
-        ),
-        tiff_edit(
-            "tiff-iptc-delete",
-            "ExifTool.tif",
-            ["-IPTC:City="],
-            [remove_tag("City", "IPTC")],
-        ),
+        tiff_edit("tiff-iptc-replace", "ExifTool.tif", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        tiff_edit("tiff-iptc-create", "GeoTiff.tif", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        tiff_edit("tiff-iptc-delete", "ExifTool.tif", ["-IPTC:City="], [remove_tag("City", "IPTC")]),
         tiff_edit("tiff-icc-embed", "GeoTiff.tif", *EMBED_ICC, extra=[ICC_FILE]),
         tiff_edit("tiff-icc-replace", "ExifTool.tif", *EMBED_ICC, extra=[ICC_FILE]),
-        tiff_edit(
-            "tiff-icc-delete",
-            "ExifTool.tif",
-            ["-ICC_Profile="],
-            [remove_tag("ICC_Profile")],
-        ),
+        tiff_edit("tiff-icc-delete", "ExifTool.tif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
         tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
         tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
         # the header grows, so the AFCP trailer moves and its offsets change
@@ -632,12 +643,12 @@ def scenarios() -> list[Scenario]:
         ),
         trailer_edit("trailer-photomechanic-xmp", "PhotoMechanic.jpg", ["-XMP:City=X"], [set_tag("City", "X", "XMP")]),
         trailer_edit("trailer-delete", "AFCP.jpg", ["-Trailer:All="], [remove_tag("All", "Trailer")]),
+        trailer_edit("trailer-afcp-iptc", "AFCP.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
         trailer_edit(
-            "trailer-afcp-iptc", "AFCP.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]
-        ),
-        trailer_edit(
-            "trailer-fotostation-iptc", "FotoStation.jpg",
-            ["-IPTC:Caption-Abstract=Updated"], [set_tag("Caption-Abstract", "Updated", "IPTC")]
+            "trailer-fotostation-iptc",
+            "FotoStation.jpg",
+            ["-IPTC:Caption-Abstract=Updated"],
+            [set_tag("Caption-Abstract", "Updated", "IPTC")],
         ),
         xmp_edit("xmp-replace-list", "XMP.jpg", ["-XMP:Subject=only"], [set_tag("Subject", "only", "XMP")]),
         xmp_edit("xmp-replace-lang", "XMP.jpg", ["-XMP:Title=Retitled"], [set_tag("Title", "Retitled", "XMP")]),
@@ -910,12 +921,7 @@ def webp_payload(data: bytes) -> tuple[bytes, ...]:
 
 def invoke(adapter: Path, scratch: Path, **request: Any) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.run(
-        [adapter],
-        cwd=scratch,
-        input=json.dumps(request).encode(),
-        capture_output=True,
-        timeout=30,
-        check=False,
+        [adapter], cwd=scratch, input=json.dumps(request).encode(), capture_output=True, timeout=30, check=False
     )
     if process.returncode != 0:
         raise ValueError(process.stderr.decode().strip())
@@ -927,28 +933,25 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     filename = Path(case["fixtures"][0]).name
     if case["operation"] == "read":
         process = invoke(
-            adapter,
-            scratch,
-            operation="read",
-            path=filename,
-            profile=case["profile"],
-            selector=scenario.binary,
+            adapter, scratch, operation="read", path=filename, profile=case["profile"], selector=scenario.binary
         )
         if scenario.binary is None:
             return json.loads(process.stdout)
         return {
             "outcome": "read",
             "diagnostics": process.stderr.decode().splitlines(),
-            "binary": {
-                "bytes": len(process.stdout),
-                "sha256": hashlib.sha256(process.stdout).hexdigest(),
-            },
+            "binary": {"bytes": len(process.stdout), "sha256": hashlib.sha256(process.stdout).hexdigest()},
         }
 
     target = scratch / filename
     staged = scratch / "staged.jpeg"
     process = invoke(
-        adapter, scratch, operation="write", path=filename, output=staged.name, edits=scenario.edits,
+        adapter,
+        scratch,
+        operation="write",
+        path=filename,
+        output=staged.name,
+        edits=scenario.edits,
         wrap_jxl_codestream=case["id"].startswith("jxl-wrap-"),
     )
     changed = json.loads(process.stdout)
