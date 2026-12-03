@@ -221,7 +221,8 @@ candidate handler can still reject their signatures or miss their variant rules.
 | JP2 aliases and variants | J2K, JPF, JPH, JPM and JPX advertise writes. J2C and JPC are read-only codestreams. Test the actual container or codestream for each representative layout. |
 | JPEG and HEIF aliases | JPE, JPS, THM, MPO and INSP use the JPEG candidate. HEIC, HEIF, HIF and AVIF use the ISO BMFF candidate. Test distinct payload and metadata layouts. |
 | BMP/DIB, ICO/CUR, PCX | Header metadata and write refusal. Upstream BMP, ICO and PCX match in both read modes and on rejected edits. DIB and CUR share the readers and honor filename aliases. More profile and multi-icon fixtures remain open. |
-| Other read-only raster families | BPG, OpenEXR, Radiance HDR, PGF, XCF, DPX, FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
+| BPG, PGF, Radiance HDR | Both read modes and write refusal match. BPG reads embedded EXIF, ICC and XMP, PGF reads the embedded PNG, and HDR preserves repeated command lines. Some BPG photographic composites are deferred. |
+| Other read-only raster families | OpenEXR, XCF, DPX, FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.

@@ -140,6 +140,9 @@ def file_kind(filename: str) -> tuple[str, str]:
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
+        "bpg": ("BPG", "BPG"),
+        "pgf": ("PGF", "PGF"),
+        "hdr": ("HDR", "HDR"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -196,6 +199,8 @@ def scenario_edit(
     metadata: str = "JPEG/EXIF",
     extra: Sequence[str] = (),
     include: tuple[str, ...] | None = None,
+    exclude: tuple[str, ...] = DEFERRED,
+    readback_profile: str = "jpeg-grouped-numeric",
 ) -> Scenario:
     fixtures = [f"t/images/{filename}", *(f"t/images/{name}" for name in extra)]
     args = ["-overwrite_original"]
@@ -214,9 +219,10 @@ def scenario_edit(
             "fixtures": fixtures,
             "args": [*args, *reference_args, filename],
             "target": filename,
-            "readback_profile": "jpeg-grouped-numeric",
+            "readback_profile": readback_profile,
         },
         include=include or (IRB_READBACK if metadata != "JPEG/EXIF" else GROUPED),
+        exclude=exclude,
         edits=edits,
         backup=source is not None,
     )
@@ -262,6 +268,18 @@ GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:War
 
 
 NETPBM_READ = ("File:", "Composite:", "ExifTool:Warning")
+
+
+RASTER_READ = ("File:", "ICC_Profile:", "EXIF:", "XMP:", "PNG:", "Radiance:", "Composite:", "ExifTool:Warning")
+RASTER_FIXTURES = ("BMP.bmp", "ICO.ico", "PCX.pcx", "BPG.bpg", "PGF.pgf", "Radiance.hdr")
+RASTER_EXCLUDE = (
+    *DEFERRED,
+    "Composite:CircleOfConfusion",
+    "Composite:ScaleFactor35efl",
+    "Composite:FOV",
+    "Composite:LightValue",
+    "Composite:HyperfocalDistance",
+)
 
 
 FLIF_READ = ("File:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
@@ -585,11 +603,12 @@ def scenarios() -> list[Scenario]:
             scenario_read(
                 f"{Path(filename).stem.lower()}-{mode}",
                 filename,
-                f"jpeg-grouped-{mode}",
-                include=("File:", "ICC_Profile:", "Composite:", "ExifTool:Warning"),
+                f"jpeg-duplicates-{mode}" if filename == "Radiance.hdr" else f"jpeg-grouped-{mode}",
+                include=RASTER_READ,
+                exclude=RASTER_EXCLUDE,
                 metadata="Raster headers",
             )
-            for filename in ("BMP.bmp", "ICO.ico", "PCX.pcx")
+            for filename in RASTER_FIXTURES
             for mode in ("numeric", "display")
         ],
         *[
@@ -598,11 +617,13 @@ def scenarios() -> list[Scenario]:
                 filename,
                 ["-Artist=Blocked"],
                 [set_tag("Artist", "Blocked")],
-                include=("File:", "ICC_Profile:", "Composite:", "ExifTool:Warning"),
+                include=RASTER_READ,
+                exclude=RASTER_EXCLUDE,
                 metadata="Raster headers",
+                readback_profile="jpeg-duplicates-numeric" if filename == "Radiance.hdr" else "jpeg-grouped-numeric",
                 expected="rejected",
             )
-            for filename in ("BMP.bmp", "ICO.ico", "PCX.pcx")
+            for filename in RASTER_FIXTURES
         ],
         *[
             scenario_read(f"flif-{mode}", "FLIF.flif", f"jpeg-grouped-{mode}", include=FLIF_READ, metadata="FLIF")
@@ -819,6 +840,13 @@ def selected(key: str, selectors: tuple[str, ...]) -> bool:
     return key in selectors or any(key.startswith(item) for item in selectors if item.endswith(":"))
 
 
+def duplicate_key(key: str) -> str:
+    parts = key.rsplit(":", 2)
+    if len(parts) == 3 and parts[1].startswith("Copy") and parts[1][4:].isdigit():
+        return f"{parts[0]}:{parts[2]}"
+    return key
+
+
 def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = False) -> None:
     if scenario.deferred_diagnostics:
         observation["diagnostics"] = [
@@ -829,7 +857,8 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
     if "tags" in observation:
         observation["tags"] = [
             [key, comparison_value(value) if native else value]
-            for key, value in observation["tags"]
+            for stored, value in observation["tags"]
+            for key in (duplicate_key(stored),)
             if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
         ]
 

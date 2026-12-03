@@ -1,8 +1,11 @@
-//! Read-only BMP, Windows icon/cursor and PCX headers.
+//! Read-only raster formats and their embedded metadata.
 
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
-use super::blocks::{self, Family};
+use super::{
+    blocks::{self, Family},
+    png,
+};
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
 #[derive(Copy, Clone)]
@@ -11,15 +14,23 @@ pub(crate) enum Format {
     Ico,
     Cur,
     Pcx,
+    Bpg,
+    Pgf,
+    Radiance,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
+    if head.starts_with(b"#?RADIANCE\n") || head.starts_with(b"#?RGBE\n") {
+        return Some(Format::Radiance);
+    }
     match head {
         [b'B', b'M', ..] => Some(Format::Bmp),
         [0, 0, kind @ (1 | 2), 0, 1..=255, 0, ..] => {
             Some(if *kind == 1 { Format::Ico } else { Format::Cur })
         }
         [10, 0..=5, 1, 1 | 2 | 4 | 8, ..] => Some(Format::Pcx),
+        [b'B', b'P', b'G', 0xfb, ..] => Some(Format::Bpg),
+        [b'P', b'G', b'F', ..] => Some(Format::Pgf),
         _ => None,
     }
 }
@@ -54,6 +65,9 @@ pub(crate) fn read(
             matches!(format, Format::Cur) || extension("cur"),
         )?,
         Format::Pcx => pcx(input, &mut budget)?,
+        Format::Bpg => bpg(input, options, &mut budget)?,
+        Format::Pgf => pgf(input, options, &mut budget)?,
+        Format::Radiance => radiance(input, budget)?,
     };
     exif::composites(&mut output);
     Ok(output)
@@ -350,6 +364,361 @@ fn pcx(input: &mut (impl Read + Seek), budget: &mut u64) -> Result<Metadata, Err
         if value != 0 {
             tag(&mut output, name, value, None);
         }
+    }
+    Ok(output)
+}
+
+fn warn(output: &mut Metadata, offset: u64, message: impl Into<String>) {
+    output.diagnostics.push(Diagnostic {
+        offset,
+        message: message.into(),
+    });
+}
+
+fn ue7(bytes: &mut &[u8]) -> Option<u32> {
+    let mut value = 0u32;
+    for index in 0..5 {
+        let (&byte, rest) = bytes.split_first()?;
+        *bytes = rest;
+        if index == 0 && byte == 0x80 {
+            return None;
+        }
+        value = value.checked_mul(128)? | u32::from(byte & 127);
+        if byte < 0x80 {
+            return Some(value);
+        }
+    }
+    None
+}
+
+fn bpg(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<Metadata, Error> {
+    let header = blocks::bytes(input, 0..21, budget)?;
+    let mut output = blocks::file("BPG", "BPG", "image/bpg");
+    let pixel = (header[4] >> 5) as usize;
+    let chroma = [
+        "Grayscale",
+        "4:2:0 (chroma at 0.5, 0.5)",
+        "4:2:2 (chroma at 0.5, 0)",
+        "4:4:4",
+        "4:2:0 (chroma at 0, 0.5)",
+        "4:2:2 (chroma at 0, 0)",
+    ];
+    tag(
+        &mut output,
+        "PixelFormat",
+        pixel as u32,
+        chroma.get(pixel).copied(),
+    );
+    let bits = u16::from_be_bytes([header[4], header[5]]);
+    let alpha = bits & 0x1004;
+    let alpha_description = match alpha {
+        0 => "No Alpha Plane",
+        0x1000 => "Alpha Exists (color not premultiplied)",
+        0x1004 => "Alpha Exists (color premultiplied)",
+        _ => "Alpha Exists (W color component)",
+    };
+    tag(
+        &mut output,
+        "Alpha",
+        u32::from(alpha),
+        Some(alpha_description),
+    );
+    tag(&mut output, "BitDepth", u32::from(header[4] & 15) + 8, None);
+    let color = (header[5] >> 4) as usize;
+    let colors = [
+        "YCbCr (BT 601)",
+        "RGB",
+        "YCgCo",
+        "YCbCr (BT 709)",
+        "YCbCr (BT 2020)",
+        "BT 2020 Constant Luminance",
+    ];
+    tag(
+        &mut output,
+        "ColorSpace",
+        color as u32,
+        colors.get(color).copied(),
+    );
+    let flags = header[5] & 0x0b;
+    let description = [
+        (1, "Animation"),
+        (2, "Limited Range"),
+        (8, "Extension Present"),
+    ]
+    .into_iter()
+    .filter_map(|(bit, label)| (flags & bit != 0).then_some(label))
+    .collect::<Vec<_>>()
+    .join(", ");
+    tag(
+        &mut output,
+        "Flags",
+        u32::from(flags),
+        Some(if flags == 0 { "(none)" } else { &description }),
+    );
+    let mut fields = &header[6..];
+    for name in ["ImageWidth", "ImageHeight", "ImageLength"] {
+        let value =
+            ue7(&mut fields).ok_or(Error::InvalidContainer("invalid BPG header integer"))?;
+        tag(&mut output, name, value, None);
+    }
+    if flags & 8 == 0 {
+        return Ok(output);
+    }
+    let Some(length) = ue7(&mut fields) else {
+        warn(
+            &mut output,
+            (header.len() - fields.len()) as u64,
+            "Corrupted BPG extension length",
+        );
+        return Ok(output);
+    };
+    let start = (header.len() - fields.len()) as u64;
+    if length > 10_000_000 {
+        warn(&mut output, start, "BPG extension is too large");
+        return Ok(output);
+    }
+    let end = start + u64::from(length);
+    if end > input.seek(SeekFrom::End(0))? {
+        warn(&mut output, start, "Truncated BPG extension");
+        return Ok(output);
+    }
+    let records = blocks::bytes(input, start..end, budget)?;
+    let mut fields = records.as_slice();
+    while let Some((&kind, rest)) = fields.split_first() {
+        fields = rest;
+        let Some(size) = ue7(&mut fields) else {
+            warn(&mut output, start, "Corrupted BPG extension");
+            break;
+        };
+        let at = end - fields.len() as u64;
+        let Some((mut data, rest)) = fields.split_at_checked(size as usize) else {
+            warn(&mut output, at, "Invalid BPG extension size");
+            break;
+        };
+        fields = rest;
+        match kind {
+            1 => {
+                let mut at = at;
+                if matches!(data.get(1..3), Some(b"II" | b"MM")) {
+                    warn(
+                        &mut output,
+                        at,
+                        "[minor] Ignored extra byte at start of EXIF extension",
+                    );
+                    data = &data[1..];
+                    at += 1;
+                }
+                Family::Exif.extract(data, at, &mut output, options);
+            }
+            2 => Family::Icc.extract(data, at, &mut output, options),
+            3 => Family::Xmp.extract(data, at, &mut output, options),
+            4 => tag(
+                &mut output,
+                "ThumbnailBPG",
+                Value::Bytes(data.to_vec()),
+                None,
+            ),
+            5 if options.unknown_tags => tag(
+                &mut output,
+                "AnimationControl",
+                Value::Bytes(data.to_vec()),
+                None,
+            ),
+            5 => {}
+            _ => warn(
+                &mut output,
+                at,
+                format!("[minor] Unrecognized BPG extension {kind} ({size} bytes)"),
+            ),
+        }
+    }
+    Ok(output)
+}
+
+fn pgf(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<Metadata, Error> {
+    let header = blocks::bytes(input, 0..24, budget)?;
+    let mut output = blocks::file("PGF", "PGF", "image/pgf");
+    let version = header[3];
+    if version != 0x36 {
+        warn(
+            &mut output,
+            3,
+            format!("Unsupported PGF version 0x{version:02x}"),
+        );
+        return Ok(output);
+    }
+    tag(
+        &mut output,
+        "PGFVersion",
+        u32::from(version),
+        Some(&format!("0x{version:02x}")),
+    );
+    tag(&mut output, "ImageWidth", le32(&header, 8), None);
+    tag(&mut output, "ImageHeight", le32(&header, 12), None);
+    for (name, value) in [
+        "PyramidLevels",
+        "Quality",
+        "BitsPerPixel",
+        "ColorComponents",
+    ]
+    .into_iter()
+    .zip(&header[16..20])
+    {
+        tag(&mut output, name, u32::from(*value), None);
+    }
+    let color = header[20];
+    let mode = match color {
+        0 => Some("Bitmap"),
+        1 => Some("Grayscale"),
+        2 => Some("Indexed"),
+        3 => Some("RGB"),
+        4 => Some("CMYK"),
+        7 => Some("Multichannel"),
+        8 => Some("Duotone"),
+        9 => Some("Lab"),
+        _ => None,
+    };
+    tag(&mut output, "ColorMode", u32::from(color), mode);
+    tag(
+        &mut output,
+        "BackgroundColor",
+        header[21..24]
+            .iter()
+            .map(u8::to_string)
+            .collect::<Vec<_>>()
+            .join(" "),
+        None,
+    );
+    let table = if color == 2 { 1024 } else { 0 };
+    let size = u64::from(le32(&header, 4)).saturating_sub(16 + table);
+    let start = 24 + table;
+    if (8..0x1000000).contains(&size) && start + size <= input.seek(SeekFrom::End(0))? {
+        let image = blocks::bytes(input, start..start + size, budget)?;
+        if png::detect(&image) {
+            let mut bounded = options.clone();
+            bounded.max_metadata_bytes = *budget;
+            let mut metadata = png::read(&mut Cursor::new(image), &bounded)?;
+            output.tags.extend(
+                metadata
+                    .tags
+                    .drain(3..)
+                    .filter(|tag| tag.group != Group::Composite),
+            );
+            output
+                .diagnostics
+                .extend(metadata.diagnostics.into_iter().map(|mut diagnostic| {
+                    diagnostic.offset += start;
+                    diagnostic.message = diagnostic.message.replace("after PNG ", "after PGF ");
+                    diagnostic
+                }));
+        }
+    }
+    Ok(output)
+}
+
+fn radiance(input: &mut (impl Read + Seek), budget: u64) -> Result<Metadata, Error> {
+    fn axis(text: &str) -> Option<(&str, u64, &str)> {
+        let text = text.trim_start();
+        let axis = text.get(..2)?;
+        if !matches!(axis, "-X" | "+X" | "-Y" | "+Y") {
+            return None;
+        }
+        let text = text[2..].trim_start();
+        let number = text.bytes().take_while(u8::is_ascii_digit).count();
+        Some((axis, text[..number].parse().ok()?, &text[number..]))
+    }
+
+    input.rewind()?;
+    let mut reader = BufReader::new(input.take(budget.saturating_add(1)));
+    let mut line = Vec::new();
+    reader.read_until(b'\n', &mut line)?;
+    let mut output = blocks::file("HDR", "HDR", "image/vnd.radiance");
+    let mut consumed = line.len() as u64;
+    loop {
+        line.clear();
+        consumed += reader.read_until(b'\n', &mut line)? as u64;
+        if consumed > budget {
+            return Err(Error::LimitExceeded("metadata bytes"));
+        }
+        let text = String::from_utf8_lossy(&line);
+        let text = text.trim_end_matches('\n');
+        if text.is_empty() || text.len() >= 4096 {
+            break;
+        }
+        let (name, value) = if let Some(comment) = text.strip_prefix('#') {
+            ("Comment".to_owned(), comment.trim_start())
+        } else if let Some((key, value)) = text.rsplit_once('=') {
+            let key = key.trim_end().to_ascii_lowercase();
+            let name = match key.as_str() {
+                "software" => "Software",
+                "view" => "View",
+                "format" => "Format",
+                "exposure" => "Exposure",
+                "gamma" => "Gamma",
+                "colorcorr" => "ColorCorrection",
+                "pixaspect" => "PixelAspectRatio",
+                "primaries" => "ColorPrimaries",
+                _ => {
+                    let mut clean = key
+                        .chars()
+                        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+                    let Some(first) = clean.next() else { continue };
+                    let mut name = first.to_ascii_uppercase().to_string();
+                    name.extend(clean);
+                    if name.len() > 1 {
+                        output.tags.push(Tag::new(
+                            Group::Radiance,
+                            name,
+                            value.trim_start().into(),
+                        ));
+                    }
+                    continue;
+                }
+            };
+            (name.to_owned(), value.trim_start())
+        } else {
+            ("Command".to_owned(), text)
+        };
+        if !value.is_empty() {
+            output
+                .tags
+                .push(Tag::new(Group::Radiance, name, value.into()));
+        }
+    }
+    line.clear();
+    consumed += reader.read_until(b'\n', &mut line)? as u64;
+    if consumed > budget {
+        return Err(Error::LimitExceeded("metadata bytes"));
+    }
+    if let Ok(text) = std::str::from_utf8(&line)
+        && let Some((first, height, rest)) = axis(text)
+        && let Some((second, width, _)) = axis(rest)
+    {
+        let orientation = format!("{first} {second}");
+        let mut angle = Tag::new(Group::Radiance, "Orientation", orientation.clone().into());
+        angle.display = match orientation.as_str() {
+            "-Y +X" => Some("Horizontal (normal)"),
+            "-Y -X" => Some("Mirror horizontal"),
+            "+Y -X" => Some("Rotate 180"),
+            "+Y +X" => Some("Mirror vertical"),
+            "+X -Y" => Some("Mirror horizontal and rotate 270 CW"),
+            "+X +Y" => Some("Rotate 90 CW"),
+            "-X +Y" => Some("Mirror horizontal and rotate 90 CW"),
+            "-X -Y" => Some("Rotate 270 CW"),
+            _ => None,
+        }
+        .map(str::to_owned);
+        output.tags.push(angle);
+        tag(&mut output, "ImageHeight", Value::Unsigned(height), None);
+        tag(&mut output, "ImageWidth", Value::Unsigned(width), None);
     }
     Ok(output)
 }

@@ -21,6 +21,8 @@ PROFILES = {
     "default": (),
     "grouped-display": ("-a", "-G0:1:2:3:4:5:6:7:8:9", "-s"),
     "grouped-numeric": ("-a", "-G0:1:2:3:4:5:6:7:8:9", "-s", "-n"),
+    "jpeg-duplicates-display": ("-a", "-G0:1:4", "-s"),
+    "jpeg-duplicates-numeric": ("-a", "-G0:1:4", "-s", "-n"),
     "jpeg-grouped-display": ("-a", "-G0:1", "-s"),
     "jpeg-flat-numeric": ("-a", "-G0:1", "-s", "-n"),
     "jpeg-grouped-numeric": ("-a", "-G0:1", "-s", "-n"),
