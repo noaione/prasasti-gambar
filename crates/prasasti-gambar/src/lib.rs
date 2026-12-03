@@ -9,7 +9,7 @@ mod number;
 mod photoshop;
 mod xmp;
 
-use formats::{flif, gif, heif, jpeg, jpeg2000, netpbm, png, sidecar, tiff, webp};
+use formats::{flif, gif, heif, jpeg, jpeg2000, netpbm, png, raster, sidecar, tiff, webp};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -106,6 +106,14 @@ fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 40], Error> {
 
 /// Reads metadata from the start of a seekable still image or sidecar.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
+    read_with_extension(input, options, None)
+}
+
+fn read_with_extension(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    extension: Option<&str>,
+) -> Result<Metadata, Error> {
     let head = head(input)?;
     if jpeg::detect(&head) {
         jpeg::read(input, options)
@@ -129,6 +137,8 @@ pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Met
         netpbm::read(input, options)
     } else if flif::detect(&head) {
         flif::read(input, options)
+    } else if let Some(format) = raster::detect(&head) {
+        raster::read(format, input, options, extension)
     } else {
         sidecar::read(input, options)
     }
@@ -140,8 +150,9 @@ pub fn read_bytes(bytes: &[u8], options: &ReadOptions) -> Result<Metadata, Error
 
 pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metadata, Error> {
     let path = path.as_ref();
-    let mut metadata = read(&mut File::open(path)?, options)?;
-    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    let mut metadata = read_with_extension(&mut File::open(path)?, options, extension)?;
+    if let Some(extension) = extension {
         tiff::photo_alias(&mut metadata, extension);
     }
     Ok(metadata)
@@ -264,6 +275,8 @@ pub fn rewrite(
         netpbm::rewrite(input, output, &plan.0)
     } else if flif::detect(&head) {
         flif::rewrite(input, output, &plan.0, options)
+    } else if raster::detect(&head).is_some() {
+        Err(Error::UnsafeRewrite("read-only raster image"))
     } else {
         sidecar::rewrite(Some(input), output, &plan.0, options)
     }

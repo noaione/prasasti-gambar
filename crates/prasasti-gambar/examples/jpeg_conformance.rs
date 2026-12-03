@@ -225,7 +225,24 @@ fn main() -> Result<(), Box<dyn Error>> {
             options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
             options.wrap_jxl_codestream =
                 request["wrap_jxl_codestream"].as_bool().unwrap_or_default();
-            let report = rewrite(&mut input, &mut output, &edits, &options)?;
+            let report = match rewrite(&mut input, &mut output, &edits, &options) {
+                Ok(report) => report,
+                Err(metagambar::Error::UnsafeRewrite("read-only raster image"))
+                    if output.is_empty() =>
+                {
+                    let metadata = read_path(path, &Default::default())?;
+                    let kind = metadata
+                        .get(&TagSelector::named("FileType"))
+                        .ok_or("missing raster type")?;
+                    eprintln!(
+                        "Error: Writing of {} files is not yet supported - {path}",
+                        kind.display_value()
+                    );
+                    serde_json::to_writer(io::stdout().lock(), &json!("rejected"))?;
+                    return Ok(());
+                }
+                Err(error) => return Err(error.into()),
+            };
             fs::write(text(&request, "output")?, output)?;
             for warning in report.warnings() {
                 eprintln!("Warning: {warning} - {path}");

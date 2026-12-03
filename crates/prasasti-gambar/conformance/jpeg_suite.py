@@ -137,6 +137,9 @@ def file_kind(filename: str) -> tuple[str, str]:
         "gif": ("GIF", "GIF"),
         "ppm": ("PPM", "PPM"),
         "flif": ("FLIF", "FLIF"),
+        "bmp": ("BMP", "BMP"),
+        "ico": ("ICO", "ICO"),
+        "pcx": ("PCX", "PCX"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -577,6 +580,29 @@ def scenarios() -> list[Scenario]:
                 ("remove", ["-Comment="], [remove_tag("Comment")], "updated"),
                 ("noop", ["-EXIF:All="], [{"edit": "clear"}], "unchanged"),
             )
+        ],
+        *[
+            scenario_read(
+                f"{Path(filename).stem.lower()}-{mode}",
+                filename,
+                f"jpeg-grouped-{mode}",
+                include=("File:", "ICC_Profile:", "Composite:", "ExifTool:Warning"),
+                metadata="Raster headers",
+            )
+            for filename in ("BMP.bmp", "ICO.ico", "PCX.pcx")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(
+                f"{Path(filename).stem.lower()}-refuses-edit",
+                filename,
+                ["-Artist=Blocked"],
+                [set_tag("Artist", "Blocked")],
+                include=("File:", "ICC_Profile:", "Composite:", "ExifTool:Warning"),
+                metadata="Raster headers",
+                expected="rejected",
+            )
+            for filename in ("BMP.bmp", "ICO.ico", "PCX.pcx")
         ],
         *[
             scenario_read(f"flif-{mode}", "FLIF.flif", f"jpeg-grouped-{mode}", include=FLIF_READ, metadata="FLIF")
@@ -1037,6 +1063,16 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         wrap_jxl_codestream=case["id"].startswith("jxl-wrap-"),
     )
     changed = json.loads(process.stdout)
+    if changed == "rejected":
+        if staged.exists():
+            raise ValueError("native writer produced output while rejecting an edit")
+        readback = invoke(adapter, scratch, operation="read", path=filename, profile=case["readback_profile"])
+        return {
+            "outcome": "rejected",
+            "diagnostics": process.stderr.decode().splitlines(),
+            "outputs": {path.name: digest(path) for path in sorted(scratch.iterdir())},
+            "readback": json.loads(readback.stdout),
+        }
     original = target.read_bytes()
     result = staged.read_bytes()
     trailer_changes = case["id"] in ("trailer-afcp-iptc", "trailer-fotostation-iptc", "trailer-delete")
