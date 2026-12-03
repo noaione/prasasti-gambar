@@ -531,6 +531,20 @@ impl Meta {
                         let depths = body.iter().map(u8::to_string).collect::<Vec<_>>().join(" ");
                         quicktime(output, None, "ImagePixelDepth", depths, None);
                     }
+                    (b"clli", [max_high, max_low, average_high, average_low]) => {
+                        for (name, bytes) in [
+                            ("MaxContentLightLevel", [*max_high, *max_low]),
+                            ("MaxPicAverageLightLevel", [*average_high, *average_low]),
+                        ] {
+                            quicktime(
+                                output,
+                                None,
+                                name,
+                                u32::from(u16::from_be_bytes(bytes)),
+                                None,
+                            );
+                        }
+                    }
                     _ => {}
                 }
             }

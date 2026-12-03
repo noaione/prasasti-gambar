@@ -347,3 +347,105 @@ fn edits_jpeg_xl_without_changing_codestream_fragments() {
     );
     assert_eq!(&output[..source.len()], source.as_slice());
 }
+
+#[test]
+fn edits_avif_grid_metadata_and_preserves_every_tile() {
+    check_avif_media(
+        include_bytes!("data/grid.avif"),
+        "d3a6bb15ea6480877f084640586e8e6c",
+    );
+}
+
+#[test]
+fn reads_content_light_and_preserves_hdr_avif_media() {
+    let input = include_bytes!("data/hdr.avif");
+    let image = read_bytes(input, &Default::default()).unwrap();
+    for (name, value) in [
+        ("MaxContentLightLevel", "1000"),
+        ("MaxPicAverageLightLevel", "400"),
+        ("ImagePixelDepth", "10 10 10"),
+    ] {
+        let tag = TagSelector::qualified(Group::QuickTime, name);
+        assert_eq!(image.get(&tag).unwrap().display_value(), value);
+    }
+    check_avif_media(input, "9c245d2353119841c19f1235e1a171c0");
+}
+
+fn check_avif_media(source: &[u8], expected: &str) {
+    let before = read_bytes(source, &Default::default()).unwrap();
+    let width = TagSelector::named("ImageWidth");
+    let height = TagSelector::named("ImageHeight");
+    for selector in [&width, &height] {
+        assert_eq!(before.get(selector).unwrap().display_value(), "128");
+    }
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let edits = EditPlan::from([
+        Edit::set(artist.clone(), "Frames"),
+        Edit::set(title.clone(), "Frames"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut out = Vec::new();
+    rewrite(&mut Cursor::new(source), &mut out, &edits, &options).unwrap();
+    assert_eq!(
+        Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        expected
+    );
+    let after = read_bytes(&out, &Default::default()).unwrap();
+    for selector in [&artist, &title] {
+        assert_eq!(after.get(selector).unwrap().display_value(), "Frames");
+    }
+    let media_offset = TagSelector::named("MediaDataOffset");
+    let find_media = |image: &metagambar::Metadata| {
+        image.get(&media_offset).unwrap().value().as_u64().unwrap() as usize
+    };
+    let data = &source[find_media(&before)..];
+    assert_eq!(&out[out.len() - data.len()..], data);
+}
+
+#[test]
+fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
+    let source = include_bytes!("data/multi-extent.avif");
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let info = read_bytes(source, &Default::default()).unwrap();
+    assert_eq!(info.get(&title).unwrap().display_value(), "Frames");
+
+    let mut output = Vec::new();
+    let edits = EditPlan::from([Edit::set(title.clone(), "More")]);
+    let error = rewrite(
+        &mut Cursor::new(source),
+        &mut output,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        metagambar::Error::UnsafeRewrite("HEIF metadata item is not a single file extent")
+    ));
+    assert!(output.is_empty());
+
+    let edits = EditPlan::from([Edit::set(artist.clone(), "More")]);
+    rewrite(
+        &mut Cursor::new(source),
+        &mut output,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "29d7013f8dc4a3495e3b3be94c42e31a"
+    );
+    let info = read_bytes(&output, &Default::default()).unwrap();
+    assert_eq!(info.get(&artist).unwrap().display_value(), "More");
+    assert_eq!(info.get(&title).unwrap().display_value(), "Frames");
+}
