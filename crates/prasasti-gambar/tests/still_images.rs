@@ -5,7 +5,7 @@ use md5::{Digest, Md5};
 use metagambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
 
 #[test]
-fn writes_exif_and_xmp_into_three_carrier_variants() {
+fn writes_exif_and_xmp_into_still_image_carrier_variants() {
     // Two 2x2 PNG frames, a 2x2 AVIF encoded with avifenc, and a simple
     // lossless WebP encoded with cwebp. The digests are of ExifTool 13.64
     // outputs for -EXIF:Artist=Frames -XMP:Title=Frames on each fixture.
@@ -29,6 +29,11 @@ fn writes_exif_and_xmp_into_three_carrier_variants() {
             "72fdc5df155dc07a4c18d5f634031070",
         ),
         (
+            include_bytes!("data/animated.webp").as_slice(),
+            "Extended WEBP",
+            "c7132fdc29a5d78fa0bdb672cdd5662e",
+        ),
+        (
             include_bytes!("data/simple.webp").as_slice(),
             "WEBP (lossless)",
             "834d2dd1d480f7b0076ebee4b4d64a8a",
@@ -37,6 +42,12 @@ fn writes_exif_and_xmp_into_three_carrier_variants() {
         let original = read_bytes(data, &Default::default()).unwrap();
         let file_type = TagSelector::named("FileType");
         assert_eq!(original.get(&file_type).unwrap().display_value(), kind);
+        if kind == "Extended WEBP" {
+            let loop_count = TagSelector::qualified(Group::Riff, "AnimationLoopCount");
+            let duration = TagSelector::qualified(Group::Riff, "Duration");
+            assert_eq!(original.get(&loop_count).unwrap().display_value(), "3");
+            assert_eq!(original.get(&duration).unwrap().display_value(), "0.35 s");
+        }
         let mut output = Vec::new();
         let report = rewrite(&mut Cursor::new(data), &mut output, &edits, &options).unwrap();
         assert!(report.changed(), "{kind}");

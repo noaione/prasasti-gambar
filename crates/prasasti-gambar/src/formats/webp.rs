@@ -119,6 +119,7 @@ pub(crate) fn read(
     };
     let mut output = blocks::file(kind, "WEBP", "image/webp");
     let mut budget = options.max_metadata_bytes;
+    let mut animation = None;
     for chunk in &chunks {
         if let Some(family) = chunk.family() {
             let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
@@ -203,6 +204,31 @@ pub(crate) fn read(
                     }
                 }
             }
+            b"ANIM" => {
+                let data = prefix(input, chunk, 6)?;
+                if let [blue, green, red, alpha, low, high] = data.as_slice() {
+                    let colors = [*blue, *green, *red, *alpha]
+                        .map(|color| Value::Unsigned(u64::from(color)));
+                    output.tags.push(Tag::new(
+                        Group::Riff,
+                        "BackgroundColor",
+                        Value::List(colors.to_vec()),
+                    ));
+                    let count = u32::from(u16::from_le_bytes([*low, *high]));
+                    let mut loop_tag = Tag::new(Group::Riff, "AnimationLoopCount", count.into());
+                    if count == 0 {
+                        loop_tag.display = Some("inf".into());
+                    }
+                    output.tags.push(loop_tag);
+                }
+            }
+            b"ANMF" => {
+                let data = prefix(input, chunk, 16)?;
+                if data.len() == 16 {
+                    let (_, duration) = animation.get_or_insert((output.tags.len(), 0u64));
+                    *duration += u64::from(le32(&data[12..]) & 0xfff);
+                }
+            }
             b"ALPH" => {
                 if let Some(&bits) = prefix(input, chunk, 1)?.first() {
                     for (name, value, labels) in [
@@ -228,6 +254,26 @@ pub(crate) fn read(
             }
             _ => {}
         }
+    }
+    if let Some((at, millis)) = animation {
+        let seconds = millis as f64 / 1000.0;
+        let mut duration = Tag::new(Group::Riff, "Duration", Value::Float(seconds));
+        duration.display = Some(if millis == 0 {
+            "0 s".into()
+        } else if millis < 30_000 {
+            format!("{seconds:.2} s")
+        } else {
+            let rounded = (millis + 500) / 1000;
+            let hours = rounded / 3600;
+            let mins = rounded % 3600 / 60;
+            let secs = rounded % 60;
+            if hours > 24 {
+                format!("{} days {}:{mins:02}:{secs:02}", hours / 24, hours % 24)
+            } else {
+                format!("{hours}:{mins:02}:{secs:02}")
+            }
+        });
+        output.tags.insert(at, duration);
     }
     exif::composites(&mut output);
     Ok(output)
@@ -329,6 +375,9 @@ pub(crate) fn rewrite(
 
     let mut pieces = Vec::new();
     let vp8x = chunks.iter().find(|chunk| &chunk.id == b"VP8X");
+    if vp8x.is_some_and(|chunk| chunk.data.end - chunk.data.start != 10) {
+        return Err(Error::InvalidContainer("invalid VP8X chunk length"));
+    }
     let mut extended = vp8x.map(|chunk| prefix(input, chunk, 10)).transpose()?;
     if vp8x.is_none() && flags != 0 {
         let chunk = chunks
