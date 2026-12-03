@@ -481,6 +481,9 @@ pub(crate) fn read(
         {
             warn(&mut output, image_end, message);
         }
+        for message in trailer::google(input, image_end, file_len, &mut output, &mut budget)? {
+            warn(&mut output, image_end, message);
+        }
     }
     exif::composites(&mut output);
     iptc::composites(&mut output);

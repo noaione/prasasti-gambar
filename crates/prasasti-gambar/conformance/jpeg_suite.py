@@ -356,6 +356,7 @@ def scenarios() -> list[Scenario]:
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
                 include=("XMP:", "ExifTool:Warning"),
+                exclude=(*DEFERRED, "ExifTool:Warning") if stem == "Google" else DEFERRED,
                 metadata="XMP",
             )
             for stem in ("XMP", "ExifTool", "ExtendedXMP", "MWG", "Google", "PhotoMechanic")
@@ -371,6 +372,10 @@ def scenarios() -> list[Scenario]:
             )
             for stem in ("AFCP", "FotoStation", "PhotoMechanic")
             for mode in ("numeric", "display")
+        ),
+        scenario_read(
+            "jpeg-trailer-google", "Google.jpg", "jpeg-flat-numeric",
+            include=("Trailer:Google:", "ExifTool:Warning"), metadata="JPEG Google trailer",
         ),
         scenario_read(
             "jpeg-trailer-vivo", "ExifTool.jpg", "jpeg-grouped-numeric",

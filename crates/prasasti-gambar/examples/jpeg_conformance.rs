@@ -101,7 +101,10 @@ fn structured(value: &Value, numeric_mode: bool) -> Json {
 }
 
 fn inspect(image: &Metadata, profile: &str) -> Json {
-    let grouped = matches!(profile, "jpeg-grouped-display" | "jpeg-grouped-numeric");
+    let grouped = matches!(
+        profile,
+        "jpeg-grouped-display" | "jpeg-grouped-numeric" | "jpeg-flat-numeric"
+    );
     let mut groups = Vec::new();
     let mut occurrences: Vec<_> = image.tags().iter().collect();
     if grouped {
@@ -140,7 +143,7 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         } else {
             tag.name().to_owned()
         };
-        let numeric_mode = profile == "jpeg-grouped-numeric";
+        let numeric_mode = matches!(profile, "jpeg-grouped-numeric" | "jpeg-flat-numeric");
         let value = match tag.value() {
             // XMP keeps lists and structures, the reference's -struct output
             _ if tag.group() == Group::Xmp

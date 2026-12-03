@@ -483,6 +483,116 @@ fn vivo(data: &[u8], output: &mut Metadata) {
     }
 }
 
+/// Google's XMP directory describes the size and type of each trailer payload.
+pub(super) fn google(
+    input: &mut (impl Read + Seek),
+    first: u64,
+    end: u64,
+    output: &mut Metadata,
+    budget: &mut u64,
+) -> Result<Vec<String>, Error> {
+    let Some(Value::List(entries)) = output
+        .get(&TagSelector::qualified(Group::Xmp, "ContainerDirectory"))
+        .map(Tag::value)
+    else {
+        return Ok(Vec::new());
+    };
+    fn field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+        let Value::Struct(fields) = value else {
+            return None;
+        };
+        fields
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
+    }
+    fn text(value: &Value) -> Option<&str> {
+        if let Value::Text(text) = value {
+            Some(text)
+        } else {
+            None
+        }
+    }
+    fn number(value: &Value) -> Option<u64> {
+        value.as_u64().or_else(|| text(value)?.parse().ok())
+    }
+    let entries = entries
+        .iter()
+        .skip(1)
+        .filter_map(|entry| {
+            let item = field(entry, "Item").unwrap_or(entry);
+            let semantic = field(item, "Semantic")
+                .or_else(|| field(item, "DataURI"))
+                .and_then(text)?;
+            let mime = field(item, "Mime").and_then(text)?;
+            let size = field(item, "Length").and_then(number)?;
+            let padding = field(item, "Padding").and_then(number).unwrap_or(0);
+            Some((semantic.to_owned(), mime.to_owned(), size, padding))
+        })
+        .collect::<Vec<_>>();
+    let mut warnings = Vec::new();
+    let mut at = first;
+    for (semantic, mime, size, padding) in entries {
+        let magic: fn(&[u8]) -> bool = match mime.as_str() {
+            "image/jpeg" => |data| matches!(data, [0xff, 0xd8, 0xff, 0xdb | 0xe0 | 0xe1, ..]),
+            "video/mp4" => {
+                |data| matches!(data, [0, 0, 0, _, b'f', b't', b'y', b'p', rest @ ..] if rest.starts_with(b"mp42") || rest.starts_with(b"isom"))
+            }
+            _ => {
+                warnings.push(format!("Google trailer {semantic} {mime} not handled"));
+                continue;
+            }
+        };
+        let missing = || format!("[minor] Error reading {semantic} {mime} from trailer");
+        if end.saturating_sub(at) < 16 || size > end - at {
+            warnings.push(missing());
+            break;
+        }
+        if size == 0 {
+            continue;
+        }
+        let mut prefix = [0; 16];
+        input.seek(SeekFrom::Start(at))?;
+        input.read_exact(&mut prefix)?;
+        if !magic(&prefix) {
+            let bytes = if at == first && end - at <= *budget {
+                crate::formats::blocks::bytes(input, at..end, budget)?
+            } else {
+                warnings.push(missing());
+                break;
+            };
+            if let Some(offset) = bytes.windows(16).position(magic) {
+                at += offset as u64;
+            } else {
+                warnings.push(missing());
+                break;
+            }
+        }
+        let Some(stop) = at.checked_add(size).filter(|&stop| stop <= end) else {
+            warnings.push(missing());
+            break;
+        };
+        let body = crate::formats::blocks::bytes(input, at..stop, budget)?;
+        let name = match semantic.as_str() {
+            "GainMap" => "GainMapImage".to_owned(),
+            "MotionPhoto" => "MotionPhotoVideo".to_owned(),
+            name => format!(
+                "{name}{}",
+                if mime == "image/jpeg" {
+                    "Image"
+                } else {
+                    "Video"
+                }
+            ),
+        };
+        let mut tag = Tag::new(Group::Trailer, name, Value::Bytes(body));
+        tag.location = Some("Google".into());
+        output.tags.push(tag);
+        at = stop.saturating_add(padding);
+    }
+    Ok(warnings)
+}
+
 fn trailer_iptc(
     data: &[u8],
     output: &mut Metadata,
@@ -705,6 +815,33 @@ mod tests {
             .unwrap();
         assert_eq!(tagged.display_value(), "Yes");
         assert!(output.tags.iter().any(|tag| tag.name() == "Text"));
+    }
+
+    #[test]
+    fn selects_the_google_gain_map_by_directory_length() {
+        let image = b"\xff\xd8\xff\xe0\0\x0a0123456789\xff\xd9";
+        let mut input = Cursor::new([b"padding".as_slice(), image].concat());
+        let mut metadata = Metadata::default();
+        let item = Value::Struct(vec![(
+            "Item".into(),
+            Value::Struct(vec![
+                ("Mime".into(), "image/jpeg".into()),
+                ("Semantic".into(), "GainMap".into()),
+                ("Length".into(), Value::Unsigned(image.len() as u64)),
+            ]),
+        )]);
+        metadata.tags.push(Tag::new(
+            Group::Xmp,
+            "ContainerDirectory",
+            Value::List(vec![Value::Struct(Vec::new()), item]),
+        ));
+        let len = input.get_ref().len() as u64;
+        let warnings = google(&mut input, 0, len, &mut metadata, &mut 1024).unwrap();
+        assert!(warnings.is_empty());
+        let preview = metadata
+            .get(&TagSelector::qualified(Group::Trailer, "GainMapImage"))
+            .unwrap();
+        assert_eq!(preview.binary_value().unwrap(), Some(image.as_slice()));
     }
 
     #[test]
