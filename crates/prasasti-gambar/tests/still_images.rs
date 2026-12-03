@@ -449,3 +449,44 @@ fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
     assert_eq!(info.get(&artist).unwrap().display_value(), "More");
     assert_eq!(info.get(&title).unwrap().display_value(), "Frames");
 }
+
+#[test]
+fn reads_quicktime_image_files_and_refuses_edits() {
+    // a JPEG sample description, an ICC profile and the image atom; the values
+    // are ExifTool 13.64's for the same file
+    let data = include_bytes!("data/simple.qtif");
+    let info = read_bytes(data, &Default::default()).unwrap();
+    for (name, value) in [
+        ("CompressorID", "jpeg"),
+        ("VendorID", "Apple"),
+        ("SourceImageWidth", "8"),
+        ("SourceImageHeight", "8"),
+        ("XResolution", "72"),
+        ("CompressorName", "Photo - JPEG"),
+        ("BitDepth", "24"),
+    ] {
+        let selector = TagSelector::qualified(Group::QuickTime, name);
+        assert_eq!(info.get(&selector).unwrap().display_value(), value);
+    }
+    let image = info
+        .get(&TagSelector::named("ImageData"))
+        .unwrap()
+        .binary_value()
+        .unwrap()
+        .unwrap();
+    assert_eq!(image.len(), 251);
+    assert_eq!(
+        info.get(&TagSelector::named("ProfileDescription"))
+            .unwrap()
+            .display_value(),
+        "Nikon Adobe RGB 4.0.0.3000"
+    );
+    let edits = EditPlan::from([Edit::set(TagSelector::named("Artist"), "Blocked")]);
+    let result = rewrite(
+        &mut Cursor::new(data),
+        &mut Vec::new(),
+        &edits,
+        &WriteOptions::default(),
+    );
+    assert!(matches!(result, Err(metagambar::Error::UnsafeRewrite(_))));
+}

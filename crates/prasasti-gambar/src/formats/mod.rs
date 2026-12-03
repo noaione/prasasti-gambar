@@ -18,6 +18,7 @@ mod pict;
 mod pmp;
 pub(crate) mod png;
 mod psp;
+mod qtif;
 pub(crate) mod raster;
 pub(crate) mod webp;
 mod wpg;

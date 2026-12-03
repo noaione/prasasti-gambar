@@ -179,7 +179,7 @@ impl ByteOrder {
         }
     }
 
-    pub(super) fn u64(self, bytes: &[u8]) -> u64 {
+    pub(crate) fn u64(self, bytes: &[u8]) -> u64 {
         let array: [u8; 8] = bytes[..8].try_into().expect("TIFF double has width eight");
         match self {
             Self::Little => u64::from_le_bytes(array),
