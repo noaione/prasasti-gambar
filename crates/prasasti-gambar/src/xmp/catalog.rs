@@ -133,7 +133,7 @@ pub(super) const NAMESPACES: &[(&str, &str)] = &[
     ("xmpidq", "http://ns.adobe.com/xmp/Identifier/qual/1.0/"),
 ];
 
-/// (namespace, tag ID, name, kind, list, print table index, value conversion, print conversion)
+/// (namespace, tag ID, name, kind, list, print table index, value conversion, print conversion, flags)
 pub(super) const TAGS: &[Entry] = &[
     (
         "DICOM",
@@ -144,6 +144,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -154,6 +155,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -164,6 +166,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -174,6 +177,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -184,6 +188,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -194,6 +199,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -204,6 +210,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -214,6 +221,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -224,6 +232,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -234,6 +243,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -244,6 +254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "DICOM",
@@ -254,8 +265,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("DICOM", "StudyID", "StudyID", Str, Single, 0, Plain, Same),
+    (
+        "DICOM", "StudyID", "StudyID", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "DICOM",
         "StudyPhysician",
@@ -265,6 +279,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "Device",
@@ -275,6 +290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -285,6 +301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -295,6 +312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -305,6 +323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -315,6 +334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -325,6 +345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -335,6 +356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -345,6 +367,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -355,6 +378,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -365,6 +389,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -375,6 +400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -385,6 +411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -395,6 +422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -405,6 +433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -415,6 +444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -425,6 +455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -435,6 +466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -445,6 +477,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -455,6 +488,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -465,6 +499,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -475,6 +510,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -485,6 +521,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -495,6 +532,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -505,6 +543,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -515,6 +554,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -525,6 +565,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -535,6 +576,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -545,6 +587,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -555,6 +598,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -565,6 +609,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -575,6 +620,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -585,6 +631,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -595,6 +642,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -605,6 +653,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -615,6 +664,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -625,6 +675,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -635,6 +686,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -645,6 +697,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -655,6 +708,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -665,6 +719,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -675,6 +730,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -685,6 +741,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -695,6 +752,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -705,6 +763,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        4,
     ),
     (
         "Device",
@@ -715,6 +774,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -725,6 +785,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -735,6 +796,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -745,6 +807,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -755,6 +818,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -765,6 +829,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -775,6 +840,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -785,6 +851,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -795,6 +862,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Meters,
+        4,
     ),
     (
         "Device",
@@ -805,6 +873,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "Device",
@@ -815,6 +884,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "Device",
@@ -825,6 +895,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -835,6 +906,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -845,6 +917,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -855,6 +928,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -865,6 +939,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        4,
     ),
     (
         "Device",
@@ -875,6 +950,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -885,6 +961,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -895,6 +972,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -905,6 +983,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -915,6 +994,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -925,6 +1005,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -935,6 +1016,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -945,6 +1027,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -955,6 +1038,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -965,6 +1049,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -975,6 +1060,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -985,6 +1071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        4,
     ),
     (
         "Device",
@@ -995,6 +1082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1005,6 +1093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1015,6 +1104,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1025,6 +1115,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1035,6 +1126,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1045,6 +1137,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1055,6 +1148,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1065,6 +1159,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1075,6 +1170,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1085,6 +1181,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1095,6 +1192,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1105,6 +1203,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "Device",
@@ -1115,8 +1214,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("GAudio", "Data", "AudioData", Str, Single, 0, Base64, Same),
+    (
+        "GAudio",
+        "Data",
+        "AudioData",
+        Str,
+        Single,
+        0,
+        Base64,
+        Same,
+        0,
+    ),
     (
         "GAudio",
         "Mime",
@@ -1126,8 +1236,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("GCamera", "BurstID", "BurstID", Str, Single, 0, Plain, Same),
+    (
+        "GCamera", "BurstID", "BurstID", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "GCamera",
         "BurstPrimary",
@@ -1137,6 +1250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1147,6 +1261,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1157,6 +1272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1167,6 +1283,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1177,6 +1294,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1187,6 +1305,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1197,6 +1316,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1207,6 +1327,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1217,6 +1338,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1227,6 +1349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1237,6 +1360,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1247,6 +1371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1257,6 +1382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1267,6 +1393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1277,6 +1404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1287,6 +1415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        0,
     ),
     (
         "GCamera",
@@ -1297,6 +1426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        0,
     ),
     (
         "GContainer",
@@ -1307,6 +1437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GContainer",
@@ -1317,6 +1448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GContainer",
@@ -1327,6 +1459,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GContainer",
@@ -1337,6 +1470,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GContainer",
@@ -1347,6 +1481,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GContainer",
@@ -1357,6 +1492,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "GCreations",
@@ -1367,8 +1503,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("GCreations", "Type", "Type", Str, Single, 0, Plain, Same),
+    ("GCreations", "Type", "Type", Str, Single, 0, Plain, Same, 1),
     (
         "GDepth",
         "Confidence",
@@ -1378,6 +1515,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Base64,
         Same,
+        1,
     ),
     (
         "GDepth",
@@ -1388,10 +1526,21 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("GDepth", "Data", "DepthImage", Str, Single, 0, Base64, Same),
-    ("GDepth", "Far", "Far", Real, Single, 0, Plain, Same),
-    ("GDepth", "Format", "Format", Str, Single, 1, Plain, Same),
+    (
+        "GDepth",
+        "Data",
+        "DepthImage",
+        Str,
+        Single,
+        0,
+        Base64,
+        Same,
+        1,
+    ),
+    ("GDepth", "Far", "Far", Real, Single, 0, Plain, Same, 1),
+    ("GDepth", "Format", "Format", Str, Single, 1, Plain, Same, 1),
     (
         "GDepth",
         "ImageHeight",
@@ -1401,6 +1550,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GDepth",
@@ -1411,6 +1561,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GDepth",
@@ -1421,6 +1572,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GDepth",
@@ -1431,14 +1583,15 @@ pub(super) const TAGS: &[Entry] = &[
         2,
         Plain,
         Same,
+        1,
     ),
-    ("GDepth", "Mime", "Mime", Str, Single, 0, Plain, Same),
-    ("GDepth", "Model", "Model", Str, Single, 0, Plain, Same),
-    ("GDepth", "Near", "Near", Real, Single, 0, Plain, Same),
+    ("GDepth", "Mime", "Mime", Str, Single, 0, Plain, Same, 1),
+    ("GDepth", "Model", "Model", Str, Single, 0, Plain, Same, 1),
+    ("GDepth", "Near", "Near", Real, Single, 0, Plain, Same, 1),
     (
-        "GDepth", "Software", "Software", Str, Single, 0, Plain, Same,
+        "GDepth", "Software", "Software", Str, Single, 0, Plain, Same, 1,
     ),
-    ("GDepth", "Units", "Units", Str, Single, 0, Plain, Same),
+    ("GDepth", "Units", "Units", Str, Single, 0, Plain, Same, 1),
     (
         "GFocus",
         "BlurAtInfinity",
@@ -1448,6 +1601,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GFocus",
@@ -1458,6 +1612,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GFocus",
@@ -1468,6 +1623,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GFocus",
@@ -1478,8 +1634,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("GImage", "Data", "ImageData", Str, Single, 0, Base64, Same),
+    (
+        "GImage",
+        "Data",
+        "ImageData",
+        Str,
+        Single,
+        0,
+        Base64,
+        Same,
+        0,
+    ),
     (
         "GImage",
         "Mime",
@@ -1489,6 +1656,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1499,6 +1667,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1509,6 +1678,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1519,6 +1689,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1529,6 +1700,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1539,6 +1711,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1549,6 +1722,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1559,6 +1733,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1569,6 +1744,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1579,6 +1755,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1589,6 +1766,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1599,6 +1777,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1609,6 +1788,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1619,6 +1799,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1629,6 +1810,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1639,6 +1821,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1649,6 +1832,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1659,6 +1843,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1669,6 +1854,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1679,6 +1865,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1689,6 +1876,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1699,6 +1887,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1709,6 +1898,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1719,6 +1909,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1729,6 +1920,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1739,6 +1931,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1749,6 +1942,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GPano",
@@ -1759,6 +1953,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "GSpherical",
@@ -1769,6 +1964,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1779,6 +1975,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1789,6 +1986,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1799,6 +1997,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1809,6 +2008,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1819,6 +2019,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1829,6 +2030,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1839,6 +2041,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1849,6 +2052,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1859,6 +2063,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1869,6 +2074,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1879,6 +2085,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1889,6 +2096,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1899,6 +2107,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1909,6 +2118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "GSpherical",
@@ -1919,6 +2129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        1,
     ),
     (
         "HDRGainMap",
@@ -1929,6 +2140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "LImage",
@@ -1939,6 +2151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "LImage",
@@ -1949,6 +2162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "LImage",
@@ -1959,6 +2173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Base64,
         Same,
+        0,
     ),
     (
         "MP",
@@ -1969,6 +2184,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP",
@@ -1979,6 +2195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP",
@@ -1989,6 +2206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP",
@@ -1999,6 +2217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP",
@@ -2009,6 +2228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP",
@@ -2019,6 +2239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "MP1",
@@ -2029,6 +2250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "MP1",
@@ -2039,8 +2261,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("MP1", "Contrast", "Contrast", Str, Single, 0, Plain, Same),
+    (
+        "MP1", "Contrast", "Contrast", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "MP1",
         "ExposureCompensation",
@@ -2050,6 +2275,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "MP1",
@@ -2060,6 +2286,7 @@ pub(super) const TAGS: &[Entry] = &[
         3,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2070,6 +2297,7 @@ pub(super) const TAGS: &[Entry] = &[
         4,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2080,6 +2308,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2090,6 +2319,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2100,6 +2330,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2110,6 +2341,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2120,6 +2352,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2130,6 +2363,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2140,6 +2374,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2150,6 +2385,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "MP1",
@@ -2160,8 +2396,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("PixelLive", "AUTHOR", "Author", Str, Single, 0, Plain, Same),
+    (
+        "PixelLive",
+        "AUTHOR",
+        "Author",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        3,
+    ),
     (
         "PixelLive",
         "COMMENTS",
@@ -2171,6 +2418,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        3,
     ),
     (
         "PixelLive",
@@ -2181,30 +2429,51 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        3,
     ),
-    ("PixelLive", "DATE", "Date", Str, Single, 0, Plain, Same),
-    ("PixelLive", "GENRE", "Genre", Str, Single, 0, Plain, Same),
-    ("PixelLive", "TITLE", "Title", Str, Single, 0, Plain, Same),
-    ("aas", "AffineA", "AffineA", Real, Single, 0, Plain, Same),
-    ("aas", "AffineB", "AffineB", Real, Single, 0, Plain, Same),
-    ("aas", "AffineC", "AffineC", Real, Single, 0, Plain, Same),
-    ("aas", "AffineD", "AffineD", Real, Single, 0, Plain, Same),
-    ("aas", "AffineX", "AffineX", Real, Single, 0, Plain, Same),
-    ("aas", "AffineY", "AffineY", Real, Single, 0, Plain, Same),
-    ("aas", "CropH", "CropH", Integer, Single, 0, Plain, Same),
-    ("aas", "CropW", "CropW", Integer, Single, 0, Plain, Same),
-    ("aas", "CropX", "CropX", Integer, Single, 0, Plain, Same),
-    ("aas", "CropY", "CropY", Integer, Single, 0, Plain, Same),
-    ("aas", "Curve0x", "Curve0x", Real, Single, 0, Plain, Same),
-    ("aas", "Curve0y", "Curve0y", Real, Single, 0, Plain, Same),
-    ("aas", "Curve1x", "Curve1x", Real, Single, 0, Plain, Same),
-    ("aas", "Curve1y", "Curve1y", Real, Single, 0, Plain, Same),
-    ("aas", "Curve2x", "Curve2x", Real, Single, 0, Plain, Same),
-    ("aas", "Curve2y", "Curve2y", Real, Single, 0, Plain, Same),
-    ("aas", "Curve3x", "Curve3x", Real, Single, 0, Plain, Same),
-    ("aas", "Curve3y", "Curve3y", Real, Single, 0, Plain, Same),
-    ("aas", "Curve4x", "Curve4x", Real, Single, 0, Plain, Same),
-    ("aas", "Curve4y", "Curve4y", Real, Single, 0, Plain, Same),
+    ("PixelLive", "DATE", "Date", Str, Single, 0, Plain, Same, 3),
+    (
+        "PixelLive",
+        "GENRE",
+        "Genre",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        3,
+    ),
+    (
+        "PixelLive",
+        "TITLE",
+        "Title",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        3,
+    ),
+    ("aas", "AffineA", "AffineA", Real, Single, 0, Plain, Same, 0),
+    ("aas", "AffineB", "AffineB", Real, Single, 0, Plain, Same, 0),
+    ("aas", "AffineC", "AffineC", Real, Single, 0, Plain, Same, 0),
+    ("aas", "AffineD", "AffineD", Real, Single, 0, Plain, Same, 0),
+    ("aas", "AffineX", "AffineX", Real, Single, 0, Plain, Same, 0),
+    ("aas", "AffineY", "AffineY", Real, Single, 0, Plain, Same, 0),
+    ("aas", "CropH", "CropH", Integer, Single, 0, Plain, Same, 1),
+    ("aas", "CropW", "CropW", Integer, Single, 0, Plain, Same, 1),
+    ("aas", "CropX", "CropX", Integer, Single, 0, Plain, Same, 1),
+    ("aas", "CropY", "CropY", Integer, Single, 0, Plain, Same, 1),
+    ("aas", "Curve0x", "Curve0x", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve0y", "Curve0y", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve1x", "Curve1x", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve1y", "Curve1y", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve2x", "Curve2x", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve2y", "Curve2y", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve3x", "Curve3x", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve3y", "Curve3y", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve4x", "Curve4x", Real, Single, 0, Plain, Same, 0),
+    ("aas", "Curve4y", "Curve4y", Real, Single, 0, Plain, Same, 0),
     (
         "aas",
         "FaceBalanceOrigI",
@@ -2214,6 +2483,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aas",
@@ -2224,6 +2494,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aas",
@@ -2234,6 +2505,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aas",
@@ -2244,6 +2516,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aas",
@@ -2254,9 +2527,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("aas", "Shadows", "Shadows", Real, Single, 0, Plain, Same),
-    ("aas", "Vibrance", "Vibrance", Real, Single, 0, Plain, Same),
+    ("aas", "Shadows", "Shadows", Real, Single, 0, Plain, Same, 1),
+    (
+        "aas", "Vibrance", "Vibrance", Real, Single, 0, Plain, Same, 1,
+    ),
     (
         "acdsee",
         "EditStatus",
@@ -2266,6 +2542,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2276,6 +2553,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2286,6 +2564,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2296,6 +2575,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2306,6 +2586,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2316,6 +2597,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2326,9 +2608,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        1,
     ),
-    ("acdsee", "author", "Author", Str, Single, 0, Plain, Same),
-    ("acdsee", "caption", "Caption", Str, Single, 0, Plain, Same),
+    ("acdsee", "author", "Author", Str, Single, 0, Plain, Same, 1),
+    (
+        "acdsee", "caption", "Caption", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "acdsee",
         "categories",
@@ -2338,6 +2623,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "acdsee",
@@ -2348,14 +2634,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "acdsee", "datetime", "DateTime", Date, Single, 0, Plain, Same,
+        "acdsee", "datetime", "DateTime", Date, Single, 0, Plain, Same, 1,
     ),
-    ("acdsee", "dpp", "DPP", LangAlt, Single, 0, Binary, Same),
-    ("acdsee", "keywords", "Keywords", Str, Bag, 0, Plain, Same),
-    ("acdsee", "notes", "Notes", Str, Single, 0, Plain, Same),
-    ("acdsee", "rating", "Rating", Real, Single, 0, Plain, Same),
+    ("acdsee", "dpp", "DPP", LangAlt, Single, 0, Binary, Same, 1),
+    (
+        "acdsee", "keywords", "Keywords", Str, Bag, 0, Plain, Same, 1,
+    ),
+    ("acdsee", "notes", "Notes", Str, Single, 0, Plain, Same, 1),
+    (
+        "acdsee", "rating", "Rating", Real, Single, 0, Plain, Same, 1,
+    ),
     (
         "acdsee",
         "rawrppused",
@@ -2365,10 +2656,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("acdsee", "rpp", "RPP", LangAlt, Single, 0, Binary, Same),
+    ("acdsee", "rpp", "RPP", LangAlt, Single, 0, Binary, Same, 1),
     (
-        "acdsee", "tagged", "Tagged", Boolean, Single, 0, Plain, Same,
+        "acdsee", "tagged", "Tagged", Boolean, Single, 0, Plain, Same, 1,
     ),
     (
         "acdsee-rs",
@@ -2379,6 +2671,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2389,6 +2682,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2399,6 +2693,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2409,6 +2704,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2419,6 +2715,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2429,6 +2726,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2439,6 +2737,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2449,6 +2748,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2459,6 +2759,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2469,6 +2770,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2479,6 +2781,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2489,6 +2792,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2499,6 +2803,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "acdsee-rs",
@@ -2509,8 +2814,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("album", "Notes", "Notes", Str, Single, 0, Plain, Same),
+    ("album", "Notes", "Notes", Str, Single, 0, Plain, Same, 0),
     (
         "apdi",
         "AuxiliaryImageType",
@@ -2520,6 +2826,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "apdi",
@@ -2530,6 +2837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "apdi",
@@ -2540,6 +2848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "apple-fi",
@@ -2550,6 +2859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "apple-fi",
@@ -2560,6 +2870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "apple-fi",
@@ -2570,9 +2881,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "apple-fi", "FaceID", "FaceID", Integer, Single, 0, Plain, Same,
+        "apple-fi", "FaceID", "FaceID", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "apple-fi",
@@ -2583,6 +2895,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "ast",
@@ -2593,6 +2906,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Meters,
+        2,
     ),
     (
         "ast",
@@ -2603,6 +2917,7 @@ pub(super) const TAGS: &[Entry] = &[
         5,
         Unported,
         Same,
+        2,
     ),
     (
         "ast",
@@ -2613,6 +2928,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Fixed2,
+        2,
     ),
     (
         "ast",
@@ -2623,6 +2939,7 @@ pub(super) const TAGS: &[Entry] = &[
         6,
         Plain,
         Same,
+        2,
     ),
     (
         "ast",
@@ -2633,6 +2950,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        2,
     ),
     (
         "ast",
@@ -2643,6 +2961,7 @@ pub(super) const TAGS: &[Entry] = &[
         7,
         Unported,
         Same,
+        2,
     ),
     (
         "ast",
@@ -2653,6 +2972,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        2,
     ),
     (
         "ast",
@@ -2663,6 +2983,7 @@ pub(super) const TAGS: &[Entry] = &[
         8,
         Unported,
         Same,
+        2,
     ),
     (
         "ast",
@@ -2673,6 +2994,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        2,
     ),
     (
         "ast",
@@ -2683,8 +3005,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        2,
     ),
-    ("ast", "IPTC", "IPTC", Str, Single, 0, Binary, Same),
+    ("ast", "IPTC", "IPTC", Str, Single, 0, Binary, Same, 2),
     (
         "ast",
         "XMLPackets",
@@ -2694,9 +3017,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        2,
     ),
-    ("ast", "about", "About", Str, Single, 0, Plain, Same),
-    ("ast", "version", "Version", Str, Single, 0, Plain, Same),
+    ("ast", "about", "About", Str, Single, 0, Plain, Same, 2),
+    ("ast", "version", "Version", Str, Single, 0, Plain, Same, 2),
     (
         "aux",
         "ApproximateFocusDistance",
@@ -2706,6 +3030,7 @@ pub(super) const TAGS: &[Entry] = &[
         9,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2716,6 +3041,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2726,6 +3052,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2736,6 +3063,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2746,6 +3074,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2756,6 +3085,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2766,6 +3096,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2776,6 +3107,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2786,6 +3118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2796,8 +3129,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("aux", "Firmware", "Firmware", Str, Single, 0, Plain, Same),
+    (
+        "aux", "Firmware", "Firmware", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "aux",
         "FlashCompensation",
@@ -2807,6 +3143,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2817,6 +3154,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2827,6 +3165,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2837,6 +3176,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2847,6 +3187,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "aux",
@@ -2857,8 +3198,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("aux", "Lens", "Lens", Str, Single, 0, Plain, Same),
+    ("aux", "Lens", "Lens", Str, Single, 0, Plain, Same, 0),
     (
         "aux",
         "LensDistortInfo",
@@ -2868,10 +3210,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("aux", "LensID", "LensID", Str, Single, 0, Plain, Same),
+    ("aux", "LensID", "LensID", Str, Single, 0, Plain, Same, 0),
     (
-        "aux", "LensInfo", "LensInfo", Str, Single, 0, Unported, NotPorted,
+        "aux", "LensInfo", "LensInfo", Str, Single, 0, Unported, NotPorted, 1,
     ),
     (
         "aux",
@@ -2882,6 +3225,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "aux",
@@ -2892,8 +3236,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("aux", "OwnerName", "OwnerName", Str, Single, 0, Plain, Same),
+    (
+        "aux",
+        "OwnerName",
+        "OwnerName",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "aux",
         "SerialNumber",
@@ -2903,6 +3258,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "aux",
@@ -2913,6 +3269,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "cc",
@@ -2923,6 +3280,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "cc",
@@ -2933,6 +3291,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        8,
     ),
     (
         "cc",
@@ -2943,6 +3302,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "cc",
@@ -2953,9 +3313,20 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        8,
     ),
-    ("cc", "legalcode", "LegalCode", Str, Single, 0, Plain, Same),
-    ("cc", "license", "License", Str, Single, 0, Plain, Same),
+    (
+        "cc",
+        "legalcode",
+        "LegalCode",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        8,
+    ),
+    ("cc", "license", "License", Str, Single, 0, Plain, Same, 8),
     (
         "cc",
         "morePermissions",
@@ -2965,10 +3336,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        8,
     ),
-    ("cc", "permits", "Permits", Str, Bag, 10, Plain, Same),
-    ("cc", "prohibits", "Prohibits", Str, Bag, 11, Plain, Same),
-    ("cc", "requires", "Requires", Str, Bag, 12, Plain, Same),
+    ("cc", "permits", "Permits", Str, Bag, 10, Plain, Same, 8),
+    ("cc", "prohibits", "Prohibits", Str, Bag, 11, Plain, Same, 8),
+    ("cc", "requires", "Requires", Str, Bag, 12, Plain, Same, 8),
     (
         "cc",
         "useGuidelines",
@@ -2978,9 +3350,30 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        8,
     ),
-    ("cell", "cellid", "CellTowerID", Str, Single, 0, Plain, Same),
-    ("cell", "cgi", "CellGlobalID", Str, Single, 0, Plain, Same),
+    (
+        "cell",
+        "cellid",
+        "CellTowerID",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "cell",
+        "cgi",
+        "CellGlobalID",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
     (
         "cell",
         "lac",
@@ -2990,6 +3383,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "cell",
@@ -3000,6 +3394,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "cell",
@@ -3010,8 +3405,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("cell", "r", "CellR", Str, Single, 0, Plain, Same),
+    ("cell", "r", "CellR", Str, Single, 0, Plain, Same, 0),
     (
         "crd",
         "AlreadyApplied",
@@ -3021,6 +3417,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3031,6 +3428,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3041,6 +3439,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3051,6 +3450,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3061,6 +3461,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3071,9 +3472,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "crd", "AutoTone", "AutoTone", Boolean, Single, 0, Plain, Same,
+        "crd", "AutoTone", "AutoTone", Boolean, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -3084,6 +3486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3094,6 +3497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3104,6 +3508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3114,8 +3519,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "BlueHue", "BlueHue", Integer, Single, 0, Plain, Same),
+    (
+        "crd", "BlueHue", "BlueHue", Integer, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "BlueSaturation",
@@ -3125,6 +3533,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3135,6 +3544,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3145,6 +3555,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3155,6 +3566,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3165,6 +3577,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3175,6 +3588,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3185,6 +3599,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -3195,6 +3610,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3205,6 +3621,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3215,6 +3632,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3225,6 +3643,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3235,6 +3654,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3245,6 +3665,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3255,6 +3676,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3265,6 +3687,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3275,6 +3698,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3285,6 +3709,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3295,6 +3720,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3305,6 +3731,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3315,6 +3742,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3325,6 +3753,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3335,6 +3764,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3345,6 +3775,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3355,6 +3786,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3365,6 +3797,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3375,6 +3808,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3385,6 +3819,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3395,6 +3830,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3405,6 +3841,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3415,6 +3852,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3425,6 +3863,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3435,6 +3874,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3445,6 +3885,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3455,6 +3896,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3465,6 +3907,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3475,6 +3918,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3485,6 +3929,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3495,6 +3940,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3505,6 +3951,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3515,6 +3962,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3525,6 +3973,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3535,6 +3984,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3545,6 +3995,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3555,6 +4006,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3565,6 +4017,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3575,6 +4028,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3585,6 +4039,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3595,6 +4050,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3605,6 +4061,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3615,6 +4072,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3625,6 +4083,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3635,6 +4094,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3645,6 +4105,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3655,6 +4116,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3665,6 +4127,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3675,6 +4138,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3685,6 +4149,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3695,6 +4160,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3705,6 +4171,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3715,6 +4182,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3725,6 +4193,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3735,6 +4204,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3745,6 +4215,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3755,6 +4226,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3765,6 +4237,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3775,6 +4248,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3785,6 +4259,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3795,6 +4270,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3805,6 +4281,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3815,6 +4292,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3825,6 +4303,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3835,6 +4314,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3845,6 +4325,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3855,6 +4336,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3865,6 +4347,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3875,6 +4358,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3885,6 +4369,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3895,6 +4380,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3905,6 +4391,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3915,6 +4402,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3925,6 +4413,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3935,6 +4424,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3945,6 +4435,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3955,6 +4446,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3965,6 +4457,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3975,6 +4468,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3985,6 +4479,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -3995,6 +4490,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4005,6 +4501,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4015,6 +4512,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4025,6 +4523,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4035,6 +4534,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4045,6 +4545,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4055,6 +4556,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4065,6 +4567,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4075,6 +4578,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4085,6 +4589,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4095,6 +4600,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4105,6 +4611,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4115,6 +4622,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4125,6 +4633,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4135,6 +4644,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4145,6 +4655,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4155,6 +4666,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4165,6 +4677,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4175,6 +4688,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4185,6 +4699,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4195,6 +4710,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4205,6 +4721,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4215,6 +4732,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4225,6 +4743,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4235,6 +4754,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4245,6 +4765,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4255,6 +4776,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4265,6 +4787,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4275,6 +4798,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4285,6 +4809,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4295,6 +4820,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4305,6 +4831,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4315,6 +4842,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4325,6 +4853,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4335,6 +4864,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4345,6 +4875,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4355,6 +4886,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4365,6 +4897,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4375,6 +4908,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4385,6 +4919,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4395,6 +4930,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4405,6 +4941,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4415,6 +4952,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4425,6 +4963,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4435,6 +4974,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4445,6 +4985,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4455,6 +4996,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4465,6 +5007,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4475,6 +5018,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4485,6 +5029,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4495,6 +5040,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4505,6 +5051,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4515,6 +5062,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4525,6 +5073,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4535,6 +5084,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4545,8 +5095,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("crd", "Clarity", "Clarity", Integer, Single, 0, Plain, Same),
+    (
+        "crd", "Clarity", "Clarity", Integer, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "Clarity2012",
@@ -4556,6 +5109,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4566,6 +5120,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4576,8 +5131,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Cluster", "Cluster", Str, Single, 0, Plain, Same),
+    ("crd", "Cluster", "Cluster", Str, Single, 0, Plain, Same, 1),
     (
         "crd",
         "ColorGradeBlending",
@@ -4587,6 +5143,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4597,6 +5154,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4607,6 +5165,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4617,6 +5176,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4627,6 +5187,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4637,6 +5198,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4647,6 +5209,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4657,6 +5220,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4667,6 +5231,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4677,6 +5242,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4687,6 +5253,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4697,6 +5264,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4707,6 +5275,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4717,6 +5286,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4727,9 +5297,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "crd", "Contrast", "Contrast", Integer, Single, 0, Plain, Same,
+        "crd", "Contrast", "Contrast", Integer, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -4740,6 +5311,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4750,9 +5322,30 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Converter", "Converter", Str, Single, 0, Plain, Same),
-    ("crd", "Copyright", "Copyright", Str, Single, 0, Plain, Same),
+    (
+        "crd",
+        "Converter",
+        "Converter",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
+    (
+        "crd",
+        "Copyright",
+        "Copyright",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "crd",
         "CropAngle",
@@ -4762,6 +5355,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4772,6 +5366,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4782,6 +5377,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4792,6 +5388,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4802,8 +5399,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "CropLeft", "CropLeft", Real, Single, 0, Plain, Same),
+    (
+        "crd", "CropLeft", "CropLeft", Real, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "CropRight",
@@ -4813,10 +5413,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "CropTop", "CropTop", Real, Single, 0, Plain, Same),
+    ("crd", "CropTop", "CropTop", Real, Single, 0, Plain, Same, 1),
     (
-        "crd", "CropUnit", "CropUnit", Integer, Single, 13, Plain, Same,
+        "crd", "CropUnit", "CropUnit", Integer, Single, 13, Plain, Same, 1,
     ),
     (
         "crd",
@@ -4827,6 +5428,7 @@ pub(super) const TAGS: &[Entry] = &[
         13,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4837,6 +5439,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4847,6 +5450,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4857,6 +5461,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4867,6 +5472,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4877,6 +5483,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4887,9 +5494,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "crd", "Defringe", "Defringe", Integer, Single, 0, Plain, Same,
+        "crd", "Defringe", "Defringe", Integer, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -4900,6 +5508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4910,6 +5519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4920,6 +5530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4930,6 +5541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4940,6 +5552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -4950,8 +5563,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Dehaze", "Dehaze", Real, Single, 0, Plain, Same),
+    ("crd", "Dehaze", "Dehaze", Real, Single, 0, Plain, Same, 1),
     (
         "crd",
         "DepthBasedCorrectionsCorrectionActive",
@@ -4961,6 +5575,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4971,6 +5586,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4981,6 +5597,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -4991,6 +5608,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5001,6 +5619,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5011,6 +5630,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5021,6 +5641,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5031,6 +5652,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5041,6 +5663,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5051,6 +5674,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5061,6 +5685,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5071,6 +5696,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5081,6 +5707,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5091,6 +5718,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5101,6 +5729,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5111,6 +5740,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5121,6 +5751,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5131,6 +5762,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5141,6 +5773,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5151,6 +5784,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5161,6 +5795,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5171,6 +5806,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5181,6 +5817,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5191,6 +5828,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5201,6 +5839,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5211,6 +5850,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5221,6 +5861,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5231,6 +5872,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5241,6 +5883,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5251,6 +5894,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5261,6 +5905,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5271,6 +5916,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5281,6 +5927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5291,6 +5938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5301,6 +5949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5311,6 +5960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5321,6 +5971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5331,6 +5982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5341,6 +5993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5351,6 +6004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5361,6 +6015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5371,6 +6026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5381,6 +6037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5391,6 +6048,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5401,6 +6059,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5411,6 +6070,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5421,6 +6081,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5431,6 +6092,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5441,6 +6103,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5451,6 +6114,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5461,6 +6125,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5471,6 +6136,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5481,6 +6147,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5491,6 +6158,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5501,6 +6169,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5511,6 +6180,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5521,6 +6191,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5531,6 +6202,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5541,6 +6213,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5551,6 +6224,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5561,6 +6235,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5571,6 +6246,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5581,6 +6257,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5591,6 +6268,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5601,6 +6279,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5611,6 +6290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5621,6 +6301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5631,6 +6312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5641,6 +6323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5651,6 +6334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5661,6 +6345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5671,6 +6356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5681,6 +6367,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5691,6 +6378,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5701,6 +6389,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5711,6 +6400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5721,6 +6411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5731,6 +6422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5741,6 +6433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5751,6 +6444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5761,6 +6455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5771,6 +6466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5781,6 +6477,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5791,6 +6488,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5801,6 +6499,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5811,6 +6510,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5821,6 +6521,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5831,6 +6532,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5841,6 +6543,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5851,6 +6554,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5861,6 +6565,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5871,6 +6576,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5881,6 +6587,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5891,6 +6598,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5901,6 +6609,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5911,6 +6620,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5921,6 +6631,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5931,6 +6642,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5941,6 +6653,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5951,6 +6664,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5961,6 +6675,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5971,6 +6686,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5981,6 +6697,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -5991,6 +6708,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6001,6 +6719,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6011,6 +6730,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6021,6 +6741,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6031,6 +6752,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6041,6 +6763,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6051,8 +6774,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Exposure", "Exposure", Real, Single, 0, Plain, Same),
+    (
+        "crd", "Exposure", "Exposure", Real, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "Exposure2012",
@@ -6062,6 +6788,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -6072,6 +6799,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -6082,6 +6810,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6092,6 +6821,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6102,6 +6832,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6112,6 +6843,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6122,6 +6854,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6132,6 +6865,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6142,6 +6876,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6152,6 +6887,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6162,6 +6898,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6172,6 +6909,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6182,6 +6920,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6192,6 +6931,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6202,6 +6942,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6212,6 +6953,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6222,6 +6964,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6232,6 +6975,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6242,6 +6986,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6252,6 +6997,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6262,6 +7008,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6272,6 +7019,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6282,6 +7030,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6292,6 +7041,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6302,6 +7052,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6312,6 +7063,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6322,6 +7074,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6332,6 +7085,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6342,6 +7096,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6352,6 +7107,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6362,6 +7118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6372,6 +7129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6382,6 +7140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6392,6 +7151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6402,6 +7162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6412,6 +7173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6422,6 +7184,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6432,6 +7195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6442,6 +7206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6452,6 +7217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6462,6 +7228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6472,6 +7239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6482,6 +7250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6492,6 +7261,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6502,6 +7272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6512,6 +7283,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6522,6 +7294,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6532,6 +7305,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6542,6 +7316,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6552,6 +7327,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6562,6 +7338,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6572,6 +7349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6582,6 +7360,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6592,6 +7371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6602,6 +7382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6612,6 +7393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6622,6 +7404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6632,6 +7415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6642,6 +7426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6652,6 +7437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6662,6 +7448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6672,6 +7459,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6682,6 +7470,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6692,6 +7481,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6702,6 +7492,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6712,6 +7503,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6722,6 +7514,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6732,6 +7525,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6742,6 +7536,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6752,6 +7547,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6762,6 +7558,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6772,6 +7569,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6782,6 +7580,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6792,6 +7591,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6802,6 +7602,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6812,6 +7613,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6822,6 +7624,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6832,6 +7635,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6842,6 +7646,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6852,6 +7657,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6862,6 +7668,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6872,6 +7679,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6882,6 +7690,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6892,6 +7701,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6902,6 +7712,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6912,6 +7723,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6922,6 +7734,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6932,6 +7745,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6942,6 +7756,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6952,6 +7767,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6962,6 +7778,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6972,6 +7789,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6982,6 +7800,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -6992,6 +7811,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7002,6 +7822,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7012,6 +7833,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7022,6 +7844,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7032,6 +7855,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7042,6 +7866,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7052,6 +7877,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7062,6 +7888,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7072,6 +7899,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7082,6 +7910,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7092,6 +7921,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7102,6 +7932,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7112,6 +7943,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7122,6 +7954,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7132,6 +7965,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7142,6 +7976,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7152,6 +7987,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7162,6 +7998,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7172,6 +8009,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7182,6 +8020,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7192,6 +8031,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7202,6 +8042,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7212,6 +8053,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7222,6 +8064,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7232,6 +8075,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7242,6 +8086,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7252,6 +8097,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7262,6 +8108,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7272,6 +8119,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7282,6 +8130,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7292,6 +8141,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7302,6 +8152,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7312,6 +8163,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7322,6 +8174,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7332,6 +8185,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7342,6 +8196,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7352,6 +8207,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7362,6 +8218,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7372,6 +8229,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7382,6 +8240,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7392,6 +8251,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7402,6 +8262,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7412,6 +8273,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7422,6 +8284,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7432,6 +8295,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7442,6 +8306,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7452,6 +8317,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7462,6 +8328,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7472,6 +8339,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7482,6 +8350,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7492,6 +8361,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7502,6 +8372,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7512,6 +8383,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7522,6 +8394,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7532,6 +8405,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7542,6 +8416,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7552,9 +8427,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "crd", "GreenHue", "GreenHue", Integer, Single, 0, Plain, Same,
+        "crd", "GreenHue", "GreenHue", Integer, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -7565,8 +8441,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Group", "Group", LangAlt, Single, 0, Plain, Same),
+    ("crd", "Group", "Group", LangAlt, Single, 0, Plain, Same, 1),
     (
         "crd",
         "HDREditMode",
@@ -7576,6 +8453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7586,8 +8464,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "HasCrop", "HasCrop", Boolean, Single, 0, Plain, Same),
+    (
+        "crd", "HasCrop", "HasCrop", Boolean, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "HasSettings",
@@ -7597,6 +8478,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7607,6 +8489,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7617,6 +8500,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7627,6 +8511,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7637,6 +8522,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7647,6 +8533,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7657,6 +8544,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7667,6 +8555,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7677,6 +8566,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7687,6 +8577,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7697,6 +8588,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7707,6 +8599,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7717,6 +8610,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7727,6 +8621,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7737,6 +8632,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7747,6 +8643,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7757,6 +8654,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7767,6 +8665,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7777,6 +8676,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7787,6 +8687,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7797,6 +8698,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7807,6 +8709,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7817,6 +8720,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7827,6 +8731,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7837,6 +8742,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7847,6 +8753,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7857,6 +8764,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7867,6 +8775,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7877,6 +8786,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7887,6 +8797,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7897,6 +8808,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7907,6 +8819,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -7917,6 +8830,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7927,6 +8841,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7937,6 +8852,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7947,6 +8863,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7957,6 +8874,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7967,6 +8885,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7977,6 +8896,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7987,6 +8907,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -7997,6 +8918,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8007,6 +8929,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8017,6 +8940,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8027,6 +8951,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8037,6 +8962,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8047,6 +8973,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8057,6 +8984,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8067,6 +8995,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8077,6 +9006,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8087,6 +9017,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8097,6 +9028,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8107,6 +9039,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8117,6 +9050,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8127,8 +9061,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("crd", "LookName", "LookName", Str, Single, 0, Plain, Same),
+    (
+        "crd", "LookName", "LookName", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "LookParametersCameraProfile",
@@ -8138,6 +9075,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8148,6 +9086,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8158,6 +9097,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8168,6 +9108,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8178,6 +9119,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8188,6 +9130,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8198,6 +9141,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8208,6 +9152,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8218,6 +9163,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8228,6 +9174,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8238,6 +9185,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8248,6 +9196,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8258,6 +9207,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8268,6 +9218,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8278,8 +9229,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("crd", "LookUUID", "LookUUID", Str, Single, 0, Plain, Same),
+    (
+        "crd", "LookUUID", "LookUUID", Str, Single, 0, Plain, Same, 5,
+    ),
     (
         "crd",
         "LuminanceAdjustmentAqua",
@@ -8289,6 +9243,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8299,6 +9254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8309,6 +9265,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8319,6 +9276,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8329,6 +9287,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8339,6 +9298,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8349,6 +9309,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8359,6 +9320,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8369,6 +9331,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8379,6 +9342,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8389,6 +9353,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -8399,6 +9364,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8409,6 +9375,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8419,6 +9386,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8429,6 +9397,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8439,6 +9408,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8449,6 +9419,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8459,6 +9430,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8469,6 +9441,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8479,6 +9452,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8489,6 +9463,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8499,6 +9474,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8509,6 +9485,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8519,6 +9496,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8529,6 +9507,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8539,6 +9518,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8549,6 +9529,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8559,6 +9540,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8569,6 +9551,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8579,6 +9562,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8589,6 +9573,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8599,6 +9584,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8609,6 +9595,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8619,6 +9606,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8629,6 +9617,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8639,6 +9628,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8649,6 +9639,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8659,6 +9650,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8669,6 +9661,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8679,6 +9672,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8689,6 +9683,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8699,6 +9694,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8709,6 +9705,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8719,6 +9716,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8729,6 +9727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8739,6 +9738,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8749,6 +9749,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8759,6 +9760,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8769,6 +9771,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8779,6 +9782,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8789,6 +9793,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8799,6 +9804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8809,6 +9815,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8819,6 +9826,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8829,6 +9837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8839,6 +9848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8849,6 +9859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8859,6 +9870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8869,6 +9881,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8879,6 +9892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8889,6 +9903,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8899,6 +9914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8909,6 +9925,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8919,6 +9936,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8929,6 +9947,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8939,6 +9958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8949,6 +9969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8959,6 +9980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8969,6 +9991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8979,6 +10002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8989,6 +10013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -8999,6 +10024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9009,6 +10035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9019,6 +10046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9029,6 +10057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9039,6 +10068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9049,6 +10079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9059,6 +10090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9069,6 +10101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9079,6 +10112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9089,6 +10123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9099,6 +10134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9109,6 +10145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9119,6 +10156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9129,6 +10167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9139,6 +10178,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9149,6 +10189,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9159,6 +10200,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9169,6 +10211,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9179,6 +10222,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9189,6 +10233,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9199,6 +10244,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9209,6 +10255,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9219,6 +10266,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9229,6 +10277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9239,6 +10288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9249,6 +10299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9259,6 +10310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9269,6 +10321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9279,6 +10332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9289,6 +10343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9299,6 +10354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9309,6 +10365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9319,6 +10376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9329,6 +10387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9339,6 +10398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9349,6 +10409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9359,6 +10420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9369,6 +10431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9379,6 +10442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9389,6 +10453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9399,6 +10464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9409,6 +10475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9419,6 +10486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9429,6 +10497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9439,6 +10508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9449,6 +10519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9459,6 +10530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9469,6 +10541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9479,6 +10552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9489,6 +10563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9499,6 +10574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9509,6 +10585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9519,6 +10596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9529,6 +10607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9539,6 +10618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9549,6 +10629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9559,6 +10640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9569,6 +10651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9579,6 +10662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9589,6 +10673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9599,6 +10684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9609,6 +10695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9619,6 +10706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9629,6 +10717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9639,6 +10728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9649,6 +10739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9659,6 +10750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9669,6 +10761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9679,6 +10772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9689,6 +10783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9699,6 +10794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9709,6 +10805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9719,6 +10816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9729,6 +10827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9739,6 +10838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9749,6 +10849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9759,8 +10860,9 @@ pub(super) const TAGS: &[Entry] = &[
         14,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Name", "Name", LangAlt, Single, 0, Plain, Same),
+    ("crd", "Name", "Name", LangAlt, Single, 0, Plain, Same, 1),
     (
         "crd",
         "NegativeCacheLargePreviewSize",
@@ -9770,6 +10872,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -9780,6 +10883,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -9790,6 +10894,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -9800,6 +10905,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -9810,6 +10916,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9820,6 +10927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9830,6 +10938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9840,6 +10949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9850,6 +10960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9860,6 +10971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9870,6 +10982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9880,6 +10993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9890,6 +11004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9900,6 +11015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9910,6 +11026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9920,6 +11037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9930,6 +11048,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9940,6 +11059,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9950,6 +11070,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9960,6 +11081,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9970,6 +11092,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9980,6 +11103,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -9990,6 +11114,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10000,6 +11125,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10010,6 +11136,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10020,6 +11147,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10030,6 +11158,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10040,6 +11169,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10050,6 +11180,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10060,6 +11191,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10070,6 +11202,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10080,6 +11213,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10090,6 +11224,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10100,6 +11235,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10110,6 +11246,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10120,6 +11257,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10130,6 +11268,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10140,6 +11279,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10150,6 +11290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10160,6 +11301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10170,6 +11312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10180,6 +11323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10190,6 +11334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10200,6 +11345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10210,6 +11356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10220,6 +11367,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10230,6 +11378,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10240,6 +11389,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10250,6 +11400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10260,6 +11411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10270,6 +11422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10280,6 +11433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10290,6 +11444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10300,6 +11455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10310,6 +11466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10320,6 +11477,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10330,6 +11488,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10340,6 +11499,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10350,6 +11510,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10360,6 +11521,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10370,6 +11532,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10380,6 +11543,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10390,6 +11554,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10400,6 +11565,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10410,6 +11576,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10420,6 +11587,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10430,6 +11598,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10440,6 +11609,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10450,6 +11620,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10460,6 +11631,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10470,6 +11642,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10480,6 +11653,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10490,6 +11664,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10500,6 +11675,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10510,6 +11686,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10520,6 +11697,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10530,6 +11708,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10540,6 +11719,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10550,6 +11730,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10560,6 +11741,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10570,6 +11752,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10580,6 +11763,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10590,6 +11774,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10600,6 +11785,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10610,6 +11796,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10620,6 +11807,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10630,6 +11818,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10640,6 +11829,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10650,6 +11840,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10660,6 +11851,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10670,6 +11862,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10680,6 +11873,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10690,6 +11884,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10700,6 +11895,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10710,6 +11906,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10720,6 +11917,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10730,6 +11928,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10740,6 +11939,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10750,6 +11950,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10760,6 +11961,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10770,6 +11972,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10780,6 +11983,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10790,6 +11994,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10800,6 +12005,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10810,6 +12016,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10820,6 +12027,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10830,6 +12038,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10840,6 +12049,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10850,6 +12060,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10860,6 +12071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10870,6 +12082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10880,6 +12093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10890,6 +12104,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10900,6 +12115,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10910,6 +12126,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10920,6 +12137,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10930,6 +12148,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10940,6 +12159,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10950,6 +12170,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10960,6 +12181,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10970,6 +12192,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10980,6 +12203,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -10990,6 +12214,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11000,6 +12225,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11010,6 +12236,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11020,6 +12247,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11030,6 +12258,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11040,6 +12269,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11050,6 +12280,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11060,6 +12291,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11070,6 +12302,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11080,6 +12313,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11090,6 +12324,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11100,6 +12335,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11110,6 +12346,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11120,6 +12357,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11130,6 +12368,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11140,6 +12379,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11150,6 +12390,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11160,6 +12401,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11170,6 +12412,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11180,6 +12423,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11190,6 +12434,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11200,6 +12445,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11210,6 +12456,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11220,6 +12467,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11230,6 +12478,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11240,6 +12489,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11250,6 +12500,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11260,6 +12511,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11270,6 +12522,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11280,6 +12533,7 @@ pub(super) const TAGS: &[Entry] = &[
         15,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11290,6 +12544,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11300,6 +12555,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11310,6 +12566,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11320,6 +12577,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11330,6 +12588,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11340,6 +12599,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11350,6 +12610,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11360,6 +12621,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11370,6 +12632,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11380,6 +12643,7 @@ pub(super) const TAGS: &[Entry] = &[
         16,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11390,6 +12654,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11400,6 +12665,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11410,6 +12676,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11420,6 +12687,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11430,6 +12698,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11440,6 +12709,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11450,6 +12720,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11460,9 +12731,22 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "RedEyeInfo", "RedEyeInfo", Str, Seq, 0, Plain, Same),
-    ("crd", "RedHue", "RedHue", Integer, Single, 0, Plain, Same),
+    (
+        "crd",
+        "RedEyeInfo",
+        "RedEyeInfo",
+        Str,
+        Seq,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
+    (
+        "crd", "RedHue", "RedHue", Integer, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "RedSaturation",
@@ -11472,6 +12756,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -11482,6 +12767,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11492,6 +12778,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11502,6 +12789,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11512,6 +12800,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11522,6 +12811,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11532,6 +12822,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11542,6 +12833,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11552,6 +12844,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11562,6 +12855,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11572,6 +12866,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11582,6 +12877,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11592,6 +12888,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11602,6 +12899,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11612,6 +12910,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11622,6 +12921,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11632,6 +12932,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11642,6 +12943,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11652,6 +12954,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11662,6 +12965,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11672,6 +12976,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11682,6 +12987,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11692,6 +12998,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11702,6 +13009,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11712,6 +13020,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11722,6 +13031,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11732,6 +13042,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11742,6 +13053,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11752,6 +13064,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11762,6 +13075,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11772,6 +13086,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11782,6 +13097,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11792,6 +13108,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11802,6 +13119,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11812,6 +13130,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11822,6 +13141,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11832,6 +13152,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11842,6 +13163,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11852,6 +13174,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11862,6 +13185,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11872,6 +13196,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11882,6 +13207,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11892,6 +13218,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11902,6 +13229,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11912,6 +13240,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11922,6 +13251,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11932,6 +13262,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11942,6 +13273,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11952,6 +13284,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11962,6 +13295,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11972,6 +13306,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11982,6 +13317,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -11992,6 +13328,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12002,6 +13339,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12012,6 +13350,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12022,6 +13361,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12032,6 +13372,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12042,6 +13383,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12052,6 +13394,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12062,6 +13405,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12072,6 +13416,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12082,6 +13427,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12092,6 +13438,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12102,6 +13449,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12112,6 +13460,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12122,6 +13471,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12132,6 +13482,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12142,6 +13493,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12152,6 +13504,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12162,6 +13515,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12172,6 +13526,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12182,6 +13537,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12192,6 +13548,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12202,6 +13559,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12212,6 +13570,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12222,6 +13581,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12232,6 +13592,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12242,6 +13603,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12252,6 +13614,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12262,6 +13625,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12272,6 +13636,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12282,6 +13647,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12292,6 +13658,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12302,6 +13669,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12312,6 +13680,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12322,6 +13691,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12332,6 +13702,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12342,6 +13713,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12352,6 +13724,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12362,6 +13735,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12372,6 +13746,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12382,6 +13757,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12392,6 +13768,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12402,6 +13779,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12412,6 +13790,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12422,6 +13801,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12432,6 +13812,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12442,6 +13823,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12452,6 +13834,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12462,6 +13845,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12472,6 +13856,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12482,6 +13867,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "crd",
@@ -12492,8 +13878,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "SDRBlend", "SDRBlend", Real, Single, 0, Plain, Same),
+    (
+        "crd", "SDRBlend", "SDRBlend", Real, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "SDRBrightness",
@@ -12503,6 +13892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12513,6 +13903,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12523,6 +13914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12533,6 +13925,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12543,6 +13936,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12553,6 +13947,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12563,6 +13958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12573,6 +13969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12583,6 +13980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12593,6 +13991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12603,6 +14002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12613,6 +14013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12623,6 +14024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12633,6 +14035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12643,8 +14046,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Shadows", "Shadows", Integer, Single, 0, Plain, Same),
+    (
+        "crd", "Shadows", "Shadows", Integer, Single, 0, Plain, Same, 1,
+    ),
     (
         "crd",
         "Shadows2012",
@@ -12654,6 +14060,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12664,6 +14071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12674,6 +14082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12684,6 +14093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12694,6 +14104,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12704,6 +14115,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12714,9 +14126,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "crd", "SortName", "SortName", LangAlt, Single, 0, Plain, Same,
+        "crd", "SortName", "SortName", LangAlt, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -12727,6 +14140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12737,6 +14151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12747,6 +14162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12757,6 +14173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12767,6 +14184,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12777,6 +14195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12787,6 +14206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12797,6 +14217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12807,6 +14228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12817,6 +14239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12827,6 +14250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12837,6 +14261,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12847,6 +14272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12857,9 +14283,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Texture", "Texture", Integer, Single, 0, Plain, Same),
-    ("crd", "Tint", "Tint", Integer, Single, 0, Plain, Same),
+    (
+        "crd", "Texture", "Texture", Integer, Single, 0, Plain, Same, 1,
+    ),
+    ("crd", "Tint", "Tint", Integer, Single, 0, Plain, Same, 1),
     (
         "crd",
         "ToggleStyleAmount",
@@ -12869,6 +14298,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12879,8 +14309,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "ToneCurve", "ToneCurve", Str, Seq, 0, Plain, Same),
+    ("crd", "ToneCurve", "ToneCurve", Str, Seq, 0, Plain, Same, 1),
     (
         "crd",
         "ToneCurveBlue",
@@ -12890,6 +14321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12900,6 +14332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12910,6 +14343,7 @@ pub(super) const TAGS: &[Entry] = &[
         17,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12920,6 +14354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12930,6 +14365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12940,6 +14376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12950,6 +14387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12960,6 +14398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12970,6 +14409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -12980,8 +14420,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "UUID", "UUID", Str, Single, 0, Plain, Same),
+    ("crd", "UUID", "UUID", Str, Single, 0, Plain, Same, 1),
     (
         "crd",
         "UprightCenterMode",
@@ -12991,6 +14432,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13001,6 +14443,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13011,6 +14454,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13021,6 +14465,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13031,6 +14476,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13041,6 +14487,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13051,6 +14498,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13061,6 +14509,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13071,6 +14520,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13081,6 +14531,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13091,6 +14542,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13101,6 +14553,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13111,6 +14564,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13121,6 +14575,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13131,6 +14586,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13141,6 +14597,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13151,6 +14608,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13161,6 +14619,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13171,6 +14630,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13181,6 +14641,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13191,10 +14652,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "Version", "Version", Str, Single, 0, Plain, Same),
+    ("crd", "Version", "Version", Str, Single, 0, Plain, Same, 1),
     (
-        "crd", "Vibrance", "Vibrance", Integer, Single, 0, Plain, Same,
+        "crd", "Vibrance", "Vibrance", Integer, Single, 0, Plain, Same, 1,
     ),
     (
         "crd",
@@ -13205,6 +14667,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13215,8 +14678,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crd", "What", "What", Str, Single, 0, Plain, Same),
+    ("crd", "What", "What", Str, Single, 0, Plain, Same, 1),
     (
         "crd",
         "WhiteBalance",
@@ -13226,6 +14690,7 @@ pub(super) const TAGS: &[Entry] = &[
         18,
         Plain,
         Same,
+        1,
     ),
     (
         "crd",
@@ -13236,6 +14701,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "creatorAtom",
@@ -13246,6 +14712,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13256,6 +14723,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13266,6 +14734,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13276,6 +14745,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13286,6 +14756,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13296,6 +14767,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13306,6 +14778,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13316,6 +14789,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13326,6 +14800,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13336,6 +14811,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "creatorAtom",
@@ -13346,6 +14822,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13356,6 +14833,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13366,6 +14844,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13376,6 +14855,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13386,6 +14866,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13396,6 +14877,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13406,9 +14888,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "crs", "AutoTone", "AutoTone", Boolean, Single, 0, Plain, Same,
+        "crs", "AutoTone", "AutoTone", Boolean, Single, 0, Plain, Same, 0,
     ),
     (
         "crs",
@@ -13419,6 +14902,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13429,6 +14913,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13439,6 +14924,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13449,8 +14935,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "BlueHue", "BlueHue", Integer, Single, 0, Plain, Same),
+    (
+        "crs", "BlueHue", "BlueHue", Integer, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "BlueSaturation",
@@ -13460,6 +14949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13470,6 +14960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13480,6 +14971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13490,6 +14982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13500,6 +14993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13510,6 +15004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13520,6 +15015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -13530,6 +15026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13540,6 +15037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13550,6 +15048,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13560,6 +15059,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13570,6 +15070,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13580,6 +15081,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13590,6 +15092,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13600,6 +15103,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13610,6 +15114,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13620,6 +15125,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13630,6 +15136,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13640,6 +15147,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13650,6 +15158,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13660,6 +15169,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13670,6 +15180,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13680,6 +15191,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13690,6 +15202,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13700,6 +15213,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13710,6 +15224,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13720,6 +15235,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13730,6 +15246,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13740,6 +15257,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13750,6 +15268,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13760,6 +15279,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13770,6 +15290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13780,6 +15301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13790,6 +15312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13800,6 +15323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13810,6 +15334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13820,6 +15345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13830,6 +15356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13840,6 +15367,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13850,6 +15378,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13860,6 +15389,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13870,6 +15400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13880,6 +15411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13890,6 +15422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13900,6 +15433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13910,6 +15444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13920,6 +15455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13930,6 +15466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13940,6 +15477,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13950,6 +15488,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13960,6 +15499,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13970,6 +15510,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13980,6 +15521,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -13990,6 +15532,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14000,6 +15543,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14010,6 +15554,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14020,6 +15565,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14030,6 +15576,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14040,6 +15587,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14050,6 +15598,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14060,6 +15609,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14070,6 +15620,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14080,6 +15631,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14090,6 +15642,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14100,6 +15653,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14110,6 +15664,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14120,6 +15675,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14130,6 +15686,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14140,6 +15697,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14150,6 +15708,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14160,6 +15719,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14170,6 +15730,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14180,6 +15741,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14190,6 +15752,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14200,6 +15763,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14210,6 +15774,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14220,6 +15785,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14230,6 +15796,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14240,6 +15807,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14250,6 +15818,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14260,6 +15829,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14270,6 +15840,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14280,6 +15851,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14290,6 +15862,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14300,6 +15873,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14310,6 +15884,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14320,6 +15895,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14330,6 +15906,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14340,6 +15917,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14350,6 +15928,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14360,6 +15939,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14370,6 +15950,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14380,6 +15961,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14390,6 +15972,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14400,6 +15983,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14410,6 +15994,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14420,6 +16005,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14430,6 +16016,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14440,6 +16027,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14450,6 +16038,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14460,6 +16049,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14470,6 +16060,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14480,6 +16071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14490,6 +16082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14500,6 +16093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14510,6 +16104,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14520,6 +16115,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14530,6 +16126,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14540,6 +16137,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14550,6 +16148,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14560,6 +16159,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14570,6 +16170,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14580,6 +16181,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14590,6 +16192,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14600,6 +16203,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14610,6 +16214,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14620,6 +16225,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14630,6 +16236,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14640,6 +16247,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14650,6 +16258,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14660,6 +16269,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14670,6 +16280,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14680,6 +16291,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14690,6 +16302,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14700,6 +16313,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14710,6 +16324,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14720,6 +16335,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14730,6 +16346,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14740,6 +16357,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14750,6 +16368,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14760,6 +16379,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14770,6 +16390,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14780,6 +16401,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14790,6 +16412,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14800,6 +16423,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14810,6 +16434,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14820,6 +16445,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14830,6 +16456,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14840,6 +16467,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14850,6 +16478,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14860,6 +16489,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14870,6 +16500,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -14880,8 +16511,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("crs", "Clarity", "Clarity", Integer, Single, 0, Plain, Same),
+    (
+        "crs", "Clarity", "Clarity", Integer, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "Clarity2012",
@@ -14891,6 +16525,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14901,6 +16536,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14911,8 +16547,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Cluster", "Cluster", Str, Single, 0, Plain, Same),
+    ("crs", "Cluster", "Cluster", Str, Single, 0, Plain, Same, 0),
     (
         "crs",
         "ColorGradeBlending",
@@ -14922,6 +16559,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14932,6 +16570,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14942,6 +16581,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14952,6 +16592,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14962,6 +16603,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14972,6 +16614,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14982,6 +16625,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -14992,6 +16636,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15002,6 +16647,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15012,6 +16658,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15022,6 +16669,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15032,6 +16680,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15042,6 +16691,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15052,6 +16702,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15062,9 +16713,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "crs", "Contrast", "Contrast", Integer, Single, 0, Plain, Same,
+        "crs", "Contrast", "Contrast", Integer, Single, 0, Plain, Same, 1,
     ),
     (
         "crs",
@@ -15075,6 +16727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15085,9 +16738,30 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Converter", "Converter", Str, Single, 0, Plain, Same),
-    ("crs", "Copyright", "Copyright", Str, Single, 0, Plain, Same),
+    (
+        "crs",
+        "Converter",
+        "Converter",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "crs",
+        "Copyright",
+        "Copyright",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "crs",
         "CropAngle",
@@ -15097,6 +16771,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15107,6 +16782,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15117,6 +16793,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15127,6 +16804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15137,8 +16815,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "CropLeft", "CropLeft", Real, Single, 0, Plain, Same),
+    (
+        "crs", "CropLeft", "CropLeft", Real, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "CropRight",
@@ -15148,10 +16829,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "CropTop", "CropTop", Real, Single, 0, Plain, Same),
+    ("crs", "CropTop", "CropTop", Real, Single, 0, Plain, Same, 0),
     (
-        "crs", "CropUnit", "CropUnit", Integer, Single, 13, Plain, Same,
+        "crs", "CropUnit", "CropUnit", Integer, Single, 13, Plain, Same, 0,
     ),
     (
         "crs",
@@ -15162,6 +16844,7 @@ pub(super) const TAGS: &[Entry] = &[
         13,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15172,6 +16855,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15182,6 +16866,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15192,6 +16877,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15202,6 +16888,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15212,6 +16899,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15222,9 +16910,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "crs", "Defringe", "Defringe", Integer, Single, 0, Plain, Same,
+        "crs", "Defringe", "Defringe", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "crs",
@@ -15235,6 +16924,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15245,6 +16935,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15255,6 +16946,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15265,6 +16957,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15275,6 +16968,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -15285,8 +16979,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Dehaze", "Dehaze", Real, Single, 0, Plain, Same),
+    ("crs", "Dehaze", "Dehaze", Real, Single, 0, Plain, Same, 0),
     (
         "crs",
         "DepthBasedCorrectionsCorrectionActive",
@@ -15296,6 +16991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15306,6 +17002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15316,6 +17013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15326,6 +17024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15336,6 +17035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15346,6 +17046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15356,6 +17057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15366,6 +17068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15376,6 +17079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15386,6 +17090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15396,6 +17101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15406,6 +17112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15416,6 +17123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15426,6 +17134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15436,6 +17145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15446,6 +17156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15456,6 +17167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15466,6 +17178,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15476,6 +17189,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15486,6 +17200,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15496,6 +17211,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15506,6 +17222,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15516,6 +17233,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15526,6 +17244,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15536,6 +17255,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15546,6 +17266,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15556,6 +17277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15566,6 +17288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15576,6 +17299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15586,6 +17310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15596,6 +17321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15606,6 +17332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15616,6 +17343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15626,6 +17354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15636,6 +17365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15646,6 +17376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15656,6 +17387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15666,6 +17398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15676,6 +17409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15686,6 +17420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15696,6 +17431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15706,6 +17442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15716,6 +17453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15726,6 +17464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15736,6 +17475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15746,6 +17486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15756,6 +17497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15766,6 +17508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15776,6 +17519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15786,6 +17530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15796,6 +17541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15806,6 +17552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15816,6 +17563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15826,6 +17574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15836,6 +17585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15846,6 +17596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15856,6 +17607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15866,6 +17618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15876,6 +17629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15886,6 +17640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15896,6 +17651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15906,6 +17662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15916,6 +17673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15926,6 +17684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15936,6 +17695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15946,6 +17706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15956,6 +17717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15966,6 +17728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15976,6 +17739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15986,6 +17750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -15996,6 +17761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16006,6 +17772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16016,6 +17783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16026,6 +17794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16036,6 +17805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16046,6 +17816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16056,6 +17827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16066,6 +17838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16076,6 +17849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16086,6 +17860,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16096,6 +17871,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16106,6 +17882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16116,6 +17893,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16126,6 +17904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16136,6 +17915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16146,6 +17926,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16156,6 +17937,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16166,6 +17948,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16176,6 +17959,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16186,6 +17970,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16196,6 +17981,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16206,6 +17992,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16216,6 +18003,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16226,6 +18014,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16236,6 +18025,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16246,6 +18036,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16256,6 +18047,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16266,6 +18058,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16276,6 +18069,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16286,6 +18080,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16296,6 +18091,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16306,6 +18102,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16316,6 +18113,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16326,6 +18124,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16336,6 +18135,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16346,6 +18146,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16356,6 +18157,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16366,6 +18168,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16376,6 +18179,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16386,8 +18190,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("crs", "Exposure", "Exposure", Real, Single, 0, Plain, Same),
+    (
+        "crs", "Exposure", "Exposure", Real, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "Exposure2012",
@@ -16397,6 +18204,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -16407,6 +18215,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -16417,6 +18226,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16427,6 +18237,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16437,6 +18248,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16447,6 +18259,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16457,6 +18270,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16467,6 +18281,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16477,6 +18292,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16487,6 +18303,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16497,6 +18314,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16507,6 +18325,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16517,6 +18336,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16527,6 +18347,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16537,6 +18358,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16547,6 +18369,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16557,6 +18380,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16567,6 +18391,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16577,6 +18402,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16587,6 +18413,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16597,6 +18424,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16607,6 +18435,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16617,6 +18446,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16627,6 +18457,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16637,6 +18468,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16647,6 +18479,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16657,6 +18490,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16667,6 +18501,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16677,6 +18512,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16687,6 +18523,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16697,6 +18534,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16707,6 +18545,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16717,6 +18556,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16727,6 +18567,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16737,6 +18578,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16747,6 +18589,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16757,6 +18600,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16767,6 +18611,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16777,6 +18622,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16787,6 +18633,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16797,6 +18644,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16807,6 +18655,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16817,6 +18666,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16827,6 +18677,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16837,6 +18688,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16847,6 +18699,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16857,6 +18710,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16867,6 +18721,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16877,6 +18732,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16887,6 +18743,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16897,6 +18754,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16907,6 +18765,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16917,6 +18776,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16927,6 +18787,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16937,6 +18798,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16947,6 +18809,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16957,6 +18820,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16967,6 +18831,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16977,6 +18842,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16987,6 +18853,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -16997,6 +18864,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17007,6 +18875,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17017,6 +18886,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17027,6 +18897,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17037,6 +18908,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17047,6 +18919,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17057,6 +18930,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17067,6 +18941,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17077,6 +18952,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17087,6 +18963,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17097,6 +18974,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17107,6 +18985,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17117,6 +18996,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17127,6 +19007,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17137,6 +19018,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17147,6 +19029,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17157,6 +19040,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17167,6 +19051,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17177,6 +19062,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17187,6 +19073,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17197,6 +19084,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17207,6 +19095,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17217,6 +19106,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17227,6 +19117,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17237,6 +19128,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17247,6 +19139,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17257,6 +19150,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17267,6 +19161,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17277,6 +19172,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17287,6 +19183,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17297,6 +19194,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17307,6 +19205,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17317,6 +19216,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17327,6 +19227,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17337,6 +19238,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17347,6 +19249,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17357,6 +19260,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17367,6 +19271,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17377,6 +19282,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17387,6 +19293,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17397,6 +19304,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17407,6 +19315,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17417,6 +19326,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17427,6 +19337,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17437,6 +19348,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17447,6 +19359,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17457,6 +19370,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17467,6 +19381,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17477,6 +19392,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17487,6 +19403,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17497,6 +19414,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17507,6 +19425,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17517,6 +19436,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17527,6 +19447,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17537,6 +19458,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17547,6 +19469,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17557,6 +19480,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17567,6 +19491,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17577,6 +19502,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17587,6 +19513,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17597,6 +19524,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17607,6 +19535,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17617,6 +19546,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17627,6 +19557,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17637,6 +19568,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17647,6 +19579,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17657,6 +19590,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17667,6 +19601,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17677,6 +19612,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17687,6 +19623,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17697,6 +19634,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17707,6 +19645,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17717,6 +19656,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17727,6 +19667,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17737,6 +19678,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17747,6 +19689,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17757,6 +19700,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17767,6 +19711,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -17777,6 +19722,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17787,6 +19733,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17797,6 +19744,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17807,6 +19755,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17817,6 +19766,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17827,6 +19777,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17837,6 +19788,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17847,6 +19799,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17857,6 +19810,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17867,6 +19821,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17877,6 +19832,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17887,9 +19843,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "crs", "GreenHue", "GreenHue", Integer, Single, 0, Plain, Same,
+        "crs", "GreenHue", "GreenHue", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "crs",
@@ -17900,8 +19857,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Group", "Group", LangAlt, Single, 0, Plain, Same),
+    ("crs", "Group", "Group", LangAlt, Single, 0, Plain, Same, 1),
     (
         "crs",
         "HDREditMode",
@@ -17911,6 +19869,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17921,8 +19880,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "HasCrop", "HasCrop", Boolean, Single, 0, Plain, Same),
+    (
+        "crs", "HasCrop", "HasCrop", Boolean, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "HasSettings",
@@ -17932,6 +19894,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17942,6 +19905,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17952,6 +19916,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17962,6 +19927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17972,6 +19938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17982,6 +19949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -17992,6 +19960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18002,6 +19971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18012,6 +19982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18022,6 +19993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18032,6 +20004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18042,6 +20015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18052,6 +20026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18062,6 +20037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18072,6 +20048,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18082,6 +20059,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18092,6 +20070,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18102,6 +20081,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18112,6 +20092,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18122,6 +20103,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18132,6 +20114,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18142,6 +20125,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18152,6 +20136,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18162,6 +20147,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18172,6 +20158,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18182,6 +20169,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18192,6 +20180,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18202,6 +20191,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18212,6 +20202,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18222,6 +20213,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18232,6 +20224,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18242,6 +20235,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18252,6 +20246,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18262,6 +20257,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18272,6 +20268,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18282,6 +20279,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18292,6 +20290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18302,6 +20301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18312,6 +20312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18322,6 +20323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18332,6 +20334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18342,6 +20345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18352,6 +20356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18362,6 +20367,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18372,6 +20378,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18382,6 +20389,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18392,6 +20400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18402,6 +20411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18412,6 +20422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18422,6 +20433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18432,6 +20444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18442,6 +20455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18452,6 +20466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18462,8 +20477,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("crs", "LookName", "LookName", Str, Single, 0, Plain, Same),
+    (
+        "crs", "LookName", "LookName", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "LookParametersCameraProfile",
@@ -18473,6 +20491,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18483,6 +20502,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18493,6 +20513,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18503,6 +20524,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18513,6 +20535,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18523,6 +20546,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18533,6 +20557,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18543,6 +20568,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18553,6 +20579,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18563,6 +20590,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18573,6 +20601,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18583,6 +20612,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18593,6 +20623,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18603,6 +20634,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18613,8 +20645,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("crs", "LookUUID", "LookUUID", Str, Single, 0, Plain, Same),
+    (
+        "crs", "LookUUID", "LookUUID", Str, Single, 0, Plain, Same, 4,
+    ),
     (
         "crs",
         "LuminanceAdjustmentAqua",
@@ -18624,6 +20659,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18634,6 +20670,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18644,6 +20681,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18654,6 +20692,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18664,6 +20703,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18674,6 +20714,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18684,6 +20725,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18694,6 +20736,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18704,6 +20747,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18714,6 +20758,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18724,6 +20769,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -18734,6 +20780,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18744,6 +20791,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18754,6 +20802,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18764,6 +20813,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18774,6 +20824,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18784,6 +20835,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18794,6 +20846,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18804,6 +20857,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18814,6 +20868,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18824,6 +20879,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18834,6 +20890,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18844,6 +20901,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18854,6 +20912,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18864,6 +20923,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18874,6 +20934,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18884,6 +20945,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18894,6 +20956,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18904,6 +20967,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18914,6 +20978,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18924,6 +20989,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18934,6 +21000,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18944,6 +21011,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18954,6 +21022,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18964,6 +21033,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18974,6 +21044,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18984,6 +21055,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -18994,6 +21066,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19004,6 +21077,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19014,6 +21088,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19024,6 +21099,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19034,6 +21110,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19044,6 +21121,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19054,6 +21132,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19064,6 +21143,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19074,6 +21154,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19084,6 +21165,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19094,6 +21176,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19104,6 +21187,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19114,6 +21198,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19124,6 +21209,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19134,6 +21220,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19144,6 +21231,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19154,6 +21242,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19164,6 +21253,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19174,6 +21264,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19184,6 +21275,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19194,6 +21286,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19204,6 +21297,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19214,6 +21308,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19224,6 +21319,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19234,6 +21330,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19244,6 +21341,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19254,6 +21352,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19264,6 +21363,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19274,6 +21374,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19284,6 +21385,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19294,6 +21396,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19304,6 +21407,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19314,6 +21418,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19324,6 +21429,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19334,6 +21440,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19344,6 +21451,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19354,6 +21462,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19364,6 +21473,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19374,6 +21484,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19384,6 +21495,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19394,6 +21506,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19404,6 +21517,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19414,6 +21528,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19424,6 +21539,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19434,6 +21550,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19444,6 +21561,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19454,6 +21572,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19464,6 +21583,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19474,6 +21594,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19484,6 +21605,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19494,6 +21616,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19504,6 +21627,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19514,6 +21638,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19524,6 +21649,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19534,6 +21660,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19544,6 +21671,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19554,6 +21682,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19564,6 +21693,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19574,6 +21704,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19584,6 +21715,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19594,6 +21726,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19604,6 +21737,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19614,6 +21748,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19624,6 +21759,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19634,6 +21770,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19644,6 +21781,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19654,6 +21792,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19664,6 +21803,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19674,6 +21814,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19684,6 +21825,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19694,6 +21836,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19704,6 +21847,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19714,6 +21858,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19724,6 +21869,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19734,6 +21880,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19744,6 +21891,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19754,6 +21902,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19764,6 +21913,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19774,6 +21924,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19784,6 +21935,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19794,6 +21946,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19804,6 +21957,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19814,6 +21968,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19824,6 +21979,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19834,6 +21990,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19844,6 +22001,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19854,6 +22012,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19864,6 +22023,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19874,6 +22034,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19884,6 +22045,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19894,6 +22056,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19904,6 +22067,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19914,6 +22078,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19924,6 +22089,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19934,6 +22100,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19944,6 +22111,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19954,6 +22122,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19964,6 +22133,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19974,6 +22144,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19984,6 +22155,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -19994,6 +22166,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20004,6 +22177,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20014,6 +22188,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20024,6 +22199,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20034,6 +22210,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20044,6 +22221,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20054,6 +22232,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20064,6 +22243,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20074,6 +22254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20084,6 +22265,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20094,8 +22276,9 @@ pub(super) const TAGS: &[Entry] = &[
         14,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Name", "Name", LangAlt, Single, 0, Plain, Same),
+    ("crs", "Name", "Name", LangAlt, Single, 0, Plain, Same, 1),
     (
         "crs",
         "NegativeCacheLargePreviewSize",
@@ -20105,6 +22288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -20115,6 +22299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -20125,6 +22310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -20135,6 +22321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -20145,6 +22332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20155,6 +22343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20165,6 +22354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20175,6 +22365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20185,6 +22376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20195,6 +22387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20205,6 +22398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20215,6 +22409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20225,6 +22420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20235,6 +22431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20245,6 +22442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20255,6 +22453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20265,6 +22464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20275,6 +22475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20285,6 +22486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20295,6 +22497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20305,6 +22508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20315,6 +22519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20325,6 +22530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20335,6 +22541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20345,6 +22552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20355,6 +22563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20365,6 +22574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20375,6 +22585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20385,6 +22596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20395,6 +22607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20405,6 +22618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20415,6 +22629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20425,6 +22640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20435,6 +22651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20445,6 +22662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20455,6 +22673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20465,6 +22684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20475,6 +22695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20485,6 +22706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20495,6 +22717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20505,6 +22728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20515,6 +22739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20525,6 +22750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20535,6 +22761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20545,6 +22772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20555,6 +22783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20565,6 +22794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20575,6 +22805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20585,6 +22816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20595,6 +22827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20605,6 +22838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20615,6 +22849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20625,6 +22860,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20635,6 +22871,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20645,6 +22882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20655,6 +22893,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20665,6 +22904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20675,6 +22915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20685,6 +22926,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20695,6 +22937,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20705,6 +22948,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20715,6 +22959,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20725,6 +22970,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20735,6 +22981,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20745,6 +22992,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20755,6 +23003,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20765,6 +23014,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20775,6 +23025,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20785,6 +23036,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20795,6 +23047,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20805,6 +23058,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20815,6 +23069,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20825,6 +23080,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20835,6 +23091,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20845,6 +23102,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20855,6 +23113,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20865,6 +23124,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20875,6 +23135,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20885,6 +23146,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20895,6 +23157,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20905,6 +23168,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20915,6 +23179,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20925,6 +23190,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20935,6 +23201,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20945,6 +23212,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20955,6 +23223,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20965,6 +23234,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20975,6 +23245,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20985,6 +23256,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -20995,6 +23267,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21005,6 +23278,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21015,6 +23289,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21025,6 +23300,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21035,6 +23311,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21045,6 +23322,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21055,6 +23333,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21065,6 +23344,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21075,6 +23355,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21085,6 +23366,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21095,6 +23377,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21105,6 +23388,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21115,6 +23399,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21125,6 +23410,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21135,6 +23421,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21145,6 +23432,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21155,6 +23443,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21165,6 +23454,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21175,6 +23465,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21185,6 +23476,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21195,6 +23487,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21205,6 +23498,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21215,6 +23509,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21225,6 +23520,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21235,6 +23531,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21245,6 +23542,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21255,6 +23553,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21265,6 +23564,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21275,6 +23575,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21285,6 +23586,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21295,6 +23597,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21305,6 +23608,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21315,6 +23619,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21325,6 +23630,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21335,6 +23641,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21345,6 +23652,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21355,6 +23663,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21365,6 +23674,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21375,6 +23685,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21385,6 +23696,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21395,6 +23707,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21405,6 +23718,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21415,6 +23729,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21425,6 +23740,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21435,6 +23751,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21445,6 +23762,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21455,6 +23773,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21465,6 +23784,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21475,6 +23795,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21485,6 +23806,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21495,6 +23817,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21505,6 +23828,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21515,6 +23839,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21525,6 +23850,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21535,6 +23861,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21545,6 +23872,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21555,6 +23883,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21565,6 +23894,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21575,6 +23905,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21585,6 +23916,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21595,6 +23927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21605,6 +23938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21615,6 +23949,7 @@ pub(super) const TAGS: &[Entry] = &[
         15,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21625,6 +23960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21635,6 +23971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21645,6 +23982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21655,6 +23993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21665,6 +24004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21675,6 +24015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21685,6 +24026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21695,6 +24037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21705,6 +24048,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21715,6 +24059,7 @@ pub(super) const TAGS: &[Entry] = &[
         16,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21725,6 +24070,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21735,6 +24081,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21745,6 +24092,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21755,6 +24103,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21765,6 +24114,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21775,6 +24125,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21785,6 +24136,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21795,9 +24147,22 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "RedEyeInfo", "RedEyeInfo", Str, Seq, 0, Plain, Same),
-    ("crs", "RedHue", "RedHue", Integer, Single, 0, Plain, Same),
+    (
+        "crs",
+        "RedEyeInfo",
+        "RedEyeInfo",
+        Str,
+        Seq,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "crs", "RedHue", "RedHue", Integer, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "RedSaturation",
@@ -21807,6 +24172,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -21817,6 +24183,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21827,6 +24194,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21837,6 +24205,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21847,6 +24216,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21857,6 +24227,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21867,6 +24238,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21877,6 +24249,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21887,6 +24260,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21897,6 +24271,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21907,6 +24282,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21917,6 +24293,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21927,6 +24304,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21937,6 +24315,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21947,6 +24326,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21957,6 +24337,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21967,6 +24348,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21977,6 +24359,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21987,6 +24370,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -21997,6 +24381,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22007,6 +24392,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22017,6 +24403,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22027,6 +24414,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22037,6 +24425,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22047,6 +24436,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22057,6 +24447,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22067,6 +24458,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22077,6 +24469,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22087,6 +24480,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22097,6 +24491,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22107,6 +24502,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22117,6 +24513,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22127,6 +24524,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22137,6 +24535,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22147,6 +24546,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22157,6 +24557,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22167,6 +24568,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22177,6 +24579,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22187,6 +24590,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22197,6 +24601,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22207,6 +24612,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22217,6 +24623,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22227,6 +24634,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22237,6 +24645,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22247,6 +24656,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22257,6 +24667,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22267,6 +24678,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22277,6 +24689,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22287,6 +24700,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22297,6 +24711,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22307,6 +24722,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22317,6 +24733,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22327,6 +24744,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22337,6 +24755,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22347,6 +24766,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22357,6 +24777,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22367,6 +24788,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22377,6 +24799,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22387,6 +24810,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22397,6 +24821,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22407,6 +24832,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22417,6 +24843,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22427,6 +24854,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22437,6 +24865,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22447,6 +24876,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22457,6 +24887,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22467,6 +24898,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22477,6 +24909,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22487,6 +24920,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22497,6 +24931,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22507,6 +24942,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22517,6 +24953,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22527,6 +24964,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22537,6 +24975,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22547,6 +24986,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22557,6 +24997,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22567,6 +25008,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22577,6 +25019,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22587,6 +25030,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22597,6 +25041,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22607,6 +25052,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22617,6 +25063,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22627,6 +25074,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22637,6 +25085,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22647,6 +25096,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22657,6 +25107,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22667,6 +25118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22677,6 +25129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22687,6 +25140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22697,6 +25151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22707,6 +25162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22717,6 +25173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22727,6 +25184,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22737,6 +25195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22747,6 +25206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22757,6 +25217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22767,6 +25228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22777,6 +25239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22787,6 +25250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22797,6 +25261,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22807,6 +25272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22817,6 +25283,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "crs",
@@ -22827,8 +25294,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "SDRBlend", "SDRBlend", Real, Single, 0, Plain, Same),
+    (
+        "crs", "SDRBlend", "SDRBlend", Real, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "SDRBrightness",
@@ -22838,6 +25308,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22848,6 +25319,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22858,6 +25330,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22868,6 +25341,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22878,6 +25352,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22888,6 +25363,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crs",
@@ -22898,6 +25374,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22908,6 +25385,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22918,6 +25396,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22928,6 +25407,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22938,6 +25418,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22948,6 +25429,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22958,6 +25440,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22968,6 +25451,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22978,8 +25462,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Shadows", "Shadows", Integer, Single, 0, Plain, Same),
+    (
+        "crs", "Shadows", "Shadows", Integer, Single, 0, Plain, Same, 0,
+    ),
     (
         "crs",
         "Shadows2012",
@@ -22989,6 +25476,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -22999,6 +25487,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23009,6 +25498,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23019,6 +25509,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23029,6 +25520,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "crs",
@@ -23039,6 +25531,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23049,9 +25542,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "crs", "SortName", "SortName", LangAlt, Single, 0, Plain, Same,
+        "crs", "SortName", "SortName", LangAlt, Single, 0, Plain, Same, 0,
     ),
     (
         "crs",
@@ -23062,6 +25556,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23072,6 +25567,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23082,6 +25578,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23092,6 +25589,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23102,6 +25600,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23112,6 +25611,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23122,6 +25622,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23132,6 +25633,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23142,6 +25644,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23152,6 +25655,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23162,6 +25666,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23172,6 +25677,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23182,6 +25688,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23192,9 +25699,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Texture", "Texture", Integer, Single, 0, Plain, Same),
-    ("crs", "Tint", "Tint", Integer, Single, 0, Plain, Same),
+    (
+        "crs", "Texture", "Texture", Integer, Single, 0, Plain, Same, 0,
+    ),
+    ("crs", "Tint", "Tint", Integer, Single, 0, Plain, Same, 0),
     (
         "crs",
         "ToggleStyleAmount",
@@ -23204,6 +25714,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23214,8 +25725,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "ToneCurve", "ToneCurve", Str, Seq, 0, Plain, Same),
+    ("crs", "ToneCurve", "ToneCurve", Str, Seq, 0, Plain, Same, 0),
     (
         "crs",
         "ToneCurveBlue",
@@ -23225,6 +25737,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23235,6 +25748,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23245,6 +25759,7 @@ pub(super) const TAGS: &[Entry] = &[
         17,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23255,6 +25770,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23265,6 +25781,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23275,6 +25792,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23285,6 +25803,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23295,6 +25814,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23305,6 +25825,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23315,8 +25836,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "UUID", "UUID", Str, Single, 0, Plain, Same),
+    ("crs", "UUID", "UUID", Str, Single, 0, Plain, Same, 1),
     (
         "crs",
         "UprightCenterMode",
@@ -23326,6 +25848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23336,6 +25859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23346,6 +25870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23356,6 +25881,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23366,6 +25892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23376,6 +25903,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23386,6 +25914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23396,6 +25925,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23406,6 +25936,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23416,6 +25947,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23426,6 +25958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23436,6 +25969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23446,6 +25980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23456,6 +25991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23466,6 +26002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23476,6 +26013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23486,6 +26024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23496,6 +26035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23506,6 +26046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23516,6 +26057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23526,10 +26068,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "Version", "Version", Str, Single, 0, Plain, Same),
+    ("crs", "Version", "Version", Str, Single, 0, Plain, Same, 0),
     (
-        "crs", "Vibrance", "Vibrance", Integer, Single, 0, Plain, Same,
+        "crs", "Vibrance", "Vibrance", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "crs",
@@ -23540,6 +26083,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "crs",
@@ -23550,8 +26094,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("crs", "What", "What", Str, Single, 0, Plain, Same),
+    ("crs", "What", "What", Str, Single, 0, Plain, Same, 0),
     (
         "crs",
         "WhiteBalance",
@@ -23561,6 +26106,7 @@ pub(super) const TAGS: &[Entry] = &[
         18,
         Plain,
         Same,
+        1,
     ),
     (
         "crs",
@@ -23571,11 +26117,22 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("dc", "contributor", "Contributor", Str, Bag, 0, Plain, Same),
-    ("dc", "coverage", "Coverage", Str, Single, 0, Plain, Same),
-    ("dc", "creator", "Creator", Str, Seq, 0, Plain, Same),
-    ("dc", "date", "Date", Date, Seq, 0, Plain, Same),
+    (
+        "dc",
+        "contributor",
+        "Contributor",
+        Str,
+        Bag,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    ("dc", "coverage", "Coverage", Str, Single, 0, Plain, Same, 0),
+    ("dc", "creator", "Creator", Str, Seq, 0, Plain, Same, 0),
+    ("dc", "date", "Date", Date, Seq, 0, Plain, Same, 0),
     (
         "dc",
         "description",
@@ -23585,8 +26142,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("dc", "format", "Format", Str, Single, 0, Plain, Same),
+    ("dc", "format", "Format", Str, Single, 0, Plain, Same, 0),
     (
         "dc",
         "identifier",
@@ -23596,17 +26154,18 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("dc", "language", "Language", Str, Bag, 0, Plain, Same),
-    ("dc", "publisher", "Publisher", Str, Bag, 0, Plain, Same),
-    ("dc", "relation", "Relation", Str, Bag, 0, Plain, Same),
-    ("dc", "rights", "Rights", LangAlt, Single, 0, Plain, Same),
-    ("dc", "source", "Source", Str, Single, 0, Plain, Same),
-    ("dc", "subject", "Subject", Str, Bag, 0, Plain, Same),
-    ("dc", "title", "Title", LangAlt, Single, 0, Plain, Same),
-    ("dc", "type", "Type", Str, Bag, 0, Plain, Same),
-    ("dex", "crc32", "CRC32", Integer, Single, 0, Plain, Same),
-    ("dex", "ffid", "FFID", Str, Single, 0, Plain, Same),
+    ("dc", "language", "Language", Str, Bag, 0, Plain, Same, 0),
+    ("dc", "publisher", "Publisher", Str, Bag, 0, Plain, Same, 0),
+    ("dc", "relation", "Relation", Str, Bag, 0, Plain, Same, 0),
+    ("dc", "rights", "Rights", LangAlt, Single, 0, Plain, Same, 0),
+    ("dc", "source", "Source", Str, Single, 0, Plain, Same, 1),
+    ("dc", "subject", "Subject", Str, Bag, 0, Plain, Same, 0),
+    ("dc", "title", "Title", LangAlt, Single, 0, Plain, Same, 0),
+    ("dc", "type", "Type", Str, Bag, 0, Plain, Same, 0),
+    ("dex", "crc32", "CRC32", Integer, Single, 0, Plain, Same, 0),
+    ("dex", "ffid", "FFID", Str, Single, 0, Plain, Same, 0),
     (
         "dex",
         "licensetype",
@@ -23616,10 +26175,13 @@ pub(super) const TAGS: &[Entry] = &[
         19,
         Plain,
         Same,
+        0,
     ),
-    ("dex", "os", "OS", Integer, Single, 0, Plain, Same),
-    ("dex", "rating", "Rating", Str, Single, 0, Plain, Same),
-    ("dex", "revision", "Revision", Str, Single, 0, Plain, Same),
+    ("dex", "os", "OS", Integer, Single, 0, Plain, Same, 0),
+    ("dex", "rating", "Rating", Str, Single, 0, Plain, Same, 1),
+    (
+        "dex", "revision", "Revision", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "dex",
         "shortdescription",
@@ -23629,8 +26191,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("dex", "source", "Source", Str, Single, 0, Plain, Same),
+    ("dex", "source", "Source", Str, Single, 0, Plain, Same, 1),
     (
         "digiKam",
         "CaptionsAuthorNames",
@@ -23640,6 +26203,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "digiKam",
@@ -23650,6 +26214,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "digiKam",
@@ -23660,6 +26225,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "digiKam",
@@ -23670,6 +26236,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "digiKam",
@@ -23680,6 +26247,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "digiKam",
@@ -23690,6 +26258,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "digiKam",
@@ -23700,8 +26269,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("digiKam", "TagsList", "TagsList", Str, Seq, 0, Plain, Same),
+    (
+        "digiKam", "TagsList", "TagsList", Str, Seq, 0, Plain, Same, 0,
+    ),
     (
         "digiKam",
         "picasawebGPhotoId",
@@ -23711,6 +26283,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23721,6 +26294,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23731,6 +26305,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23741,6 +26316,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23751,6 +26327,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23761,6 +26338,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23771,6 +26349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23781,6 +26360,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23791,6 +26371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23801,6 +26382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23811,6 +26393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23821,6 +26404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23831,6 +26415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23841,6 +26426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23851,6 +26437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23861,6 +26448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23871,6 +26459,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23881,6 +26470,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23891,6 +26481,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        1,
     ),
     (
         "drone-dji",
@@ -23901,6 +26492,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        1,
     ),
     (
         "drone-dji",
@@ -23911,6 +26503,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        1,
     ),
     (
         "drone-dji",
@@ -23921,6 +26514,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "drone-dji",
@@ -23931,6 +26525,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "drone-dji",
@@ -23941,6 +26536,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23951,6 +26547,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23961,6 +26558,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23971,6 +26569,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23981,6 +26580,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "drone-dji",
@@ -23991,9 +26591,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "dwc", "EventDay", "EventDay", Integer, Single, 0, Plain, Same,
+        "dwc", "EventDay", "EventDay", Integer, Single, 0, Plain, Same, 4,
     ),
     (
         "dwc",
@@ -24004,6 +26605,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24014,6 +26616,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24024,6 +26627,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24034,6 +26638,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "dwc",
@@ -24044,6 +26649,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24054,6 +26660,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         XmpDate,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24064,6 +26671,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24074,6 +26682,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24084,6 +26693,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24094,6 +26704,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24104,6 +26715,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24114,6 +26726,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24124,6 +26737,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24134,6 +26748,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24144,6 +26759,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24154,6 +26770,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24164,6 +26781,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24174,6 +26792,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24184,6 +26803,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24194,6 +26814,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24204,6 +26825,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24214,6 +26836,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24224,6 +26847,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24234,6 +26858,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24244,6 +26869,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24254,6 +26880,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24264,6 +26891,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24274,6 +26902,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24284,6 +26913,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24294,6 +26924,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24304,6 +26935,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24314,6 +26946,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24324,6 +26957,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24334,6 +26968,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24344,6 +26979,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24354,6 +26990,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24364,6 +27001,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24374,6 +27012,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24384,6 +27023,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24394,6 +27034,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24404,6 +27045,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24414,6 +27056,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24424,6 +27067,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24434,6 +27078,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "dwc",
@@ -24444,6 +27089,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24454,6 +27100,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         XmpDate,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24464,6 +27111,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24474,6 +27122,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24484,6 +27133,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24494,6 +27144,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24504,6 +27155,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24514,6 +27166,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24524,6 +27177,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24534,6 +27188,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24544,6 +27199,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24554,6 +27210,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24564,6 +27221,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24574,6 +27232,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24584,6 +27243,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24594,6 +27254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24604,6 +27265,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24614,6 +27276,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24624,6 +27287,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24634,6 +27298,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24644,6 +27309,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24654,6 +27320,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24664,6 +27331,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24674,6 +27342,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24684,6 +27353,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24694,6 +27364,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24704,6 +27375,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24714,6 +27386,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24724,6 +27397,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24734,6 +27408,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24744,6 +27419,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24754,6 +27430,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "dwc",
@@ -24764,6 +27441,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24774,6 +27452,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         XmpDate,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24784,6 +27463,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24794,6 +27474,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24804,6 +27485,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24814,6 +27496,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24824,6 +27507,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24834,6 +27518,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24844,6 +27529,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24854,6 +27540,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24864,6 +27551,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24874,6 +27562,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24884,6 +27573,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24894,6 +27584,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24904,6 +27595,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24914,6 +27606,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24924,6 +27617,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24934,6 +27628,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24944,6 +27639,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24954,6 +27650,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24964,6 +27661,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24974,6 +27672,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24984,6 +27683,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -24994,6 +27694,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25004,6 +27705,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25014,6 +27716,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25024,6 +27727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25034,6 +27738,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25044,6 +27749,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25054,6 +27760,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25064,6 +27771,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25074,6 +27782,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25084,6 +27793,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25094,6 +27804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25104,6 +27815,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25114,6 +27826,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25124,6 +27837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25134,6 +27848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25144,6 +27859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25154,6 +27870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25164,6 +27881,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25174,6 +27892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25184,6 +27903,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25194,6 +27914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25204,6 +27925,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25214,6 +27936,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25224,6 +27947,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25234,6 +27958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25244,6 +27969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25254,6 +27980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25264,6 +27991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25274,6 +28002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25284,6 +28013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25294,6 +28024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25304,6 +28035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25314,6 +28046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25324,6 +28057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25334,6 +28068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25344,6 +28079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25354,6 +28090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25364,6 +28101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25374,6 +28112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25384,6 +28123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25394,6 +28134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25404,6 +28145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25414,6 +28156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25424,6 +28167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25434,6 +28178,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25444,6 +28189,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25454,6 +28200,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25464,6 +28211,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25474,6 +28222,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25484,6 +28233,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25494,6 +28244,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25504,6 +28255,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25514,6 +28266,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25524,6 +28277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25534,6 +28288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25544,6 +28299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25554,6 +28310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25564,6 +28321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25574,6 +28332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25584,6 +28343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25594,6 +28354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25604,6 +28365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25614,6 +28376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25624,6 +28387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25634,6 +28398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25644,6 +28409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25654,6 +28420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25664,6 +28431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25674,6 +28442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25684,6 +28453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25694,6 +28464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25704,6 +28475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25714,6 +28486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25724,6 +28497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25734,6 +28508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25744,6 +28519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25754,6 +28530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25764,6 +28541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25774,6 +28552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25784,6 +28563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25794,6 +28574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25804,6 +28585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25814,6 +28596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25824,6 +28607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25834,6 +28618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25844,6 +28629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25854,6 +28640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25864,6 +28651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25874,6 +28662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25884,6 +28673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25894,6 +28684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25904,6 +28695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25914,6 +28706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25924,6 +28717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25934,6 +28728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25944,6 +28739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25954,6 +28750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25964,6 +28761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25974,6 +28772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25984,6 +28783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -25994,6 +28794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26004,6 +28805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26014,6 +28816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26024,6 +28827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26034,6 +28838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26044,6 +28849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26054,6 +28860,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26064,6 +28871,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26074,6 +28882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26084,6 +28893,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26094,6 +28904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26104,6 +28915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26114,6 +28926,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26124,6 +28937,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26134,6 +28948,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26144,6 +28959,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26154,6 +28970,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26164,6 +28981,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26174,6 +28992,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26184,6 +29003,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26194,6 +29014,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26204,6 +29025,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26214,6 +29036,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26224,6 +29047,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26234,6 +29058,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26244,6 +29069,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26254,6 +29080,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26264,6 +29091,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26274,6 +29102,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26284,6 +29113,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26294,6 +29124,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26304,6 +29135,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26314,6 +29146,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26324,6 +29157,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26334,6 +29168,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26344,6 +29179,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26354,6 +29190,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26364,6 +29201,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26374,6 +29212,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26384,6 +29223,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26394,6 +29234,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26404,6 +29245,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26414,6 +29256,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26424,6 +29267,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26434,6 +29278,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26444,6 +29289,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "dwc",
@@ -26454,6 +29300,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "et",
@@ -26464,6 +29311,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "et",
@@ -26474,6 +29322,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "et",
@@ -26484,6 +29333,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26494,6 +29344,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Fixed1,
+        0,
     ),
     (
         "exif",
@@ -26504,6 +29355,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26514,6 +29366,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26524,6 +29377,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26534,6 +29388,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26544,6 +29399,7 @@ pub(super) const TAGS: &[Entry] = &[
         20,
         Unported,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26554,6 +29410,7 @@ pub(super) const TAGS: &[Entry] = &[
         21,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26564,9 +29421,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "exif", "Contrast", "Contrast", Integer, Single, 22, Plain, Same,
+        "exif", "Contrast", "Contrast", Integer, Single, 22, Plain, Same, 0,
     ),
     (
         "exif",
@@ -26577,6 +29435,7 @@ pub(super) const TAGS: &[Entry] = &[
         23,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26587,6 +29446,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26597,6 +29457,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26607,6 +29468,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26617,6 +29479,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26627,6 +29490,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26637,6 +29501,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26647,6 +29512,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26657,6 +29523,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -26667,6 +29534,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26677,6 +29545,7 @@ pub(super) const TAGS: &[Entry] = &[
         24,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26687,6 +29556,7 @@ pub(super) const TAGS: &[Entry] = &[
         25,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26697,9 +29567,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         NotPorted,
+        0,
     ),
     (
-        "exif", "FNumber", "FNumber", Rational, Single, 0, Plain, NotPorted,
+        "exif", "FNumber", "FNumber", Rational, Single, 0, Plain, NotPorted, 0,
     ),
     (
         "exif",
@@ -26710,6 +29581,7 @@ pub(super) const TAGS: &[Entry] = &[
         26,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26720,6 +29592,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26730,6 +29603,7 @@ pub(super) const TAGS: &[Entry] = &[
         27,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26740,6 +29614,7 @@ pub(super) const TAGS: &[Entry] = &[
         27,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26750,6 +29625,7 @@ pub(super) const TAGS: &[Entry] = &[
         28,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26760,6 +29636,7 @@ pub(super) const TAGS: &[Entry] = &[
         27,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26770,6 +29647,7 @@ pub(super) const TAGS: &[Entry] = &[
         29,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -26780,6 +29658,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26790,6 +29669,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Fixed1Mm,
+        0,
     ),
     (
         "exif",
@@ -26800,6 +29680,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Millimeters,
+        0,
     ),
     (
         "exif",
@@ -26810,6 +29691,7 @@ pub(super) const TAGS: &[Entry] = &[
         30,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26820,6 +29702,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26830,6 +29713,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26840,6 +29724,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         MetersOrInf,
+        0,
     ),
     (
         "exif",
@@ -26850,6 +29735,7 @@ pub(super) const TAGS: &[Entry] = &[
         5,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26860,8 +29746,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("exif", "GPSDOP", "GPSDOP", Rational, Single, 0, Plain, Same),
+    (
+        "exif", "GPSDOP", "GPSDOP", Rational, Single, 0, Plain, Same, 0,
+    ),
     (
         "exif",
         "GPSDestBearing",
@@ -26871,6 +29760,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26881,6 +29771,7 @@ pub(super) const TAGS: &[Entry] = &[
         6,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26891,6 +29782,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26901,6 +29793,7 @@ pub(super) const TAGS: &[Entry] = &[
         31,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26911,6 +29804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -26921,6 +29815,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -26931,6 +29826,7 @@ pub(super) const TAGS: &[Entry] = &[
         32,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26941,6 +29837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Meters,
+        0,
     ),
     (
         "exif",
@@ -26951,6 +29848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26961,6 +29859,7 @@ pub(super) const TAGS: &[Entry] = &[
         6,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -26971,6 +29870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -26981,6 +29881,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -26991,6 +29892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27001,6 +29903,7 @@ pub(super) const TAGS: &[Entry] = &[
         33,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27011,6 +29914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27021,9 +29925,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "exif", "GPSSpeed", "GPSSpeed", Rational, Single, 0, Plain, Same,
+        "exif", "GPSSpeed", "GPSSpeed", Rational, Single, 0, Plain, Same, 0,
     ),
     (
         "exif",
@@ -27034,6 +29939,7 @@ pub(super) const TAGS: &[Entry] = &[
         34,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27044,6 +29950,7 @@ pub(super) const TAGS: &[Entry] = &[
         35,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27054,9 +29961,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "exif", "GPSTrack", "GPSTrack", Rational, Single, 0, Plain, Same,
+        "exif", "GPSTrack", "GPSTrack", Rational, Single, 0, Plain, Same, 0,
     ),
     (
         "exif",
@@ -27067,6 +29975,7 @@ pub(super) const TAGS: &[Entry] = &[
         6,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27077,6 +29986,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27087,6 +29997,7 @@ pub(super) const TAGS: &[Entry] = &[
         36,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27097,6 +30008,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27107,6 +30019,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "exif",
@@ -27117,6 +30030,7 @@ pub(super) const TAGS: &[Entry] = &[
         37,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27127,6 +30041,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27137,6 +30052,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Fixed1,
+        0,
     ),
     (
         "exif",
@@ -27147,6 +30063,7 @@ pub(super) const TAGS: &[Entry] = &[
         38,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27157,6 +30074,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27167,10 +30085,21 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("exif", "OECFNames", "OECFNames", Str, Seq, 0, Plain, Same),
     (
-        "exif", "OECFRows", "OECFRows", Integer, Single, 0, Plain, Same,
+        "exif",
+        "OECFNames",
+        "OECFNames",
+        Str,
+        Seq,
+        0,
+        Plain,
+        Same,
+        4,
+    ),
+    (
+        "exif", "OECFRows", "OECFRows", Integer, Single, 0, Plain, Same, 4,
     ),
     (
         "exif",
@@ -27181,6 +30110,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -27191,6 +30121,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27201,6 +30132,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27211,6 +30143,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27221,6 +30154,7 @@ pub(super) const TAGS: &[Entry] = &[
         22,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27231,6 +30165,7 @@ pub(super) const TAGS: &[Entry] = &[
         39,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27241,6 +30176,7 @@ pub(super) const TAGS: &[Entry] = &[
         40,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27251,6 +30187,7 @@ pub(super) const TAGS: &[Entry] = &[
         41,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27261,6 +30198,7 @@ pub(super) const TAGS: &[Entry] = &[
         42,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27271,6 +30209,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exif",
@@ -27281,6 +30220,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -27291,6 +30231,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -27301,6 +30242,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -27311,6 +30253,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exif",
@@ -27321,6 +30264,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27331,6 +30275,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27341,6 +30286,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         MetersOrInf,
+        0,
     ),
     (
         "exif",
@@ -27351,6 +30297,7 @@ pub(super) const TAGS: &[Entry] = &[
         43,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27361,6 +30308,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27371,6 +30319,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exif",
@@ -27381,6 +30330,7 @@ pub(super) const TAGS: &[Entry] = &[
         44,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27391,6 +30341,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27401,6 +30352,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27411,6 +30363,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27421,6 +30374,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27431,6 +30385,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27441,6 +30396,7 @@ pub(super) const TAGS: &[Entry] = &[
         45,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27451,6 +30407,7 @@ pub(super) const TAGS: &[Entry] = &[
         46,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27461,6 +30418,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27471,6 +30429,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27481,6 +30440,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27491,6 +30451,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27501,6 +30462,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27511,6 +30473,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27521,6 +30484,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27531,6 +30495,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27541,6 +30506,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27551,6 +30517,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27561,6 +30528,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27571,6 +30539,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27581,6 +30550,7 @@ pub(super) const TAGS: &[Entry] = &[
         47,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27591,6 +30561,7 @@ pub(super) const TAGS: &[Entry] = &[
         48,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27601,6 +30572,7 @@ pub(super) const TAGS: &[Entry] = &[
         45,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27611,13 +30583,16 @@ pub(super) const TAGS: &[Entry] = &[
         49,
         Plain,
         Same,
-    ),
-    ("exifEX", "Gamma", "Gamma", Rational, Single, 0, Plain, Same),
-    (
-        "exifEX", "Humidity", "Humidity", Rational, Single, 0, Plain, Same,
+        1,
     ),
     (
-        "exifEX", "ISOSpeed", "ISOSpeed", Integer, Single, 0, Plain, Same,
+        "exifEX", "Gamma", "Gamma", Rational, Single, 0, Plain, Same, 0,
+    ),
+    (
+        "exifEX", "Humidity", "Humidity", Rational, Single, 0, Plain, Same, 0,
+    ),
+    (
+        "exifEX", "ISOSpeed", "ISOSpeed", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "exifEX",
@@ -27628,6 +30603,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27638,6 +30614,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27648,6 +30625,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27658,6 +30636,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27668,6 +30647,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27678,6 +30658,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27688,6 +30669,7 @@ pub(super) const TAGS: &[Entry] = &[
         50,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27698,6 +30680,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "exifEX",
@@ -27708,9 +30691,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
-        "exifEX", "LensMake", "LensMake", Str, Single, 0, Plain, Same,
+        "exifEX", "LensMake", "LensMake", Str, Single, 0, Plain, Same, 0,
     ),
     (
         "exifEX",
@@ -27721,6 +30705,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27731,6 +30716,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27741,6 +30727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        0,
     ),
     (
         "exifEX",
@@ -27751,6 +30738,7 @@ pub(super) const TAGS: &[Entry] = &[
         37,
         Plain,
         Same,
+        1,
     ),
     (
         "exifEX",
@@ -27761,6 +30749,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27771,6 +30760,7 @@ pub(super) const TAGS: &[Entry] = &[
         51,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27781,6 +30771,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27791,9 +30782,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "exifEX", "Pressure", "Pressure", Rational, Single, 0, Plain, Same,
+        "exifEX", "Pressure", "Pressure", Rational, Single, 0, Plain, Same, 0,
     ),
     (
         "exifEX",
@@ -27804,6 +30796,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27814,6 +30807,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27824,6 +30818,7 @@ pub(super) const TAGS: &[Entry] = &[
         52,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27834,6 +30829,7 @@ pub(super) const TAGS: &[Entry] = &[
         45,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27844,6 +30840,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27854,6 +30851,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "exifEX",
@@ -27864,6 +30862,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "expressionmedia",
@@ -27874,6 +30873,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "expressionmedia",
@@ -27884,6 +30884,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "expressionmedia",
@@ -27894,6 +30895,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "expressionmedia",
@@ -27904,9 +30906,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
-        "extensis", "Approved", "Approved", Boolean, Single, 0, Plain, Same,
+        "extensis", "Approved", "Approved", Boolean, Single, 0, Plain, Same, 0,
     ),
     (
         "extensis",
@@ -27917,6 +30920,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "extensis",
@@ -27927,9 +30931,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "extensis", "JobName", "JobName", Str, Single, 0, Plain, Same,
+        "extensis", "JobName", "JobName", Str, Single, 0, Plain, Same, 0,
     ),
     (
         "extensis",
@@ -27940,9 +30945,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "extensis", "RoutedTo", "RoutedTo", Str, Single, 0, Plain, Same,
+        "extensis", "RoutedTo", "RoutedTo", Str, Single, 0, Plain, Same, 0,
     ),
     (
         "extensis",
@@ -27953,9 +30959,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "extensis", "WorkToDo", "WorkToDo", Str, Single, 0, Plain, Same,
+        "extensis", "WorkToDo", "WorkToDo", Str, Single, 0, Plain, Same, 0,
     ),
     (
         "fpv",
@@ -27966,8 +30973,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("getty", "AssetID", "AssetID", Str, Single, 0, Plain, Same),
+    (
+        "getty", "AssetID", "AssetID", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "getty",
         "CallForImage",
@@ -27977,6 +30987,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -27987,6 +30998,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -27997,6 +31009,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "getty",
@@ -28007,6 +31020,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "getty",
@@ -28017,6 +31031,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28027,6 +31042,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28037,6 +31053,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28047,6 +31064,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28057,6 +31075,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28067,6 +31086,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "getty",
@@ -28077,6 +31097,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28087,6 +31108,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28097,6 +31119,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28107,6 +31130,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28117,6 +31141,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28127,6 +31152,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28137,6 +31163,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "getty",
@@ -28147,8 +31174,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("getty", "TimeShot", "TimeShot", Str, Single, 0, Plain, Same),
+    (
+        "getty", "TimeShot", "TimeShot", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "hdr",
         "ccv_avg_luminance_nits",
@@ -28158,6 +31188,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdr",
@@ -28168,6 +31199,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdr",
@@ -28178,6 +31210,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdr",
@@ -28188,6 +31221,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdr",
@@ -28198,6 +31232,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdr",
@@ -28208,6 +31243,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdrgm",
@@ -28218,6 +31254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdrgm",
@@ -28228,6 +31265,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdrgm",
@@ -28238,8 +31276,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("hdrgm", "Gamma", "Gamma", Real, Seq, 0, Plain, Same),
+    ("hdrgm", "Gamma", "Gamma", Real, Seq, 0, Plain, Same, 1),
     (
         "hdrgm",
         "HDRCapacityMax",
@@ -28249,6 +31288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "hdrgm",
@@ -28259,10 +31299,33 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("hdrgm", "OffsetHDR", "OffsetHDR", Real, Seq, 0, Plain, Same),
-    ("hdrgm", "OffsetSDR", "OffsetSDR", Real, Seq, 0, Plain, Same),
-    ("hdrgm", "Version", "Version", Str, Single, 0, Plain, Same),
+    (
+        "hdrgm",
+        "OffsetHDR",
+        "OffsetHDR",
+        Real,
+        Seq,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "hdrgm",
+        "OffsetSDR",
+        "OffsetSDR",
+        Real,
+        Seq,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "hdrgm", "Version", "Version", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "ics",
         "AppVersion",
@@ -28272,8 +31335,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("ics", "ImageRef", "ImageRef", Str, Single, 0, Plain, Same),
+    (
+        "ics", "ImageRef", "ImageRef", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "ics",
         "SubVersionsFileName",
@@ -28283,6 +31349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28293,6 +31360,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28303,6 +31371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28313,6 +31382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28323,6 +31393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28333,6 +31404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28343,6 +31415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28353,6 +31426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28363,6 +31437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28373,6 +31448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28383,6 +31459,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28393,6 +31470,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28403,6 +31481,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28413,6 +31492,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28423,6 +31503,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28433,6 +31514,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28443,6 +31525,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28453,6 +31536,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28463,6 +31547,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28473,6 +31558,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "ics",
@@ -28483,6 +31569,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "iptcCore",
@@ -28493,6 +31580,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcCore",
@@ -28503,6 +31591,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcCore",
@@ -28513,6 +31602,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28523,6 +31613,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28533,6 +31624,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28543,6 +31635,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28553,6 +31646,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28563,6 +31657,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28573,6 +31668,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28583,6 +31679,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcCore",
@@ -28593,6 +31690,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcCore",
@@ -28603,11 +31701,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "iptcCore", "Location", "Location", Str, Single, 0, Plain, Same,
+        "iptcCore", "Location", "Location", Str, Single, 0, Plain, Same, 0,
     ),
-    ("iptcCore", "Scene", "Scene", Str, Bag, 0, Plain, Same),
+    ("iptcCore", "Scene", "Scene", Str, Bag, 0, Plain, Same, 0),
     (
         "iptcCore",
         "SubjectCode",
@@ -28617,6 +31716,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28627,6 +31727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28637,6 +31738,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28647,6 +31749,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28657,6 +31760,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28667,6 +31771,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28677,6 +31782,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28687,6 +31793,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28697,6 +31804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28707,6 +31815,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28717,6 +31826,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        6,
     ),
     (
         "iptcExt",
@@ -28727,6 +31837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28737,6 +31848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28747,6 +31859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28757,6 +31870,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28767,6 +31881,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28777,6 +31892,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28787,6 +31903,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28797,6 +31914,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28807,6 +31925,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28817,6 +31936,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28827,6 +31947,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28837,6 +31958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28847,6 +31969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28857,6 +31980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28867,6 +31991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28877,6 +32002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28887,6 +32013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28897,6 +32024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28907,6 +32035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28917,6 +32046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28927,6 +32057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28937,6 +32068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28947,6 +32079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28957,6 +32090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -28967,6 +32101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28977,6 +32112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28987,6 +32123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -28997,6 +32134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29007,6 +32145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29017,6 +32156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29027,6 +32167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29037,6 +32178,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29047,6 +32189,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29057,6 +32200,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29067,6 +32211,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29077,6 +32222,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29087,6 +32233,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29097,6 +32244,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29107,6 +32255,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29117,6 +32266,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29127,6 +32277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29137,6 +32288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29147,6 +32299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29157,6 +32310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29167,6 +32321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29177,8 +32332,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("iptcExt", "Event", "Event", LangAlt, Single, 0, Plain, Same),
+    (
+        "iptcExt", "Event", "Event", LangAlt, Single, 0, Plain, Same, 0,
+    ),
     (
         "iptcExt",
         "EventExtIdentifier",
@@ -29188,6 +32346,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29198,8 +32357,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("iptcExt", "EventId", "EventID", Str, Bag, 0, Plain, Same),
+    ("iptcExt", "EventId", "EventID", Str, Bag, 0, Plain, Same, 0),
     (
         "iptcExt",
         "ExternalMetadataLink",
@@ -29209,6 +32369,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29219,6 +32380,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29229,6 +32391,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29239,6 +32402,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29249,6 +32413,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29259,9 +32424,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
-        "iptcExt", "Headline", "Headline", LangAlt, Single, 0, Plain, Same,
+        "iptcExt", "Headline", "Headline", LangAlt, Single, 0, Plain, Same, 1,
     ),
     (
         "iptcExt",
@@ -29272,6 +32438,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29282,6 +32449,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29292,6 +32460,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29302,6 +32471,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29312,6 +32482,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29322,6 +32493,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29332,6 +32504,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29342,6 +32515,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29352,6 +32526,7 @@ pub(super) const TAGS: &[Entry] = &[
         53,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29362,6 +32537,7 @@ pub(super) const TAGS: &[Entry] = &[
         54,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29372,6 +32548,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29382,6 +32559,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29392,6 +32570,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29402,6 +32581,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29412,6 +32592,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29422,6 +32603,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29432,6 +32614,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29442,6 +32625,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29452,6 +32636,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29462,6 +32647,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29472,6 +32658,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29482,6 +32669,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29492,6 +32680,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         MetersOrInf,
+        4,
     ),
     (
         "iptcExt",
@@ -29502,6 +32691,7 @@ pub(super) const TAGS: &[Entry] = &[
         5,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29512,6 +32702,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -29522,6 +32713,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -29532,6 +32724,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29542,6 +32735,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29552,6 +32746,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29562,6 +32757,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29572,6 +32768,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29582,6 +32779,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29592,6 +32790,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29602,6 +32801,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29612,6 +32812,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29622,6 +32823,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         MetersOrInf,
+        4,
     ),
     (
         "iptcExt",
@@ -29632,6 +32834,7 @@ pub(super) const TAGS: &[Entry] = &[
         5,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29642,6 +32845,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -29652,6 +32856,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -29662,6 +32867,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29672,6 +32878,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29682,6 +32889,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29692,6 +32900,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29702,6 +32911,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29712,6 +32922,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29722,6 +32933,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29732,9 +32944,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
-        "iptcExt", "ModelAge", "ModelAge", Integer, Bag, 0, Plain, Same,
+        "iptcExt", "ModelAge", "ModelAge", Integer, Bag, 0, Plain, Same, 0,
     ),
     (
         "iptcExt",
@@ -29745,6 +32958,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29755,6 +32969,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29765,6 +32980,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29775,6 +32991,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29785,6 +33002,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -29795,6 +33013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29805,6 +33024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29815,6 +33035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29825,6 +33046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29835,6 +33057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29845,6 +33068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29855,6 +33079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29865,6 +33090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29875,6 +33101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29885,6 +33112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29895,6 +33123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29905,6 +33134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29915,6 +33145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29925,6 +33156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29935,6 +33167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29945,6 +33178,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29955,6 +33189,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29965,6 +33200,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29975,6 +33211,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29985,6 +33222,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -29995,6 +33233,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         MetersOrInf,
+        4,
     ),
     (
         "iptcExt",
@@ -30005,6 +33244,7 @@ pub(super) const TAGS: &[Entry] = &[
         5,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30015,6 +33255,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -30025,6 +33266,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         NotPorted,
+        4,
     ),
     (
         "iptcExt",
@@ -30035,6 +33277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30045,6 +33288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30055,6 +33299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30065,6 +33310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30075,6 +33321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30085,6 +33332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30095,6 +33343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30105,6 +33354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30115,6 +33365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30125,6 +33376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30135,6 +33387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30145,6 +33398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30155,6 +33409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30165,6 +33420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30175,6 +33431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30185,6 +33442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30195,6 +33453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30205,6 +33464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30215,6 +33475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30225,6 +33486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30235,6 +33497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30245,6 +33508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30255,6 +33519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30265,6 +33530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30275,6 +33541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30285,6 +33552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30295,6 +33563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30305,6 +33574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30315,6 +33585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30325,6 +33596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30335,6 +33607,7 @@ pub(super) const TAGS: &[Entry] = &[
         55,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30345,6 +33618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30355,6 +33629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30365,6 +33640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30375,6 +33651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30385,6 +33662,7 @@ pub(super) const TAGS: &[Entry] = &[
         56,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30395,6 +33673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30405,6 +33684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30415,6 +33695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30425,6 +33706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30435,6 +33717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30445,6 +33728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30455,6 +33739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30465,6 +33750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30475,6 +33761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30485,6 +33772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30495,6 +33783,7 @@ pub(super) const TAGS: &[Entry] = &[
         57,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30505,6 +33794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30515,6 +33805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30525,6 +33816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30535,6 +33827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30545,6 +33838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30555,6 +33849,7 @@ pub(super) const TAGS: &[Entry] = &[
         58,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30565,6 +33860,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30575,6 +33871,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30585,6 +33882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30595,6 +33893,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30605,6 +33904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30615,6 +33915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "iptcExt",
@@ -30625,9 +33926,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
-        "iptcExt", "parentId", "ParentID", Str, Single, 0, Plain, Same,
+        "iptcExt", "parentId", "ParentID", Str, Single, 0, Plain, Same, 0,
     ),
     (
         "iptcExt",
@@ -30638,6 +33940,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30648,6 +33951,7 @@ pub(super) const TAGS: &[Entry] = &[
         58,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30658,6 +33962,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30668,6 +33973,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "iptcExt",
@@ -30678,6 +33984,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "lr",
@@ -30688,6 +33995,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "lr",
@@ -30698,6 +34006,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "lr",
@@ -30708,6 +34017,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "mediapro",
@@ -30718,13 +34028,16 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("mediapro", "Event", "Event", Str, Single, 0, Plain, Same),
+    ("mediapro", "Event", "Event", Str, Single, 0, Plain, Same, 1),
     (
-        "mediapro", "Location", "Location", Str, Single, 0, Plain, Same,
+        "mediapro", "Location", "Location", Str, Single, 0, Plain, Same, 1,
     ),
-    ("mediapro", "People", "People", Str, Bag, 0, Plain, Same),
-    ("mediapro", "Status", "Status", Str, Single, 0, Plain, Same),
+    ("mediapro", "People", "People", Str, Bag, 0, Plain, Same, 0),
+    (
+        "mediapro", "Status", "Status", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "mediapro",
         "UserFields",
@@ -30734,6 +34047,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30744,6 +34058,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30754,6 +34069,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30764,6 +34080,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30774,6 +34091,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30784,6 +34102,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30794,6 +34113,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30804,6 +34124,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30814,6 +34135,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30824,6 +34146,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30834,6 +34157,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "microsoft",
@@ -30844,6 +34168,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "microsoft",
@@ -30854,6 +34179,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "mwg-coll",
@@ -30864,6 +34190,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-coll",
@@ -30874,6 +34201,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30884,6 +34212,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30894,6 +34223,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30904,6 +34234,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30914,6 +34245,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30924,6 +34256,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30934,6 +34267,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30944,6 +34278,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30954,6 +34289,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30964,6 +34300,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30974,6 +34311,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30984,6 +34322,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-kw",
@@ -30994,6 +34333,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31004,6 +34344,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31014,6 +34355,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31024,6 +34366,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31034,6 +34377,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31044,6 +34388,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31054,6 +34399,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31064,6 +34410,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31074,6 +34421,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31084,6 +34432,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31094,6 +34443,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31104,6 +34454,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31114,6 +34465,7 @@ pub(super) const TAGS: &[Entry] = &[
         59,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31124,6 +34476,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31134,6 +34487,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "mwg-rs",
@@ -31144,6 +34498,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        12,
     ),
     (
         "mwg-rs",
@@ -31154,8 +34509,9 @@ pub(super) const TAGS: &[Entry] = &[
         60,
         Plain,
         Same,
+        4,
     ),
-    ("nine", "Label", "Label", Str, Single, 0, Plain, Same),
+    ("nine", "Label", "Label", Str, Single, 0, Plain, Same, 2),
     (
         "nine",
         "NineEdits",
@@ -31165,11 +34521,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Binary,
         Same,
+        2,
     ),
-    ("nine", "Rating", "Rating", Str, Single, 0, Plain, Same),
-    ("nine", "Trim", "Trim", Str, Single, 0, Base64, Same),
-    ("nine", "about", "About", Str, Single, 0, Plain, Same),
-    ("nine", "version", "Version", Str, Single, 0, Plain, Same),
+    ("nine", "Rating", "Rating", Str, Single, 0, Plain, Same, 2),
+    ("nine", "Trim", "Trim", Str, Single, 0, Base64, Same, 2),
+    ("nine", "about", "About", Str, Single, 0, Plain, Same, 2),
+    ("nine", "version", "Version", Str, Single, 0, Plain, Same, 2),
     (
         "panorama",
         "Transformation",
@@ -31179,6 +34536,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "panorama",
@@ -31189,6 +34547,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "panorama",
@@ -31199,6 +34558,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "panorama",
@@ -31209,9 +34569,20 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("pdf", "Author", "Author", Str, Single, 0, Plain, Same),
-    ("pdf", "Copyright", "Copyright", Str, Single, 0, Plain, Same),
+    ("pdf", "Author", "Author", Str, Single, 0, Plain, Same, 0),
+    (
+        "pdf",
+        "Copyright",
+        "Copyright",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "pdf",
         "CreationDate",
@@ -31221,11 +34592,16 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("pdf", "Creator", "Creator", Str, Single, 0, Plain, Same),
-    ("pdf", "Keywords", "Keywords", Str, Single, 0, Plain, Same),
-    ("pdf", "Marked", "Marked", Boolean, Single, 0, Plain, Same),
-    ("pdf", "ModDate", "ModDate", Date, Single, 0, Plain, Same),
+    ("pdf", "Creator", "Creator", Str, Single, 0, Plain, Same, 1),
+    (
+        "pdf", "Keywords", "Keywords", Str, Single, 0, Plain, Same, 0,
+    ),
+    (
+        "pdf", "Marked", "Marked", Boolean, Single, 0, Plain, Same, 1,
+    ),
+    ("pdf", "ModDate", "ModDate", Date, Single, 0, Plain, Same, 0),
     (
         "pdf",
         "PDFVersion",
@@ -31235,11 +34611,16 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("pdf", "Producer", "Producer", Str, Single, 0, Plain, Same),
-    ("pdf", "Subject", "Subject", Str, Single, 0, Plain, Same),
-    ("pdf", "Title", "Title", Str, Single, 0, Plain, Same),
-    ("pdf", "Trapped", "Trapped", Str, Single, 61, NoSlash, Same),
+    (
+        "pdf", "Producer", "Producer", Str, Single, 0, Plain, Same, 0,
+    ),
+    ("pdf", "Subject", "Subject", Str, Single, 0, Plain, Same, 1),
+    ("pdf", "Title", "Title", Str, Single, 0, Plain, Same, 1),
+    (
+        "pdf", "Trapped", "Trapped", Str, Single, 61, NoSlash, Same, 0,
+    ),
     (
         "pdfx",
         "SourceModified",
@@ -31249,6 +34630,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Unported,
         Same,
+        0,
     ),
     (
         "photomech",
@@ -31259,6 +34641,7 @@ pub(super) const TAGS: &[Entry] = &[
         62,
         Plain,
         Same,
+        0,
     ),
     (
         "photomech",
@@ -31269,6 +34652,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "photomech",
@@ -31279,6 +34663,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photomech",
@@ -31289,6 +34674,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photomech",
@@ -31299,8 +34685,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("photomech", "Prefs", "Prefs", Str, Single, 0, Plain, Prefs),
+    (
+        "photomech",
+        "Prefs",
+        "Prefs",
+        Str,
+        Single,
+        0,
+        Plain,
+        Prefs,
+        0,
+    ),
     (
         "photomech",
         "Tagged",
@@ -31310,6 +34707,7 @@ pub(super) const TAGS: &[Entry] = &[
         63,
         Plain,
         Same,
+        0,
     ),
     (
         "photomech",
@@ -31320,6 +34718,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         ExifTime,
         Same,
+        1,
     ),
     (
         "photoshop",
@@ -31330,6 +34729,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31340,6 +34740,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31350,6 +34751,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31360,6 +34762,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31370,6 +34773,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31380,6 +34784,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31390,6 +34795,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31400,6 +34806,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31410,6 +34817,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31420,6 +34828,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31430,6 +34839,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31440,6 +34850,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31450,6 +34861,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31460,6 +34872,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31470,6 +34883,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31480,6 +34894,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31490,6 +34905,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31500,6 +34916,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31510,6 +34927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31520,6 +34938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31530,6 +34949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31540,6 +34960,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31550,6 +34971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31560,6 +34982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31570,6 +34993,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31580,6 +35004,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31590,6 +35015,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31600,8 +35026,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("photoshop", "City", "City", Str, Single, 0, Plain, Same),
+    ("photoshop", "City", "City", Str, Single, 0, Plain, Same, 0),
     (
         "photoshop",
         "ColorMode",
@@ -31611,6 +35038,7 @@ pub(super) const TAGS: &[Entry] = &[
         64,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31621,8 +35049,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("photoshop", "Credit", "Credit", Str, Single, 0, Plain, Same),
+    (
+        "photoshop",
+        "Credit",
+        "Credit",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
     (
         "photoshop",
         "DateCreated",
@@ -31632,6 +35071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31642,6 +35082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31652,6 +35093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31662,6 +35104,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31672,6 +35115,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31682,6 +35126,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31692,6 +35137,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31702,6 +35148,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31712,6 +35159,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31722,9 +35170,30 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("photoshop", "Source", "Source", Str, Single, 0, Plain, Same),
-    ("photoshop", "State", "State", Str, Single, 0, Plain, Same),
+    (
+        "photoshop",
+        "Source",
+        "Source",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "photoshop",
+        "State",
+        "State",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
     (
         "photoshop",
         "SupplementalCategories",
@@ -31734,6 +35203,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31744,6 +35214,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31754,6 +35225,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "photoshop",
@@ -31764,6 +35236,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "photoshop",
@@ -31774,6 +35247,7 @@ pub(super) const TAGS: &[Entry] = &[
         65,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31784,6 +35258,7 @@ pub(super) const TAGS: &[Entry] = &[
         66,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31794,6 +35269,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31804,6 +35280,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31814,6 +35291,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31824,6 +35302,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31834,6 +35313,7 @@ pub(super) const TAGS: &[Entry] = &[
         67,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31844,17 +35324,38 @@ pub(super) const TAGS: &[Entry] = &[
         68,
         Vocabulary,
         Same,
+        0,
     ),
-    ("plus", "Custom1", "Custom1", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom10", "Custom10", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom2", "Custom2", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom3", "Custom3", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom4", "Custom4", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom5", "Custom5", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom6", "Custom6", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom7", "Custom7", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom8", "Custom8", LangAlt, Bag, 0, Plain, Same),
-    ("plus", "Custom9", "Custom9", LangAlt, Bag, 0, Plain, Same),
+    (
+        "plus", "Custom1", "Custom1", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom10", "Custom10", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom2", "Custom2", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom3", "Custom3", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom4", "Custom4", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom5", "Custom5", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom6", "Custom6", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom7", "Custom7", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom8", "Custom8", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
+    (
+        "plus", "Custom9", "Custom9", LangAlt, Bag, 0, Plain, Same, 0,
+    ),
     (
         "plus",
         "DataMining",
@@ -31864,6 +35365,7 @@ pub(super) const TAGS: &[Entry] = &[
         69,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31874,6 +35376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31884,6 +35387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31894,6 +35398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31904,6 +35409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31914,6 +35420,7 @@ pub(super) const TAGS: &[Entry] = &[
         70,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31924,6 +35431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31934,6 +35442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -31944,6 +35453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31954,6 +35464,7 @@ pub(super) const TAGS: &[Entry] = &[
         71,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31964,6 +35475,7 @@ pub(super) const TAGS: &[Entry] = &[
         72,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31974,6 +35486,7 @@ pub(super) const TAGS: &[Entry] = &[
         73,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31984,6 +35497,7 @@ pub(super) const TAGS: &[Entry] = &[
         74,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -31994,6 +35508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32004,6 +35519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32014,6 +35530,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32024,6 +35541,7 @@ pub(super) const TAGS: &[Entry] = &[
         75,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32034,6 +35552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32044,6 +35563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32054,6 +35574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32064,6 +35585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32074,6 +35596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32084,6 +35607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32094,6 +35618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32104,6 +35629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32114,6 +35640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32124,6 +35651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32134,6 +35662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32144,6 +35673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32154,6 +35684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32164,6 +35695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32174,6 +35706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32184,6 +35717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32194,6 +35728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32204,6 +35739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32214,6 +35750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32224,6 +35761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32234,6 +35772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32244,6 +35783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32254,6 +35794,7 @@ pub(super) const TAGS: &[Entry] = &[
         76,
         Vocabulary,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32264,6 +35805,7 @@ pub(super) const TAGS: &[Entry] = &[
         76,
         Vocabulary,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32274,6 +35816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "plus",
@@ -32284,6 +35827,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32294,6 +35838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32304,6 +35849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32314,6 +35860,7 @@ pub(super) const TAGS: &[Entry] = &[
         77,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32324,6 +35871,7 @@ pub(super) const TAGS: &[Entry] = &[
         78,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32334,6 +35882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32344,6 +35893,7 @@ pub(super) const TAGS: &[Entry] = &[
         79,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32354,6 +35904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32364,6 +35915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32374,6 +35926,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32384,6 +35937,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32394,6 +35948,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32404,6 +35959,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32414,6 +35970,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32424,6 +35981,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32434,6 +35992,7 @@ pub(super) const TAGS: &[Entry] = &[
         80,
         Vocabulary,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32444,8 +36003,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("plus", "Reuse", "Reuse", Str, Single, 81, Vocabulary, Same),
+    (
+        "plus", "Reuse", "Reuse", Str, Single, 81, Vocabulary, Same, 0,
+    ),
     (
         "plus",
         "TermsAndConditionsText",
@@ -32455,6 +36017,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32465,6 +36028,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "plus",
@@ -32475,8 +36039,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("pmi", "color", "Color", Str, Single, 82, Plain, Same),
+    ("pmi", "color", "Color", Str, Single, 82, Plain, Same, 1),
     (
         "pmi",
         "contactInfo",
@@ -32486,6 +36051,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32496,6 +36062,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32506,6 +36073,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32516,8 +36084,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "eventEnd", "EventEnd", Str, Single, 0, Plain, Same),
+    (
+        "pmi", "eventEnd", "EventEnd", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "pmi",
         "eventStart",
@@ -32527,6 +36098,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32537,12 +36109,25 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "eventType", "EventType", Str, Single, 0, Plain, Same),
-    ("pmi", "field", "Field", Str, Single, 0, Plain, Same),
-    ("pmi", "framing", "Framing", Str, Single, 0, Plain, Same),
-    ("pmi", "location", "Location", Str, Single, 0, Plain, Same),
-    ("pmi", "make", "Make", Str, Single, 0, Plain, Same),
+    (
+        "pmi",
+        "eventType",
+        "EventType",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
+    ("pmi", "field", "Field", Str, Single, 0, Plain, Same, 1),
+    ("pmi", "framing", "Framing", Str, Single, 0, Plain, Same, 1),
+    (
+        "pmi", "location", "Location", Str, Single, 0, Plain, Same, 1,
+    ),
+    ("pmi", "make", "Make", Str, Single, 0, Plain, Same, 1),
     (
         "pmi",
         "manufacturer",
@@ -32552,9 +36137,20 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "model", "Model", Str, Single, 0, Plain, Same),
-    ("pmi", "modelYear", "ModelYear", Str, Single, 0, Plain, Same),
+    ("pmi", "model", "Model", Str, Single, 0, Plain, Same, 1),
+    (
+        "pmi",
+        "modelYear",
+        "ModelYear",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "pmi",
         "objectDescription",
@@ -32564,6 +36160,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32574,6 +36171,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32584,6 +36182,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32594,6 +36193,7 @@ pub(super) const TAGS: &[Entry] = &[
         83,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32604,8 +36204,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "productID", "ProductID", Str, Single, 0, Plain, Same),
+    (
+        "pmi",
+        "productID",
+        "ProductID",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "pmi",
         "productIDType",
@@ -32615,8 +36226,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "season", "Season", Str, Single, 84, Plain, Same),
+    ("pmi", "season", "Season", Str, Single, 84, Plain, Same, 1),
     (
         "pmi",
         "sequenceName",
@@ -32626,6 +36238,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32636,6 +36249,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32646,9 +36260,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "setting", "Setting", Str, Single, 0, Plain, Same),
-    ("pmi", "shootID", "ShootID", Str, Single, 0, Plain, Same),
+    ("pmi", "setting", "Setting", Str, Single, 0, Plain, Same, 1),
+    ("pmi", "shootID", "ShootID", Str, Single, 0, Plain, Same, 1),
     (
         "pmi",
         "slideshowName",
@@ -32658,6 +36273,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32668,6 +36284,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pmi",
@@ -32678,8 +36295,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pmi", "viewpoint", "Viewpoint", Str, Single, 0, Plain, Same),
+    (
+        "pmi",
+        "viewpoint",
+        "Viewpoint",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "pmi",
         "visualTechnique",
@@ -32689,6 +36317,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32699,6 +36328,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32709,6 +36339,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32719,6 +36350,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32729,6 +36361,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32739,6 +36372,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32749,6 +36383,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32759,8 +36394,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "blogURL", "BlogURL", Str, Single, 0, Plain, Same),
+    (
+        "prism", "blogURL", "BlogURL", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prism",
         "bookEdition",
@@ -32770,6 +36408,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32780,6 +36419,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32790,6 +36430,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32800,6 +36441,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32810,6 +36452,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32820,6 +36463,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32830,6 +36474,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32840,6 +36485,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32850,6 +36496,7 @@ pub(super) const TAGS: &[Entry] = &[
         85,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32860,6 +36507,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32870,6 +36518,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32880,6 +36529,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32890,6 +36540,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32900,6 +36551,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32910,6 +36562,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32920,8 +36573,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "device", "Device", Str, Single, 0, Plain, Same),
+    ("prism", "device", "Device", Str, Single, 0, Plain, Same, 1),
     (
         "prism",
         "distributor",
@@ -32931,10 +36585,13 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "doi", "DOI", Str, Single, 0, Plain, Same),
-    ("prism", "eIssn", "EIssn", Str, Single, 0, Plain, Same),
-    ("prism", "edition", "Edition", Str, Single, 0, Plain, Same),
+    ("prism", "doi", "DOI", Str, Single, 0, Plain, Same, 1),
+    ("prism", "eIssn", "EIssn", Str, Single, 0, Plain, Same, 1),
+    (
+        "prism", "edition", "Edition", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prism",
         "endingPage",
@@ -32944,9 +36601,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "event", "Event", Str, Bag, 0, Plain, Same),
-    ("prism", "genre", "Genre", Str, Bag, 0, Plain, Same),
+    ("prism", "event", "Event", Str, Bag, 0, Plain, Same, 1),
+    ("prism", "genre", "Genre", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "hasAlternative",
@@ -32956,6 +36614,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -32966,6 +36625,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32976,6 +36636,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32986,6 +36647,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -32996,8 +36658,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "industry", "Industry", Str, Bag, 0, Plain, Same),
+    ("prism", "industry", "Industry", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "isAlternativeOf",
@@ -33007,6 +36670,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33017,6 +36681,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33027,9 +36692,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "isbn", "ISBN", Str, Bag, 0, Plain, Same),
-    ("prism", "issn", "ISSN", Str, Single, 0, Plain, Same),
+    ("prism", "isbn", "ISBN", Str, Bag, 0, Plain, Same, 1),
+    ("prism", "issn", "ISSN", Str, Single, 0, Plain, Same, 1),
     (
         "prism",
         "issueIdentifier",
@@ -33039,6 +36705,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33049,6 +36716,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33059,6 +36727,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33069,8 +36738,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "keyword", "Keyword", Str, Bag, 0, Plain, Same),
+    ("prism", "keyword", "Keyword", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "killDateA-platform",
@@ -33080,6 +36750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33090,9 +36761,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("prism", "link", "Link", Str, Bag, 0, Plain, Same),
-    ("prism", "location", "Location", Str, Bag, 0, Plain, Same),
+    ("prism", "link", "Link", Str, Bag, 0, Plain, Same, 1),
+    ("prism", "location", "Location", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "modificationDate",
@@ -33102,6 +36774,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33112,9 +36785,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "number", "Number", Str, Single, 0, Plain, Same),
-    ("prism", "object", "Object", Str, Bag, 0, Plain, Same),
+    ("prism", "number", "Number", Str, Single, 0, Plain, Same, 1),
+    ("prism", "object", "Object", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "offSaleDateA-platform",
@@ -33124,6 +36798,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33134,6 +36809,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33144,6 +36820,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33154,6 +36831,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33164,6 +36842,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33174,6 +36853,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33184,6 +36864,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33194,6 +36875,7 @@ pub(super) const TAGS: &[Entry] = &[
         86,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33204,6 +36886,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33214,10 +36897,23 @@ pub(super) const TAGS: &[Entry] = &[
         87,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "pageRange", "PageRange", Str, Bag, 0, Plain, Same),
-    ("prism", "person", "Person", Str, Single, 0, Plain, Same),
-    ("prism", "platform", "Platform", Str, Single, 0, Plain, Same),
+    (
+        "prism",
+        "pageRange",
+        "PageRange",
+        Str,
+        Bag,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
+    ("prism", "person", "Person", Str, Single, 0, Plain, Same, 1),
+    (
+        "prism", "platform", "Platform", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prism",
         "productCode",
@@ -33227,6 +36923,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33237,6 +36934,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33247,6 +36945,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33257,6 +36956,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33267,6 +36967,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33277,6 +36978,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
     (
         "prism",
@@ -33287,6 +36989,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33297,8 +37000,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "rating", "Rating", Str, Single, 0, Plain, Same),
+    ("prism", "rating", "Rating", Str, Single, 0, Plain, Same, 1),
     (
         "prism",
         "samplePageRange",
@@ -33308,8 +37012,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "section", "Section", Str, Single, 0, Plain, Same),
+    (
+        "prism", "section", "Section", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prism",
         "sellingAgency",
@@ -33319,6 +37026,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33329,6 +37037,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33339,8 +37048,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "sport", "Sport", Str, Single, 0, Plain, Same),
+    ("prism", "sport", "Sport", Str, Single, 0, Plain, Same, 1),
     (
         "prism",
         "startingPage",
@@ -33350,6 +37060,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33360,6 +37071,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33370,6 +37082,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33380,6 +37093,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33390,8 +37104,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "subtitle", "Subtitle", Str, Single, 0, Plain, Same),
+    (
+        "prism", "subtitle", "Subtitle", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prism",
         "supplementDisplayID",
@@ -33401,6 +37118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33411,6 +37129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33421,9 +37140,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "teaser", "Teaser", Str, Bag, 0, Plain, Same),
-    ("prism", "ticker", "Ticker", Str, Bag, 0, Plain, Same),
+    ("prism", "teaser", "Teaser", Str, Bag, 0, Plain, Same, 1),
+    ("prism", "ticker", "Ticker", Str, Bag, 0, Plain, Same, 1),
     (
         "prism",
         "timePeriod",
@@ -33433,6 +37153,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33443,8 +37164,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        5,
     ),
-    ("prism", "urlUrl", "URLUrl", Str, Bag, 0, Plain, Same),
+    ("prism", "urlUrl", "URLUrl", Str, Bag, 0, Plain, Same, 5),
     (
         "prism",
         "uspsNumber",
@@ -33454,6 +37176,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prism",
@@ -33464,8 +37187,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prism", "volume", "Volume", Str, Single, 0, Plain, Same),
+    ("prism", "volume", "Volume", Str, Single, 0, Plain, Same, 1),
     (
         "prism",
         "wordCount",
@@ -33475,10 +37199,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prl", "geography", "Geography", Str, Bag, 0, Plain, Same),
-    ("prl", "industry", "Industry", Str, Bag, 0, Plain, Same),
-    ("prl", "usage", "Usage", Str, Bag, 0, Plain, Same),
+    ("prl", "geography", "Geography", Str, Bag, 0, Plain, Same, 1),
+    ("prl", "industry", "Industry", Str, Bag, 0, Plain, Same, 1),
+    ("prl", "usage", "Usage", Str, Bag, 0, Plain, Same, 1),
     (
         "prm",
         "cookingEquipment",
@@ -33488,6 +37213,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33498,9 +37224,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prm", "course", "Course", Str, Single, 0, Plain, Same),
-    ("prm", "cuisine", "Cuisine", Str, Single, 0, Plain, Same),
+    ("prm", "course", "Course", Str, Single, 0, Plain, Same, 1),
+    ("prm", "cuisine", "Cuisine", Str, Single, 0, Plain, Same, 1),
     (
         "prm",
         "dietaryNeeds",
@@ -33510,9 +37237,14 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prm", "dishType", "DishType", Str, Single, 0, Plain, Same),
-    ("prm", "duration", "Duration", Str, Single, 0, Plain, Same),
+    (
+        "prm", "dishType", "DishType", Str, Single, 0, Plain, Same, 1,
+    ),
+    (
+        "prm", "duration", "Duration", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "prm",
         "ingredientExclusion",
@@ -33522,6 +37254,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33532,8 +37265,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prm", "meal", "Meal", Str, Single, 0, Plain, Same),
+    ("prm", "meal", "Meal", Str, Single, 0, Plain, Same, 1),
     (
         "prm",
         "recipeEndingPage",
@@ -33543,6 +37277,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33553,6 +37288,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33563,6 +37299,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33573,6 +37310,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33583,6 +37321,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33593,6 +37332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33603,6 +37343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "prm",
@@ -33613,8 +37354,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("prm", "yield", "Yield", Str, Single, 0, Plain, Same),
+    ("prm", "yield", "Yield", Str, Single, 0, Plain, Same, 1),
     (
         "pur",
         "adultContentWarning",
@@ -33624,8 +37366,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pur", "agreement", "Agreement", Str, Bag, 0, Plain, Same),
+    ("pur", "agreement", "Agreement", Str, Bag, 0, Plain, Same, 1),
     (
         "pur",
         "copyright",
@@ -33635,8 +37378,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("pur", "creditLine", "CreditLine", Str, Bag, 0, Plain, Same),
+    (
+        "pur",
+        "creditLine",
+        "CreditLine",
+        Str,
+        Bag,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
     (
         "pur",
         "embargoDate",
@@ -33646,6 +37400,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33656,6 +37411,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33666,6 +37422,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33676,6 +37433,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33686,6 +37444,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33696,6 +37455,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33706,6 +37466,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33716,6 +37477,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33726,6 +37488,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "pur",
@@ -33736,10 +37499,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("rdf", "about", "About", Str, Single, 0, Plain, Same),
-    ("sdc", "about", "About", Str, Single, 0, Plain, Same),
-    ("sdc", "appname", "AppName", Str, Single, 0, Plain, Same),
+    ("rdf", "about", "About", Str, Single, 0, Plain, Same, 2),
+    ("sdc", "about", "About", Str, Single, 0, Plain, Same, 2),
+    ("sdc", "appname", "AppName", Str, Single, 0, Plain, Same, 2),
     (
         "sdc",
         "appversion",
@@ -33749,9 +37513,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        2,
     ),
-    ("sdc", "version", "Version", Str, Single, 0, Plain, Same),
-    ("seal", "seal", "Seal", Str, Single, 0, Binary, Same),
+    ("sdc", "version", "Version", Str, Single, 0, Plain, Same, 2),
+    ("seal", "seal", "Seal", Str, Single, 0, Binary, Same, 0),
     (
         "swf",
         "bgalpha",
@@ -33761,6 +37526,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "swf",
@@ -33771,6 +37537,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "swf",
@@ -33781,9 +37548,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("swf", "type", "Type", Str, Single, 0, Plain, Same),
-    ("tiff", "Artist", "Artist", Str, Single, 0, Plain, Same),
+    ("swf", "type", "Type", Str, Single, 0, Plain, Same, 1),
+    ("tiff", "Artist", "Artist", Str, Single, 0, Plain, Same, 0),
     (
         "tiff",
         "BitsPerSample",
@@ -33793,6 +37561,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33803,6 +37572,7 @@ pub(super) const TAGS: &[Entry] = &[
         88,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33813,8 +37583,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("tiff", "DateTime", "DateTime", Date, Single, 0, Plain, Same),
+    (
+        "tiff", "DateTime", "DateTime", Date, Single, 0, Plain, Same, 0,
+    ),
     (
         "tiff",
         "ImageDescription",
@@ -33824,6 +37597,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33834,6 +37608,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33844,9 +37619,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("tiff", "Make", "Make", Str, Single, 0, Plain, Same),
-    ("tiff", "Model", "Model", Str, Single, 0, Plain, Same),
+    ("tiff", "Make", "Make", Str, Single, 0, Plain, Same, 0),
+    ("tiff", "Model", "Model", Str, Single, 0, Plain, Same, 0),
     (
         "tiff",
         "NativeDigest",
@@ -33856,6 +37632,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "tiff",
@@ -33866,6 +37643,7 @@ pub(super) const TAGS: &[Entry] = &[
         89,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33876,6 +37654,7 @@ pub(super) const TAGS: &[Entry] = &[
         90,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33886,6 +37665,7 @@ pub(super) const TAGS: &[Entry] = &[
         91,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33896,6 +37676,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33906,6 +37687,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33916,6 +37698,7 @@ pub(super) const TAGS: &[Entry] = &[
         92,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33926,8 +37709,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("tiff", "Software", "Software", Str, Single, 0, Plain, Same),
+    (
+        "tiff", "Software", "Software", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "tiff",
         "TransferFunction",
@@ -33937,6 +37723,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33947,6 +37734,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33957,6 +37745,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33967,6 +37756,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33977,6 +37767,7 @@ pub(super) const TAGS: &[Entry] = &[
         93,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33987,6 +37778,7 @@ pub(super) const TAGS: &[Entry] = &[
         94,
         Plain,
         Same,
+        0,
     ),
     (
         "tiff",
@@ -33997,11 +37789,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("x", "xmptk", "XMPToolkit", Str, Single, 0, Plain, Same),
-    ("xmp", "Advisory", "Advisory", Str, Bag, 0, Plain, Same),
-    ("xmp", "Author", "Author", Str, Single, 0, Plain, Same),
-    ("xmp", "BaseURL", "BaseURL", Str, Single, 0, Plain, Same),
+    ("x", "xmptk", "XMPToolkit", Str, Single, 0, Plain, Same, 2),
+    ("xmp", "Advisory", "Advisory", Str, Bag, 0, Plain, Same, 0),
+    ("xmp", "Author", "Author", Str, Single, 0, Plain, Same, 1),
+    ("xmp", "BaseURL", "BaseURL", Str, Single, 0, Plain, Same, 0),
     (
         "xmp",
         "CreateDate",
@@ -34011,6 +37804,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmp",
@@ -34021,6 +37815,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmp",
@@ -34031,11 +37826,24 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("xmp", "Format", "Format", Str, Single, 0, Plain, Same),
-    ("xmp", "Identifier", "Identifier", Str, Bag, 0, Plain, Same),
-    ("xmp", "Keywords", "Keywords", Str, Single, 0, Plain, Same),
-    ("xmp", "Label", "Label", Str, Single, 0, Plain, Same),
+    ("xmp", "Format", "Format", Str, Single, 0, Plain, Same, 1),
+    (
+        "xmp",
+        "Identifier",
+        "Identifier",
+        Str,
+        Bag,
+        0,
+        Plain,
+        Same,
+        1,
+    ),
+    (
+        "xmp", "Keywords", "Keywords", Str, Single, 0, Plain, Same, 1,
+    ),
+    ("xmp", "Label", "Label", Str, Single, 0, Plain, Same, 0),
     (
         "xmp",
         "MetadataDate",
@@ -34045,6 +37853,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmp",
@@ -34055,8 +37864,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmp", "Nickname", "Nickname", Str, Single, 0, Plain, Same),
+    (
+        "xmp", "Nickname", "Nickname", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmp",
         "PageInfoFormat",
@@ -34066,6 +37878,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34076,6 +37889,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34086,6 +37900,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Base64,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34096,6 +37911,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34106,8 +37922,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmp", "Rating", "Rating", Real, Single, 0, Plain, Same),
+    ("xmp", "Rating", "Rating", Real, Single, 0, Plain, Same, 0),
     (
         "xmp",
         "RatingPercent",
@@ -34117,6 +37934,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmp",
@@ -34127,6 +37945,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34137,6 +37956,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmp",
@@ -34147,6 +37967,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Base64,
         Same,
+        5,
     ),
     (
         "xmp",
@@ -34157,9 +37978,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmp", "Title", "Title", LangAlt, Single, 0, Plain, Same),
-    ("xmpBJ", "JobRefId", "JobRefId", Str, Bag, 0, Plain, Same),
+    ("xmp", "Title", "Title", LangAlt, Single, 0, Plain, Same, 1),
+    ("xmpBJ", "JobRefId", "JobRefId", Str, Bag, 0, Plain, Same, 4),
     (
         "xmpBJ",
         "JobRefName",
@@ -34169,8 +37991,19 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpBJ", "JobRefUrl", "JobRefUrl", Str, Bag, 0, Plain, Same),
+    (
+        "xmpBJ",
+        "JobRefUrl",
+        "JobRefUrl",
+        Str,
+        Bag,
+        0,
+        Plain,
+        Same,
+        4,
+    ),
     (
         "xmpDM",
         "TracksFrameRate",
@@ -34180,6 +38013,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34190,6 +38024,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34200,6 +38035,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34210,6 +38046,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34220,6 +38057,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34230,6 +38068,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34240,6 +38079,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34250,6 +38090,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34260,6 +38101,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34270,6 +38112,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34280,6 +38123,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34290,6 +38134,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34300,6 +38145,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34310,6 +38156,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34320,6 +38167,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34330,8 +38178,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "album", "Album", Str, Single, 0, Plain, Same),
+    ("xmpDM", "album", "Album", Str, Single, 0, Plain, Same, 0),
     (
         "xmpDM",
         "altTapeName",
@@ -34341,6 +38190,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34351,6 +38201,7 @@ pub(super) const TAGS: &[Entry] = &[
         55,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34361,6 +38212,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34371,8 +38223,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpDM", "artist", "Artist", Str, Single, 0, Plain, Same),
+    ("xmpDM", "artist", "Artist", Str, Single, 0, Plain, Same, 1),
     (
         "xmpDM",
         "audioChannelType",
@@ -34382,6 +38235,7 @@ pub(super) const TAGS: &[Entry] = &[
         95,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34392,6 +38246,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34402,6 +38257,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34412,6 +38268,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34422,6 +38279,7 @@ pub(super) const TAGS: &[Entry] = &[
         96,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34432,6 +38290,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34442,6 +38301,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34452,6 +38312,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34462,6 +38323,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34472,6 +38334,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34482,6 +38345,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34492,6 +38356,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34502,10 +38367,23 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "client", "Client", Str, Single, 0, Plain, Same),
-    ("xmpDM", "comment", "DMComment", Str, Single, 0, Plain, Same),
-    ("xmpDM", "composer", "Composer", Str, Single, 0, Plain, Same),
+    ("xmpDM", "client", "Client", Str, Single, 0, Plain, Same, 0),
+    (
+        "xmpDM",
+        "comment",
+        "DMComment",
+        Str,
+        Single,
+        0,
+        Plain,
+        Same,
+        0,
+    ),
+    (
+        "xmpDM", "composer", "Composer", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "contributedMediaDurationScale",
@@ -34515,6 +38393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34525,6 +38404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34535,6 +38415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34545,6 +38426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34555,6 +38437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34565,6 +38448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34575,6 +38459,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34585,6 +38470,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34595,8 +38481,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("xmpDM", "director", "Director", Str, Single, 0, Plain, Same),
+    (
+        "xmpDM", "director", "Director", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "directorPhotography",
@@ -34606,6 +38495,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34616,6 +38506,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34626,6 +38517,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34636,8 +38528,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpDM", "engineer", "Engineer", Str, Single, 0, Plain, Same),
+    (
+        "xmpDM", "engineer", "Engineer", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "fileDataRate",
@@ -34647,9 +38542,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "genre", "Genre", Str, Single, 0, Plain, Same),
-    ("xmpDM", "good", "Good", Boolean, Single, 0, Plain, Same),
+    ("xmpDM", "genre", "Genre", Str, Single, 0, Plain, Same, 0),
+    ("xmpDM", "good", "Good", Boolean, Single, 0, Plain, Same, 0),
     (
         "xmpDM",
         "instrument",
@@ -34659,6 +38555,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34669,6 +38566,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34679,8 +38577,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpDM", "key", "Key", Str, Single, 97, Plain, Same),
+    ("xmpDM", "key", "Key", Str, Single, 97, Plain, Same, 0),
     (
         "xmpDM",
         "logComment",
@@ -34690,9 +38589,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "loop", "Loop", Boolean, Single, 0, Plain, Same),
-    ("xmpDM", "lyrics", "Lyrics", Str, Single, 0, Plain, Same),
+    ("xmpDM", "loop", "Loop", Boolean, Single, 0, Plain, Same, 0),
+    ("xmpDM", "lyrics", "Lyrics", Str, Single, 0, Plain, Same, 0),
     (
         "xmpDM",
         "markersComment",
@@ -34702,6 +38602,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34712,6 +38613,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34722,6 +38624,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34732,6 +38635,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34742,6 +38646,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34752,6 +38657,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34762,6 +38668,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34772,6 +38679,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34782,6 +38690,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34792,6 +38701,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34802,6 +38712,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34812,6 +38723,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34822,6 +38734,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34832,6 +38745,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34842,6 +38756,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34852,6 +38767,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34862,8 +38778,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "pick", "Pick", Integer, Single, 0, Plain, Same),
+    ("xmpDM", "pick", "Pick", Integer, Single, 0, Plain, Same, 0),
     (
         "xmpDM",
         "projectName",
@@ -34873,6 +38790,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34883,6 +38801,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34893,9 +38812,10 @@ pub(super) const TAGS: &[Entry] = &[
         98,
         Plain,
         Same,
+        4,
     ),
     (
-        "xmpDM", "pullDown", "PullDown", Str, Single, 99, Plain, Same,
+        "xmpDM", "pullDown", "PullDown", Str, Single, 99, Plain, Same, 0,
     ),
     (
         "xmpDM",
@@ -34906,6 +38826,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34916,6 +38837,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34926,6 +38848,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34936,6 +38859,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -34946,6 +38870,7 @@ pub(super) const TAGS: &[Entry] = &[
         100,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -34956,12 +38881,15 @@ pub(super) const TAGS: &[Entry] = &[
         101,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "scene", "Scene", Str, Single, 0, Plain, Same),
+    ("xmpDM", "scene", "Scene", Str, Single, 0, Plain, Same, 1),
     (
-        "xmpDM", "shotDate", "ShotDate", Date, Single, 0, Plain, Same,
+        "xmpDM", "shotDate", "ShotDate", Date, Single, 0, Plain, Same, 0,
     ),
-    ("xmpDM", "shotDay", "ShotDay", Str, Single, 0, Plain, Same),
+    (
+        "xmpDM", "shotDay", "ShotDay", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "shotLocation",
@@ -34971,8 +38899,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "shotName", "ShotName", Str, Single, 0, Plain, Same),
+    (
+        "xmpDM", "shotName", "ShotName", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "shotNumber",
@@ -34982,8 +38913,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "shotSize", "ShotSize", Str, Single, 0, Plain, Same),
+    (
+        "xmpDM", "shotSize", "ShotSize", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpDM",
         "speakerPlacement",
@@ -34993,6 +38927,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35003,6 +38938,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35013,6 +38949,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35023,6 +38960,7 @@ pub(super) const TAGS: &[Entry] = &[
         55,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35033,6 +38971,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35043,6 +38982,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35053,6 +38993,7 @@ pub(super) const TAGS: &[Entry] = &[
         102,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35063,9 +39004,12 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpDM", "tapeName", "TapeName", Str, Single, 0, Plain, Same),
-    ("xmpDM", "tempo", "Tempo", Real, Single, 0, Plain, Same),
+    (
+        "xmpDM", "tapeName", "TapeName", Str, Single, 0, Plain, Same, 0,
+    ),
+    ("xmpDM", "tempo", "Tempo", Real, Single, 0, Plain, Same, 0),
     (
         "xmpDM",
         "timeScaleParamsFrameOverlappingPercentage",
@@ -35075,6 +39019,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35085,6 +39030,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35095,6 +39041,7 @@ pub(super) const TAGS: &[Entry] = &[
         100,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35105,6 +39052,7 @@ pub(super) const TAGS: &[Entry] = &[
         103,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35115,6 +39063,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35125,6 +39074,7 @@ pub(super) const TAGS: &[Entry] = &[
         104,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35135,6 +39085,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35145,6 +39096,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35155,6 +39107,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35165,6 +39118,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35175,6 +39129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35185,6 +39140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35195,6 +39151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35205,6 +39162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35215,6 +39173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35225,6 +39184,7 @@ pub(super) const TAGS: &[Entry] = &[
         105,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35235,6 +39195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35245,6 +39206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35255,6 +39217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35265,6 +39228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35275,6 +39239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35285,6 +39250,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35295,6 +39261,7 @@ pub(super) const TAGS: &[Entry] = &[
         106,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35305,6 +39272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35315,6 +39283,7 @@ pub(super) const TAGS: &[Entry] = &[
         107,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35325,6 +39294,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35335,6 +39305,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35345,6 +39316,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35355,6 +39327,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpDM",
@@ -35365,6 +39338,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35375,6 +39349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDM",
@@ -35385,6 +39360,7 @@ pub(super) const TAGS: &[Entry] = &[
         108,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpDSA",
@@ -35395,6 +39371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35405,6 +39382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35415,6 +39393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35425,6 +39404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35435,6 +39415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35445,6 +39426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35455,6 +39437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35465,6 +39448,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpDSA",
@@ -35475,8 +39459,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
-    ("xmpDSA", "Version", "Version", Str, Single, 0, Plain, Same),
+    (
+        "xmpDSA", "Version", "Version", Str, Single, 0, Plain, Same, 1,
+    ),
     (
         "xmpMM",
         "DerivedFromAlternatePaths",
@@ -35486,6 +39473,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35496,6 +39484,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35506,6 +39495,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35516,6 +39506,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35526,6 +39517,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35536,6 +39528,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35546,6 +39539,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35556,6 +39550,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35566,6 +39561,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35576,6 +39572,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35586,6 +39583,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35596,6 +39594,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35606,6 +39605,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35616,6 +39616,7 @@ pub(super) const TAGS: &[Entry] = &[
         109,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35626,6 +39627,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35636,6 +39638,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35646,6 +39649,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35656,6 +39660,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35666,6 +39671,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35676,6 +39682,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35686,6 +39693,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35696,6 +39704,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35706,6 +39715,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35716,6 +39726,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -35726,6 +39737,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35736,6 +39748,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35746,6 +39759,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35756,6 +39770,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35766,6 +39781,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35776,6 +39792,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35786,6 +39803,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35796,6 +39814,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35806,6 +39825,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35816,6 +39836,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35826,6 +39847,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35836,6 +39858,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35846,6 +39869,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35856,6 +39880,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35866,6 +39891,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35876,6 +39902,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35886,6 +39913,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35896,6 +39924,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35906,6 +39935,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35916,6 +39946,7 @@ pub(super) const TAGS: &[Entry] = &[
         109,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35926,6 +39957,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35936,6 +39968,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35946,6 +39979,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35956,6 +39990,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35966,6 +40001,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35976,6 +40012,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35986,6 +40023,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -35996,6 +40034,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36006,6 +40045,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36016,10 +40056,17 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpMM", "LastURL", "LastURL", Str, Single, 0, Plain, Same),
-    ("xmpMM", "ManageTo", "ManageTo", Str, Single, 0, Plain, Same),
-    ("xmpMM", "ManageUI", "ManageUI", Str, Single, 0, Plain, Same),
+    (
+        "xmpMM", "LastURL", "LastURL", Str, Single, 0, Plain, Same, 0,
+    ),
+    (
+        "xmpMM", "ManageTo", "ManageTo", Str, Single, 0, Plain, Same, 0,
+    ),
+    (
+        "xmpMM", "ManageUI", "ManageUI", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpMM",
         "ManagedFromAlternatePaths",
@@ -36029,6 +40076,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36039,6 +40087,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36049,6 +40098,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36059,6 +40109,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36069,6 +40120,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36079,6 +40131,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36089,6 +40142,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36099,6 +40153,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36109,6 +40164,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36119,6 +40175,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36129,6 +40186,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36139,6 +40197,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36149,6 +40208,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36159,6 +40219,7 @@ pub(super) const TAGS: &[Entry] = &[
         109,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36169,6 +40230,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36179,6 +40241,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36189,6 +40252,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36199,6 +40263,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36209,6 +40274,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36219,6 +40285,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36229,6 +40296,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36239,6 +40307,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36249,8 +40318,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpMM", "Manager", "Manager", Str, Single, 0, Plain, Same),
+    (
+        "xmpMM", "Manager", "Manager", Str, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpMM",
         "ManagerVariant",
@@ -36260,6 +40332,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -36270,6 +40343,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36280,6 +40354,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36290,6 +40365,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36300,6 +40376,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36310,6 +40387,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36320,6 +40398,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36330,6 +40409,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36340,6 +40420,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36350,6 +40431,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36360,6 +40442,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36370,6 +40453,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36380,6 +40464,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36390,6 +40475,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36400,6 +40486,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36410,6 +40497,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36420,6 +40508,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36430,6 +40519,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36440,6 +40530,7 @@ pub(super) const TAGS: &[Entry] = &[
         109,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36450,6 +40541,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36460,6 +40552,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36470,6 +40563,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36480,6 +40574,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36490,6 +40585,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36500,6 +40596,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36510,6 +40607,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36520,6 +40618,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36530,6 +40629,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36540,6 +40640,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -36550,6 +40651,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36560,6 +40662,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -36570,6 +40673,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -36580,6 +40684,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36590,6 +40695,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36600,6 +40706,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36610,6 +40717,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36620,6 +40728,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36630,6 +40739,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36640,6 +40750,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36650,6 +40761,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36660,6 +40772,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36670,6 +40783,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36680,6 +40794,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36690,6 +40805,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36700,6 +40816,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36710,6 +40827,7 @@ pub(super) const TAGS: &[Entry] = &[
         109,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36720,6 +40838,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36730,6 +40849,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36740,6 +40860,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36750,6 +40871,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36760,6 +40882,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36770,6 +40893,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36780,6 +40904,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36790,6 +40915,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36800,6 +40926,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36810,8 +40937,11 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpMM", "SaveID", "SaveID", Integer, Single, 0, Plain, Same),
+    (
+        "xmpMM", "SaveID", "SaveID", Integer, Single, 0, Plain, Same, 0,
+    ),
     (
         "xmpMM",
         "VersionID",
@@ -36821,6 +40951,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpMM",
@@ -36831,6 +40962,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36841,6 +40973,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36851,6 +40984,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36861,6 +40995,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36871,6 +41006,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36881,6 +41017,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36891,6 +41028,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36901,6 +41039,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36911,6 +41050,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpMM",
@@ -36921,8 +41061,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
-    ("xmpMM", "subject", "Subject", Str, Seq, 0, Plain, Same),
+    ("xmpMM", "subject", "Subject", Str, Seq, 0, Plain, Same, 1),
     (
         "xmpNote",
         "HasExtendedXMP",
@@ -36932,6 +41073,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        2,
     ),
     (
         "xmpPLUS",
@@ -36942,6 +41084,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpPLUS",
@@ -36952,6 +41095,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        1,
     ),
     (
         "xmpRights",
@@ -36962,6 +41106,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpRights",
@@ -36972,8 +41117,9 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
-    ("xmpRights", "Owner", "Owner", Str, Bag, 0, Plain, Same),
+    ("xmpRights", "Owner", "Owner", Str, Bag, 0, Plain, Same, 0),
     (
         "xmpRights",
         "UsageTerms",
@@ -36983,6 +41129,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpRights",
@@ -36993,6 +41140,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpTPg",
@@ -37003,6 +41151,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37013,6 +41162,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37023,6 +41173,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37033,6 +41184,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37043,6 +41195,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37053,6 +41206,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37063,6 +41217,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37073,6 +41228,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37083,6 +41239,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37093,6 +41250,7 @@ pub(super) const TAGS: &[Entry] = &[
         105,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37103,6 +41261,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37113,6 +41272,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37123,6 +41283,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37133,6 +41294,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37143,6 +41305,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37153,6 +41316,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37163,6 +41327,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37173,6 +41338,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37183,6 +41349,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37193,6 +41360,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37203,6 +41371,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37213,6 +41382,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37223,6 +41393,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37233,6 +41404,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpTPg",
@@ -37243,6 +41415,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpTPg",
@@ -37253,6 +41426,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37263,6 +41437,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37273,9 +41448,10 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
-        "xmpTPg", "NPages", "NPages", Integer, Single, 0, Plain, Same,
+        "xmpTPg", "NPages", "NPages", Integer, Single, 0, Plain, Same, 0,
     ),
     (
         "xmpTPg",
@@ -37286,6 +41462,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        0,
     ),
     (
         "xmpTPg",
@@ -37296,6 +41473,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37306,6 +41484,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37316,6 +41495,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37326,6 +41506,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37336,6 +41517,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37346,6 +41528,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37356,6 +41539,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37366,6 +41550,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37376,6 +41561,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37386,6 +41572,7 @@ pub(super) const TAGS: &[Entry] = &[
         105,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37396,6 +41583,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37406,6 +41594,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37416,6 +41605,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37426,6 +41616,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37436,6 +41627,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37446,6 +41638,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
     (
         "xmpTPg",
@@ -37456,6 +41649,7 @@ pub(super) const TAGS: &[Entry] = &[
         0,
         Plain,
         Same,
+        4,
     ),
 ];
 
@@ -42792,6 +46986,16 @@ pub(super) const CONVERSIONS: &[&[(&str, &str)]] = &[
         ("Other", "Other"),
     ],
     &[("All", "All"), ("None", "None")],
+];
+
+/// The XML prefix each namespace table writes with, where it differs.
+pub(super) const TABLE_PREFIXES: &[(&str, &str)] = &[
+    ("getty", "GettyImagesGIFT"),
+    ("hdr", "hdr_metadata"),
+    ("iptcCore", "Iptc4xmpCore"),
+    ("iptcExt", "Iptc4xmpExt"),
+    ("microsoft", "MicrosoftPhoto"),
+    ("photomech", "photomechanic"),
 ];
 
 /// (namespace, tag ID, name, list) of the structure tags.

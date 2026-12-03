@@ -245,3 +245,44 @@ fn rejects_invalid_iptc_values() {
     );
     assert!(matches!(error, Err(Error::InvalidValue { .. })));
 }
+
+#[test]
+fn xmp_edits_create_then_remove_the_xmp_segment() {
+    let subject = TagSelector::qualified(Group::Xmp, "Subject");
+    let words = Value::List(vec!["a".into(), "b".into()]);
+    let plan = EditPlan::from([
+        Edit::set(subject.clone(), words.clone()),
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "T"),
+    ]);
+    let mut created = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(JPEG),
+        &mut created,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied; 2]);
+    assert!(created.ends_with(&JPEG[20..]));
+
+    let info = read_bytes(&created, &ReadOptions::default()).unwrap();
+    let tag = info.get(&subject).unwrap();
+    assert_eq!(tag.location(), "XMP-dc");
+    assert_eq!(tag.value(), &words);
+    let toolkit = info.get(&TagSelector::named("XMPToolkit")).unwrap();
+    assert!(toolkit.value().to_string().starts_with("metagambar "));
+
+    let plan = EditPlan::from([
+        Edit::remove(subject),
+        Edit::remove(TagSelector::qualified(Group::Xmp, "Title")),
+    ]);
+    let mut removed = Vec::new();
+    rewrite(
+        &mut Cursor::new(&created),
+        &mut removed,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(removed, JPEG);
+}

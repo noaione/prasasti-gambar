@@ -204,6 +204,16 @@ def icc_edit(
     return scenario_edit(case_id, filename, reference_args, edits, metadata="ICC_Profile", include=readback, **kwargs)
 
 
+def xmp_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    readback = ("File:", "XMP:", "ExifTool:Warning")
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="XMP", include=readback, **kwargs)
+
+
+# longer than one JPEG segment, so the reference moves it to extended XMP
+LONG_TEXT = "extended " * 8000
+
 ICC_FILE = "ICC_Profile.icc"
 
 
@@ -332,6 +342,32 @@ def scenarios() -> list[Scenario]:
             [set_tag("Artist", "Ada", "IFD0"), set_tag("By-line", "Ada", "IPTC")],
         ),
         iptc_edit("iptc-mwg-headline", "MWG.jpg", ["-IPTC:Headline=New"], [set_tag("Headline", "New", "IPTC")]),
+        xmp_edit("xmp-create", BARE, ["-XMP:Title=New title"], [set_tag("Title", "New title", "XMP")]),
+        xmp_edit(
+            "xmp-create-mixed",
+            GPS,
+            ["-XMP:Rating=3", "-XMP:Subject=one", "-XMP:Subject=two & three", "-XMP:CreateDate=2024:01:02 03:04:05"],
+            [
+                set_tag("Rating", "3", "XMP"),
+                set_tag("Subject", ["one", "two & three"], "XMP"),
+                set_tag("CreateDate", "2024:01:02 03:04:05", "XMP"),
+            ],
+        ),
+        xmp_edit("xmp-replace", "XMP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        xmp_edit("xmp-replace-list", "XMP.jpg", ["-XMP:Subject=only"], [set_tag("Subject", "only", "XMP")]),
+        xmp_edit("xmp-replace-lang", "XMP.jpg", ["-XMP:Title=Retitled"], [set_tag("Title", "Retitled", "XMP")]),
+        xmp_edit("xmp-add-lang", "XMP.jpg", ["-XMP:Title-fr=Titre"], [set_tag("Title-fr", "Titre", "XMP")]),
+        xmp_edit("xmp-remove", "XMP.jpg", ["-XMP:Headline="], [remove_tag("Headline", "XMP")]),
+        xmp_edit("xmp-remove-struct-sibling", "XMP.jpg", ["-XMP:Marked="], [remove_tag("Marked", "XMP")]),
+        xmp_edit("xmp-remove-absent", BARE, ["-XMP:Headline="], [remove_tag("Headline", "XMP")], expected="unchanged"),
+        xmp_edit("xmp-edit-mwg", "MWG.jpg", ["-XMP:Rating=5"], [set_tag("Rating", "5", "XMP")]),
+        xmp_edit("xmp-edit-extended", "ExtendedXMP.jpg", ["-XMP:Title=x"], [set_tag("Title", "x", "XMP")]),
+        xmp_edit(
+            "xmp-create-extended",
+            BARE,
+            ["-XMP:Title=t", f"-XMP:Instructions={LONG_TEXT}"],
+            [set_tag("Title", "t", "XMP"), set_tag("Instructions", LONG_TEXT, "XMP")],
+        ),
         icc_edit("icc-embed", BARE, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-embed-after-app13", GPS, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-replace", "XMP.jpg", *EMBED_ICC, extra=[ICC_FILE]),
@@ -399,8 +435,8 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
 
 
 def without_exif(data: bytes) -> bytes:
-    # Compare every marker except the rewritten EXIF APP1, Photoshop APP13 and
-    # ICC APP2, and all bytes from the first scan onwards.
+    # Compare every marker except the rewritten EXIF APP1, Photoshop APP13,
+    # ICC APP2 and XMP APP1, and all bytes from the first scan onwards.
     position = 2
     output = bytearray(data[:position])
     while position + 4 <= len(data) and data[position] == 0xFF:
@@ -414,7 +450,11 @@ def without_exif(data: bytes) -> bytes:
         exif = marker == 0xE1 and data.startswith(b"Exif\0\0", position + 4)
         irb = marker == 0xED and data.startswith(b"Photoshop 3.0\0", position + 4)
         icc = marker == 0xE2 and data.startswith(b"ICC_PROFILE\0", position + 4)
-        if not (exif or irb or icc):
+        xmp = marker == 0xE1 and any(
+            data.startswith(header, position + 4)
+            for header in (b"http://ns.adobe.com/xap/1.0/\0", b"http://ns.adobe.com/xmp/extension/\0")
+        )
+        if not (exif or irb or icc or xmp):
             output.extend(data[position:end])
         position = end
     output.extend(data[position:])

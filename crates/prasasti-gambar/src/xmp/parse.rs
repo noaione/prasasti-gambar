@@ -1,7 +1,7 @@
 //! The RDF walker. It follows the reference's scanner instead of a strict XML
 //! parser, so damaged packets yield the same properties and warnings.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A simple property value with its property path, as the reference reports
 /// it to its tag handler.
@@ -15,7 +15,22 @@ pub(super) enum Event {
     Property(Property),
     /// `rdf:about` and `x:xmptk`, stored under fixed tags.
     Special(&'static str, String),
+    /// A property kept for rewriting: its path, its value as written and its
+    /// attributes.
+    Capture(Vec<String>, String, BTreeMap<String, String>),
 }
+
+/// Attributes the writer keeps on their element rather than as properties.
+const RECOGNIZED: &[&str] = &[
+    "rdf:about",
+    "x:xmptk",
+    "x:xaptk",
+    "rdf:parseType",
+    "rdf:nodeID",
+    "et:toolkit",
+    "rdf:xmlns",
+    "lastUpdate",
+];
 
 pub(super) struct Parser<'a> {
     data: &'a [u8],
@@ -26,6 +41,14 @@ pub(super) struct Parser<'a> {
     cur_uri: HashMap<String, String>,
     pub events: Vec<Event>,
     pub warnings: Vec<String>,
+    /// Capture properties for rewriting instead of reading them.
+    capture: bool,
+    /// Prefixes the packet declares and their URIs, first declaration first.
+    pub ns_used: Vec<(String, String)>,
+    /// The first `rdf:about`, as written.
+    pub about: Option<String>,
+    /// A problem that stops a rewrite.
+    pub error: Option<String>,
     /// Set at the start of each outermost list, so list items join only
     /// within one list.
     pub list_starts: Vec<usize>,
@@ -155,8 +178,18 @@ impl<'a> Parser<'a> {
             cur_uri: HashMap::new(),
             events: Vec::new(),
             warnings: Vec::new(),
+            capture: false,
+            ns_used: Vec::new(),
+            about: None,
+            error: None,
             list_starts: Vec::new(),
         }
+    }
+
+    /// Switches to the writer's capture of raw properties.
+    pub fn capturing(mut self) -> Self {
+        self.capture = true;
+        self
     }
 
     /// Translates a namespace declaration, returning the prefix to use in
@@ -389,6 +422,7 @@ impl<'a> Parser<'a> {
             }
 
             let mut shorthand = false;
+            let mut ignored = None;
             for (short, _) in &attrs {
                 let Some(short_value) = values.get(short).cloned() else {
                     continue;
@@ -400,8 +434,31 @@ impl<'a> Parser<'a> {
                         None => (String::new(), short.clone()),
                     },
                 };
+                if full == "rdf:about" && self.about.is_none() {
+                    self.about = Some(short_value.clone());
+                }
+                if self.capture {
+                    if ns == "xmlns" {
+                        let name = &full[6..];
+                        let standard = self.uri2ns.get(short_value.as_str()).copied();
+                        if !matches!(standard, Some("x" | "iX"))
+                            && !self.ns_used.iter().any(|(used, _)| used == name)
+                        {
+                            self.ns_used.push((name.to_owned(), short_value.clone()));
+                        }
+                        values.remove(short);
+                        continue;
+                    }
+                    if RECOGNIZED.contains(&full.as_str()) {
+                        continue;
+                    }
+                }
                 if IGNORED_NAMESPACES.contains(&ns.as_str()) || IGNORED_ET.contains(&full.as_str())
                 {
+                    ignored = Some(full.clone());
+                    if self.capture {
+                        continue;
+                    }
                     let special = match full.as_str() {
                         "rdf:about" => Some("rdf"),
                         "x:xmptk" | "x:xaptk" => Some("x"),
@@ -417,11 +474,15 @@ impl<'a> Parser<'a> {
                 }
                 values.remove(short);
                 props.push(full);
-                self.events.push(Event::Property(Property {
-                    props: props.clone(),
-                    value: short_value,
-                    attrs: HashMap::new(),
-                }));
+                self.events.push(if self.capture {
+                    Event::Capture(props.clone(), short_value, BTreeMap::new())
+                } else {
+                    Event::Property(Property {
+                        props: props.clone(),
+                        value: short_value,
+                        attrs: HashMap::new(),
+                    })
+                });
                 props.pop();
                 shorthand = true;
             }
@@ -430,7 +491,24 @@ impl<'a> Parser<'a> {
                 let mut inner = props.clone();
                 self.element(value_start, value_end, &mut inner) != 0
             };
-            if !nested {
+            if self.capture {
+                if nested {
+                    if let Some(ignored) = ignored {
+                        self.error = Some(format!("Can't handle XMP attribute '{ignored}'"));
+                    }
+                } else if !shorthand || value_end != value_start {
+                    let mut value =
+                        String::from_utf8_lossy(&data[value_start..value_end]).into_owned();
+                    if prop == "rdf:Description" {
+                        value = strip_comments(&value).trim().to_owned();
+                    }
+                    self.events.push(Event::Capture(
+                        props.clone(),
+                        value,
+                        values.into_iter().collect(),
+                    ));
+                }
+            } else if !nested {
                 let mut value = String::from_utf8_lossy(&data[value_start..value_end]).into_owned();
                 let mut was_empty = false;
                 if prop == "rdf:Description" && !value.is_empty() {

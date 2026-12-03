@@ -124,6 +124,23 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - JPEG reads standard XMP and the extended XMP that `HasExtendedXMP` names.
 - The suite reads six fixtures with XMP in both modes; all 61 cases match.
 
+### done: JPEG XMP writes
+
+- [xmp/write.rs](../src/xmp/write.rs) ports `WriteXMP`: the parser captures
+  raw property paths, edits replace, add or delete paths with the reference's
+  list-index and lang-alt rules, and the serializer reproduces its default
+  layout, namespace grouping, padding, the move of large properties last and
+  `LimitXMPSize` with an MD5 GUID for extended XMP.
+- A name goes to the first writable, non-avoided namespace and is also edited
+  where it already exists in other namespaces, as the reference's edit-only
+  rule does (`XMP:Title` updates an existing `XMP-pdf:Title`).
+- JPEG writes join main and extended XMP before editing, write the result at
+  the last old XMP segment, and create APP1 XMP in the reference's segment
+  chain. `WriteOptions::xmp_toolkit` sets `x:xmptk`; the conformance adapter
+  sets the reference's own name so output bytes compare.
+- The suite has 14 XMP edits, all byte-identical to ExifTool, including list,
+  lang-alt, extended-XMP rewrite and extended-XMP creation cases.
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -141,13 +158,19 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   structures (named from the path, not `FlatName`), variable-namespace
   structure fields and the `Invalid XMP encoding marker` warning are not
   handled yet.
-- XMP writes and creation, XMP sidecar files.
+- XMP writes: structures and flattened structure fields, `rdf:type`,
+  incorrect list-type fixes, blank nodes, the literal-resource warning, a
+  BOM on packets without the xpacket wrapper, and print-conversion input
+  (`8 (least urgent)`). A name that EXIF or IPTC also writes is not edited
+  in XMP as well.
+- XMP sidecar files.
 
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. XMP writes are next; IPTC, Photoshop
-resources, ICC and XMP reads are in place for JPEG. Add carrier-specific cases while
+when the maintainer resumes. XMP sidecars, JPEG trailers and MPF are
+next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of
 each milestone and stop at the milestone boundary.

@@ -147,6 +147,9 @@ impl FromIterator<Edit> for EditPlan {
 pub struct WriteOptions {
     /// Byte order for newly created EXIF. Existing EXIF retains its byte order.
     pub new_exif_byte_order: ByteOrder,
+    /// The `x:xmptk` toolkit written into rewritten XMP; `None` names this
+    /// crate and its version.
+    pub xmp_toolkit: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -179,7 +182,7 @@ impl WriteReport {
 
 /// Writes a new JPEG stream from the start of `input`. An unchanged JPEG is
 /// copied verbatim. Each edit goes to the first family that writes its tag,
-/// in the reference's order: EXIF, IPTC, then the `ICC_Profile` block. The destination can contain partial data if output I/O fails.
+/// in the reference's order: EXIF, IPTC, the `ICC_Profile` block, then XMP. The destination can contain partial data if output I/O fails.
 pub fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,

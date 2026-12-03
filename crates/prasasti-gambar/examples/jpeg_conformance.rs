@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 
 use metagambar::{
-    Edit, EditPlan, Group, Metadata, Rational, TagSelector, Value, read_path, rewrite,
+    Edit, EditPlan, Group, Metadata, Rational, TagSelector, Value, WriteOptions, read_path, rewrite,
 };
 use serde_json::{Value as Json, json};
 
@@ -26,6 +26,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("JFXX") => Group::Jfxx,
         Some("IPTC") => Group::Iptc,
         Some("Photoshop") => Group::Photoshop,
+        Some("XMP") => Group::Xmp,
         Some(other) => return Err(format!("unsupported group {other}").into()),
     };
     Ok(TagSelector::qualified(group, name))
@@ -213,7 +214,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .collect::<Result<_, _>>()?;
             let mut input = File::open(path)?;
             let mut output = Vec::new();
-            let report = rewrite(&mut input, &mut output, &edits, &Default::default())?;
+            // the reference names itself as the XMP toolkit; matching it keeps
+            // the output bytes comparable
+            let mut options = WriteOptions::default();
+            options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+            let report = rewrite(&mut input, &mut output, &edits, &options)?;
             fs::write(text(&request, "output")?, output)?;
             for warning in report.warnings() {
                 eprintln!("Warning: {warning} - {path}");

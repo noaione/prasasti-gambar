@@ -3,6 +3,7 @@
 
 mod catalog;
 mod parse;
+mod write;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -11,7 +12,9 @@ use crate::{Group, Metadata, Tag, Value};
 
 use self::parse::{Event, Parser, Property};
 
-#[derive(Clone, Copy, PartialEq)]
+pub(crate) use write::{apply, writes};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
     Str,
     Date,
@@ -167,7 +170,7 @@ fn print(code: Print, value: &Value) -> Option<String> {
 }
 
 /// (namespace, tag ID, name, kind, list, print table index, value
-/// conversion, print conversion)
+/// conversion, print conversion, write flags)
 type Entry = (
     &'static str,
     &'static str,
@@ -177,6 +180,7 @@ type Entry = (
     u16,
     Convert,
     Print,
+    u8,
 );
 
 /// Namespace prefixes the reference shortens for its group names.
@@ -644,7 +648,7 @@ impl Builder<'_> {
             .map(|index| catalog::TAGS[*index]);
         let lang = property.attrs.get("xml:lang");
         let (name, kind, conversion, value_code, print_code) = match entry {
-            Some((_, _, name, kind, _, conversion, value_code, print_code)) => (
+            Some((_, _, name, kind, _, conversion, value_code, print_code, _)) => (
                 name.to_owned(),
                 Some(kind),
                 conversion,
@@ -798,6 +802,7 @@ pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
         match event {
             Event::Property(property) => builder.property(property),
             Event::Special(table, value) => builder.special(table, value),
+            Event::Capture(..) => {}
         }
     }
     let mut warnings = parser.warnings;

@@ -1,6 +1,7 @@
 //! JPEG rewriting: route edits to metadata families, rebuild the segments they
 //! live in, and splice them into an otherwise verbatim copy.
 
+use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::{
@@ -9,7 +10,7 @@ use super::{
 };
 use crate::{
     Edit, EditOutcome, Error, TagSelector, Value, WriteOptions, WriteReport, exif, icc, iptc,
-    photoshop,
+    photoshop, xmp,
 };
 
 const MAX_SEGMENT_DATA: usize = 0xfffd;
@@ -79,10 +80,11 @@ enum Family {
     Exif,
     Iptc,
     Icc,
+    Xmp,
 }
 
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
-/// the ICC profile block.
+/// the ICC profile block, then XMP.
 fn route(edit: &Edit) -> Result<Family, Error> {
     let selector = match edit {
         Edit::ClearExif => return Ok(Family::Exif),
@@ -94,6 +96,10 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Ok(Family::Iptc)
     } else if icc::writes(selector) {
         Ok(Family::Icc)
+    } else if xmp::writes(selector) {
+        // shortcut: a name that EXIF or IPTC also writes is not edited in
+        // XMP too, as the reference does when the XMP tag already exists
+        Ok(Family::Xmp)
     } else {
         Err(Error::UnsupportedTag(selector.clone()))
     }
@@ -115,6 +121,8 @@ pub(crate) fn rewrite(
     let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
     let mut old_irb = false;
     let mut icc_segments = Vec::new();
+    let mut xmp_segments = Vec::new();
+    let mut extended_xmp = Vec::new();
     for (index, part) in segments.iter().enumerate() {
         let bytes = if matches!(part.marker, 0xe0..=0xef) {
             part.bytes(input)?
@@ -143,6 +151,8 @@ pub(crate) fn rewrite(
             }
             0xe2 if bytes.starts_with(b"MPF\0") => multipicture = true,
             0xe2 if bytes.starts_with(ICC_ID) => icc_segments.push(index),
+            0xe1 if bytes.starts_with(XMP_ID) => xmp_segments.push((index, bytes)),
+            0xe1 if bytes.starts_with(XMP_EXTENSION_ID) => extended_xmp.push((index, bytes)),
             0xed => {
                 if let Some(rest) = bytes.strip_prefix(PHOTOSHOP_ID) {
                     match irbs.last_mut() {
@@ -220,20 +230,41 @@ pub(crate) fn rewrite(
             }
         }
     }
+    let xmp_edits: Vec<(&TagSelector, Option<&Value>)> =
+        select(Family::Xmp).map(selector_and_value).collect();
+    let mut new_xmp = None;
+    let mut xmp_applied = Vec::new();
+    if !xmp_edits.is_empty() {
+        let existing = super_segment(&xmp_segments, &extended_xmp, &mut warnings)?;
+        let toolkit = options
+            .xmp_toolkit
+            .clone()
+            .unwrap_or_else(|| format!("metagambar {}", env!("CARGO_PKG_VERSION")));
+        let (packet, applied) = xmp::apply(
+            existing.as_deref(),
+            &xmp_edits,
+            &toolkit,
+            MAX_SEGMENT_DATA - XMP_ID.len(),
+        )?;
+        new_xmp = packet;
+        xmp_applied = applied;
+    }
     if new_icc == Some(None) && icc_applied.contains(&true) {
         warnings.push("ICC_Profile deleted. Image colors may be affected".to_owned());
     }
 
-    let (mut exif_outcomes, mut iptc_outcomes, mut icc_outcomes) = (
+    let (mut exif_outcomes, mut iptc_outcomes, mut icc_outcomes, mut xmp_outcomes) = (
         exif_report.outcomes().iter().copied(),
         iptc_applied.into_iter(),
         icc_applied.iter().copied(),
+        xmp_applied.into_iter(),
     );
     for route in &routes {
         let applied = match route {
             Family::Exif => exif_outcomes.next().map(|o| o == EditOutcome::Applied),
             Family::Iptc => iptc_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
+            Family::Xmp => xmp_outcomes.next(),
         }
         .expect("one outcome per routed edit");
         outcomes.push(if applied {
@@ -289,6 +320,46 @@ pub(crate) fn rewrite(
         };
         splices.push((start, end, segments_for(0xed, PHOTOSHOP_ID, &irb, false)));
     }
+    if let Some(rewritten) = new_xmp {
+        let mut bytes = Vec::new();
+        if !rewritten.packet.is_empty() {
+            let size = u16::try_from(2 + XMP_ID.len() + rewritten.packet.len())
+                .map_err(|_| Error::UnsafeRewrite("XMP larger than one segment"))?;
+            bytes.extend([0xff, 0xe1]);
+            bytes.extend(size.to_be_bytes());
+            bytes.extend(XMP_ID);
+            bytes.extend(&rewritten.packet);
+        }
+        if let Some((guid, data)) = &rewritten.extended {
+            bytes.extend(extended_segments(guid, data));
+        }
+        // the reference writes the new XMP where the last old segment was
+        let old: Vec<usize> = xmp_segments
+            .iter()
+            .chain(&extended_xmp)
+            .map(|(index, _)| *index)
+            .collect();
+        match old.iter().max() {
+            Some(last) => {
+                for index in &old {
+                    let replacement = if index == last {
+                        std::mem::take(&mut bytes)
+                    } else {
+                        Vec::new()
+                    };
+                    splices.push((
+                        segments[*index].start,
+                        segments[*index].data.end,
+                        replacement,
+                    ));
+                }
+            }
+            None => {
+                let at = insertion(&segments, &classes, Class::Xmp);
+                splices.push((at, at, bytes));
+            }
+        }
+    }
     if let Some(profile) = new_icc
         && icc_applied.contains(&true)
     {
@@ -322,6 +393,95 @@ pub(crate) fn rewrite(
     }
     io::copy(input, output)?;
     Ok(report)
+}
+
+/// Extended XMP of one GUID: the full size and the chunks by offset.
+type Chunks<'a> = (u32, BTreeMap<u32, &'a [u8]>);
+
+/// Joins the main XMP segments and the extended XMP their GUID names, as
+/// the reference does before rewriting.
+fn super_segment(
+    main: &[(usize, Vec<u8>)],
+    extended: &[(usize, Vec<u8>)],
+    warnings: &mut Vec<String>,
+) -> Result<Option<Vec<u8>>, Error> {
+    if main.is_empty() && extended.is_empty() {
+        return Ok(None);
+    }
+    let mut data = Vec::new();
+    for (_, bytes) in main {
+        data.extend_from_slice(&bytes[XMP_ID.len()..]);
+    }
+    let text = String::from_utf8_lossy(&data);
+    let good = text.find(":HasExtendedXMP").and_then(|at| {
+        let rest = text[at + 15..].trim_start();
+        let rest = rest
+            .strip_prefix('=')
+            .map(|r| r.trim_start().trim_start_matches(['\'', '"']))
+            .or_else(|| rest.strip_prefix('>'))?;
+        let guid: String = rest
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        (guid.len() == 32).then_some(guid)
+    });
+    let mut chunks: BTreeMap<&[u8], Chunks<'_>> = BTreeMap::new();
+    for (_, bytes) in extended {
+        let chunk = &bytes[XMP_EXTENSION_ID.len()..];
+        if chunk.len() < 40 || !chunk[..32].iter().all(u8::is_ascii_alphanumeric) {
+            return Err(Error::UnsafeRewrite("invalid extended XMP"));
+        }
+        let number = |at: usize| u32::from_be_bytes(chunk[at..at + 4].try_into().expect("4 bytes"));
+        let entry = chunks
+            .entry(&chunk[..32])
+            .or_insert((number(32), Default::default()));
+        if entry.0 != number(32) {
+            return Err(Error::UnsafeRewrite("inconsistent extended XMP size"));
+        }
+        entry.1.insert(number(36), &chunk[40..]);
+    }
+    for (guid, (size, pieces)) in chunks {
+        let guid = String::from_utf8_lossy(guid).into_owned();
+        if good.as_deref() != Some(guid.as_str()) {
+            warnings.push(format!("Ignored non-standard extended XMP (GUID {guid})"));
+            continue;
+        }
+        let mut at = 0u32;
+        let mut joined = Vec::new();
+        while at < size {
+            let Some(piece) = pieces.get(&at).filter(|piece| !piece.is_empty()) else {
+                break;
+            };
+            joined.extend_from_slice(piece);
+            at = at.saturating_add(u32::try_from(piece.len()).unwrap_or(u32::MAX));
+        }
+        if at != size {
+            return Err(Error::UnsafeRewrite("incomplete extended XMP"));
+        }
+        data.extend(joined);
+    }
+    Ok(Some(data))
+}
+
+/// Extended XMP segments: the GUID, the full size and each chunk's offset.
+fn extended_segments(guid: &str, data: &[u8]) -> Vec<u8> {
+    let room = MAX_SEGMENT_DATA - 75;
+    let mut out = Vec::new();
+    for (index, chunk) in data.chunks(room).enumerate() {
+        let size = u16::try_from(chunk.len() + 75 + 2).expect("chunk fits");
+        out.extend([0xff, 0xe1]);
+        out.extend(size.to_be_bytes());
+        out.extend(XMP_EXTENSION_ID);
+        out.extend(guid.as_bytes());
+        out.extend(u32::try_from(data.len()).unwrap_or(u32::MAX).to_be_bytes());
+        out.extend(
+            u32::try_from(index * room)
+                .unwrap_or(u32::MAX)
+                .to_be_bytes(),
+        );
+        out.extend(chunk);
+    }
+    out
 }
 
 fn selector_and_value(edit: &Edit) -> (&TagSelector, Option<&Value>) {

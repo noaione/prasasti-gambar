@@ -101,6 +101,12 @@ UTF-16 XMP, extended XMP and structures. The reference runs with `-struct`,
 so the adapter reports XMP lists as lists even with one item and structures
 as `fields`.
 
+The `xmp-*` edits create XMP in files with and without other metadata, replace
+simple, list and lang-alt values, add a language, delete values, rewrite
+extended XMP and create it for a packet larger than one segment. Each output
+must match the reference byte for byte; the adapter writes the reference's
+toolkit name for that.
+
 The `icc-*` edits embed `ICC_Profile.icc` into files with and without other
 metadata, replace an existing profile, delete one and delete an absent one.
 They also compare the reference's deletion warning.

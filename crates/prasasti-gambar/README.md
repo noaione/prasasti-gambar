@@ -5,8 +5,8 @@ and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/ga
 
 a Rust library for reading and editing metadata with behavior matched against
 ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources,
-IPTC, ICC profiles and XMP, and edits standard EXIF fields, IPTC datasets and the
-embedded ICC profile in JPEGs.
+IPTC, ICC profiles and XMP, and edits standard EXIF fields, IPTC datasets,
+the embedded ICC profile and XMP properties in JPEGs.
 
 ## usage as a library
 
@@ -35,7 +35,9 @@ Photoshop APP13 segment and keep its other resources; like ExifTool, they do
 not update `IPTCDigest`. List datasets such as `Keywords` take a
 `Value::List`, and a time without a zone offset is written as UTC. Set
 `ICC_Profile` to `Value::Bytes` to embed a profile, or remove it to delete
-the profile. It returns an error
+the profile. XMP edits name the tag with `Group::Xmp`; a list tag takes
+`Value::List`, a lang-alt tag takes a language suffix such as `Title-fr`,
+and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet. It returns an error
 when an edit would require relocating offsets in MakerNotes, MPF, or trailing
 data.
 
