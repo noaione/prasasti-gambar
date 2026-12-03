@@ -426,12 +426,14 @@ struct Packet {
     ns_used: Vec<(String, String)>,
     about: String,
     no_xpacket: bool,
+    bom: bool,
     no_xmpmeta: bool,
 }
 
 fn capture(data: &[u8]) -> Result<Packet, String> {
     let data = decode(data);
-    let no_xpacket = !data.starts_with(b"<?xpacket begin=")
+    let without_bom = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data);
+    let no_xpacket = !without_bom.starts_with(b"<?xpacket begin=")
         && [
             &b"<x:xmpmeta"[..],
             b"<x:xapmeta",
@@ -439,7 +441,7 @@ fn capture(data: &[u8]) -> Result<Packet, String> {
             b"<xmp:xapmeta",
         ]
         .iter()
-        .any(|tag| data.windows(tag.len()).skip(1).any(|w| w == *tag));
+        .any(|tag| without_bom.windows(tag.len()).any(|w| w == *tag));
     let lookup = lookup();
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known).capturing();
@@ -452,6 +454,7 @@ fn capture(data: &[u8]) -> Result<Packet, String> {
         ns_used: parser.ns_used,
         about: parser.about.unwrap_or_default(),
         no_xpacket,
+        bom: data.starts_with(b"\xef\xbb\xbf"),
         no_xmpmeta: false,
     };
     let mut error = parser.error;
@@ -571,9 +574,9 @@ struct Serialized {
 fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized, String> {
     let mut out = String::new();
     if !packet.no_xpacket {
-        // shortcut: a packet without the xpacket wrapper is written without
-        // the byte-order mark the reference keeps when it had one
         out.push_str(PACKET_OPEN);
+    } else if packet.bom {
+        out.push('\u{feff}');
     }
     if !packet.no_xmpmeta {
         out.push_str(&xmp_open(toolkit));
@@ -886,6 +889,7 @@ pub(crate) fn apply(
             ns_used: Vec::new(),
             about: String::new(),
             no_xpacket: false,
+            bom: false,
             no_xmpmeta: false,
         },
     };

@@ -8,14 +8,22 @@ use crate::{
 
 /// Whether `head` starts like an XMP file the reference recognizes.
 pub(crate) fn detect(head: &[u8]) -> bool {
-    // shortcut: UTF-8 packets only, without leading comments; XML, SVG and
-    // UTF-16 or UTF-32 files are left for when those formats are added
-    let head = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(head);
-    let start = head
-        .iter()
-        .position(|b| !b.is_ascii_whitespace())
-        .unwrap_or(head.len());
-    let head = &head[start..];
+    let data = xmp::decode(head);
+    let mut head = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data);
+    loop {
+        let start = head
+            .iter()
+            .position(|b| !b.is_ascii_whitespace())
+            .unwrap_or(head.len());
+        head = &head[start..];
+        let Some(comment) = head.strip_prefix(b"<!--") else {
+            break;
+        };
+        let Some(end) = comment.windows(3).position(|bytes| bytes == b"-->") else {
+            return false;
+        };
+        head = &comment[end + 3..];
+    }
     [
         &b"<?xpacket begin="[..],
         b"<x:xmpmeta",

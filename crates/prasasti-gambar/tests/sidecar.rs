@@ -128,3 +128,43 @@ fn creates_and_reads_an_icc_sidecar() {
     assert!(matches!(result, Err(Error::UnsafeRewrite(_))));
     assert!(output.is_empty());
 }
+
+#[test]
+fn rewrites_wide_xmp_sidecars_as_utf8() {
+    let packet = String::from_utf8_lossy(CREATED).replace(">x<", ">🦊<");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let edit = EditPlan::from([Edit::set(title.clone(), "New title")]);
+    let mut expected = Vec::new();
+    rewrite(
+        &mut Cursor::new(packet.as_bytes()),
+        &mut expected,
+        &edit,
+        &options(),
+    )
+    .unwrap();
+    let utf16: Vec<_> = packet.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let utf32: Vec<_> = packet
+        .chars()
+        .flat_map(|ch| u32::from(ch).to_be_bytes())
+        .collect();
+    for wide in [utf16, utf32] {
+        let info = read_bytes(&wide, &ReadOptions::default()).unwrap();
+        assert_eq!(info.get(&title).unwrap().value(), &Value::from("🦊"));
+        let mut updated = Vec::new();
+        rewrite(&mut Cursor::new(wide), &mut updated, &edit, &options()).unwrap();
+        assert_eq!(updated, expected);
+    }
+}
+
+#[test]
+fn retains_the_bom_in_wrapperless_xmp() {
+    let text = std::str::from_utf8(CREATED).unwrap();
+    let start = text.find("<x:xmpmeta").unwrap();
+    let end = text.rfind("<?xpacket").unwrap();
+    let bare = format!("\u{feff}<!-- leading comment -->\n{}", &text[start..end]);
+    let edit = EditPlan::from([Edit::set(TagSelector::named("Title"), "Edited")]);
+    let mut updated = Vec::new();
+    rewrite(&mut Cursor::new(bare), &mut updated, &edit, &options()).unwrap();
+    assert!(updated.starts_with(b"\xef\xbb\xbf<x:xmpmeta"));
+    assert!(updated.ends_with(b"</x:xmpmeta>\n"));
+}

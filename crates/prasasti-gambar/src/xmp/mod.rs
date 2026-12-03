@@ -246,62 +246,47 @@ fn lookup() -> &'static Lookup {
     })
 }
 
-/// Converts UTF-16 and UTF-32 packets to UTF-8, detected as the reference
-/// does from the `<?xpacket begin=` marker.
-fn decode(data: &[u8]) -> Vec<u8> {
-    const BEGIN: &[u8] = b"<?xpacket begin=";
-    if data.starts_with(BEGIN)
-        || [
-            &b"<x:xmpmeta"[..],
-            b"<x:xapmeta",
-            b"<xmp:xmpmeta",
-            b"<xmp:xapmeta",
-        ]
-        .iter()
-        .any(|tag| data.windows(tag.len()).skip(1).any(|w| w == *tag))
-    {
-        return data.to_vec();
+/// Decodes the Unicode encodings used by XMP packets.
+pub(crate) fn decode(data: &[u8]) -> Vec<u8> {
+    let (data, width, big) = match data {
+        [0, 0, 0xfe, 0xff, rest @ ..] => (rest, 4, true),
+        [0xff, 0xfe, 0, 0, rest @ ..] => (rest, 4, false),
+        [0xfe, 0xff, rest @ ..] => (rest, 2, true),
+        [0xff, 0xfe, rest @ ..] => (rest, 2, false),
+        [0, 0, 0, b'<', ..] => (data, 4, true),
+        [b'<', 0, 0, 0, ..] => (data, 4, false),
+        [0, b'<', 0, ..] => (data, 2, true),
+        [b'<', 0, _, 0, ..] => (data, 2, false),
+        _ => return data.to_vec(),
+    };
+    if width == 2 {
+        let units: Vec<_> = data
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&unit| {
+                if big {
+                    u16::from_be_bytes(unit)
+                } else {
+                    u16::from_le_bytes(unit)
+                }
+            })
+            .collect();
+        return String::from_utf16_lossy(&units).into_bytes();
     }
-    let spread = |width: usize, big: bool| {
-        let mut pattern = Vec::new();
-        for byte in BEGIN {
+    data.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&unit| {
             if big {
-                pattern.extend(std::iter::repeat_n(0, width - 1));
-                pattern.push(*byte);
+                u32::from_be_bytes(unit)
             } else {
-                pattern.push(*byte);
-                pattern.extend(std::iter::repeat_n(0, width - 1));
+                u32::from_le_bytes(unit)
             }
-        }
-        data.starts_with(&pattern)
-    };
-    // shortcut: the byte-order mark is not checked for 'Invalid XMP encoding marker'
-    let (width, big) = if spread(2, true) {
-        (2, true)
-    } else if spread(2, false) {
-        (2, false)
-    } else if spread(4, true) {
-        (4, true)
-    } else if spread(4, false) {
-        (4, false)
-    } else {
-        return data.to_vec();
-    };
-    let text: String = data
-        .chunks_exact(width)
-        .map(|unit| {
-            let code = unit
-                .iter()
-                .fold(0u32, |value, byte| (value << 8) | u32::from(*byte));
-            let code = if big {
-                code
-            } else {
-                code.swap_bytes() >> (32 - 8 * width)
-            };
-            char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER)
         })
-        .collect();
-    text.into_bytes()
+        .map(|unit| char::from_u32(unit).unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect::<String>()
+        .into_bytes()
 }
 
 /// One level of a property path: the field name and its list indices.
