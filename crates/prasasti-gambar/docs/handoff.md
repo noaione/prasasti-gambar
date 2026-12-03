@@ -224,7 +224,8 @@ candidate handler can still reject their signatures or miss their variant rules.
 | BMP/DIB, ICO/CUR, PCX | Header metadata and write refusal. Upstream BMP, ICO and PCX match in both read modes and on rejected edits. DIB and CUR share the readers and honor filename aliases. More profile and multi-icon fixtures remain open. |
 | BPG, PGF, Radiance HDR | Both read modes and write refusal match. BPG reads embedded EXIF, ICC and XMP, PGF reads the embedded PNG, and HDR preserves repeated command lines. Some BPG photographic composites are deferred. |
 | OpenEXR | Typed attributes in the first header match in both read modes. Write refusal matches. Multipart subdocuments and some print conversions remain open. |
-| Other read-only raster families | XCF, DPX, FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
+| XCF | GIMP image properties and embedded EXIF, XMP, ICC and IPTC. Both read modes and write refusal match upstream. |
+| Other read-only raster families | DPX, FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.

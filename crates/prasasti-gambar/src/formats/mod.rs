@@ -15,3 +15,4 @@ mod openexr;
 pub(crate) mod png;
 pub(crate) mod raster;
 pub(crate) mod webp;
+mod xcf;

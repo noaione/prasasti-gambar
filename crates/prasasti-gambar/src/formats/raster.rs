@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    openexr, png,
+    openexr, png, xcf,
 };
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -18,9 +18,13 @@ pub(crate) enum Format {
     Pgf,
     Radiance,
     OpenExr,
+    Xcf,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
+    if xcf::detect(head) {
+        return Some(Format::Xcf);
+    }
     if openexr::detect(head) {
         return Some(Format::OpenExr);
     }
@@ -73,6 +77,7 @@ pub(crate) fn read(
         Format::Pgf => pgf(input, options, &mut budget)?,
         Format::Radiance => radiance(input, budget)?,
         Format::OpenExr => openexr::read(input, options)?,
+        Format::Xcf => xcf::read(input, options)?,
     };
     exif::composites(&mut output);
     Ok(output)
