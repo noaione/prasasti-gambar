@@ -476,7 +476,9 @@ pub(crate) fn read(
     {
         let trailers = trailer::scan(input, image_end, file_len)?;
         let mut iptc_count = 0;
-        for message in trailer::extract(input, &trailers, &mut output, &mut iptc_count)? {
+        for message in
+            trailer::extract(input, &trailers, &mut output, &mut iptc_count, &mut budget)?
+        {
             warn(&mut output, image_end, message);
         }
     }

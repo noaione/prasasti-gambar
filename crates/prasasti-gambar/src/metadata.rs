@@ -34,6 +34,7 @@ pub enum Group {
     Jpeg2000,
     QuickTime,
     /// JPEG trailers.
+    Trailer,
     Afcp,
     FotoStation,
     PhotoMechanic,
@@ -64,6 +65,7 @@ impl Group {
             Self::Gif => "GIF",
             Self::Jpeg2000 => "Jpeg2000",
             Self::QuickTime => "QuickTime",
+            Self::Trailer => "Trailer",
             Self::Afcp => "AFCP",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
@@ -376,7 +378,7 @@ impl Metadata {
                 // IPTC outside APP13 has the reference's low priority
                 Group::Iptc if tag.location.is_some() => 3,
                 Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,
-                Group::Afcp | Group::FotoStation | Group::PhotoMechanic => 3,
+                Group::Trailer | Group::Afcp | Group::FotoStation | Group::PhotoMechanic => 3,
                 Group::Jfxx | Group::Composite => 2,
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::Photoshop => 3,

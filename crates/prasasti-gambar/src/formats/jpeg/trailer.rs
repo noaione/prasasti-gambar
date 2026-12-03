@@ -1,9 +1,10 @@
 //! Trailers after the JPEG end-of-image marker, found from the end of the
 //! file the way the reference's `IdentifyTrailer` does.
 
+use std::borrow::Cow;
 use std::io::{Read, Seek, SeekFrom};
 
-use crate::{Error, Group, Metadata, Tag, Value, iptc, number};
+use crate::{Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Kind {
@@ -78,18 +79,11 @@ pub(super) fn scan(
     Ok(found)
 }
 
-/// The reference's AFCP rewrite: the same entries with their data packed
-/// after the directory, for a trailer that now starts at `new_start`.
-pub(super) fn afcp_at(data: &[u8], start: u64, new_start: u64) -> Option<Vec<u8>> {
+type IptcEdit<'a> = (&'a TagSelector, Option<&'a Value>);
+type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
+
+fn afcp_entries(data: &[u8], start: u64) -> Option<Vec<AfcpEntry<'_>>> {
     let big = data.get(3)? == &b'!';
-    let get16 = |at: usize| -> Option<u16> {
-        let bytes = data.get(at..at + 2)?.try_into().ok()?;
-        Some(if big {
-            u16::from_be_bytes(bytes)
-        } else {
-            u16::from_le_bytes(bytes)
-        })
-    };
     let get32 = |at: usize| -> Option<u32> {
         let bytes = data.get(at..at + 4)?.try_into().ok()?;
         Some(if big {
@@ -98,6 +92,65 @@ pub(super) fn afcp_at(data: &[u8], start: u64, new_start: u64) -> Option<Vec<u8>
             u32::from_le_bytes(bytes)
         })
     };
+    let count = data.get(6..8)?.try_into().ok()?;
+    let count = if big {
+        u16::from_be_bytes(count)
+    } else {
+        u16::from_le_bytes(count)
+    };
+    (0..usize::from(count))
+        .map(|index| {
+            let entry = 12 + 12 * index;
+            let size = get32(entry + 4)? as usize;
+            let offset = usize::try_from(u64::from(get32(entry + 8)?).checked_sub(start)?).ok()?;
+            let body = data.get(offset..offset.checked_add(size)?)?;
+            Some((data.get(entry..entry + 4)?, body))
+        })
+        .collect()
+}
+
+fn edit_iptc<'a>(
+    old: &'a [u8],
+    edits: &[IptcEdit<'_>],
+    applied: &mut [bool],
+) -> Result<Cow<'a, [u8]>, Error> {
+    if edits.is_empty() {
+        return Ok(Cow::Borrowed(old));
+    }
+    let (replacement, outcomes) = iptc::apply(Some(old), edits)?;
+    for (applied, outcome) in applied.iter_mut().zip(outcomes) {
+        *applied |= outcome;
+    }
+    Ok(replacement.map_or(Cow::Borrowed(old), Cow::Owned))
+}
+
+/// AFCP directory entries hold absolute offsets to their data.
+pub(super) fn afcp_at(
+    data: &[u8],
+    start: u64,
+    new_start: u64,
+    edits: &[IptcEdit<'_>],
+    applied: &mut [bool],
+) -> Result<Vec<u8>, Error> {
+    let invalid = || Error::UnsafeRewrite("a malformed AFCP trailer");
+    let entries = afcp_entries(data, start).ok_or_else(invalid)?;
+    let mut records = Vec::new();
+    for (id, body) in entries {
+        let replacement = if id == b"IPTC" {
+            let edited = edit_iptc(body, edits, applied)?;
+            if edited.is_empty() && matches!(edited, Cow::Owned(_)) {
+                continue;
+            }
+            edited
+        } else {
+            Cow::Borrowed(body)
+        };
+        records.push((id, replacement));
+    }
+    if records.is_empty() {
+        return Ok(Vec::new());
+    }
+    let big = data[3] == b'!';
     let put32 = |value: u32| {
         if big {
             value.to_be_bytes()
@@ -105,37 +158,85 @@ pub(super) fn afcp_at(data: &[u8], start: u64, new_start: u64) -> Option<Vec<u8>
             value.to_le_bytes()
         }
     };
-    let count = usize::from(get16(6)?);
-    let directory_len = 12 * count;
-    let values_at = u32::try_from(new_start)
-        .ok()?
-        .checked_add(12 + u32::try_from(directory_len).ok()?)?;
-    let (mut directory, mut values) = (Vec::new(), Vec::new());
-    for index in 0..count {
-        let entry = 12 + 12 * index;
-        let (size, offset) = (get32(entry + 4)?, u64::from(get32(entry + 8)?));
-        let from = usize::try_from(offset.checked_sub(start)?).ok()?;
-        let value = data.get(from..from.checked_add(usize::try_from(size).ok()?)?)?;
-        directory.extend_from_slice(data.get(entry..entry + 4)?);
-        directory.extend(put32(size));
-        directory.extend(put32(
-            values_at.checked_add(u32::try_from(values.len()).ok()?)?,
-        ));
-        values.extend_from_slice(value);
-    }
+    let count = u16::try_from(records.len()).map_err(|_| invalid())?;
+    let start = u32::try_from(new_start).map_err(|_| invalid())?;
+    let values_at = start
+        .checked_add(12 + 12 * u32::from(count))
+        .ok_or_else(invalid)?;
     let mut out = data[..6].to_vec();
     out.extend(if big {
-        u16::try_from(count).ok()?.to_be_bytes()
+        count.to_be_bytes()
     } else {
-        u16::try_from(count).ok()?.to_le_bytes()
+        count.to_le_bytes()
     });
     out.extend([0; 4]);
-    out.extend(directory);
+    let mut values = Vec::new();
+    for (id, body) in records {
+        let size = u32::try_from(body.len()).map_err(|_| invalid())?;
+        let position = u32::try_from(values.len())
+            .ok()
+            .and_then(|size| values_at.checked_add(size))
+            .ok_or_else(invalid)?;
+        out.extend_from_slice(id);
+        out.extend(put32(size));
+        out.extend(put32(position));
+        values.extend_from_slice(&body);
+    }
     out.extend(values);
     out.extend_from_slice(&data[..4]);
-    out.extend(put32(u32::try_from(new_start).ok()?));
+    out.extend(put32(start));
     out.extend([0; 4]);
-    Some(out)
+    Ok(out)
+}
+
+fn foto_records(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
+    let mut records = Vec::new();
+    let mut at = data.len();
+    while at != 0 {
+        let footer = data.get(at.checked_sub(10)?..at)?;
+        if &footer[6..] != b"\xa1\xb2\xc3\xd4" {
+            return None;
+        }
+        let size = u32::from_be_bytes(footer[2..6].try_into().expect("4 bytes")) as usize;
+        if size < 10 || size > at {
+            return None;
+        }
+        records.push((
+            u16::from_be_bytes([footer[0], footer[1]]),
+            &data[at - size..at - 10],
+        ));
+        at -= size;
+    }
+    Some(records)
+}
+
+pub(super) fn foto_edit(
+    data: &[u8],
+    edits: &[IptcEdit<'_>],
+    applied: &mut [bool],
+) -> Result<Vec<u8>, Error> {
+    let records =
+        foto_records(data).ok_or(Error::UnsafeRewrite("a malformed FotoStation trailer"))?;
+    let mut out = Vec::new();
+    for (id, body) in records.into_iter().rev() {
+        let body = if id == 1 {
+            edit_iptc(body, edits, applied)?
+        } else {
+            Cow::Borrowed(body)
+        };
+        if id == 1 && body.is_empty() && matches!(body, Cow::Owned(_)) {
+            continue;
+        }
+        let size = u32::try_from(body.len())
+            .ok()
+            .and_then(|size| size.checked_add(10))
+            .ok_or(Error::LimitExceeded("FotoStation trailer bytes"))?;
+        out.extend_from_slice(&body);
+        out.extend(id.to_be_bytes());
+        out.extend(size.to_be_bytes());
+        out.extend(b"\xa1\xb2\xc3\xd4");
+    }
+    Ok(out)
 }
 
 /// Reads the tags of the trailers `scan` found. `iptc_count` numbers IPTC
@@ -145,12 +246,11 @@ pub(super) fn extract(
     trailers: &[Trailer],
     output: &mut Metadata,
     iptc_count: &mut usize,
+    budget: &mut u64,
 ) -> Result<Vec<String>, Error> {
     let mut warnings = Vec::new();
     for trailer in trailers {
-        let len = usize::try_from(trailer.end - trailer.start)
-            .map_err(|_| Error::LimitExceeded("JPEG trailer"))?;
-        let data = read_at(input, trailer.start, len)?;
+        let data = crate::formats::blocks::bytes(input, trailer.start..trailer.end, budget)?;
         match trailer.kind {
             Kind::Afcp => afcp(&data, trailer.start, output, iptc_count, &mut warnings),
             Kind::FotoStation => foto_station(&data, output, iptc_count, &mut warnings),
@@ -182,44 +282,34 @@ fn afcp(
     iptc_count: &mut usize,
     warnings: &mut Vec<String>,
 ) {
-    let big = data[3] == b'!';
-    let u16_at = |at: usize| {
-        let bytes = [data[at], data[at + 1]];
-        if big {
-            u16::from_be_bytes(bytes)
-        } else {
-            u16::from_le_bytes(bytes)
-        }
+    let Some(entries) = afcp_entries(data, start) else {
+        warnings.push("Bad AFCP directory".into());
+        return;
     };
-    let u32_at = |at: usize| {
-        let bytes: [u8; 4] = data[at..at + 4].try_into().expect("4 bytes");
-        if big {
-            u32::from_be_bytes(bytes)
-        } else {
-            u32::from_le_bytes(bytes)
-        }
-    };
-    let count = usize::from(u16_at(6));
-    for index in 0..count {
-        let entry = 12 + 12 * index;
-        let value = (entry + 12 <= data.len())
-            .then(|| (u32_at(entry + 4), u64::from(u32_at(entry + 8))))
-            .and_then(|(size, offset)| {
-                let from = usize::try_from(offset.checked_sub(start)?).ok()?;
-                data.get(from..from.checked_add(usize::try_from(size).ok()?)?)
-            });
-        let Some(value) = value else {
-            warnings.push("Bad AFCP directory".into());
-            return;
-        };
-        match &data[entry..entry + 4] {
+    for (kind, value) in entries {
+        match kind {
             b"IPTC" => trailer_iptc(value, output, iptc_count, warnings),
             b"TEXT" => output.tags.push(Tag::new(
                 Group::Afcp,
                 "Text",
                 String::from_utf8_lossy(value).into_owned().into(),
             )),
-            // shortcut: the Nail and PrVw images are not extracted yet
+            b"Nail" | b"PrVw" => {
+                if let Some(body) = value.get(10..)
+                    && let Some(at) = body.windows(3).position(|bytes| bytes == b"\xff\xd8\xff")
+                {
+                    let name = if kind == b"Nail" {
+                        "ThumbnailImage"
+                    } else {
+                        "PreviewImage"
+                    };
+                    output.tags.push(Tag::new(
+                        Group::Afcp,
+                        name,
+                        Value::Bytes(body[at..].to_vec()),
+                    ));
+                }
+            }
             _ => {}
         }
     }
@@ -231,23 +321,10 @@ fn foto_station(
     iptc_count: &mut usize,
     warnings: &mut Vec<String>,
 ) {
-    let mut records = Vec::new();
-    let mut at = data.len();
-    while at >= 10 {
-        let footer = &data[at - 10..at];
-        let size = usize::try_from(u32::from_be_bytes(
-            footer[2..6].try_into().expect("4 bytes"),
-        ))
-        .unwrap_or(usize::MAX);
-        if size < 10 || size > at {
-            break;
-        }
-        records.push((
-            u16::from_be_bytes([footer[0], footer[1]]),
-            &data[at - size..at - 10],
-        ));
-        at -= size;
-    }
+    let Some(records) = foto_records(data) else {
+        warnings.push("Bad FotoStation trailer".into());
+        return;
+    };
     // the reference reads the records from the last one back
     for (tag, record) in records {
         match tag {
@@ -390,7 +467,14 @@ mod tests {
         assert_eq!(kinds, [(Kind::PhotoMechanic, 40), (Kind::Afcp, 2)]);
 
         let mut output = Metadata::default();
-        extract(&mut Cursor::new(&file), &found, &mut output, &mut 0).unwrap();
+        extract(
+            &mut Cursor::new(&file),
+            &found,
+            &mut output,
+            &mut 0,
+            &mut 1024,
+        )
+        .unwrap();
         let tagged = output
             .tags
             .iter()
@@ -402,6 +486,9 @@ mod tests {
 
     #[test]
     fn afcp_moves_its_offsets() {
-        assert_eq!(afcp_at(&afcp(100), 100, 130).unwrap(), afcp(130));
+        assert_eq!(
+            afcp_at(&afcp(100), 100, 130, &[], &mut []).unwrap(),
+            afcp(130)
+        );
     }
 }

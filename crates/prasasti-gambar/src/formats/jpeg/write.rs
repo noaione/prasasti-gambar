@@ -9,8 +9,8 @@ use super::{
     header, trailer, verify_scan,
 };
 use crate::{
-    Edit, EditOutcome, Error, TagSelector, Value, WriteOptions, WriteReport, exif, icc, iptc,
-    photoshop, xmp,
+    Edit, EditOutcome, Error, Group, TagSelector, Value, WriteOptions, WriteReport, exif, icc,
+    iptc, photoshop, xmp,
 };
 
 const MAX_SEGMENT_DATA: usize = 0xfffd;
@@ -81,6 +81,7 @@ enum Family {
     Iptc,
     Icc,
     Xmp,
+    Trailer,
 }
 
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
@@ -90,7 +91,12 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Edit::ClearExif => return Ok(Family::Exif),
         Edit::Set(selector, _) | Edit::Remove(selector) => selector,
     };
-    if exif::writes(selector) {
+    if matches!(edit, Edit::Remove(_))
+        && selector.group == Some(Group::Trailer)
+        && selector.name.eq_ignore_ascii_case("All")
+    {
+        Ok(Family::Trailer)
+    } else if exif::writes(selector) {
         Ok(Family::Exif)
     } else if iptc::writes(selector) {
         Ok(Family::Iptc)
@@ -243,6 +249,7 @@ pub(crate) fn rewrite(
             Family::Iptc => iptc_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => xmp_outcomes.next(),
+            Family::Trailer => Some(false),
         }
         .expect("one outcome per routed edit");
         outcomes.push(if applied {
@@ -251,8 +258,9 @@ pub(crate) fn rewrite(
             EditOutcome::Absent
         });
     }
-    let report = WriteReport { outcomes, warnings };
-    if !report.changed() {
+    let mut report = WriteReport { outcomes, warnings };
+    let clear_trailer = routes.contains(&Family::Trailer);
+    if !report.changed() && iptc_edits.is_empty() && !clear_trailer {
         input.rewind()?;
         io::copy(input, output)?;
         return Ok(report);
@@ -266,17 +274,17 @@ pub(crate) fn rewrite(
         file_len,
     )?;
     let trailer = image_end < file_len;
-    let trailers = trailer::scan(input, image_end, file_len)?;
-    // shortcut: the reference edits IPTC in AFCP and FotoStation trailers
-    // too; refused until trailer IPTC is written
-    if !iptc_edits.is_empty()
-        && trailers
-            .iter()
-            .any(|found| matches!(found.kind, trailer::Kind::Afcp | trailer::Kind::FotoStation))
+    if trailer
+        && clear_trailer
+        && let Some(index) = routes.iter().position(|family| *family == Family::Trailer)
     {
-        return Err(Error::UnsafeRewrite("IPTC in a JPEG trailer"));
+        report.outcomes[index] = EditOutcome::Applied;
     }
-
+    let trailers = if clear_trailer {
+        Vec::new()
+    } else {
+        trailer::scan(input, image_end, file_len)?
+    };
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
     if exif_report.changed() {
@@ -390,30 +398,52 @@ pub(crate) fn rewrite(
         .map(|(start, end, bytes)| bytes.len() as i64 - (end - start) as i64)
         .sum();
     let mut moved = 0i64;
+    let mut trailer_applied = vec![false; iptc_edits.len()];
+    let mut budget = crate::ReadOptions::default().max_metadata_bytes;
     for found in trailers.iter().rev() {
-        if found.kind != trailer::Kind::Afcp {
+        if found.kind != trailer::Kind::Afcp
+            && (found.kind != trailer::Kind::FotoStation || iptc_edits.is_empty())
+        {
             continue;
         }
-        let len = usize::try_from(found.end - found.start)
-            .map_err(|_| Error::LimitExceeded("JPEG trailer"))?;
-        input.seek(SeekFrom::Start(found.start))?;
-        let mut old = vec![0; len];
-        input.read_exact(&mut old)?;
+        let old = crate::formats::blocks::bytes(input, found.start..found.end, &mut budget)?;
         let new_start = found
             .start
             .checked_add_signed(shift + moved)
             .ok_or(Error::InvalidJpeg("trailer offset"))?;
-        let rebuilt = trailer::afcp_at(&old, found.start, new_start)
-            .ok_or(Error::UnsafeRewrite("a malformed AFCP trailer"))?;
-        moved += rebuilt.len() as i64 - len as i64;
+        let rebuilt = if found.kind == trailer::Kind::Afcp {
+            trailer::afcp_at(
+                &old,
+                found.start,
+                new_start,
+                &iptc_edits,
+                &mut trailer_applied,
+            )?
+        } else {
+            trailer::foto_edit(&old, &iptc_edits, &mut trailer_applied)?
+        };
+        moved += rebuilt.len() as i64 - old.len() as i64;
         if rebuilt != old {
             splices.push((found.start, found.end, rebuilt));
         }
     }
+    for ((_, outcome), applied) in routes
+        .iter()
+        .zip(&mut report.outcomes)
+        .filter(|(family, _)| **family == Family::Iptc)
+        .zip(trailer_applied)
+    {
+        if applied {
+            *outcome = EditOutcome::Applied;
+        }
+    }
+    if !report.changed() {
+        input.rewind()?;
+        io::copy(input, output)?;
+        return Ok(report);
+    }
     if moved != 0 && multipicture.is_some() {
-        return Err(Error::UnsafeRewrite(
-            "an AFCP trailer that would move MPF images",
-        ));
+        return Err(Error::UnsafeRewrite("a trailer that would move MPF images"));
     }
     if let Some(mpf) = multipicture
         && splices
@@ -425,6 +455,9 @@ pub(crate) fn rewrite(
         ));
     }
 
+    if trailer && clear_trailer {
+        splices.push((image_end, file_len, Vec::new()));
+    }
     input.rewind()?;
     let mut position = 0;
     for (start, end, bytes) in splices {

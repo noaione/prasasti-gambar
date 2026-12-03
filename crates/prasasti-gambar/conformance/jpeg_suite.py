@@ -621,6 +621,14 @@ def scenarios() -> list[Scenario]:
             "trailer-fotostation-exif", "FotoStation.jpg", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]
         ),
         trailer_edit("trailer-photomechanic-xmp", "PhotoMechanic.jpg", ["-XMP:City=X"], [set_tag("City", "X", "XMP")]),
+        trailer_edit("trailer-delete", "AFCP.jpg", ["-Trailer:All="], [remove_tag("All", "Trailer")]),
+        trailer_edit(
+            "trailer-afcp-iptc", "AFCP.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]
+        ),
+        trailer_edit(
+            "trailer-fotostation-iptc", "FotoStation.jpg",
+            ["-IPTC:Caption-Abstract=Updated"], [set_tag("Caption-Abstract", "Updated", "IPTC")]
+        ),
         xmp_edit("xmp-replace-list", "XMP.jpg", ["-XMP:Subject=only"], [set_tag("Subject", "only", "XMP")]),
         xmp_edit("xmp-replace-lang", "XMP.jpg", ["-XMP:Title=Retitled"], [set_tag("Title", "Retitled", "XMP")]),
         xmp_edit("xmp-add-lang", "XMP.jpg", ["-XMP:Title-fr=Titre"], [set_tag("Title-fr", "Titre", "XMP")]),
@@ -717,7 +725,7 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
         ]
 
 
-def without_exif(data: bytes) -> bytes:
+def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:
     # Compare every marker except the rewritten EXIF APP1, Photoshop APP13,
     # ICC APP2 and XMP APP1, and all bytes from the first scan onwards.
     if not data.startswith(b"\xff\xd8"):
@@ -747,6 +755,17 @@ def without_exif(data: bytes) -> bytes:
     if data[-12:-9] == b"AXS" and data[-9:-8] in (b"!", b"*"):
         # an AFCP trailer is written again at its new offset
         end = int.from_bytes(data[-8:-4], "big" if data[-9:-8] == b"!" else "little")
+    if trailer_changes:
+        if data[end - 4 : end] == b"\xa1\xb2\xc3\xd4":
+            while data[end - 4 : end] == b"\xa1\xb2\xc3\xd4":
+                size = int.from_bytes(data[end - 8 : end - 4], "big")
+                if not 10 <= size <= end - position:
+                    raise ValueError("invalid FotoStation record in fixture")
+                end -= size
+        image_end = data.find(b"\xff\xd9", position, end)
+        if image_end == -1:
+            raise ValueError("missing JPEG end of image in fixture")
+        end = image_end + 2
     output.extend(data[position:end])
     return bytes(output)
 
@@ -925,7 +944,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     changed = json.loads(process.stdout)
     original = target.read_bytes()
     result = staged.read_bytes()
-    if without_exif(original) != without_exif(result):
+    trailer_changes = case["id"] in ("trailer-afcp-iptc", "trailer-fotostation-iptc", "trailer-delete")
+    if without_exif(original, trailer_changes=trailer_changes) != without_exif(result, trailer_changes=trailer_changes):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
     if case["format"] == "TIFF" and tiff_payload(original) != tiff_payload(result):
         raise ValueError("native writer changed a TIFF image strip or tile")
