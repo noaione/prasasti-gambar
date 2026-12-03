@@ -64,7 +64,13 @@ pub(crate) fn read(
                     .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
                 iptc::extract(&block, &mut found).into_iter().collect()
             }
-            0x8649 => photoshop::extract(&block, false, &mut found),
+            0x8649 => {
+                let messages = photoshop::extract(&block, false, &mut found);
+                for tag in found.tags.iter_mut().filter(|tag| tag.group == Group::Iptc) {
+                    tag.location = Some("IPTC2".into());
+                }
+                messages
+            }
             _ => icc::extract(&block, &mut found),
         };
         warnings.splice(0..0, messages);
@@ -136,7 +142,8 @@ pub(crate) fn rewrite(
     }
     if !iptc_edits.is_empty() {
         let existing = exif::ifd0_entry(&data, 0x83bb);
-        let (block, applied) = iptc::apply(existing.as_deref(), &values(&iptc_edits))?;
+        let selected = values(&iptc_edits);
+        let (block, mut applied) = iptc::apply(existing.as_deref(), &selected)?;
         if let Some(mut block) = block {
             // Photoshop and Nikon expect the field type to be LONG.
             block.resize(block.len().next_multiple_of(4), 0);
@@ -145,6 +152,22 @@ pub(crate) fn rewrite(
                 exif::Kind::Long,
                 Some(block).filter(|b| !b.is_empty()),
             ));
+        }
+        if let Some(irb) = exif::ifd0_entry(&data, 0x8649)
+            && let Some(block) = photoshop::iptc_block(&irb)?
+        {
+            let (replacement, nested) = iptc::apply(Some(block), &selected)?;
+            if let Some(block) = replacement {
+                let irb = photoshop::with_iptc(&irb, &block)?;
+                raw.push((
+                    0x8649,
+                    exif::Kind::Undefined,
+                    Some(irb).filter(|bytes| !bytes.is_empty()),
+                ));
+            }
+            for (applied, nested) in applied.iter_mut().zip(nested) {
+                *applied |= nested;
+            }
         }
         save_outcomes(&mut outcomes, &iptc_edits, applied);
     }

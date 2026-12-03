@@ -149,3 +149,38 @@ fn preserves_strips_in_an_array_of_subifds() {
     }
     assert!(tags.next().is_none());
 }
+
+#[test]
+fn edits_iptc_in_existing_tiff_photoshop_resources() {
+    use metagambar::{Edit, EditPlan, Error, Group, rewrite};
+    use std::io::Cursor;
+
+    let original = include_bytes!("data/tiff-irb.tif");
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let plan = EditPlan::from([Edit::set(city.clone(), "Other")]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(original),
+        &mut out,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    // ExifTool 13.64 -IPTC:City=Other on tiff-irb.tif.
+    assert_eq!(out, include_bytes!("data/tiff-irb-city.tif"));
+    let info = read_bytes(&out, &ReadOptions::default()).unwrap();
+    let locations: Vec<_> = info.select(&city).map(|tag| tag.location()).collect();
+    assert_eq!(locations, ["IPTC", "IPTC2"]);
+
+    out.clear();
+    let remove = EditPlan::from([Edit::remove(city)]);
+    let error = rewrite(
+        &mut Cursor::new(original),
+        &mut out,
+        &remove,
+        &Default::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, Error::UnsafeRewrite(_)));
+    assert!(out.is_empty());
+}

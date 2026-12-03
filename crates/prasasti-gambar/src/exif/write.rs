@@ -109,7 +109,11 @@ pub(crate) fn apply_file(
     if tiff.big {
         return Err(Error::UnsafeRewrite("BigTIFF writes"));
     }
-    prune_empty(&mut tiff.root);
+    if prune_empty(&mut tiff.root) {
+        return Err(Error::UnsafeRewrite(
+            "deleting all metadata from a TIFF file",
+        ));
+    }
     let order = tiff.order;
     let mut layout = Layout {
         order,
