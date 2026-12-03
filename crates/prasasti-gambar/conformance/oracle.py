@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+VERSION = "13.64"
+REPO = Path(__file__).resolve().parents[3]
+DOCS = REPO / "crates/metagambar/docs"
+REFERENCE = REPO / f"sandbox/exiftool-{VERSION}"
+CORPUS = REPO / "sandbox/exiftool-raw-collection"
+PROFILES = {
+    "default": (),
+    "grouped-display": ("-a", "-G0:1:2:3:4:5:6:7:8:9", "-s"),
+    "grouped-numeric": ("-a", "-G0:1:2:3:4:5:6:7:8:9", "-s", "-n"),
+}
+
+
+class ReferenceError(Exception):
+    """The reference could not produce a usable observation."""
+
+
+class JsonObject(list[tuple[str, object]]):
+    """JSON object pairs, including order and duplicate keys."""
+
+
+def digest(path: Path) -> dict[str, int | str]:
+    with path.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+    return {"bytes": path.stat().st_size, "sha256": checksum}
+
+
+def write_json(path: Path, value: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def decode_tags(payload: bytes) -> list[list[object]]:
+    documents = json.loads(payload, object_pairs_hook=JsonObject)
+    if not isinstance(documents, list) or len(documents) != 1 or not isinstance(documents[0], JsonObject):
+        raise ReferenceError("expected one JSON document from ExifTool")
+    return [[key, encode_value(value)] for key, value in documents[0] if key != "SourceFile"]
+
+
+def encode_value(value: object) -> object:
+    if isinstance(value, JsonObject):
+        return {"fields": [[key, encode_value(item)] for key, item in value]}
+    if isinstance(value, list):
+        return [encode_value(item) for item in value]
+    return value
+
+
+def diagnostics(result: subprocess.CompletedProcess[bytes]) -> list[str]:
+    return result.stderr.decode("utf-8").splitlines()
+
+
+def write_outcome(result: subprocess.CompletedProcess[bytes]) -> str:
+    summary = result.stdout.decode("utf-8")
+    if result.returncode == 0:
+        outcomes = re.findall(r"^\s*1 image files (created|updated|unchanged)$", summary, re.MULTILINE)
+        if len(outcomes) == 1:
+            return outcomes[0]
+    if result.returncode == 1 and "files weren't updated due to errors" in summary:
+        return "rejected"
+    raise ReferenceError(f"unexpected ExifTool write result ({result.returncode}): {summary.strip()}")
+
+
+class Oracle:
+    def __init__(self, root: Path) -> None:
+        self.root = root.resolve()
+        perl = shutil.which("perl")
+        self.executable = self.root / "exiftool"
+        if perl is None or not self.executable.is_file():
+            raise ReferenceError(f"reference requires Perl and {self.executable}")
+        self.perl = perl
+        self.env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+        self.env.pop("PERL5OPT", None)
+        result = self.cli(("-ver",), self.root)
+        version = result.stdout.decode("utf-8").strip()
+        if result.returncode != 0 or version != VERSION:
+            raise ReferenceError(f"expected ExifTool {VERSION}, got {version or diagnostics(result)}")
+
+    def run(self, args: Sequence[str | Path], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        try:
+            return subprocess.run(
+                [self.perl, "-I", self.root / "lib", *args],
+                cwd=cwd,
+                env=self.env,
+                capture_output=True,
+                timeout=120,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ReferenceError(str(exc)) from exc
+
+    def cli(self, args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        return self.run((self.executable, "-config", "", *args), cwd)
+
+    def read(self, profile: str, args: Sequence[str], cwd: Path) -> tuple[dict[str, object], dict[str, object]]:
+        if profile == "binary":
+            command = ("-b", *args)
+        else:
+            command = ("-j", "-struct", "-api", "StructFormat=JSONQ", "--System:all", *PROFILES[profile], *args)
+        result = self.cli(command, cwd)
+        evidence = {"args": command, "exit_code": result.returncode}
+        observation: dict[str, object] = {"diagnostics": diagnostics(result)}
+        if profile == "binary":
+            if result.returncode != 0:
+                raise ReferenceError(f"binary capture failed: {diagnostics(result)}")
+            observation["outcome"] = "read"
+            observation["binary"] = {"bytes": len(result.stdout), "sha256": hashlib.sha256(result.stdout).hexdigest()}
+        else:
+            tags = decode_tags(result.stdout)
+            if result.returncode == 0:
+                observation["outcome"] = "read"
+            elif result.returncode == 1 and any(
+                isinstance(key, str) and key.rsplit(":", 1)[-1] == "Error" for key, _ in tags
+            ):
+                observation["outcome"] = "rejected"
+            else:
+                raise ReferenceError(f"unexpected ExifTool read result ({result.returncode}): {diagnostics(result)}")
+            observation["tags"] = tags
+        return observation, evidence

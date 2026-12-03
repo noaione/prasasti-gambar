@@ -57,10 +57,10 @@ together before expanding the public surface.
 
 ## current state
 
-The crate is a workspace stub. The format baseline and the corpus manifests
-support implementation and future conformance runs. The files in the local
-corpus have been checked against their hashes and identified by the reference
-where recorded. Metagambar read and write comparisons begin with the harness.
+Milestone 0 is complete. The harness inventories the pinned reference, captures
+observations on verified fixtures, and compares snapshots case by case. The
+Rust library is a workspace stub. The [implementation handoff](handoff.md)
+records the verified scope, open gaps, and JPEG/EXIF milestone entry point.
 
 ## references
 

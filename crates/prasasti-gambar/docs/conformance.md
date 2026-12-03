@@ -18,11 +18,62 @@ and test creation recipes separately. Use `-listx` for a versioned tag inventory
 with namespace, group, type, and writable flags. Inventory options and tag
 exceptions from the API documentation and upstream tests.
 
+## run the harness
+
+Run from the workspace root with Python 3.12 or newer and Perl. The reference
+path is a full ExifTool distribution with its `lib`, `t` and `html` directories.
+Use `--reference` to supply another path to version 13.64. The commands write
+generated files under the ignored `sandbox/metagambar-conformance` directory.
+
+```sh
+harness=crates/metagambar/conformance/run.py
+python3 "$harness" inventory
+python3 "$harness" capture
+python3 "$harness" capture --suite native-raw
+python3 -m unittest discover -s crates/metagambar/conformance
+```
+
+- `inventory` verifies the extension baseline and emits the full
+  `tags.xml` from `-listx`, a table summary, and `inventory.json` with tagged
+  options, optional modules and data availability, and upstream fixture, script,
+  and expected-output hashes.
+- `capture` stages inputs in a fresh scratch directory, verifies each copied
+  input's hash, and writes a report even when an individual fixture is missing or
+  invalid. Use `--case` to select particular IDs and `--output` to name a
+  second capture. The upstream cases are defined in
+  [cases.json](../conformance/cases.json). Native RAW cases come from the RAW
+  manifest and use IDs such as `native-1116`.
+- `compare REFERENCE.json CANDIDATE.json` checks the same case IDs, capability
+  and inputs, and the complete observation. Missing, unexpected, unavailable,
+  and different cases all cause a nonzero exit. To check reference stability,
+  compare two independently generated captures of the same suite.
+
+### comparison record
+
+Schema version 1 uses a top-level `schema_version` and `cases` array. Each
+case has an `id`, a `status`, and a `capability` containing the extension,
+detected format, variant, metadata family, operation, and profile. A captured
+case has `inputs` keyed by fixture path and an `observation` with these fields:
+
+| Operation | Observation |
+| --- | --- |
+| Metadata read | `outcome`, stderr `diagnostics`, and ordered `tags` as `[key, value]` pairs. ExifTool's projected warning and error tags are included. |
+| Binary read | `outcome`, stderr `diagnostics`, and `binary` with `bytes` and `sha256`. |
+| Write or create | `outcome`, stderr `diagnostics`, `outputs` mapping filenames to byte counts and SHA-256 digests, and a grouped numeric `readback` of the target where present. Outputs include backup files and sources remaining in the scratch directory. |
+
+Structured objects use `{"fields": [[key, value], ...]}` to preserve field
+order and occurrences. Lists use ordinary JSON arrays. `evidence` holds the
+oracle's arguments, exit codes, and write summary for reproduction. A
+candidate needs the comparison fields and can omit oracle evidence and
+environment information. Each capture also lists advertised extensions
+without a positive reference observation in that run. These lists measure
+case omissions. A reference observation by itself establishes no Rust parity.
+
 ## local corpus
 
 | Set | Location | Scope |
 | --- | --- | --- |
-| Reference fixtures | `sandbox/exiftool-13.64/t/images` | 195 bundled fixture files. The accompanying 115 Perl test scripts and their expected outputs supply read, edit and create scenarios. Carry applicable scenarios into the differential suite. |
+| Reference fixtures | `sandbox/exiftool-13.64/t/images` | 195 bundled fixture files pinned in the [upstream fixture manifest](upstream-fixtures.tsv). The accompanying 115 Perl test scripts and their expected outputs supply read, edit and create scenarios. Carry applicable scenarios into the differential suite. |
 | MakerNote JPEGs | `sandbox/exiftool-raw-collection/makernotes-jpeg` | All 109 archives from the [ExifTool sample page](https://exiftool.org/sample_images.html) are saved in `makernotes-archives` and pinned in [the archive manifest](makernotes-archives.tsv). They hold 7,119 files named `.jpg`. ExifTool identifies 7,118 replacement JPEGs with original camera metadata and reports one empty `FujiFilmISPro.jpg`. Keep that file as a negative case. |
 | Native camera RAW | `sandbox/exiftool-raw-collection/native-raw` | 34 files from the [PIXLS.US RAW collection](https://raw.pixls.us/) selected from rows marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [The RAW manifest](native-raw.tsv) records the source, published SHA-256, byte count, model, variant and ExifTool's detected type. It includes CR2/sRAW, CR3/CRAW, RAF variants, proprietary RAW and DNG. The `3978.dng` entry is identified as JPEG and exercises extension/signature disagreement. |
 

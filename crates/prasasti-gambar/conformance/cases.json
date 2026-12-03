@@ -1,0 +1,106 @@
+[
+  {
+    "id": "jpeg-default",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "EXIF",
+    "operation": "read",
+    "profile": "default",
+    "fixtures": ["t/images/ExifTool.jpg"],
+    "args": ["ExifTool.jpg"],
+    "expected": "read"
+  },
+  {
+    "id": "jpeg-gps-numeric",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "GPS",
+    "operation": "read",
+    "profile": "grouped-numeric",
+    "fixtures": ["t/images/GPS.jpg"],
+    "args": ["GPS.jpg"],
+    "expected": "read"
+  },
+  {
+    "id": "jpeg-thumbnail",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "EXIF",
+    "operation": "read",
+    "profile": "binary",
+    "fixtures": ["t/images/ExifTool.jpg"],
+    "args": ["-ThumbnailImage", "ExifTool.jpg"],
+    "expected": "read"
+  },
+  {
+    "id": "cr3-grouped",
+    "extension": "CR3",
+    "format": "CR3",
+    "metadata": "all",
+    "operation": "read",
+    "profile": "grouped-display",
+    "fixtures": ["t/images/CanonRaw.cr3"],
+    "args": ["CanonRaw.cr3"],
+    "expected": "read"
+  },
+  {
+    "id": "jpeg-set-artist",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "EXIF",
+    "operation": "write",
+    "profile": "explicit-group",
+    "fixtures": ["t/images/ExifTool.jpg"],
+    "args": ["-overwrite_original", "-IFD0:Artist=Ada", "ExifTool.jpg"],
+    "target": "ExifTool.jpg",
+    "expected": "updated"
+  },
+  {
+    "id": "jpeg-delete-absent",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "XMP",
+    "operation": "write",
+    "profile": "delete-absent",
+    "fixtures": ["t/images/Canon.jpg"],
+    "args": ["-overwrite_original", "-XMP-xmp:Label=", "Canon.jpg"],
+    "target": "Canon.jpg",
+    "expected": "unchanged"
+  },
+  {
+    "id": "jpeg-copy-artist",
+    "extension": "JPG",
+    "format": "JPEG",
+    "metadata": "EXIF",
+    "operation": "write",
+    "profile": "copy-with-backup",
+    "fixtures": ["t/images/ExifTool.jpg", "t/images/Canon.jpg"],
+    "args": ["-tagsFromFile", "ExifTool.jpg", "-IFD0:Artist", "Canon.jpg"],
+    "target": "Canon.jpg",
+    "expected": "updated"
+  },
+  {
+    "id": "bmp-write-rejected",
+    "extension": "BMP",
+    "format": "BMP",
+    "metadata": "EXIF",
+    "operation": "write",
+    "profile": "read-only",
+    "fixtures": ["t/images/BMP.bmp"],
+    "args": ["-overwrite_original", "-IFD0:Artist=Ada", "BMP.bmp"],
+    "target": "BMP.bmp",
+    "expected": "rejected"
+  },
+  {
+    "id": "xmp-create",
+    "extension": "XMP",
+    "format": "XMP",
+    "metadata": "XMP",
+    "operation": "create",
+    "profile": "from-jpeg",
+    "fixtures": ["t/images/ExifTool.jpg"],
+    "args": ["-o", "created.xmp", "-XMP-dc:Title=Ada", "ExifTool.jpg"],
+    "target": "created.xmp",
+    "expected": "created"
+  }
+]
