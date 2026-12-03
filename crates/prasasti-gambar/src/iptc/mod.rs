@@ -85,6 +85,15 @@ fn decode(format: Format, data: &[u8]) -> Value {
                 Err(_) => Value::Text(data[..end].iter().copied().map(char::from).collect()),
             }
         }
+        // the reference keeps an over-long integer as its bytes, which
+        // read as text when they are printable
+        Int if let Ok(text) = std::str::from_utf8(data)
+            && !text
+                .chars()
+                .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r')) =>
+        {
+            Value::Text(text.to_owned())
+        }
         _ => Value::Bytes(data.to_vec()),
     }
 }
@@ -186,6 +195,15 @@ pub(crate) fn extract(bytes: &[u8], output: &mut Metadata) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_integers_keep_printable_text() {
+        assert_eq!(
+            decode(Int, b"Custom Field 01"),
+            Value::Text("Custom Field 01".into())
+        );
+        assert_eq!(decode(Int, &[0; 9]), Value::Bytes(vec![0; 9]));
+    }
 
     #[test]
     fn lists_merge_and_dates_convert() {
