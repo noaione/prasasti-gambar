@@ -82,6 +82,7 @@ enum Family {
     Icc,
     Xmp,
     Trailer,
+    Mpf,
 }
 
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
@@ -91,12 +92,14 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Edit::ClearExif => return Ok(Family::Exif),
         Edit::Set(selector, _) | Edit::Remove(selector) => selector,
     };
-    if matches!(edit, Edit::Remove(_))
-        && selector.group == Some(Group::Trailer)
-        && selector.name.eq_ignore_ascii_case("All")
-    {
-        Ok(Family::Trailer)
-    } else if exif::writes(selector) {
+    if matches!(edit, Edit::Remove(_)) && selector.name.eq_ignore_ascii_case("All") {
+        match selector.group {
+            Some(Group::Mpf) => return Ok(Family::Mpf),
+            Some(Group::Trailer) => return Ok(Family::Trailer),
+            _ => {}
+        }
+    }
+    if exif::writes(selector) {
         Ok(Family::Exif)
     } else if iptc::writes(selector) {
         Ok(Family::Iptc)
@@ -123,7 +126,7 @@ pub(crate) fn rewrite(
     let mut density = None;
     let mut multiple_exif = false;
     // the MPF segment's start: its image offsets count from inside it
-    let mut multipicture: Option<u64> = None;
+    let mut mpf_segments = Vec::new();
     // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
     let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
     let mut old_irb = false;
@@ -157,7 +160,7 @@ pub(crate) fn rewrite(
                 }
             }
             0xe2 if bytes.starts_with(b"MPF\0") => {
-                multipicture = multipicture.or(Some(part.start));
+                mpf_segments.push(index);
             }
             0xe2 if bytes.starts_with(ICC_ID) => icc_segments.push(index),
             0xe1 if bytes.starts_with(XMP_ID) => xmp_segments.push((index, bytes)),
@@ -249,7 +252,7 @@ pub(crate) fn rewrite(
             Family::Iptc => iptc_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => xmp_outcomes.next(),
-            Family::Trailer => Some(false),
+            Family::Trailer | Family::Mpf => Some(false),
         }
         .expect("one outcome per routed edit");
         outcomes.push(if applied {
@@ -259,6 +262,14 @@ pub(crate) fn rewrite(
         });
     }
     let mut report = WriteReport { outcomes, warnings };
+    let clear_mpf = !mpf_segments.is_empty() && routes.contains(&Family::Mpf);
+    if clear_mpf && let Some(index) = routes.iter().position(|family| *family == Family::Mpf) {
+        report.outcomes[index] = EditOutcome::Applied;
+    }
+    let multipicture = mpf_segments
+        .first()
+        .filter(|_| !clear_mpf)
+        .map(|index| segments[*index].start);
     let clear_trailer = routes.contains(&Family::Trailer);
     if !report.changed() && iptc_edits.is_empty() && !clear_trailer {
         input.rewind()?;
@@ -372,6 +383,12 @@ pub(crate) fn rewrite(
         } else {
             let at = insertion(&segments, &classes, Class::Icc);
             splices.push((at, at, bytes));
+        }
+    }
+    if clear_mpf {
+        for index in mpf_segments {
+            let part = &segments[index];
+            splices.push((part.start, part.data.end, Vec::new()));
         }
     }
     splices.sort_by_key(|(start, _, _)| *start);

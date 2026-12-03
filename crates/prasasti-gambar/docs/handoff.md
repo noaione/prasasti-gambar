@@ -194,7 +194,7 @@ marking the milestone 2 gate complete.
 
 | Carrier | Verified operations | Remaining carrier coverage |
 | --- | --- | --- |
-| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads and image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Dedicated MPF removal, valid Google payload fixtures, and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
+| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Valid Google payload fixtures and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays. BigTIFF read and write refusal. | Chained SubIFD variants and larger files. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Legacy raw-profile write variants, remaining native PNG edit tags and more APNG frame layouts. |
 | GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |

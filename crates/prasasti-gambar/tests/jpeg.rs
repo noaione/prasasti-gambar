@@ -377,3 +377,27 @@ fn refuses_to_move_a_trailer_that_maker_notes_may_point_into() {
     );
     assert!(matches!(result, Err(Error::UnsafeRewrite(_))), "{result:?}");
 }
+
+#[test]
+fn clears_the_mpf_index_and_keeps_the_secondary_image() {
+    let original = include_bytes!("data/mpf.jpg");
+    let selector = TagSelector::qualified(Group::Mpf, "All");
+    let edits = EditPlan::from([Edit::remove(selector.clone()), Edit::remove(selector)]);
+    let mut edited = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(original),
+        &mut edited,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        report.outcomes(),
+        &[EditOutcome::Applied, EditOutcome::Absent]
+    );
+    // ExifTool 13.64 -MPF:All= removes the index from the main image.
+    assert_eq!(edited, include_bytes!("data/mpf-cleared.jpg"));
+    assert!(edited.ends_with(&original[137..]));
+    let image = read_bytes(&edited, &Default::default()).unwrap();
+    assert!(image.tags().iter().all(|tag| tag.group() != Group::Mpf));
+}
