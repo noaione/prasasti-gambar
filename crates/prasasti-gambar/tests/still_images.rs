@@ -235,3 +235,75 @@ fn rewrites_legacy_png_raw_profiles() {
     assert!(!report.changed());
     assert_eq!(output, input);
 }
+
+#[test]
+fn writes_native_png_density_color_and_timestamp() {
+    use metagambar::Value;
+
+    let source = include_bytes!("data/animated.png");
+    let png = |name| TagSelector::qualified(Group::Png, name);
+    let density = png("PixelsPerUnitX");
+    let time = png("ModifyDate");
+    let gamma = png("Gamma");
+    let srgb = png("SRGBRendering");
+    let edits = EditPlan::from([
+        Edit::set(density.clone(), 3200),
+        Edit::set(time.clone(), "2024:01:02 03:04:05"),
+        Edit::set(gamma.clone(), Value::Float(2.2)),
+        Edit::set(srgb.clone(), 1),
+        Edit::set(png("Comment"), "Changed"),
+    ]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(source),
+        &mut out,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "4689c536d9ee20db5d45e7f541d04efb"
+    );
+    assert_eq!(image_chunks(source), image_chunks(&out));
+    let info = read_bytes(&out, &Default::default()).unwrap();
+    for (selector, value) in [
+        (density, "3200"),
+        (png("PixelsPerUnitY"), "2834"),
+        (png("PixelUnits"), "meters"),
+        (time, "2024:01:02 03:04:05"),
+        (gamma.clone(), "2.2"),
+        (srgb.clone(), "Relative Colorimetric"),
+    ] {
+        assert_eq!(info.get(&selector).unwrap().display_value(), value);
+    }
+
+    let mut profile = vec![0; 132];
+    profile[..4].copy_from_slice(&132u32.to_be_bytes());
+    profile[12..24].copy_from_slice(b"mntrRGB XYZ ");
+    profile[36..40].copy_from_slice(b"acsp");
+    let edits = EditPlan::from([
+        Edit::set(TagSelector::named("ICC_Profile"), Value::Bytes(profile)),
+        Edit::set(png("ProfileName"), "MyICC"),
+        Edit::set(gamma, Value::Float(2.2)),
+        Edit::set(srgb, 1),
+    ]);
+    out.clear();
+    rewrite(
+        &mut Cursor::new(source),
+        &mut out,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "70402898f6bbdc57bc6f72c21cb458a9"
+    );
+}

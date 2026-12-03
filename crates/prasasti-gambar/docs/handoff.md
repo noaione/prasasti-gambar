@@ -198,7 +198,7 @@ marking the milestone 2 gate complete.
 | --- | --- | --- |
 | JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Valid Google payload fixtures and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. BigTIFF read and write refusal. | More IFD layouts and relocations. |
-| PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. Raw Photoshop resources, remaining native PNG edit tags and more APNG frame layouts remain open. |
+| PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. Native density, timestamp, gamma, sRGB intent and ICC profile-name creation matches on APNG. Raw Photoshop resources and more APNG frame layouts remain open. |
 | GIF | Comments, XMP and ICC replacement and deletion. Creation and removal on a two-frame GIF with looping and an unrelated application extension. | More animation layouts and duplicate application extensions. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format and restoration of the original bytes after metadata removal. Animated VP8X EXIF and XMP creation. | Broader animation and ICC cases. |
 | JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC and XMP edits. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoTIFF and XML coverage and JP2-family fixture variants remain open. |
@@ -246,9 +246,9 @@ executable where the extension inventory and format-specific behavior differ.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched 190 standard cases and five
+The ExifTool 13.64 differential suite matched 211 standard cases and five
 additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 60 Rust tests and the harness passed four Python tests.
+The crate passed 63 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.
 

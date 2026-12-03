@@ -297,7 +297,7 @@ pub(crate) fn read(
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 network_header(&chunk.id, &data, &mut output)?;
             }
-            b"IHDR" | b"bKGD" | b"acTL" | b"pHYs" | b"gAMA" | b"sRGB" | b"cHRM" => {
+            b"IHDR" | b"bKGD" | b"acTL" | b"pHYs" | b"gAMA" | b"sRGB" | b"cHRM" | b"tIME" => {
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 header_tags(&chunk.id, &data, &mut output)?;
             }
@@ -571,6 +571,15 @@ fn header_tags(id: &[u8; 4], data: &[u8], output: &mut Metadata) -> Result<(), E
                 output.tags.last_mut().expect("PNG tag").location = Some("PNG-pHYs".into());
             }
         }
+        (b"tIME", [year_high, year_low, month, day, hour, minute, second]) => {
+            let year = u16::from_be_bytes([*year_high, *year_low]);
+            add_tag(
+                output,
+                "ModifyDate",
+                format!("{year:04}:{month:02}:{day:02} {hour:02}:{minute:02}:{second:02}"),
+                None,
+            );
+        }
         (b"gAMA", data) if data.len() == 4 && be32(data) != 0 => {
             let gamma = (1e9 / f64::from(be32(data))).round() / 1e4;
             add_tag(output, "Gamma", Value::Float(gamma), None);
@@ -580,14 +589,7 @@ fn header_tags(id: &[u8; 4], data: &[u8], output: &mut Metadata) -> Result<(), E
                 output,
                 "SRGBRendering",
                 u32::from(*value),
-                [
-                    "Perceptual",
-                    "Relative Colorimetric",
-                    "Saturation",
-                    "Absolute Colorimetric",
-                ]
-                .get(usize::from(*value))
-                .copied(),
+                SRGB_INTENTS.get(usize::from(*value)).copied(),
             );
         }
         (b"cHRM", data) if data.len() == 32 => {
@@ -779,6 +781,164 @@ fn rewrite_profiles(
     Ok(replacements)
 }
 
+const SRGB_INTENTS: [&str; 4] = [
+    "Perceptual",
+    "Relative Colorimetric",
+    "Saturation",
+    "Absolute Colorimetric",
+];
+
+#[derive(Clone, Copy)]
+enum NativeField {
+    Gamma,
+    Srgb,
+    ModifyDate,
+    Physical(usize),
+    PhysicalAll,
+    ProfileName,
+}
+
+impl NativeField {
+    fn find(selector: &crate::TagSelector) -> Option<Self> {
+        if selector.group.is_some_and(|group| group != Group::Png) {
+            return None;
+        }
+        match selector.name.to_ascii_lowercase().as_str() {
+            "gamma" => Some(Self::Gamma),
+            "srgbrendering" => Some(Self::Srgb),
+            "modifydate" => Some(Self::ModifyDate),
+            "pixelsperunitx" => Some(Self::Physical(0)),
+            "pixelsperunity" => Some(Self::Physical(4)),
+            "pixelunits" => Some(Self::Physical(8)),
+            "phys" => Some(Self::PhysicalAll),
+            "profilename" => Some(Self::ProfileName),
+            _ => None,
+        }
+    }
+
+    fn id(self) -> [u8; 4] {
+        match self {
+            Self::Gamma => *b"gAMA",
+            Self::Srgb => *b"sRGB",
+            Self::ModifyDate => *b"tIME",
+            Self::ProfileName => *b"iCCP",
+            Self::Physical(_) | Self::PhysicalAll => *b"pHYs",
+        }
+    }
+}
+
+fn label_or_number(value: &Value, choices: &[&str]) -> Option<u8> {
+    if let Value::Text(text) = value
+        && let Some(index) = choices
+            .iter()
+            .position(|label| text.eq_ignore_ascii_case(label))
+    {
+        return Some(index as u8);
+    }
+    let number = usize::try_from(value.as_u64()?).ok()?;
+    (number < choices.len()).then_some(number as u8)
+}
+
+fn png_date(value: &Value) -> Option<Vec<u8>> {
+    let Value::Text(value) = value else {
+        return None;
+    };
+    let (date, time) = value.split_once(' ')?;
+    let parts = date
+        .split(':')
+        .chain(time.split(':'))
+        .map(str::parse::<u16>)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    let [year, month, day, hour, minute, second] = parts[..] else {
+        return None;
+    };
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    let mut bytes = year.to_be_bytes().to_vec();
+    bytes.extend([
+        month as u8,
+        day as u8,
+        hour as u8,
+        minute as u8,
+        second as u8,
+    ]);
+    Some(bytes)
+}
+
+type NativeChunks = std::collections::BTreeMap<[u8; 4], (Option<usize>, Vec<u8>)>;
+
+fn edit_native(
+    input: &mut (impl Read + Seek),
+    chunks: &[Chunk],
+    pending: &mut NativeChunks,
+    field: NativeField,
+    value: Option<&Value>,
+    budget: &mut u64,
+) -> Result<Option<bool>, Error> {
+    let id = field.id();
+    if let Some(value) = value {
+        let replaced = match field {
+            NativeField::Gamma => value
+                .as_f64()
+                .map(|value| (1e5 / value).round())
+                .filter(|value| (1.0..=f64::from(u32::MAX)).contains(value))
+                .map(|value| (value as u32).to_be_bytes().to_vec()),
+            NativeField::Srgb => label_or_number(value, &SRGB_INTENTS).map(|value| vec![value]),
+            NativeField::ModifyDate => png_date(value),
+            NativeField::Physical(8) => {
+                label_or_number(value, &["Unknown", "meters"]).map(|value| vec![value])
+            }
+            NativeField::Physical(_) => value
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .map(|value| value.to_be_bytes().to_vec()),
+            NativeField::PhysicalAll | NativeField::ProfileName => None,
+        };
+        let Some(replaced) = replaced else {
+            return Ok(None);
+        };
+        let previous = chunks.iter().position(|chunk| chunk.id == id);
+        if let NativeField::Physical(at) = field {
+            let (_, previous_data) = match pending.entry(id) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let data = if let Some(index) = previous {
+                        if chunks[index].data.end - chunks[index].data.start != 9 {
+                            return Err(Error::InvalidContainer("invalid PNG pHYs chunk"));
+                        }
+                        blocks::bytes(input, chunks[index].data.clone(), budget)?
+                    } else {
+                        Vec::new()
+                    };
+                    entry.insert((previous, data))
+                }
+            };
+            if previous_data.is_empty() {
+                previous_data.extend(b"\0\0\x0b\x12\0\0\x0b\x12\x01");
+            }
+            previous_data[at..at + replaced.len()].copy_from_slice(&replaced);
+        } else {
+            pending.insert(id, (previous, replaced));
+        }
+        return Ok(Some(true));
+    }
+    if matches!(field, NativeField::Physical(_)) {
+        return Ok(Some(false));
+    }
+    let previous = chunks.iter().position(|chunk| chunk.id == id);
+    let changed =
+        previous.is_some() || pending.get(&id).is_some_and(|(_, bytes)| !bytes.is_empty());
+    pending.insert(id, (previous, Vec::new()));
+    Ok(Some(changed))
+}
+
 fn copy(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,
@@ -826,10 +986,53 @@ pub(crate) fn rewrite(
         .map(|(chunk, key)| metadata_chunk(chunk, key))
         .collect();
     let mut text = std::collections::BTreeMap::new();
+    let mut native = NativeChunks::new();
+    let mut requested_icc_name = None;
     let mut shared = Vec::new();
     let mut text_outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut shared_positions = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
+        if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+            && let Some(field) = NativeField::find(selector)
+        {
+            let value = match edit {
+                Edit::Set(_, value) => Some(value),
+                _ => None,
+            };
+            if matches!(field, NativeField::ProfileName) {
+                if let Some(value) = value {
+                    let Value::Text(name) = value else {
+                        return Err(Error::InvalidValue {
+                            tag: selector.clone(),
+                            reason: "PNG profile name takes a Latin-1 string",
+                        });
+                    };
+                    let bytes: Vec<_> = name
+                        .chars()
+                        .map(|ch| u8::try_from(u32::from(ch)))
+                        .collect::<Result<_, _>>()
+                        .ok()
+                        .filter(|name: &Vec<_>| {
+                            !name.is_empty() && name.len() <= 79 && !name.contains(&0)
+                        })
+                        .ok_or_else(|| Error::InvalidValue {
+                            tag: selector.clone(),
+                            reason: "PNG profile name must be 1 to 79 Latin-1 bytes without NUL",
+                        })?;
+                    requested_icc_name = Some((index, bytes));
+                }
+            } else {
+                let changed = edit_native(input, chunks, &mut native, field, value, &mut budget)?
+                    .ok_or_else(|| Error::InvalidValue {
+                    tag: selector.clone(),
+                    reason: "value cannot be stored in this PNG chunk",
+                })?;
+                if changed {
+                    text_outcomes[index] = EditOutcome::Applied;
+                }
+            }
+            continue;
+        }
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector.group.is_none_or(|group| group == Group::Png)
             && let Some((key, _)) = TEXT_KEYS
@@ -980,6 +1183,28 @@ pub(crate) fn rewrite(
     for (index, _, bytes) in raw {
         replacements[index] = Some(bytes);
     }
+    let mut time = None;
+    let mut physical = None;
+    let mut color = Vec::new();
+    let edited_srgb = native.contains_key(b"sRGB");
+    for (id, (index, data)) in native {
+        let bytes = if data.is_empty() {
+            Vec::new()
+        } else {
+            encoded(&id, &data)?
+        };
+        if let Some(index) = index {
+            replacements[index] = Some(bytes);
+        } else if !bytes.is_empty() {
+            match &id {
+                b"pHYs" => physical = Some(bytes),
+                b"tIME" => time = Some(bytes),
+                _ => color.push(bytes),
+            }
+        }
+    }
+    let early = !color.is_empty();
+    let mut directories = Vec::new();
     for (key, value) in text {
         let mut found = false;
         for (index, stored) in keys.iter().enumerate() {
@@ -992,7 +1217,11 @@ pub(crate) fn rewrite(
             added[first_data].push(encode_text(key.as_bytes(), value)?);
         }
     }
+    if let Some(bytes) = time {
+        added[first_data].push(bytes);
+    }
     let mut embed_icc = false;
+    let mut new_exif = None;
     for family in [Family::Icc, Family::Iptc, Family::Xmp, Family::Exif] {
         let Some((_, data)) = changes.iter().find(|(kind, _)| *kind == family) else {
             continue;
@@ -1006,7 +1235,12 @@ pub(crate) fn rewrite(
             bytes = match family {
                 Family::Icc => {
                     embed_icc = true;
-                    let mut body = icc_name.clone();
+                    let mut body = if let Some((index, name)) = &requested_icc_name {
+                        report.outcomes[*index] = EditOutcome::Applied;
+                        name.clone()
+                    } else {
+                        icc_name.clone()
+                    };
                     body.extend([0, 0]);
                     body.extend(compress(data)?);
                     encoded(b"iCCP", &body)?
@@ -1040,19 +1274,27 @@ pub(crate) fn rewrite(
         if let Some(index) = old {
             replacements[index] = Some(bytes);
         } else {
-            let at = if family == Family::Icc {
-                first_palette
-            } else {
-                first_data
-            };
-            if family == Family::Icc {
-                added[at].insert(0, bytes);
-            } else {
-                added[at].push(bytes);
+            match family {
+                Family::Icc => color.insert(0, bytes),
+                Family::Iptc => directories.push(bytes),
+                Family::Xmp => {
+                    directories.extend(physical.take());
+                    directories.push(bytes);
+                }
+                Family::Exif => new_exif = Some(bytes),
+                Family::Irb => unreachable!(),
             }
         }
     }
-    if embed_icc {
+    directories.extend(physical);
+    if early {
+        color.extend(directories);
+    } else {
+        added[first_data].extend(directories);
+    }
+    added[first_data].extend(new_exif);
+    added[first_palette].splice(..0, color);
+    if embed_icc && !edited_srgb {
         for (index, chunk) in chunks.iter().enumerate() {
             if &chunk.id == b"sRGB" {
                 replacements[index] = Some(Vec::new());
