@@ -3,10 +3,11 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
+mod mpf;
 mod trailer;
 mod write;
 
-use crate::{exif, icc, iptc, mpf, photoshop, xmp};
+use crate::{exif, icc, iptc, photoshop, xmp};
 
 pub(crate) use write::rewrite;
 

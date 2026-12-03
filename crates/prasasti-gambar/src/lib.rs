@@ -1,17 +1,15 @@
 //! Native JPEG metadata reading with EXIF and IPTC editing.
 
 mod exif;
+mod formats;
 mod icc;
 mod iptc;
-mod jpeg;
 mod metadata;
-mod mpf;
 mod number;
 mod photoshop;
-mod sidecar;
-mod tiff;
 mod xmp;
 
+use formats::{jpeg, sidecar, tiff};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};

@@ -37,7 +37,7 @@ write coverage are later gates.
 
 ## milestone 1 complete
 
-- The JPEG handler in [jpeg.rs](../src/jpeg.rs) reads marker headers and
+- The JPEG handler in [formats/jpeg/](../src/formats/jpeg/mod.rs) reads marker headers and
   rewrites EXIF APP1 segments while streaming the original JPEG through to
   the destination. It checks scan boundaries and rejects edits that would
   move known offsets in unhandled APP segments or trailers.
@@ -109,7 +109,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   `ICC_Profile` block after the reference's profile validation, create APP2
   in the reference's segment chain, and report its deletion warning through
   `WriteReport::warnings`.
-- [jpeg/](../src/jpeg/mod.rs) is now a folder: the reader in `mod.rs`, the
+- [formats/jpeg/](../src/formats/jpeg/mod.rs) is now a folder: the reader in `mod.rs`, the
   writer and the segment creation order in `write.rs`.
 
 ### done: JPEG XMP reads
@@ -143,7 +143,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 
 ### done: XMP sidecar files
 
-- [sidecar.rs](../src/sidecar.rs) reads and rewrites UTF-8 XMP files:
+- [formats/sidecar.rs](../src/formats/sidecar.rs) reads and rewrites UTF-8 XMP files:
   `read` and `rewrite` choose JPEG by its SOI marker and try anything else as
   XMP; `create_sidecar` starts from an empty packet.
 - `xmp::apply` without a size limit is the reference's XMP-file mode: no
@@ -154,7 +154,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 
 ### done: JPEG MPF and trailer copying
 
-- [mpf.rs](../src/mpf.rs) reads the MPF index IFDs (`MPF0`, `MPF1`, ...),
+- [formats/jpeg/mpf.rs](../src/formats/jpeg/mpf.rs) reads the MPF index IFDs (`MPF0`, `MPF1`, ...),
   the 16-byte image entries (`MPImage1`, ...) with the reference's masks and
   print conversions, `MPImageStart` as a file offset, and the first large
   thumbnail as `PreviewImage`.
@@ -165,7 +165,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 
 ### done: JPEG trailers
 
-- [jpeg/trailer.rs](../src/jpeg/trailer.rs) finds AFCP, FotoStation and
+- [formats/jpeg/trailer.rs](../src/formats/jpeg/trailer.rs) finds AFCP, FotoStation and
   PhotoMechanic trailers from the end of the file, reads their tags and
   IPTC (numbered `IPTC2`, ... with low priority), and rebuilds AFCP at its
   new offset as the reference does on every write.
@@ -173,7 +173,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 
 ### done: TIFF and BigTIFF reads
 
-- [tiff.rs](../src/tiff.rs) reads the whole file through the EXIF IFD
+- [formats/tiff.rs](../src/formats/tiff.rs) reads the whole file through the EXIF IFD
   parser, which now also handles BigTIFF (8-byte counts and offsets,
   20-byte entries, LONG8/SLONG8/IFD8), and hands IFD0's XMP, IPTC,
   Photoshop and ICC blocks to their codecs.
@@ -215,6 +215,10 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
   custom namespaces), `XMP5.xmp`, `XMP9.xmp` (empty lang-alt list items)
   and the PLUS `MediaSummaryCode` print do not match yet.
+
+File formats live in `src/formats/` (one module or folder per container);
+the metadata families they share (`exif`, `iptc`, `photoshop`, `icc`, `xmp`)
+stay at the top of `src/`.
 
 ## resume at milestone 2
 
