@@ -40,6 +40,8 @@ pub enum Group {
     Miff,
     Psp,
     PhotoCd,
+    /// Compound binary file property sets.
+    FlashPix,
     /// Sony DSC-F1 PMP header.
     Sony,
     /// Tags the reference reports as its own, such as a PMP file's make.
@@ -89,6 +91,7 @@ impl Group {
             Self::Miff => "MIFF",
             Self::Psp => "PSP",
             Self::PhotoCd => "PhotoCD",
+            Self::FlashPix => "FlashPix",
             Self::Sony => "Sony",
             Self::ExifTool => "ExifTool",
             Self::Svg => "SVG",
@@ -419,6 +422,7 @@ impl Metadata {
                 | Group::Gif
                 | Group::Jpeg2000
                 | Group::Sony
+                | Group::FlashPix
                 | Group::ExifTool
                 | Group::QuickTime => 0,
                 // IPTC outside APP13 has the reference's low priority

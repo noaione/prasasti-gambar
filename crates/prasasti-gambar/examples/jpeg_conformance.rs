@@ -126,6 +126,19 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     );
     let mut groups = Vec::new();
     let mut occurrences: Vec<_> = image.tags().iter().collect();
+    if grouped && !profile.starts_with("jpeg-duplicates") {
+        // without -a the reference keeps one tag per group and name, and a
+        // later one of equal priority replaces an earlier one
+        let mut seen = Vec::new();
+        for index in (0..occurrences.len()).rev() {
+            let key = (occurrences[index].location(), occurrences[index].name());
+            if seen.contains(&key) {
+                occurrences.remove(index);
+            } else {
+                seen.push(key);
+            }
+        }
+    }
     if grouped {
         for tag in &occurrences {
             let location = tag.location();

@@ -156,6 +156,10 @@ and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
 and `IO::Uncompress::Brotli` modules on Perl's search path.
 Scoped exclusions are part of each case.
 
+Grouped profiles other than `jpeg-duplicates-*` keep one tag per family 1
+group and name, the last one found, as the reference does without `-a`.
+The library itself keeps every occurrence.
+
 The copy case stages the backup in the driver. Filesystem publication and
 backup policy are future library work. Both snapshots are saved in
 `sandbox/metagambar-conformance/jpeg`. Use `--case` for a single scenario

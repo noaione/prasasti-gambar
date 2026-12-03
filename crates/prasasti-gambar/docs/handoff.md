@@ -234,7 +234,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | Sony PMP | The DSC-F1 header as `MakerNotes:Sony`, the reference's own `Make` and `Model`, and the embedded JPEG through the JPEG reader. Both read modes and write refusal match upstream. |
 | PICT, PCT | Version 1 and 2 picture frames at offset 0 or after the 512-byte file header, with extended version 2 resolution. Both read modes and write refusal match upstream. The opcode walk the reference runs only with its Unknown option (a QuickTime JPEG preview) is not ported. |
 | QTIF, QTI, QIF | `idsc` sample description, `iicc` profile and `idat` image atoms. Upstream ships no fixture; `tests/data/simple.qtif` is pinned to the reference's values in both modes, and write refusal matches. Child atoms after the 86-byte description are not read. |
-| Other read-only raster families | FPX requires read and write-refusal checks. Open. |
+| FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. FlashPix image property sets, Word tables, FLA contents, embedded-document numbering and non-UTF code pages other than ASCII text remain open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.
@@ -257,9 +257,9 @@ executable where the extension inventory and format-specific behavior differ.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched 252 standard cases and five
+The ExifTool 13.64 differential suite matched 255 standard cases and five
 additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 71 Rust tests and the harness passed four Python tests.
+The crate passed 72 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.
 

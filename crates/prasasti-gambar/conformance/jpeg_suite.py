@@ -153,6 +153,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "pcd": ("PCD", "PCD"),
         "pmp": ("PMP", "PMP"),
         "pict": ("PICT", "PICT"),
+        "ppt": ("PPT", "PPT"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -294,6 +295,7 @@ RASTER_READ = (
     "MIFF:",
     "PSP:",
     "PhotoCD:",
+    "FlashPix:",
     "MakerNotes:Sony:",
     "ExifTool:Make",
     "ExifTool:Model",
@@ -320,6 +322,7 @@ RASTER_FIXTURES = (
     "PhotoCD.pcd",
     "Sony.pmp",
     "PICT.pict",
+    "FlashPix.ppt",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,

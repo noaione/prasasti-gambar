@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    miff, openexr, photocd, pict, pmp, png, psp, qtif, wpg, xcf,
+    fpx, miff, openexr, photocd, pict, pmp, png, psp, qtif, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -28,6 +28,7 @@ pub(crate) enum Format {
     Pmp,
     Pict(pict::Header),
     Qtif,
+    Fpx,
 }
 
 pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Option<Format>, Error> {
@@ -60,6 +61,9 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if head.starts_with(b"XISF0100") {
         return Some(Format::Xisf);
+    }
+    if fpx::detect(head) {
+        return Some(Format::Fpx);
     }
     if qtif::detect(head) {
         return Some(Format::Qtif);
@@ -139,6 +143,7 @@ pub(crate) fn read(
         Format::Pmp => pmp::read(input, options)?,
         Format::Pict(header) => pict::read(header),
         Format::Qtif => qtif::read(input, options)?,
+        Format::Fpx => fpx::read(input, options, file_extension)?,
     };
     exif::composites(&mut output);
     Ok(output)
