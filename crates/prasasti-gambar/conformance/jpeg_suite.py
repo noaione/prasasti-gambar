@@ -148,6 +148,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "dpx": ("DPX", "DPX"),
         "miff": ("MIFF", "MIFF"),
         "xisf": ("XISF", "XISF"),
+        "wpg": ("WPG", "WPG"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -305,6 +306,7 @@ RASTER_FIXTURES = (
     "DPX.dpx",
     "MIFF.miff",
     "XISF.xisf",
+    "WPG.wpg",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,

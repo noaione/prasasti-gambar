@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    miff, openexr, png, xcf,
+    miff, openexr, png, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -22,6 +22,7 @@ pub(crate) enum Format {
     Dpx,
     Miff,
     Xisf,
+    Wpg,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
@@ -30,6 +31,9 @@ pub(crate) fn detect(head: &[u8]) -> Option<Format> {
     }
     if head.starts_with(b"XISF0100") {
         return Some(Format::Xisf);
+    }
+    if wpg::detect(head) {
+        return Some(Format::Wpg);
     }
     if miff::detect(head) {
         return Some(Format::Miff);
@@ -93,6 +97,7 @@ pub(crate) fn read(
         Format::Dpx => dpx(input, options, &mut budget)?,
         Format::Miff => miff::read(input, options)?,
         Format::Xisf => xisf(input, &mut budget)?,
+        Format::Wpg => wpg::read(input, options)?,
     };
     exif::composites(&mut output);
     Ok(output)

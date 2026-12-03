@@ -182,6 +182,9 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                 }
             }
             // other multi-item list tags are arrays and one item is a scalar
+            Value::List(_) if !numeric_mode && matches!(tag.printed_value(), Value::List(_)) => {
+                structured(&tag.printed_value(), false)
+            }
             Value::List(items)
                 if tag.is_list() && (items.len() != 1 || tag.group() == Group::Jpeg2000) =>
             {
