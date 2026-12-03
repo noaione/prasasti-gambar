@@ -22,6 +22,42 @@ const UUID_IPTC: &[u8] = b"\x33\xc7\xa4\xd2\xb8\x1d\x47\x23\xa0\xba\xf1\xa3\xe0\
 const UUID_XMP: &[u8] = b"\xbe\x7a\xcf\xcb\x97\xa9\x42\xe8\x9c\x71\x99\x94\x91\xe3\xaf\xac";
 const UUID_PHOTOSHOP: &[u8] = b"\x2c\x4c\x01\x00\x85\x04\x40\xb9\xa0\x3e\x56\x21\x48\xd6\xdf\xeb";
 
+const METHODS: &[&str] = &[
+    "",
+    "Enumerated",
+    "Restricted ICC",
+    "Any ICC",
+    "Vendor Color",
+];
+const APPROXIMATIONS: &[&str] = &[
+    "Not Specified",
+    "Accurate",
+    "Exceptional Quality",
+    "Reasonable Quality",
+    "Poor Quality",
+];
+const COLOR_SPACES: &[(u32, &str)] = &[
+    (0, "Bi-level"),
+    (1, "YCbCr(1)"),
+    (3, "YCbCr(2)"),
+    (4, "YCbCr(3)"),
+    (9, "PhotoYCC"),
+    (11, "CMY"),
+    (12, "CMYK"),
+    (13, "YCCK"),
+    (14, "CIELab"),
+    (15, "Bi-level(2)"),
+    (16, "sRGB"),
+    (17, "Grayscale"),
+    (18, "sYCC"),
+    (19, "CIEJab"),
+    (20, "e-sRGB"),
+    (21, "ROMM-RGB"),
+    (22, "YPbPr(1125/60)"),
+    (23, "YPbPr(1250/50)"),
+    (24, "e-sYCC"),
+];
+
 pub(crate) fn detect(head: &[u8]) -> bool {
     [JXL, JP2, JP2_ALT, JXLC, J2C]
         .into_iter()
@@ -507,15 +543,7 @@ fn read_header(
                     output,
                     "ColorSpecMethod",
                     u32::from(*method),
-                    [
-                        "",
-                        "Enumerated",
-                        "Restricted ICC",
-                        "Any ICC",
-                        "Vendor Color",
-                    ]
-                    .get(usize::from(*method))
-                    .copied(),
+                    METHODS.get(usize::from(*method)).copied(),
                 );
                 tag(
                     output,
@@ -527,27 +555,18 @@ fn read_header(
                     output,
                     "ColorSpecApproximation",
                     u32::from(*approx),
-                    [
-                        "Not Specified",
-                        "Accurate",
-                        "Exceptional Quality",
-                        "Reasonable Quality",
-                        "Poor Quality",
-                    ]
-                    .get(usize::from(*approx))
-                    .copied(),
+                    APPROXIMATIONS.get(usize::from(*approx)).copied(),
                 );
                 if matches!(method, 2 | 3) {
                     Family::Icc.extract(body, item.data.start + 3, output, options);
                 } else if *method == 1 && body.len() >= 4 {
                     let value = u32be(body);
-                    let display = match value {
-                        16 => Some("sRGB"),
-                        17 => Some("Grayscale"),
-                        18 => Some("sYCC"),
-                        _ => None,
-                    };
+                    let display = COLOR_SPACES
+                        .iter()
+                        .find_map(|(id, label)| (*id == value).then_some(*label));
                     tag(output, "ColorSpace", value, display);
+                } else if *method != 1 {
+                    tag(output, "ColorSpecData", Value::Bytes(body.to_vec()), None);
                 }
             }
             _ => {}
@@ -595,6 +614,81 @@ fn encode(
         boxes::append(&mut out, id, &body)?;
     }
     Ok(out)
+}
+
+#[derive(Default)]
+struct ColorEdit<'a> {
+    positions: Vec<usize>,
+    method: Option<u8>,
+    precedence: u8,
+    approximation: u8,
+    space: Option<u32>,
+    vendor: Option<&'a [u8]>,
+}
+
+impl<'a> ColorEdit<'a> {
+    fn set(&mut self, name: &str, value: &'a Value) -> Option<()> {
+        let label = |labels: &[&str]| {
+            let found = match value {
+                Value::Text(value) => labels
+                    .iter()
+                    .position(|name| name.eq_ignore_ascii_case(value)),
+                _ => None,
+            };
+            found
+                .map(|index| index as u64)
+                .or_else(|| value.as_u64())
+                .and_then(|value| u8::try_from(value).ok())
+        };
+        match name {
+            "colorspecmethod" => self.method = Some(label(METHODS)?),
+            "colorspecprecedence" => {
+                self.precedence = match value {
+                    Value::Signed(value) => i8::try_from(*value).ok()? as u8,
+                    value => u8::try_from(value.as_u64()?).ok()?,
+                };
+            }
+            "colorspecapproximation" => self.approximation = label(APPROXIMATIONS)?,
+            "colorspace" => {
+                self.space = match value {
+                    Value::Text(value) => COLOR_SPACES
+                        .iter()
+                        .find_map(|(code, name)| name.eq_ignore_ascii_case(value).then_some(*code)),
+                    value => Some(u32::try_from(value.as_u64()?).ok()?),
+                };
+                self.space?;
+            }
+            "colorspecdata" => {
+                let Value::Bytes(bytes) = value else {
+                    return None;
+                };
+                self.vendor = Some(bytes);
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    fn box_data(&self, icc: Option<&[u8]>) -> Result<Option<Vec<u8>>, &'static str> {
+        if self.positions.is_empty() && icc.is_none() {
+            return Ok(None);
+        }
+        let method = match self.method.filter(|value| *value != 0) {
+            Some(method) => method,
+            None if icc.is_some() => 2,
+            None if self.space.is_some() => 1,
+            None if self.vendor.is_some() => 4,
+            None => return Err("Color space not defined"),
+        };
+        let mut body = vec![method, self.precedence, self.approximation];
+        match method {
+            1 => body.extend(self.space.ok_or("Must specify ColorSpace")?.to_be_bytes()),
+            2 | 3 => body.extend_from_slice(icc.ok_or("Must specify ICC_Profile")?),
+            4 => body.extend_from_slice(self.vendor.ok_or("Must specify ColorSpecData")?),
+            _ => return Err("Unknown ColorSpecMethod"),
+        }
+        Ok(Some(body))
+    }
 }
 
 pub(crate) fn rewrite(
@@ -675,12 +769,39 @@ pub(crate) fn rewrite(
     } else {
         &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp]
     };
+    let mut color_edit = ColorEdit::default();
     let mut xml = None;
     let mut shared = Vec::new();
     let mut positions = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let have_xml = list.iter().any(|item| &item.id == b"xml ");
     for (index, edit) in edits.iter().enumerate() {
+        if !jxl
+            && let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+            && selector.group.is_none_or(|group| group == Group::Jpeg2000)
+        {
+            let name = selector.name.to_ascii_lowercase();
+            if matches!(
+                name.as_str(),
+                "colorspecmethod"
+                    | "colorspecprecedence"
+                    | "colorspecapproximation"
+                    | "colorspace"
+                    | "colorspecdata"
+            ) && (name != "colorspace" || selector.group == Some(Group::Jpeg2000))
+            {
+                if let Edit::Set(_, value) = edit {
+                    color_edit
+                        .set(&name, value)
+                        .ok_or_else(|| Error::InvalidValue {
+                            tag: selector.clone(),
+                            reason: "value cannot be stored in a JPEG 2000 color specification",
+                        })?;
+                    color_edit.positions.push(index);
+                }
+                continue;
+            }
+        }
         if !jxl
             && let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector.group.is_none_or(|group| group == Group::Jpeg2000)
@@ -738,18 +859,28 @@ pub(crate) fn rewrite(
             Ok(Some(data))
         },
     )?;
-    let mut changes = changes;
-    if changes
-        .iter()
-        .any(|(family, data)| *family == Family::Icc && data.is_empty())
-    {
-        changes.retain(|(family, _)| *family != Family::Icc);
+    let icc = changes.iter().find_map(|(family, bytes)| {
+        (*family == Family::Icc && !bytes.is_empty()).then_some(bytes.as_slice())
+    });
+    let colr = match color_edit.box_data(icc) {
+        Ok(colr) => colr,
+        Err(message) => {
+            report.warnings.push(message.into());
+            None
+        }
+    };
+    if colr.as_ref().is_none_or(|data| !matches!(data[0], 2 | 3)) {
         for (edit, outcome) in shared.iter().zip(&mut report.outcomes) {
             if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
                 && crate::icc::writes(selector)
             {
                 *outcome = EditOutcome::Absent;
             }
+        }
+    }
+    if colr.is_some() {
+        for index in color_edit.positions {
+            outcomes[index] = EditOutcome::Applied;
         }
     }
     for (index, outcome) in positions.into_iter().zip(report.outcomes) {
@@ -803,7 +934,7 @@ pub(crate) fn rewrite(
             additions = first;
         }
     }
-    if let Some((_, data)) = changes.iter().find(|(family, _)| *family == Family::Icc) {
+    if let Some(data) = colr {
         let (index, children) = header.ok_or(Error::InvalidContainer("missing JP2 header box"))?;
         let mut new_header = Vec::new();
         let mut wrote_color = false;
@@ -813,9 +944,7 @@ pub(crate) fn rewrite(
             }
             new_header.extend(blocks::bytes(input, child.span, &mut budget)?);
             if &child.id == b"ihdr" {
-                let mut body = vec![2, 0, 0];
-                body.extend(data);
-                boxes::append(&mut new_header, b"colr", &body)?;
+                boxes::append(&mut new_header, b"colr", &data)?;
                 wrote_color = true;
             }
         }

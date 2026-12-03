@@ -675,6 +675,25 @@ def scenarios() -> list[Scenario]:
             [set_tag("XML", "<test>Yippee</test>", "Jpeg2000")],
         ),
         jp2_edit("jp2-xml-remove", ["-Jpeg2000:XML="], [remove_tag("XML", "Jpeg2000")]),
+        jp2_edit(
+            "jp2-mixed-native-and-shared",
+            [
+                "-IPTC:Keywords=test keyword",
+                "-XMP:City=a city",
+                "-EXIF:ImageDescription=a description",
+                "-Jpeg2000:XML=<test>Yippee</test>",
+                "-Jpeg2000:ColorSpace=Grayscale",
+                "-Jpeg2000:ColorSpecPrecedence=1",
+            ],
+            [
+                set_tag("Keywords", ["test keyword"], "IPTC"),
+                set_tag("City", "a city", "XMP"),
+                set_tag("ImageDescription", "a description", "IFD0"),
+                set_tag("XML", "<test>Yippee</test>", "Jpeg2000"),
+                set_tag("ColorSpace", "Grayscale", "Jpeg2000"),
+                set_tag("ColorSpecPrecedence", 1, "Jpeg2000"),
+            ],
+        ),
         *[
             scenario_read(
                 f"{Path(name).stem.lower()}-{Path(name).suffix[1:]}-{mode}",
