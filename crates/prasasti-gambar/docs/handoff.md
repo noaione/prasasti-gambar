@@ -200,7 +200,7 @@ marking the milestone 2 gate complete.
 | GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format, metadata removal and restoration of the original bytes. | Animated VP8X variants and broader ICC removal and copy cases. |
 | JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC and XMP edits. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoTIFF and XML coverage and JP2-family fixture variants remain open. |
-| JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits when wrapping a bare codestream by opt-in. | Full reference comparisons for Brotli rewrites require the optional Perl Brotli modules. More boxed edits and split-codestream cases remain. |
+| JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits when wrapping a bare codestream by opt-in. | Brotli reads, edits and deletion match the optional reference cases. Additional boxed layouts and split-codestream cases remain. |
 | HEIF and AVIF | HEIF item creation and relocation. Conventional AVIF creation, existing EXIF edits and XMP deletion. SlimHEIF EXIF, XMP and ICC edits, with independent coded-image and configuration preservation checks. | Derived and multipart metadata edits, multiple primary relationships, and more compressed and HDR fixture variants. |
 | Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. | Broader sidecar copy cases and the XML, SVG and INX carriers. |
 
@@ -220,7 +220,8 @@ marking the milestone 2 gate complete.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched all 172 selected cases.
+The ExifTool 13.64 differential suite matched 172 standard cases and five
+additional JXL Brotli cases with IO::Compress::Brotli 0.023.
 The crate passed 50 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.

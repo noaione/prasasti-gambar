@@ -151,9 +151,10 @@ two-page TIFF, APNG, conventional AVIF, and simple lossless WebP with the
 small fixtures in `tests/data`.
 
 The reference uses its optional `Compress::Zlib` module for PNG profile
-compression. Brotli-compressed JPEG XL fixture comparisons currently cover
-codestream tags. ExifTool needs the optional Perl Brotli modules for full
-compressed metadata comparisons. Scoped exclusions are part of each case.
+compression. Pass `--with-brotli` to include compressed JPEG XL metadata reads, edits
+and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
+and `IO::Uncompress::Brotli` modules on Perl's search path.
+Scoped exclusions are part of each case.
 
 The copy case stages the backup in the driver. Filesystem publication and
 backup policy are future library work. Both snapshots are saved in

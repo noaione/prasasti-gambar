@@ -993,6 +993,41 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     }
 
 
+def brotli_cases() -> list[Scenario]:
+    return [
+        *[
+            scenario_read(
+                f"jxl-brotli-{mode}", "JXL2.jxl", f"jpeg-grouped-{mode}", include=JP2_READ, metadata="JXL Brotli"
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_edit(
+            "jxl-brotli-edit",
+            "JXL2.jxl",
+            ["-Artist=A", "-XMP:Title=Box"],
+            [set_tag("Artist", "A"), set_tag("Title", "Box", "XMP")],
+            metadata="JXL Brotli",
+            include=JP2_READ,
+        ),
+        scenario_edit(
+            "jxl-brotli-clear-exif",
+            "JXL2.jxl",
+            ["-EXIF:all="],
+            [{"edit": "clear"}],
+            metadata="JXL Brotli",
+            include=JP2_READ,
+        ),
+        scenario_edit(
+            "jxl-brotli-delete",
+            "JXL2.jxl",
+            ["-XMP:Subject="],
+            [remove_tag("Subject", "XMP")],
+            metadata="JXL Brotli",
+            include=JP2_READ,
+        ),
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.64")
     name = "jpeg_conformance.exe" if os.name == "nt" else "jpeg_conformance"
@@ -1000,6 +1035,7 @@ def main() -> int:
     parser.add_argument("--reference", type=Path, default=REFERENCE)
     parser.add_argument("--output", type=Path, default=RESULTS / "jpeg")
     parser.add_argument("--case", action="append", default=[], help="select a case ID, repeat for more")
+    parser.add_argument("--with-brotli", action="store_true", help="include cases requiring the Perl Brotli modules")
     options = parser.parse_args()
     adapter = options.adapter.resolve()
     if not adapter.is_file():
@@ -1008,6 +1044,8 @@ def main() -> int:
         oracle = Oracle(options.reference)
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
         cases = scenarios()
+        if options.with_brotli:
+            cases.extend(brotli_cases())
         unknown = set(options.case) - {scenario.case["id"] for scenario in cases}
         if unknown:
             raise ValueError(f"unknown JPEG case IDs: {', '.join(sorted(unknown))}")

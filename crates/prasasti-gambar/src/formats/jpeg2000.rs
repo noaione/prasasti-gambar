@@ -492,7 +492,8 @@ fn encode(
     exif_prefix: bool,
 ) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
-    if data.is_empty() {
+    // ExifTool keeps an empty compressed XMP stream when the last tag is removed.
+    if data.is_empty() && !(compressed && family == Family::Xmp) {
         return Ok(out);
     }
     let (id, prefix) = match (family, jxl) {
@@ -510,7 +511,10 @@ fn encode(
     body.extend(data);
     if compressed {
         let mut compressed = id.to_vec();
-        {
+        if body.is_empty() {
+            // The reference's one-shot encoder uses this empty Brotli stream.
+            compressed.push(0x06);
+        } else {
             let mut writer = brotli::CompressorWriter::new(&mut compressed, 4096, 11, 22);
             writer.write_all(&body)?;
         }
