@@ -401,7 +401,7 @@ pub(crate) fn rewrite(
     let mut trailer_applied = vec![false; iptc_edits.len()];
     let mut budget = crate::ReadOptions::default().max_metadata_bytes;
     for found in trailers.iter().rev() {
-        if found.kind != trailer::Kind::Afcp
+        if !matches!(found.kind, trailer::Kind::Afcp | trailer::Kind::Samsung)
             && (found.kind != trailer::Kind::FotoStation || iptc_edits.is_empty())
         {
             continue;
@@ -419,6 +419,8 @@ pub(crate) fn rewrite(
                 &iptc_edits,
                 &mut trailer_applied,
             )?
+        } else if found.kind == trailer::Kind::Samsung {
+            trailer::samsung_at(&old, new_start)?
         } else {
             trailer::foto_edit(&old, &iptc_edits, &mut trailer_applied)?
         };

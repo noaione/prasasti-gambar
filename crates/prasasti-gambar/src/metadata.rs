@@ -38,6 +38,7 @@ pub enum Group {
     Afcp,
     FotoStation,
     PhotoMechanic,
+    Samsung,
     Composite,
 }
 
@@ -69,6 +70,7 @@ impl Group {
             Self::Afcp => "AFCP",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
+            Self::Samsung => "Samsung",
             Self::Composite => "Composite",
         }
     }
@@ -78,6 +80,7 @@ impl Group {
             Self::Ifd0 | Self::Ifd1 | Self::ExifIfd | Self::Gps | Self::InteropIfd => "EXIF",
             Self::Jfxx | Self::Jfif => "JFIF",
             Self::IccProfile | Self::IccHeader | Self::IccView | Self::IccMeas => "ICC_Profile",
+            Self::Samsung => "MakerNotes",
             _ => self.name(),
         }
     }
@@ -378,7 +381,11 @@ impl Metadata {
                 // IPTC outside APP13 has the reference's low priority
                 Group::Iptc if tag.location.is_some() => 3,
                 Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,
-                Group::Trailer | Group::Afcp | Group::FotoStation | Group::PhotoMechanic => 3,
+                Group::Trailer
+                | Group::Afcp
+                | Group::FotoStation
+                | Group::PhotoMechanic
+                | Group::Samsung => 3,
                 Group::Jfxx | Group::Composite => 2,
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::Photoshop => 3,

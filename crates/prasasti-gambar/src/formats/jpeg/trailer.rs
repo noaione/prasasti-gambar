@@ -13,6 +13,8 @@ pub(super) enum Kind {
     FotoStation,
     PhotoMechanic,
     Vivo,
+    Samsung,
+    Opaque,
 }
 
 const VIVO_FOOTER: &[u8] = b"\xff\xff\xff\xff\x1b*9HWfu\x84\x93\xa2\xb1";
@@ -39,8 +41,8 @@ pub(super) fn scan(
 ) -> Result<Vec<Trailer>, Error> {
     let mut found = Vec::new();
     let mut end = end;
-    // shortcut: CanonVRD, MIE, Samsung, Google and the other trailers the
-    // reference knows stop the scan and are copied as unknown data
+    // shortcut: trailers without a recognized boundary stop the scan.
+    // Add their own offset handling before changing their payloads.
     while end - first >= 12 {
         let tail = read_at(input, end - 12, 12)?;
         let start = if end - first >= VIVO_FOOTER.len() as u64
@@ -59,6 +61,55 @@ pub(super) fn scan(
                         .map(|at| (Kind::Vivo, first + at as u64))
                 })
                 .flatten()
+        } else if (tail.ends_with(b"QDIOBS") || tail.ends_with(b"\0\0SEFT"))
+            && end - first <= 16 * 1024 * 1024
+        {
+            let data = read_at(input, first, (end - first) as usize)?;
+            samsung(&data).map(|info| (Kind::Samsung, first + info.start as u64))
+        } else if tail.ends_with(b"\x10\x04")
+            || tail.ends_with(b"\x18\x04")
+            || tail.ends_with(b"\x10\x08")
+            || tail.ends_with(b"\x18\x08")
+        {
+            let wide = tail[11] == 8;
+            let length = if wide { 22 } else { 18 };
+            if end - first < length {
+                break;
+            }
+            let footer = read_at(input, end - length, length as usize)?;
+            let marker = if wide {
+                b"~\0\x04\0zmie~\0\0\x0a"
+            } else {
+                b"~\0\x04\0zmie~\0\0\x06"
+            };
+            if footer.starts_with(marker) {
+                let mut size = [0; 8];
+                let count = if wide { 8 } else { 4 };
+                if tail[10] == 0x10 {
+                    size[8 - count..].copy_from_slice(&footer[12..12 + count]);
+                    trailer_start(first, end, u64::from_be_bytes(size), length)
+                } else {
+                    size[..count].copy_from_slice(&footer[12..12 + count]);
+                    trailer_start(first, end, u64::from_le_bytes(size), length)
+                }
+            } else {
+                None
+            }
+        } else if end - first >= 64
+            && let footer = read_at(input, end - 64, 64)?
+            && footer.starts_with(b"CANON OPTIONAL DATA\0")
+        {
+            let size = u64::from(u32::from_be_bytes(
+                footer[20..24].try_into().expect("4 bytes"),
+            ));
+            let found = trailer_start(first, end, size + 92, 92);
+            if let Some((_, start)) = found
+                && read_at(input, start, 20)? == b"CANON OPTIONAL DATA\0"
+            {
+                found
+            } else {
+                None
+            }
         } else if tail.starts_with(b"AXS!") || tail.starts_with(b"AXS*") {
             let order = tail[3];
             let at = u64::from(if order == b'!' {
@@ -96,6 +147,128 @@ pub(super) fn scan(
         end = start;
     }
     Ok(found)
+}
+
+fn trailer_start(first: u64, end: u64, size: u64, minimum: u64) -> Option<(Kind, u64)> {
+    (size >= minimum && size <= end - first).then(|| (Kind::Opaque, end - size))
+}
+
+struct SamsungEntry<'a> {
+    id: u16,
+    name: &'a [u8],
+    data: &'a [u8],
+    offset: usize,
+}
+
+struct Samsung<'a> {
+    start: usize,
+    qdio: Option<usize>,
+    entries: Vec<SamsungEntry<'a>>,
+}
+
+fn le32(data: &[u8], at: usize) -> Option<usize> {
+    Some(u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?) as usize)
+}
+
+fn samsung(data: &[u8]) -> Option<Samsung<'_>> {
+    let mut end = data.len() - if data.ends_with(b"QDIOBS") { 2 } else { 0 };
+    let mut qdio = None;
+    loop {
+        let footer = data.get(end.checked_sub(8)?..end)?;
+        let size = le32(footer, 0)?;
+        if !(4..0x10000).contains(&size) {
+            return None;
+        }
+        let start = end.checked_sub(size + 8)?;
+        let body = data.get(start..end - 8)?;
+        end = start;
+        match &footer[4..] {
+            b"QDIO" if body.len() == 20 && body.starts_with(b"QDIO") => qdio = Some(start + 12),
+            b"SEFT" if body.starts_with(b"SEFH") => {
+                let count = le32(body, 8)?;
+                let fields = body.get(12..12 + count.checked_mul(12)?)?;
+                let mut entries = Vec::new();
+                let mut first = start;
+                for entry in fields.as_chunks::<12>().0 {
+                    let id = u16::from_le_bytes([entry[2], entry[3]]);
+                    let from = start.checked_sub(le32(entry, 4)?)?;
+                    let to = from.checked_add(le32(entry, 8)?)?;
+                    if to > start {
+                        return None;
+                    }
+                    let value = data.get(from..to)?;
+                    let label_end = 8usize.checked_add(le32(value, 4)?)?;
+                    first = first.min(from);
+                    entries.push(SamsungEntry {
+                        id,
+                        name: value.get(8..label_end)?,
+                        data: value.get(label_end..)?,
+                        offset: from + label_end,
+                    });
+                }
+                return Some(Samsung {
+                    start: first,
+                    qdio,
+                    entries,
+                });
+            }
+            _ => return None,
+        }
+    }
+}
+
+pub(super) fn samsung_at(data: &[u8], start: u64) -> Result<Vec<u8>, Error> {
+    let invalid = || Error::UnsafeRewrite("a malformed Samsung trailer");
+    let info = samsung(data).ok_or_else(invalid)?;
+    let mut output = data.to_vec();
+    if let Some(at) = info.qdio {
+        let audio = info
+            .entries
+            .iter()
+            .find(|entry| entry.id == 0x0100)
+            .ok_or_else(invalid)?;
+        let start = u32::try_from(start.checked_add(audio.offset as u64).ok_or_else(invalid)?)
+            .map_err(|_| invalid())?;
+        let end = start
+            .checked_add(u32::try_from(audio.data.len()).map_err(|_| invalid())?)
+            .ok_or_else(invalid)?;
+        output[at..at + 4].copy_from_slice(&start.to_le_bytes());
+        output[at + 4..at + 8].copy_from_slice(&end.to_le_bytes());
+    }
+    Ok(output)
+}
+
+fn samsung_tags(data: &[u8], output: &mut Metadata) {
+    let Some(info) = samsung(data) else {
+        return;
+    };
+    for entry in info.entries {
+        let (name, label) = match entry.id {
+            1 => (
+                if entry.name == b"DualShot_2" {
+                    "EmbeddedImage2"
+                } else {
+                    "EmbeddedImage"
+                },
+                "EmbeddedImageName",
+            ),
+            0x0100 => ("EmbeddedAudioFile", "EmbeddedAudioFileName"),
+            0x0201 => ("SurroundShotVideo", "SurroundShotVideoName"),
+            0x0a20 => ("DualCameraImage", "DualCameraImageName"),
+            0x0a30 if entry.data.len() != 12 => ("EmbeddedVideoFile", "EmbeddedVideoType"),
+            _ => continue,
+        };
+        output.tags.push(Tag::new(
+            Group::Samsung,
+            label,
+            String::from_utf8_lossy(entry.name).into_owned().into(),
+        ));
+        output.tags.push(Tag::new(
+            Group::Samsung,
+            name,
+            Value::Bytes(entry.data.to_vec()),
+        ));
+    }
 }
 
 type IptcEdit<'a> = (&'a TagSelector, Option<&'a Value>);
@@ -269,12 +442,17 @@ pub(super) fn extract(
 ) -> Result<Vec<String>, Error> {
     let mut warnings = Vec::new();
     for trailer in trailers {
+        if trailer.kind == Kind::Opaque {
+            continue;
+        }
         let data = crate::formats::blocks::bytes(input, trailer.start..trailer.end, budget)?;
         match trailer.kind {
             Kind::Afcp => afcp(&data, trailer.start, output, iptc_count, &mut warnings),
             Kind::FotoStation => foto_station(&data, output, iptc_count, &mut warnings),
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
             Kind::Vivo => vivo(&data, output),
+            Kind::Samsung => samsung_tags(&data, output),
+            Kind::Opaque => unreachable!("opaque trailer already skipped"),
         }
     }
     Ok(warnings)

@@ -380,6 +380,11 @@ def scenarios() -> list[Scenario]:
             "jpeg-trailer-vivo", "ExifTool.jpg", "jpeg-grouped-numeric",
             include=("Trailer:Vivo:",), metadata="JPEG Vivo trailer",
         ),
+        scenario_read(
+            "jpeg-trailer-compound", "ExifTool.jpg", "jpeg-grouped-numeric",
+            include=("MakerNotes:Samsung:", "PhotoMechanic:", "FotoStation:", "AFCP:", "IPTC:IPTC2:", "IPTC:IPTC3:"),
+            metadata="JPEG compound trailers",
+        ),
         *(
             scenario_read(
                 f"tiff-{Path(name).stem.lower()}-{mode}",
