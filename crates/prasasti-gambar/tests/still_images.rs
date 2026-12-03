@@ -114,3 +114,62 @@ fn network_graphics_images(mut bytes: &[u8]) -> Vec<&[u8]> {
     assert!(!payloads.is_empty());
     payloads
 }
+
+#[test]
+fn adds_comment_xmp_and_icc_to_an_animated_gif() {
+    use metagambar::Value;
+
+    let original = include_bytes!("data/animated.gif");
+    let mut profile = vec![0; 132];
+    profile[..4].copy_from_slice(&132u32.to_be_bytes());
+    profile[12..24].copy_from_slice(b"mntrRGB XYZ ");
+    profile[36..40].copy_from_slice(b"acsp");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let comment = TagSelector::qualified(Group::File, "Comment");
+    let icc = TagSelector::named("ICC_Profile");
+    let edits = EditPlan::from([
+        Edit::set(comment.clone(), "Frames"),
+        Edit::set(title.clone(), "Frames"),
+        Edit::set(icc.clone(), Value::Bytes(profile)),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut output = Vec::new();
+    rewrite(&mut Cursor::new(original), &mut output, &edits, &options).unwrap();
+    let digest: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(digest, "e0095d53eb6c2a7a0375ab15aa1cbe48");
+    assert!(
+        output
+            .windows(19)
+            .any(|bytes| bytes == b"\x21\xff\x0bUnknown App\x03xyz\0")
+    );
+
+    let image = read_bytes(&output, &Default::default()).unwrap();
+    for selector in [comment.clone(), title.clone()] {
+        assert_eq!(image.get(&selector).unwrap().display_value(), "Frames");
+    }
+    for (name, value) in [
+        ("FrameCount", "2"),
+        ("AnimationIterations", "3"),
+        ("Duration", "0.35 s"),
+    ] {
+        assert_eq!(
+            image
+                .get(&TagSelector::qualified(Group::Gif, name))
+                .unwrap()
+                .display_value(),
+            value
+        );
+    }
+    let edits = EditPlan::from([
+        Edit::remove(comment),
+        Edit::remove(title),
+        Edit::remove(icc),
+    ]);
+    let mut reset = Vec::new();
+    rewrite(&mut Cursor::new(output), &mut reset, &edits, &options).unwrap();
+    assert_eq!(reset, original);
+}
