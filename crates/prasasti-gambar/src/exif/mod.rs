@@ -8,8 +8,9 @@ use std::collections::HashSet;
 
 use crate::{ByteOrder, Error, Group, Metadata, ReadOptions, Tag, TagId, Value};
 
-use self::field::{Entry, Kind};
+use self::field::Entry;
 
+pub(crate) use field::Kind;
 pub(crate) use interpret::composites;
 pub(crate) use write::{apply, writes};
 
@@ -180,6 +181,17 @@ pub(crate) fn extract(
     output.tags.push(order);
     collect_tags(&exif.root, exif.order, base, output, options);
     Ok(())
+}
+
+/// Whether the EXIF block has a maker note, whose own offsets may point
+/// anywhere in the file.
+pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
+    Exif::parse(bytes).is_ok_and(|exif| {
+        exif.root
+            .entry(0x8769)
+            .and_then(|entry| entry.child.as_ref())
+            .is_some_and(|child| child.entry(0x927c).is_some())
+    })
 }
 
 fn collect_tags(

@@ -5,6 +5,7 @@ mod icc;
 mod iptc;
 mod jpeg;
 mod metadata;
+mod mpf;
 mod number;
 mod photoshop;
 mod sidecar;

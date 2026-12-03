@@ -152,6 +152,17 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   `tests/sidecar.rs` compares a created sidecar with the reference's.
 - XMP-exif APEX conversions and `PrintExposureTime` are ported.
 
+### done: JPEG MPF and trailer copying
+
+- [mpf.rs](../src/mpf.rs) reads the MPF index IFDs (`MPF0`, `MPF1`, ...),
+  the 16-byte image entries (`MPImage1`, ...) with the reference's masks and
+  print conversions, `MPImageStart` as a file offset, and the first large
+  thumbnail as `PreviewImage`.
+- The writer copies data after EOI. Like the reference it never edits MPF
+  offsets, so it refuses a resized segment after the MPF segment, and it
+  refuses resizing after EXIF when EXIF has a maker note and a trailer
+  exists (the reference relocates maker-note previews).
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -174,6 +185,10 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   BOM on packets without the xpacket wrapper, and print-conversion input
   (`8 (least urgent)`). A name that EXIF or IPTC also writes is not edited
   in XMP as well.
+- JPEG trailers: reading AFCP (IPTC2), FotoStation, PhotoMechanic, CanonVRD,
+  MIE, Samsung and Google trailers, trailer edits and deletions
+  (`Trailer:All`), MPF deletion, and an MPF preview outside the file (the
+  reference still lists it).
 - XMP sidecars: UTF-16/32 files, leading comments, `.xml`/`.svg`/`.inx`
   carriers and the BOM kept on packets without an xpacket wrapper.
   `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
@@ -183,7 +198,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. JPEG trailers and MPF are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+when the maintainer resumes. reading JPEG trailers (AFCP, FotoStation, PhotoMechanic) is next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
 for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of

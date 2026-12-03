@@ -107,6 +107,11 @@ extended XMP and create it for a packet larger than one segment. Each output
 must match the reference byte for byte; the adapter writes the reference's
 toolkit name for that.
 
+The `jpeg-mpf-*` cases read the MPF index of `ExifTool.jpg`; that fixture is
+cut short, so its preview image is checked by `tests/jpeg.rs` on a built
+file instead, together with an EXIF edit that must match the reference's
+bytes.
+
 The `xmp-sidecar-*` cases read eight `.xmp` fixtures and edit two: replace a
 value, edit several namespaces at once, remove a list and remove an absent
 tag. Sidecar outputs are compared whole. Creating a sidecar from nothing is

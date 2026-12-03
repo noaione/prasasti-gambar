@@ -41,9 +41,11 @@ the profile. XMP edits name the tag with `Group::Xmp`; a list tag takes
 and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet.
 `read` and `rewrite` take an XMP sidecar as well as a JPEG; in a sidecar
 every edit writes XMP, so `Make` becomes `XMP-tiff:Make`, and
-`create_sidecar` writes a new one. It returns an error
-when an edit would require relocating offsets in MakerNotes, MPF, or trailing
-data.
+`create_sidecar` writes a new one. Data after the
+end of the image (MPF images and other trailers) is copied unchanged, as
+ExifTool does. It returns an error when an edit would require relocating
+offsets: a resized segment after the MPF index, or a trailer in a file whose
+EXIF has a maker note.
 
 ## project docs
 

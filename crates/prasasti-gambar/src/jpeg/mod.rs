@@ -5,7 +5,7 @@ use std::ops::Range;
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 mod write;
 
-use crate::{exif, icc, iptc, photoshop, xmp};
+use crate::{exif, icc, iptc, mpf, photoshop, xmp};
 
 pub(crate) use write::rewrite;
 
@@ -132,21 +132,19 @@ fn entropy_marker(input: &mut impl BufRead) -> Result<u8, Error> {
     }
 }
 
+/// Walks the scans to the end-of-image marker and returns where the data
+/// after it, the trailer, starts.
 pub(super) fn verify_scan(
     input: &mut (impl Read + Seek),
     first_scan: &Segment,
     file_len: u64,
-) -> Result<(), Error> {
+) -> Result<u64, Error> {
     input.seek(SeekFrom::Start(first_scan.data.end))?;
     let mut input = BufReader::new(input);
     let mut code = first_scan.marker;
     loop {
         if code == 0xd9 {
-            return if input.stream_position()? == file_len {
-                Ok(())
-            } else {
-                Err(Error::UnsafeRewrite("data follows the end-of-image marker"))
-            };
+            return Ok(input.stream_position()?);
         }
         let from_entropy = matches!(code, 0xda | 0xdc);
         let start = input.stream_position()?;
@@ -286,6 +284,7 @@ pub(crate) fn read(
     // ICC chunks by sequence number, with the declared chunk count
     let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
     let mut extended: Extended = BTreeMap::new();
+    let mut preview: Option<(u64, u64, String)> = None;
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
     };
@@ -367,6 +366,12 @@ pub(crate) fn read(
                 let bytes = part.bytes(input)?;
                 if let Some([sequence, count, rest @ ..]) = bytes.strip_prefix(ICC_ID) {
                     icc_chunks.push((*sequence, *count, part.start, rest.to_vec()));
+                } else if let Some(rest) = bytes.strip_prefix(b"MPF\0") {
+                    // the image offsets count from the MPF TIFF header
+                    match mpf::extract(rest, part.data.start + 4, &mut output) {
+                        Ok(found) => preview = preview.or(found),
+                        Err(message) => warn(&mut output, part.start, message.into()),
+                    }
                 }
             }
             0xed => {
@@ -418,6 +423,20 @@ pub(crate) fn read(
     let start = segments.last().map_or(0, |part| part.start);
     extended_xmp(extended, &mut output, start);
     icc_profile(icc_chunks, &mut output);
+    if let Some((start, length, location)) = preview {
+        let file_len = input.seek(SeekFrom::End(0))?;
+        // shortcut: an image outside the file or over the metadata budget is
+        // left out, where the reference still lists it until it is extracted
+        if start.checked_add(length).is_some_and(|end| end <= file_len) && length <= budget {
+            let mut image =
+                vec![0; usize::try_from(length).map_err(|_| Error::LimitExceeded("MPF image"))?];
+            input.seek(SeekFrom::Start(start))?;
+            input.read_exact(&mut image)?;
+            let mut tag = Tag::new(Group::Mpf, "PreviewImage", Value::Bytes(image));
+            tag.location = Some(location.into());
+            output.tags.push(tag);
+        }
+    }
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)

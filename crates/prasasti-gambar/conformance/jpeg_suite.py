@@ -282,6 +282,18 @@ def scenarios() -> list[Scenario]:
         ),
         *(
             scenario_read(
+                f"jpeg-mpf-exiftool-{mode}",
+                "ExifTool.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("MPF:", "ExifTool:Warning"),
+                # the fixture is cut short before its MPF images
+                exclude=("MPF:MPImage2:PreviewImage",),
+                metadata="MPF",
+            )
+            for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
                 f"xmp-sidecar-{stem.lower()}-{mode}",
                 f"{stem}.xmp",
                 f"jpeg-grouped-{mode}",

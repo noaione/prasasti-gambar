@@ -4,7 +4,7 @@ use crate::{ByteOrder, Rational, Value};
 
 #[derive(Clone, Copy)]
 #[repr(u16)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     Byte = 1,
     Ascii = 2,
     Short = 3,
@@ -149,7 +149,7 @@ pub(super) fn text(bytes: &[u8]) -> String {
 }
 
 impl ByteOrder {
-    pub(super) fn u16(self, bytes: &[u8]) -> u16 {
+    pub(crate) fn u16(self, bytes: &[u8]) -> u16 {
         let array = [bytes[0], bytes[1]];
         match self {
             Self::Little => u16::from_le_bytes(array),
@@ -157,7 +157,7 @@ impl ByteOrder {
         }
     }
 
-    pub(super) fn u32(self, bytes: &[u8]) -> u32 {
+    pub(crate) fn u32(self, bytes: &[u8]) -> u32 {
         let array = [bytes[0], bytes[1], bytes[2], bytes[3]];
         match self {
             Self::Little => u32::from_le_bytes(array),

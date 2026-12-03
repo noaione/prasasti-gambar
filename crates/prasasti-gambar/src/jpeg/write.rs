@@ -116,7 +116,8 @@ pub(crate) fn rewrite(
     let mut existing = None;
     let mut density = None;
     let mut multiple_exif = false;
-    let mut multipicture = false;
+    // the MPF segment's start: its image offsets count from inside it
+    let mut multipicture: Option<u64> = None;
     // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
     let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
     let mut old_irb = false;
@@ -149,7 +150,9 @@ pub(crate) fn rewrite(
                     existing = Some((part, bytes));
                 }
             }
-            0xe2 if bytes.starts_with(b"MPF\0") => multipicture = true,
+            0xe2 if bytes.starts_with(b"MPF\0") => {
+                multipicture = multipicture.or(Some(part.start));
+            }
             0xe2 if bytes.starts_with(ICC_ID) => icc_segments.push(index),
             0xe1 if bytes.starts_with(XMP_ID) => xmp_segments.push((index, bytes)),
             0xe1 if bytes.starts_with(XMP_EXTENSION_ID) => extended_xmp.push((index, bytes)),
@@ -276,16 +279,14 @@ pub(crate) fn rewrite(
         io::copy(input, output)?;
         return Ok(report);
     }
-    if (exif_report.changed() && multiple_exif) || multipicture {
-        return Err(Error::UnsafeRewrite(
-            "multiple EXIF segments or MPF offsets",
-        ));
+    if exif_report.changed() && multiple_exif {
+        return Err(Error::UnsafeRewrite("multiple EXIF segments"));
     }
-    verify_scan(
+    let trailer = verify_scan(
         input,
         segments.last().expect("header ends at SOS or EOI"),
         file_len,
-    )?;
+    )? < file_len;
 
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
@@ -377,6 +378,31 @@ pub(crate) fn rewrite(
         }
     }
     splices.sort_by_key(|(start, _, _)| *start);
+    // like the reference, the MPF index and its images are copied as they
+    // are; that keeps them valid only while every size change comes first
+    // maker notes can point at a preview image in the trailer, which the
+    // reference moves with them; this writer does not relocate them
+    // shortcut: refused while EXIF has a maker note, until maker notes are written
+    if trailer
+        && let Some((exif, bytes)) = &existing
+        && exif::has_maker_note(&bytes[EXIF_ID.len()..])
+        && splices
+            .iter()
+            .any(|(start, end, bytes)| *start > exif.start && end - start != bytes.len() as u64)
+    {
+        return Err(Error::UnsafeRewrite(
+            "a trailer that maker notes may point into",
+        ));
+    }
+    if let Some(mpf) = multipicture
+        && splices
+            .iter()
+            .any(|(start, end, bytes)| *start > mpf && end - start != bytes.len() as u64)
+    {
+        return Err(Error::UnsafeRewrite(
+            "a resized segment after the MPF index",
+        ));
+    }
 
     input.rewind()?;
     let mut position = 0;

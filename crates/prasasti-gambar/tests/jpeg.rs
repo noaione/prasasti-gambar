@@ -143,19 +143,6 @@ fn malformed_exif_is_reported_and_rewrite_preflight_leaves_output_empty() {
     ));
     assert!(bytes.is_empty());
 
-    let mut trailer = JPEG.to_vec();
-    trailer.extend(b"external trailer with possible offsets");
-    assert!(matches!(
-        rewrite(
-            &mut Cursor::new(&trailer),
-            &mut bytes,
-            &plan,
-            &Default::default()
-        ),
-        Err(Error::UnsafeRewrite(_)),
-    ));
-    assert!(bytes.is_empty());
-
     let overlength = EditPlan::from([Edit::set(TagSelector::named("Artist"), "a".repeat(65535))]);
     assert!(matches!(
         rewrite(
@@ -285,4 +272,108 @@ fn xmp_edits_create_then_remove_the_xmp_segment() {
     )
     .unwrap();
     assert_eq!(removed, JPEG);
+}
+
+#[test]
+fn reads_the_mpf_index_and_preview_image() {
+    // a JPEG with an MPF index and a second JPEG after it, which the
+    // reference reads as below
+    let data = include_bytes!("data/mpf.jpg");
+    let info = read_bytes(data, &ReadOptions::default()).unwrap();
+    let mpf: Vec<(&str, String, String)> = info
+        .tags()
+        .iter()
+        .filter(|tag| tag.group() == Group::Mpf)
+        .map(|tag| (tag.location(), tag.name().to_owned(), tag.display_value()))
+        .collect();
+    fn row<'a>(location: &'a str, name: &str, value: &str) -> (&'a str, String, String) {
+        (location, name.to_owned(), value.to_owned())
+    }
+    assert_eq!(
+        &mpf[..5],
+        &[
+            row("MPF0", "MPFVersion", "0100"),
+            row("MPF0", "NumberOfImages", "2"),
+            row("MPImage1", "MPImageFlags", "Representative image"),
+            row("MPImage1", "MPImageFormat", "JPEG"),
+            row("MPImage1", "MPImageType", "Baseline MP Primary Image"),
+        ]
+    );
+    assert!(mpf.contains(&row("MPImage2", "MPImageStart", "137")));
+    let preview = info.get(&TagSelector::named("PreviewImage")).unwrap();
+    assert_eq!(preview.location(), "MPImage2");
+    assert_eq!(preview.value(), &Value::Bytes(data[137..].to_vec()));
+}
+
+#[test]
+fn trailers_are_copied() {
+    let mut trailer = JPEG.to_vec();
+    trailer.extend(b"unknown trailer");
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
+    let mut edited = Vec::new();
+    rewrite(
+        &mut Cursor::new(&trailer),
+        &mut edited,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert!(edited.ends_with(b"\xff\xd9unknown trailer"));
+}
+
+#[test]
+fn edits_keep_mpf_offsets_or_refuse() {
+    let data = include_bytes!("data/mpf.jpg");
+    // new EXIF goes after JFIF, before the MPF index, so the offsets hold;
+    // the reference writes the same bytes for `-Artist=A`
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
+    let mut edited = Vec::new();
+    rewrite(
+        &mut Cursor::new(data),
+        &mut edited,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(edited, include_bytes!("data/mpf-artist.jpg"));
+    let info = read_bytes(&edited, &ReadOptions::default()).unwrap();
+    let preview = info.get(&TagSelector::named("PreviewImage")).unwrap();
+    assert_eq!(preview.value(), &Value::Bytes(data[137..].to_vec()));
+
+    // ICC goes after the MPF index and would move its images
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::named("ICC_Profile"),
+        Value::Bytes(vec![0; 128]),
+    )]);
+    let result = rewrite(
+        &mut Cursor::new(data),
+        &mut Vec::new(),
+        &plan,
+        &Default::default(),
+    );
+    assert!(
+        matches!(
+            result,
+            Err(Error::UnsafeRewrite(_)) | Err(Error::InvalidValue { .. })
+        ),
+        "{result:?}"
+    );
+}
+
+#[test]
+fn refuses_to_move_a_trailer_that_maker_notes_may_point_into() {
+    // IFD0 points to an EXIF IFD that holds a four-byte maker note
+    let mut tiff = b"II\x2a\0\x08\0\0\0".to_vec();
+    tiff.extend(b"\x01\0\x69\x87\x04\0\x01\0\0\0\x1a\0\0\0\0\0\0\0");
+    tiff.extend(b"\x01\0\x7c\x92\x07\0\x04\0\0\0abcd\0\0\0\0");
+    let mut data = with_exif(&tiff);
+    data.extend(b"preview image");
+    let plan = EditPlan::from([Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "T")]);
+    let result = rewrite(
+        &mut Cursor::new(&data),
+        &mut Vec::new(),
+        &plan,
+        &Default::default(),
+    );
+    assert!(matches!(result, Err(Error::UnsafeRewrite(_))), "{result:?}");
 }
