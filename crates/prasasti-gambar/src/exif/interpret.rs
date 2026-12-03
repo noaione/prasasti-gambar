@@ -4,6 +4,12 @@ use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
 pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
     let TagId::Tiff(id) = tag.id else { return };
     match (tag.group, id) {
+        // the reference shows the palette as binary data
+        (Group::Ifd0, 0x0140) => {
+            if let Some(stored) = &tag.stored {
+                tag.raw = Value::Bytes(stored.clone());
+            }
+        }
         (Group::Gps, 0) => {
             if let Value::List(items) = &tag.raw {
                 tag.display = Some(
@@ -251,6 +257,63 @@ fn exposure(seconds: f64) -> String {
 
 fn label(group: Group, id: u16, value: u64) -> Option<String> {
     let label = match (group, id) {
+        (Group::Ifd0 | Group::Ifd1, 0x00fe) => lookup(
+            value,
+            &[
+                (0, "Full-resolution image"),
+                (1, "Reduced-resolution image"),
+                (2, "Single page of multi-page image"),
+                (3, "Single page of multi-page reduced-resolution image"),
+                (4, "Transparency mask"),
+                (5, "Transparency mask of reduced-resolution image"),
+                (6, "Transparency mask of multi-page image"),
+                (
+                    7,
+                    "Transparency mask of reduced-resolution multi-page image",
+                ),
+                (8, "Depth map"),
+                (9, "Depth map of reduced-resolution image"),
+                (16, "Enhanced image data"),
+                (0x10001, "Alternate reduced-resolution image"),
+                (0x10004, "Semantic Mask"),
+                (0xffffffff, "invalid"),
+            ],
+        ),
+        (Group::Ifd0 | Group::Ifd1, 0x0106) => lookup(
+            value,
+            &[
+                (0, "WhiteIsZero"),
+                (1, "BlackIsZero"),
+                (2, "RGB"),
+                (3, "RGB Palette"),
+                (4, "Transparency Mask"),
+                (5, "CMYK"),
+                (6, "YCbCr"),
+                (8, "CIELab"),
+                (9, "ICCLab"),
+                (10, "ITULab"),
+                (32803, "Color Filter Array"),
+                (32844, "Pixar LogL"),
+                (32845, "Pixar LogLuv"),
+                (32892, "Sequential Color Filter"),
+                (34892, "Linear Raw"),
+                (51177, "Depth Map"),
+                (52527, "Semantic Mask"),
+            ],
+        ),
+        (Group::Ifd0 | Group::Ifd1, 0x011c) => lookup(value, &[(1, "Chunky"), (2, "Planar")]),
+        (Group::Ifd0 | Group::Ifd1, 0x013d) => lookup(
+            value,
+            &[
+                (1, "None"),
+                (2, "Horizontal differencing"),
+                (3, "Floating point"),
+                (34892, "Horizontal difference X2"),
+                (34893, "Horizontal difference X4"),
+                (34894, "Floating point X2"),
+                (34895, "Floating point X4"),
+            ],
+        ),
         (Group::Ifd0 | Group::Ifd1, 0x0103) => lookup(
             value,
             &[
@@ -397,9 +460,13 @@ pub(crate) fn composites(output: &mut Metadata) {
     let get = |group, name| output.get(&TagSelector::qualified(group, name));
     let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
     let aperture = get(Group::ExifIfd, "FNumber").or_else(|| get(Group::ExifIfd, "ApertureValue"));
-    let dimensions = get(Group::File, "ImageWidth")
-        .and_then(|tag| tag.value().as_u64())
-        .zip(get(Group::File, "ImageHeight").and_then(|tag| tag.value().as_u64()));
+    // a TIFF file has no File dimensions; the reference then uses IFD0's
+    let dimension = |name| {
+        get(Group::File, name)
+            .or_else(|| get(Group::Ifd0, name))
+            .and_then(|tag| tag.value().as_u64())
+    };
+    let dimensions = dimension("ImageWidth").zip(dimension("ImageHeight"));
     let shutter =
         get(Group::ExifIfd, "ExposureTime").or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"));
     let coord = |name, reference, negative| {
@@ -431,9 +498,11 @@ pub(crate) fn composites(output: &mut Metadata) {
         size.display = Some(format!("{w}x{h}"));
         let pixels = (w * h) as f64 / 1_000_000.0;
         let mut megapixels = Tag::new(group, "Megapixels", Value::Float(pixels));
-        if pixels >= 0.001 {
-            megapixels.display = Some(format!("{pixels:.3}"));
-        }
+        megapixels.display = Some(match pixels {
+            p if p >= 1.0 => format!("{p:.1}"),
+            p if p >= 0.001 => format!("{p:.3}"),
+            p => format!("{p:.6}"),
+        });
         tags.extend([size, megapixels]);
     }
     if let Some(shutter) = shutter {

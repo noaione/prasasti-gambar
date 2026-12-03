@@ -9,6 +9,7 @@ mod mpf;
 mod number;
 mod photoshop;
 mod sidecar;
+mod tiff;
 mod xmp;
 
 use std::fmt;
@@ -87,20 +88,27 @@ impl Default for ReadOptions {
     }
 }
 
-/// Whether the input starts as a JPEG; anything else is tried as an XMP
-/// file.
-fn is_jpeg(input: &mut (impl Read + Seek)) -> Result<bool, Error> {
+/// The first bytes of the input, to tell the formats apart.
+fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 4], Error> {
     input.rewind()?;
-    let mut head = [0; 2];
-    let jpeg = input.read_exact(&mut head).is_ok() && head == [0xff, 0xd8];
+    let mut head = [0; 4];
+    let read = input.read(&mut head)?;
+    head[read..].fill(0);
     input.rewind()?;
-    Ok(jpeg)
+    Ok(head)
 }
 
-/// Reads JPEG or XMP-file metadata from the start of a seekable input.
+fn is_jpeg(input: &mut (impl Read + Seek)) -> Result<bool, Error> {
+    Ok(head(input)?.starts_with(&[0xff, 0xd8]))
+}
+
+/// Reads JPEG, TIFF or XMP-file metadata from the start of a seekable input.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
-    if is_jpeg(input)? {
+    let head = head(input)?;
+    if head.starts_with(&[0xff, 0xd8]) {
         jpeg::read(input, options)
+    } else if tiff::detect(&head) {
+        tiff::read(input, options)
     } else {
         sidecar::read(input, options)
     }

@@ -1,5 +1,5 @@
 use super::field::Kind;
-use super::field::Kind::{Ascii, Byte, Long, Rational, Short, SignedRational, Undefined};
+use super::field::Kind::{Ascii, Byte, Double, Long, Rational, Short, SignedRational, Undefined};
 use crate::Group;
 
 type Definition = (u16, &'static str, Kind);
@@ -29,8 +29,10 @@ const IMAGE: &[Definition] = &[
     (0x0131, "Software", Ascii),
     (0x0132, "ModifyDate", Ascii),
     (0x013b, "Artist", Ascii),
+    (0x013d, "Predictor", Short),
     (0x013e, "WhitePoint", Rational),
     (0x013f, "PrimaryChromaticities", Rational),
+    (0x0140, "ColorMap", Short),
     (0x0201, "ThumbnailOffset", Long),
     (0x0202, "ThumbnailLength", Long),
     (0x0211, "YCbCrCoefficients", Rational),
@@ -38,6 +40,7 @@ const IMAGE: &[Definition] = &[
     (0x0213, "YCbCrPositioning", Short),
     (0x0214, "ReferenceBlackWhite", Rational),
     (0x8298, "Copyright", Ascii),
+    (0x85d8, "ModelTransform", Double),
 ];
 
 const EXIF: &[Definition] = &[
@@ -184,7 +187,11 @@ pub(super) fn for_edit(group: Group, name: &str) -> Option<(u16, Kind)> {
         .iter()
         .find(|entry| entry.1.eq_ignore_ascii_case(name))?;
     match (group, id) {
-        (Group::Ifd0 | Group::Ifd1, 0x0111 | 0x0117 | 0x0201 | 0x0202)
+        // image structure tags only change with the image data
+        (
+            Group::Ifd0 | Group::Ifd1,
+            0x0111 | 0x0117 | 0x0201 | 0x0202 | 0x013d | 0x0140 | 0x85d8,
+        )
         | (Group::ExifIfd, 0x927c) => None,
         _ => Some((id, kind)),
     }

@@ -18,6 +18,10 @@ pub(crate) enum Kind {
     Float = 11,
     Double = 12,
     Ifd = 13,
+    /// BigTIFF types.
+    Long8 = 16,
+    SignedLong8 = 17,
+    Ifd8 = 18,
 }
 
 impl Kind {
@@ -36,6 +40,9 @@ impl Kind {
             11 => Self::Float,
             12 => Self::Double,
             13 => Self::Ifd,
+            16 => Self::Long8,
+            17 => Self::SignedLong8,
+            18 => Self::Ifd8,
             _ => return None,
         })
     }
@@ -45,7 +52,12 @@ impl Kind {
             Self::Byte | Self::SignedByte | Self::Ascii | Self::Undefined => 1,
             Self::Short | Self::SignedShort => 2,
             Self::Long | Self::SignedLong | Self::Float | Self::Ifd => 4,
-            Self::Rational | Self::SignedRational | Self::Double => 8,
+            Self::Rational
+            | Self::SignedRational
+            | Self::Double
+            | Self::Long8
+            | Self::SignedLong8
+            | Self::Ifd8 => 8,
         }
     }
 
@@ -75,6 +87,8 @@ impl Kind {
             )),
             Self::Float => Value::Float(f32::from_bits(order.u32(item)).into()),
             Self::Double => Value::Float(f64::from_bits(order.u64(item))),
+            Self::Long8 | Self::Ifd8 => Value::Unsigned(order.u64(item)),
+            Self::SignedLong8 => Value::Signed(order.u64(item) as i64),
             Self::Ascii | Self::Undefined => unreachable!(),
         });
         if values.len() == 1 {
@@ -216,6 +230,7 @@ impl Entry<'_> {
         match self.kind {
             Kind::Short => Some(order.u16(&self.data).into()),
             Kind::Long | Kind::Ifd => Some(order.u32(&self.data)),
+            Kind::Long8 | Kind::Ifd8 => u32::try_from(order.u64(&self.data)).ok(),
             _ => None,
         }
     }

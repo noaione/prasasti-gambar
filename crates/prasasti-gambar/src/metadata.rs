@@ -197,7 +197,8 @@ impl fmt::Display for Value {
             Self::Unsigned(value) => value.fmt(f),
             Self::Signed(value) => value.fmt(f),
             Self::Rational(value) => value.as_f64().fmt(f),
-            Self::Float(value) => value.fmt(f),
+            // the reference stringifies numbers with `%.15g`
+            Self::Float(value) => f.write_str(&crate::number::perl(*value)),
             Self::Bytes(bytes) => write!(
                 f,
                 "(Binary data {} bytes, use -b option to extract)",

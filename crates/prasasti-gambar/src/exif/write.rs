@@ -178,7 +178,11 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
         ]);
     }
     root.entries.push(short(0x0213, 1, order));
-    Exif { order, root }
+    Exif {
+        order,
+        big: false,
+        root,
+    }
 }
 
 fn child<'d, 'a>(

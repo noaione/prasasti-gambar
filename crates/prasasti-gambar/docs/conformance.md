@@ -112,6 +112,10 @@ fixtures, and the `trailer-*` edits grow the header of those files so the
 trailers move; the AFCP block is written again at its new offset and must
 match the reference byte for byte.
 
+The `tiff-*` cases read `ExifTool.tif`, `GeoTiff.tif` and `BigTIFF.btf`
+in both modes: IFD0 tags, the IPTC, ICC and XMP blocks it carries, and the
+image size composites.
+
 The `jpeg-mpf-*` cases read the MPF index of `ExifTool.jpg`; that fixture is
 cut short, so its preview image is checked by `tests/jpeg.rs` on a built
 file instead, together with an EXIF edit that must match the reference's

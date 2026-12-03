@@ -171,6 +171,14 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   new offset as the reference does on every write.
 - IPTC edits are refused while an AFCP or FotoStation trailer exists.
 
+### done: TIFF and BigTIFF reads
+
+- [tiff.rs](../src/tiff.rs) reads the whole file through the EXIF IFD
+  parser, which now also handles BigTIFF (8-byte counts and offsets,
+  20-byte entries, LONG8/SLONG8/IFD8), and hands IFD0's XMP, IPTC,
+  Photoshop and ICC blocks to their codecs.
+- The suite reads three TIFF fixtures in both modes.
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -199,6 +207,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   and `PrVw` images, IPTC edits inside trailers, trailer and MPF deletion
   (`Trailer:All`), and an MPF preview outside the file (the reference still
   lists it).
+- TIFF: writes (strip and tile relocation), files larger than the
+  metadata budget (the file is read whole), GeoTIFF keys, SubIFDs and later
+  pages, DNG, and the `SubfileType` bitmask fallback.
 - XMP sidecars: UTF-16/32 files, leading comments, `.xml`/`.svg`/`.inx`
   carriers and the BOM kept on packets without an xpacket wrapper.
   `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
@@ -208,7 +219,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. TIFF and BigTIFF are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+when the maintainer resumes. TIFF writes are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
 for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of

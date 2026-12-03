@@ -120,7 +120,8 @@ class Scenario:
 
 def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
-    return ("XMP", "XMP") if filename.lower().endswith(".xmp") else ("JPG", "JPEG")
+    suffix = filename.rsplit(".", 1)[-1].lower()
+    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF")}.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -230,6 +231,18 @@ SIDECARS = (("XMP", "numeric"), ("XMP", "display"), ("XMP4", "numeric"), ("XMP4"
 SIDECARS += tuple((stem, mode) for stem in ("XMP6", "XMP7", "XMP8") for mode in ("numeric", "display"))
 SIDECARS += (("PLUS", "numeric"),)
 
+TIFF_READ = (
+    "File:",
+    "EXIF:",
+    "IPTC:",
+    "ICC_Profile:",
+    "XMP:",
+    "Photoshop:",
+    "Composite:ImageSize",
+    "Composite:Megapixels",
+    "ExifTool:Warning",
+)
+
 # longer than one JPEG segment, so the reference moves it to extended XMP
 LONG_TEXT = "extended " * 8000
 
@@ -297,6 +310,17 @@ def scenarios() -> list[Scenario]:
                 metadata="JPEG trailers",
             )
             for stem in ("AFCP", "FotoStation", "PhotoMechanic")
+            for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
+                f"tiff-{Path(name).stem.lower()}-{mode}",
+                name,
+                f"jpeg-grouped-{mode}",
+                include=TIFF_READ,
+                metadata="TIFF",
+            )
+            for name in ("ExifTool.tif", "GeoTiff.tif", "BigTIFF.btf")
             for mode in ("numeric", "display")
         ),
         *(

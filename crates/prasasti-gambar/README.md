@@ -6,8 +6,8 @@ and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/ga
 a Rust library for reading and editing metadata with behavior matched against
 ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources,
 IPTC, ICC profiles and XMP, and edits standard EXIF fields, IPTC datasets,
-the embedded ICC profile and XMP properties in JPEGs. It also reads, edits and
-creates XMP sidecar files (`.xmp`).
+the embedded ICC profile and XMP properties in JPEGs. It also reads TIFF and BigTIFF
+metadata, and reads, edits and creates XMP sidecar files (`.xmp`).
 
 ## usage as a library
 

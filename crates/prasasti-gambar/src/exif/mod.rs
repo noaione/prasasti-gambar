@@ -41,11 +41,14 @@ impl<'a> Directory<'a> {
 
 struct Exif<'a> {
     order: ByteOrder,
+    /// BigTIFF, with 64-bit counts and offsets.
+    big: bool,
     root: Directory<'a>,
 }
 
 struct Parser<'a> {
     order: ByteOrder,
+    big: bool,
     bytes: &'a [u8],
     visited: HashSet<u32>,
     field_bytes: usize,
@@ -71,18 +74,44 @@ fn byte_range(bytes: &[u8], offset: u32, size: usize) -> Result<&[u8], Error> {
 }
 
 impl<'a> Parser<'a> {
+    /// An offset field: four bytes, or eight in BigTIFF.
+    fn link(&self, bytes: &[u8]) -> Result<u32, Error> {
+        if self.big {
+            u32::try_from(self.order.u64(bytes))
+                .map_err(|_| Error::InvalidExif("offset is too large"))
+        } else {
+            Ok(self.order.u32(bytes))
+        }
+    }
+
     fn directory(&mut self, group: Group, offset: u32) -> Result<Directory<'a>, Error> {
         if offset < 8 || self.visited.len() >= MAX_IFDS || !self.visited.insert(offset) {
             return Err(Error::InvalidExif("invalid or repeated directory offset"));
         }
-        let count = usize::from(self.order.u16(byte_range(self.bytes, offset, 2)?));
-        let fields = byte_range(self.bytes, offset, 6 + 12 * count)?;
+        // classic TIFF: a 2-byte count, 12-byte entries and a 4-byte link;
+        // BigTIFF: 8, 20 and 8 bytes
+        let (head, width, link) = if self.big { (8, 20, 8) } else { (2, 12, 4) };
+        let count = if self.big {
+            usize::try_from(self.order.u64(byte_range(self.bytes, offset, 8)?))
+                .ok()
+                .filter(|count| *count <= usize::from(u16::MAX))
+                .ok_or(Error::InvalidExif("too many directory entries"))?
+        } else {
+            usize::from(self.order.u16(byte_range(self.bytes, offset, 2)?))
+        };
+        let fields = byte_range(self.bytes, offset, head + width * count + link)?;
         let mut directory = Directory::new(group);
-        for raw in fields[2..2 + 12 * count].as_chunks::<12>().0 {
+        for raw in fields[head..head + width * count].chunks_exact(width) {
             let id = self.order.u16(raw);
             let kind = Kind::from_id(self.order.u16(&raw[2..]))
                 .ok_or(Error::InvalidExif("unsupported TIFF field type"))?;
-            let count = self.order.u32(&raw[4..]);
+            let count = if self.big {
+                u32::try_from(self.order.u64(&raw[4..]))
+                    .map_err(|_| Error::InvalidExif("field size overflow"))?
+            } else {
+                self.order.u32(&raw[4..])
+            };
+            let value = &raw[width - link..];
             let size = usize::try_from(count)
                 .ok()
                 .and_then(|count| count.checked_mul(kind.width()))
@@ -92,10 +121,10 @@ impl<'a> Parser<'a> {
                 .checked_add(size)
                 .filter(|size| *size <= MAX_FIELD_BYTES)
                 .ok_or(Error::InvalidExif("too much referenced field data"))?;
-            let data = if size <= 4 {
-                &raw[8..8 + size]
+            let data = if size <= link {
+                &value[..size]
             } else {
-                byte_range(self.bytes, self.order.u32(&raw[8..]), size)?
+                byte_range(self.bytes, self.link(value)?, size)?
             };
             let mut entry = Entry {
                 id,
@@ -130,7 +159,7 @@ impl<'a> Parser<'a> {
             directory.thumbnail = Some(byte_range(self.bytes, offset, size)?);
         }
 
-        let next = self.order.u32(&fields[2 + 12 * count..]);
+        let next = self.link(&fields[head + width * count..])?;
         if next != 0 {
             if !matches!(group, Group::Ifd0 | Group::Ifd1) {
                 return Err(Error::InvalidExif(
@@ -148,20 +177,31 @@ impl<'a> Exif<'a> {
         let header = bytes
             .get(..8)
             .ok_or(Error::InvalidExif("truncated TIFF header"))?;
-        let order = match &header[..4] {
-            b"II\x2a\0" => ByteOrder::Little,
-            b"MM\0\x2a" => ByteOrder::Big,
+        let (order, big) = match &header[..4] {
+            b"II\x2a\0" => (ByteOrder::Little, false),
+            b"MM\0\x2a" => (ByteOrder::Big, false),
+            b"II\x2b\0" => (ByteOrder::Little, true),
+            b"MM\0\x2b" => (ByteOrder::Big, true),
             _ => return Err(Error::InvalidExif("invalid TIFF signature")),
         };
-        let root_offset = order.u32(&header[4..]);
         let mut parser = Parser {
             order,
+            big,
             bytes,
             visited: HashSet::new(),
             field_bytes: 0,
         };
+        let root_offset = if big {
+            // the offset size, always 8, then a reserved zero
+            if order.u16(&header[4..]) != 8 || order.u16(&header[6..]) != 0 {
+                return Err(Error::InvalidExif("invalid BigTIFF header"));
+            }
+            parser.link(byte_range(bytes, 8, 8)?)?
+        } else {
+            order.u32(&header[4..])
+        };
         let root = parser.directory(Group::Ifd0, root_offset)?;
-        Ok(Self { order, root })
+        Ok(Self { order, big, root })
     }
 }
 
@@ -176,11 +216,28 @@ pub(crate) fn extract(
         ByteOrder::Little => ("II", "Little-endian (Intel, II)"),
         ByteOrder::Big => ("MM", "Big-endian (Motorola, MM)"),
     };
-    let mut order = Tag::new(Group::File, "ExifByteOrder", code.into());
-    order.display = Some(description.into());
-    output.tags.push(order);
+    // the reference reports no byte order for BigTIFF
+    if !exif.big {
+        let mut order = Tag::new(Group::File, "ExifByteOrder", code.into());
+        order.display = Some(description.into());
+        output.tags.push(order);
+    }
     collect_tags(&exif.root, exif.order, base, output, options);
     Ok(())
+}
+
+/// The data of IFD0 entries that hold other metadata blocks in a TIFF file
+/// (XMP, IPTC, Photoshop resources, ICC), by tag id.
+pub(crate) fn embedded(bytes: &[u8]) -> Vec<(u16, Vec<u8>)> {
+    let Ok(exif) = Exif::parse(bytes) else {
+        return Vec::new();
+    };
+    exif.root
+        .entries
+        .iter()
+        .filter(|entry| matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773))
+        .map(|entry| (entry.id, entry.data.to_vec()))
+        .collect()
 }
 
 /// Whether the EXIF block has a maker note, whose own offsets may point
