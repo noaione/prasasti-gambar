@@ -1,14 +1,178 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+//! Native JPEG metadata reading and EXIF editing.
+
+mod exif;
+mod jpeg;
+mod metadata;
+
+use std::fmt;
+use std::fs::File;
+use std::io::{self, Cursor, Read, Seek, Write};
+use std::path::Path;
+
+pub use metadata::{
+    ByteOrder, Diagnostic, Group, Metadata, Rational, Tag, TagId, TagSelector, Value,
+};
+
+/// An input, metadata, or output failure.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Error {
+    Io(io::Error),
+    UnsupportedFormat,
+    InvalidJpeg(&'static str),
+    InvalidExif(&'static str),
+    UnsupportedTag(TagSelector),
+    InvalidValue {
+        tag: TagSelector,
+        reason: &'static str,
+    },
+    LimitExceeded(&'static str),
+    UnsafeRewrite(&'static str),
+    ExifTooLarge,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => error.fmt(f),
+            Self::UnsupportedFormat => f.write_str("unsupported file format"),
+            Self::InvalidJpeg(reason) => write!(f, "invalid JPEG: {reason}"),
+            Self::InvalidExif(reason) => write!(f, "invalid EXIF: {reason}"),
+            Self::UnsupportedTag(tag) => write!(f, "unsupported EXIF edit for {tag}"),
+            Self::InvalidValue { tag, reason } => write!(f, "invalid value for {tag}: {reason}"),
+            Self::LimitExceeded(resource) => write!(f, "limit exceeded for {resource}"),
+            Self::UnsafeRewrite(reason) => write!(f, "cannot safely rewrite JPEG: {reason}"),
+            Self::ExifTooLarge => f.write_str("EXIF exceeds the JPEG APP1 size limit"),
+        }
     }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct ReadOptions {
+    /// Expose unrecognized TIFF tag IDs alongside known tags.
+    pub unknown_tags: bool,
+    /// Maximum combined payload size of JPEG APP0, APP1, and comment segments.
+    pub max_metadata_bytes: u64,
+}
+
+impl Default for ReadOptions {
+    fn default() -> Self {
+        Self {
+            unknown_tags: false,
+            max_metadata_bytes: 16 * 1024 * 1024,
+        }
+    }
+}
+
+/// Reads JPEG metadata from the start of a seekable input.
+pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
+    jpeg::read(input, options)
+}
+
+pub fn read_bytes(bytes: &[u8], options: &ReadOptions) -> Result<Metadata, Error> {
+    read(&mut Cursor::new(bytes), options)
+}
+
+pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metadata, Error> {
+    read(&mut File::open(path)?, options)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Edit {
+    Set(TagSelector, Value),
+    Remove(TagSelector),
+    ClearExif,
+}
+
+impl Edit {
+    pub fn set(tag: TagSelector, value: impl Into<Value>) -> Self {
+        Self::Set(tag, value.into())
+    }
+
+    pub fn remove(tag: TagSelector) -> Self {
+        Self::Remove(tag)
+    }
+
+    /// Copies the selected tag's decoded storage value into a new edit.
+    pub fn copy(tag: &Tag, target: TagSelector) -> Self {
+        Self::Set(target, tag.raw_value().clone())
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditPlan(Vec<Edit>);
+
+impl EditPlan {
+    pub fn push(&mut self, edit: Edit) {
+        self.0.push(edit);
+    }
+}
+
+impl<const N: usize> From<[Edit; N]> for EditPlan {
+    fn from(edits: [Edit; N]) -> Self {
+        Self(Vec::from(edits))
+    }
+}
+
+impl FromIterator<Edit> for EditPlan {
+    fn from_iter<T: IntoIterator<Item = Edit>>(iter: T) -> Self {
+        Self(iter.into_iter().collect())
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+#[non_exhaustive]
+pub struct WriteOptions {
+    /// Byte order for newly created EXIF. Existing EXIF retains its byte order.
+    pub new_exif_byte_order: ByteOrder,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EditOutcome {
+    Applied,
+    Absent,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WriteReport {
+    outcomes: Vec<EditOutcome>,
+}
+
+impl WriteReport {
+    pub fn outcomes(&self) -> &[EditOutcome] {
+        &self.outcomes
+    }
+
+    /// Reports an applied edit, including reassignment of an existing value.
+    pub fn changed(&self) -> bool {
+        self.outcomes.contains(&EditOutcome::Applied)
+    }
+}
+
+/// Writes a new JPEG stream from the start of `input`. An unchanged JPEG is
+/// copied verbatim. The destination can contain partial data if output I/O fails.
+pub fn rewrite(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    plan: &EditPlan,
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    jpeg::rewrite(input, output, &plan.0, options)
 }

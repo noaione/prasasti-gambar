@@ -9,3 +9,6 @@ rust-version.workspace = true
 description = "exiftool-like metadata reader/writer"
 
 [dependencies]
+
+[dev-dependencies]
+serde_json = "1.0"

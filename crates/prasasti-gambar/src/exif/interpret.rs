@@ -1,0 +1,475 @@
+use super::field::text;
+use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
+
+pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
+    let TagId::Tiff(id) = tag.id else { return };
+    match (tag.group, id) {
+        (Group::Gps, 0) => {
+            if let Value::List(items) = &tag.raw {
+                tag.display = Some(
+                    items
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join("."),
+                );
+            }
+        }
+        (Group::Gps, 1 | 3 | 19 | 21) => {
+            if let Value::Text(value) = &tag.raw {
+                tag.display = Some(
+                    match value.as_str() {
+                        "N" => "North",
+                        "S" => "South",
+                        "E" => "East",
+                        "W" => "West",
+                        _ => return,
+                    }
+                    .into(),
+                );
+            }
+        }
+        (Group::Gps, 2 | 4 | 20 | 22) => {
+            if let Some([degrees, minutes, seconds]) = triple(&tag.raw) {
+                let value = degrees + minutes / 60.0 + seconds / 3600.0;
+                tag.converted = Some(Value::Float(value));
+                tag.display = Some(dms(value));
+            }
+        }
+        (Group::Gps, 7) => {
+            if let Some([hours, minutes, seconds]) = triple(&tag.raw) {
+                let seconds = if seconds.fract() == 0.0 {
+                    format!("{seconds:02.0}")
+                } else {
+                    let rendered = format!("{seconds:09.6}");
+                    rendered.trim_end_matches('0').to_string()
+                };
+                tag.converted = Some(format!("{hours:02.0}:{minutes:02.0}:{seconds}").into());
+            }
+        }
+        (Group::Gps, 27 | 28) | (Group::ExifIfd, 0x9286) => {
+            if let Value::Bytes(bytes) = &tag.raw
+                && let Some(comment) = comment(bytes, order)
+            {
+                tag.converted = Some(comment.into());
+            }
+        }
+        (Group::InteropIfd, 2) | (Group::ExifIfd, 0x9000 | 0xa000) => {
+            if let Value::Bytes(bytes) = &tag.raw {
+                tag.converted = Some(text(bytes).into());
+            }
+        }
+        (Group::ExifIfd, 0x9101) => {
+            if let Value::Bytes(bytes) = &tag.raw {
+                let display = bytes
+                    .iter()
+                    .map(|byte| match byte {
+                        0 => "-",
+                        1 => "Y",
+                        2 => "Cb",
+                        3 => "Cr",
+                        4 => "R",
+                        5 => "G",
+                        6 => "B",
+                        _ => "?",
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                tag.converted = Some(Value::List(
+                    bytes
+                        .iter()
+                        .map(|byte| Value::Unsigned((*byte).into()))
+                        .collect(),
+                ));
+                tag.display = Some(display);
+            }
+        }
+        (Group::ExifIfd, 0x9201 | 0x9202 | 0x9205) => {
+            if let Some(raw) = tag.raw.as_f64().map(rational_number) {
+                let raw = if raw.is_finite() {
+                    raw
+                } else if id == 0x9201 {
+                    f64::INFINITY
+                } else {
+                    0.0
+                };
+                let converted = if id == 0x9201 {
+                    let seconds = 2f64.powf(-raw);
+                    if seconds.is_finite() { seconds } else { 0.0 }
+                } else {
+                    2f64.powf(raw / 2.0)
+                };
+                tag.converted = Some(Value::Float(converted));
+                tag.display = Some(if id == 0x9201 {
+                    exposure(converted)
+                } else {
+                    format!("{converted:.1}")
+                });
+            }
+        }
+        (Group::ExifIfd, 0x829a | 0x829d | 0x9204 | 0x920a) => {
+            if let Some(value) = tag.raw.as_f64() {
+                tag.display = Some(match id {
+                    0x829a => exposure(value),
+                    0x829d => {
+                        let mut rounded = format!("{value:.2}");
+                        if rounded.ends_with('0') {
+                            rounded.pop();
+                        }
+                        rounded
+                    }
+                    0x9204 => format!("{value:.2}")
+                        .trim_end_matches('0')
+                        .trim_end_matches('.')
+                        .into(),
+                    _ => format!("{value:.1} mm"),
+                });
+            }
+        }
+        (Group::ExifIfd, 0xa300 | 0xa301) => {
+            if let Value::Bytes(bytes) = &tag.raw
+                && let [value] = bytes[..]
+            {
+                tag.converted = Some(Value::Unsigned(value.into()));
+                tag.display = Some(match (id, value) {
+                    (0xa300, 1) => "Film Scanner".into(),
+                    (0xa300, 2) => "Reflection Print Scanner".into(),
+                    (0xa300, 3) => "Digital Camera".into(),
+                    (0xa301, 1) => "Directly photographed".into(),
+                    _ => format!("Unknown ({value})"),
+                });
+            }
+        }
+        (Group::InteropIfd, 1) => {
+            if let Value::Text(index) = &tag.raw {
+                tag.display = match index.as_str() {
+                    "R98" => Some("R98 - DCF basic file (sRGB)".into()),
+                    "R03" => Some("R03 - DCF option file (Adobe RGB)".into()),
+                    "THM" => Some("THM - DCF thumbnail file".into()),
+                    _ => None,
+                };
+            }
+        }
+        _ => {
+            if let Some(number) = tag.raw.as_u64() {
+                tag.display = label(tag.group, id, number);
+            }
+        }
+    }
+    if tag.converted.is_none() {
+        tag.converted = rational_values(&tag.raw);
+    }
+}
+
+fn rational_number(value: f64) -> f64 {
+    // The reference rounds the decoded TIFF fraction before tag-specific conversion.
+    if value.is_finite() {
+        format!("{value:.9e}").parse().unwrap_or(value)
+    } else {
+        value
+    }
+}
+
+fn rational_values(raw: &Value) -> Option<Value> {
+    match raw {
+        Value::Rational(value) => Some(Value::Float(rational_number(value.as_f64()))),
+        Value::List(values)
+            if values
+                .iter()
+                .any(|value| matches!(value, Value::Rational(_))) =>
+        {
+            Some(Value::List(
+                values
+                    .iter()
+                    .map(|value| rational_values(value).unwrap_or_else(|| value.clone()))
+                    .collect(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+fn comment(bytes: &[u8], order: ByteOrder) -> Option<String> {
+    if let Some(bytes) = bytes
+        .strip_prefix(b"ASCII\0\0\0")
+        .or_else(|| bytes.strip_prefix(&[0; 8]))
+    {
+        return Some(text(bytes));
+    }
+    let bytes = bytes.strip_prefix(b"UNICODE\0")?;
+    let (order, bytes) = if let Some(bytes) = bytes.strip_prefix(&[0xfe, 0xff]) {
+        (ByteOrder::Big, bytes)
+    } else if let Some(bytes) = bytes.strip_prefix(&[0xff, 0xfe]) {
+        (ByteOrder::Little, bytes)
+    } else {
+        (order, bytes)
+    };
+    let units = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|item| order.u16(item))
+        .take_while(|unit| *unit != 0)
+        .collect::<Vec<_>>();
+    Some(String::from_utf16_lossy(&units))
+}
+
+fn triple(value: &Value) -> Option<[f64; 3]> {
+    let Value::List(values) = value else {
+        return None;
+    };
+    let [first, second, third] = values.as_slice() else {
+        return None;
+    };
+    let angles = [first.as_f64()?, second.as_f64()?, third.as_f64()?].map(rational_number);
+    angles
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(angles)
+}
+
+fn dms(value: f64) -> String {
+    let hundredths = (value.abs() * 360_000.0).round() as u64;
+    let degrees = hundredths / 360_000;
+    let minutes = hundredths / 6_000 % 60;
+    let seconds = hundredths % 6_000;
+    format!(
+        "{degrees} deg {minutes}' {}.{:02}\"",
+        seconds / 100,
+        seconds % 100
+    )
+}
+
+fn exposure(seconds: f64) -> String {
+    if seconds > 0.0 && seconds < 0.5 {
+        format!("1/{:.0}", seconds.recip())
+    } else {
+        let rendered = format!("{seconds:.3}");
+        rendered.trim_end_matches('0').trim_end_matches('.').into()
+    }
+}
+
+fn label(group: Group, id: u16, value: u64) -> Option<String> {
+    let label = match (group, id) {
+        (Group::Ifd0 | Group::Ifd1, 0x0103) => lookup(
+            value,
+            &[
+                (1, "Uncompressed"),
+                (2, "CCITT 1D"),
+                (5, "LZW"),
+                (6, "JPEG (old-style)"),
+                (7, "JPEG"),
+                (8, "Adobe Deflate"),
+                (32773, "PackBits"),
+            ],
+        ),
+        (Group::Ifd0 | Group::Ifd1, 0x0112) => lookup(
+            value,
+            &[
+                (1, "Horizontal (normal)"),
+                (2, "Mirror horizontal"),
+                (3, "Rotate 180"),
+                (4, "Mirror vertical"),
+                (5, "Mirror horizontal and rotate 270 CW"),
+                (6, "Rotate 90 CW"),
+                (7, "Mirror horizontal and rotate 90 CW"),
+                (8, "Rotate 270 CW"),
+            ],
+        ),
+        (Group::Ifd0 | Group::Ifd1, 0x0128) | (Group::ExifIfd, 0xa210) => lookup(
+            value,
+            &[(1, "None"), (2, "inches"), (3, "cm"), (4, "mm"), (5, "um")],
+        ),
+        (Group::Ifd0 | Group::Ifd1, 0x0213) => lookup(value, &[(1, "Centered"), (2, "Co-sited")]),
+        (Group::ExifIfd, 0x8822) => lookup(
+            value,
+            &[
+                (0, "Not Defined"),
+                (1, "Manual"),
+                (2, "Program AE"),
+                (3, "Aperture-priority AE"),
+                (4, "Shutter speed priority AE"),
+                (5, "Creative (Slow speed)"),
+                (6, "Action (High speed)"),
+                (7, "Portrait"),
+                (8, "Landscape"),
+                (9, "Bulb"),
+            ],
+        ),
+        (Group::ExifIfd, 0x9207) => lookup(
+            value,
+            &[
+                (0, "Unknown"),
+                (1, "Average"),
+                (2, "Center-weighted average"),
+                (3, "Spot"),
+                (4, "Multi-spot"),
+                (5, "Multi-segment"),
+                (6, "Partial"),
+                (255, "Other"),
+            ],
+        ),
+        (Group::ExifIfd, 0x9208) => lookup(
+            value,
+            &[
+                (0, "Unknown"),
+                (1, "Daylight"),
+                (2, "Fluorescent"),
+                (3, "Tungsten (Incandescent)"),
+                (4, "Flash"),
+                (9, "Fine Weather"),
+                (10, "Cloudy"),
+                (11, "Shade"),
+                (255, "Other"),
+            ],
+        ),
+        (Group::ExifIfd, 0x9209) => lookup(
+            value,
+            &[
+                (0, "No Flash"),
+                (1, "Fired"),
+                (5, "Fired, Return not detected"),
+                (7, "Fired, Return detected"),
+                (8, "On, Did not fire"),
+                (9, "On, Fired"),
+                (16, "Off, Did not fire"),
+                (24, "Auto, Did not fire"),
+                (25, "Auto, Fired"),
+                (32, "No flash function"),
+                (65, "Fired, Red-eye reduction"),
+                (89, "Auto, Fired, Red-eye reduction"),
+            ],
+        ),
+        (Group::ExifIfd, 0xa001) => lookup(
+            value,
+            &[(1, "sRGB"), (2, "Adobe RGB"), (65535, "Uncalibrated")],
+        ),
+        (Group::ExifIfd, 0xa217) => lookup(
+            value,
+            &[
+                (1, "Not defined"),
+                (2, "One-chip color area"),
+                (3, "Two-chip color area"),
+                (4, "Three-chip color area"),
+                (5, "Color sequential area"),
+                (7, "Trilinear"),
+                (8, "Color sequential linear"),
+            ],
+        ),
+        (Group::ExifIfd, 0xa401) => lookup(value, &[(0, "Normal"), (1, "Custom")]),
+        (Group::ExifIfd, 0xa402) => {
+            lookup(value, &[(0, "Auto"), (1, "Manual"), (2, "Auto bracket")])
+        }
+        (Group::ExifIfd, 0xa403) => lookup(value, &[(0, "Auto"), (1, "Manual")]),
+        (Group::ExifIfd, 0xa406) => lookup(
+            value,
+            &[
+                (0, "Standard"),
+                (1, "Landscape"),
+                (2, "Portrait"),
+                (3, "Night"),
+            ],
+        ),
+        (Group::ExifIfd, 0xa408 | 0xa40a) => {
+            lookup(value, &[(0, "Normal"), (1, "Soft"), (2, "Hard")])
+        }
+        (Group::ExifIfd, 0xa409) => lookup(value, &[(0, "Normal"), (1, "Low"), (2, "High")]),
+        (Group::Gps, 5) => lookup(value, &[(0, "Above Sea Level"), (1, "Below Sea Level")]),
+        _ => return None,
+    };
+    Some(label.map_or_else(|| format!("Unknown ({value})"), str::to_owned))
+}
+
+fn lookup(value: u64, table: &[(u64, &'static str)]) -> Option<&'static str> {
+    table
+        .iter()
+        .find(|(id, _)| *id == value)
+        .map(|(_, label)| *label)
+}
+
+pub(crate) fn composites(output: &mut Metadata) {
+    let thumbnails: Vec<_> = output
+        .tags
+        .extract_if(.., |tag| {
+            tag.group == Group::Ifd1 && tag.name() == "ThumbnailImage"
+        })
+        .collect();
+    let get = |group, name| output.get(&TagSelector::qualified(group, name));
+    let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
+    let aperture = get(Group::ExifIfd, "FNumber").or_else(|| get(Group::ExifIfd, "ApertureValue"));
+    let dimensions = get(Group::File, "ImageWidth")
+        .and_then(|tag| tag.value().as_u64())
+        .zip(get(Group::File, "ImageHeight").and_then(|tag| tag.value().as_u64()));
+    let shutter =
+        get(Group::ExifIfd, "ExposureTime").or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"));
+    let coord = |name, reference, negative| {
+        let value = as_number(Group::Gps, name)?;
+        let text = get(Group::Gps, reference)?;
+        let Value::Text(hemisphere) = text.value() else {
+            return None;
+        };
+        let signed = if hemisphere == negative {
+            -value
+        } else {
+            value
+        };
+        Some((signed, format!("{} {hemisphere}", dms(value))))
+    };
+    let latitude = coord("GPSLatitude", "GPSLatitudeRef", "S");
+    let longitude = coord("GPSLongitude", "GPSLongitudeRef", "W");
+    let altitude =
+        as_number(Group::Gps, "GPSAltitude").zip(as_number(Group::Gps, "GPSAltitudeRef"));
+    let mut tags = Vec::new();
+    let group = Group::Composite;
+    if let Some(aperture) = aperture {
+        let mut tag = Tag::new(group, "Aperture", aperture.value().clone());
+        tag.display = Some(aperture.display_value());
+        tags.push(tag);
+    }
+    if let Some((w, h)) = dimensions {
+        let mut size = Tag::new(group, "ImageSize", format!("{w} {h}").into());
+        size.display = Some(format!("{w}x{h}"));
+        let pixels = (w * h) as f64 / 1_000_000.0;
+        let mut megapixels = Tag::new(group, "Megapixels", Value::Float(pixels));
+        if pixels >= 0.001 {
+            megapixels.display = Some(format!("{pixels:.3}"));
+        }
+        tags.extend([size, megapixels]);
+    }
+    if let Some(shutter) = shutter {
+        let mut tag = Tag::new(group, "ShutterSpeed", shutter.value().clone());
+        tag.display = Some(shutter.display_value());
+        tags.push(tag);
+    }
+    tags.extend(thumbnails);
+    for (name, coordinate) in [("GPSLatitude", &latitude), ("GPSLongitude", &longitude)] {
+        if let Some((value, display)) = coordinate {
+            let mut tag = Tag::new(group, name, Value::Float(*value));
+            tag.display = Some(display.clone());
+            tags.push(tag);
+        }
+    }
+    if let Some((value, reference)) = altitude {
+        let below = reference == 1.0;
+        let mut tag = Tag::new(
+            group,
+            "GPSAltitude",
+            Value::Float(if below { -value } else { value }),
+        );
+        tag.display = Some(format!(
+            "{value:.1} m {} Sea Level",
+            if below { "Below" } else { "Above" }
+        ));
+        tags.push(tag);
+    }
+    if let (Some((lat, lat_display)), Some((lon, lon_display))) = (latitude, longitude) {
+        let mut tag = Tag::new(
+            group,
+            "GPSPosition",
+            Value::List(vec![Value::Float(lat), Value::Float(lon)]),
+        );
+        tag.display = Some(format!("{lat_display}, {lon_display}"));
+        tags.push(tag);
+    }
+    output.tags.extend(tags);
+}

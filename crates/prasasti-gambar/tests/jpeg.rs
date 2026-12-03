@@ -1,0 +1,189 @@
+use std::io::Cursor;
+
+use metagambar::{
+    ByteOrder, Edit, EditOutcome, EditPlan, Error, Group, Rational, ReadOptions, TagSelector,
+    Value, WriteOptions, read_bytes, rewrite,
+};
+
+// A small JPEG marker stream with a JFIF header, scan data, a stuffed FF
+// byte, and a restart marker. The metadata library never decodes the pixels.
+const JPEG: &[u8] = &[
+    0xff, 0xd8, 0xff, 0xe0, 0, 16, b'J', b'F', b'I', b'F', 0, 1, 2, 1, 0, 72, 0, 72, 0, 0, 0xff,
+    0xc0, 0, 11, 8, 0, 8, 0, 16, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x21, 0xff, 0,
+    0x42, 0xff, 0xd0, 0x51, 0xff, 0xd9,
+];
+
+fn with_exif(tiff: &[u8]) -> Vec<u8> {
+    let mut image = JPEG[..2].to_vec();
+    image.extend([0xff, 0xe1]);
+    image.extend(u16::try_from(tiff.len() + 8).unwrap().to_be_bytes());
+    image.extend(b"Exif\0\0");
+    image.extend(tiff);
+    image.extend(&JPEG[2..]);
+    image
+}
+
+#[test]
+fn round_trips_exact_gps_values_and_selects_signed_coordinates() {
+    let angle = Value::List(vec![
+        Rational::new(55, 1).into(),
+        Rational::new(10, 1).into(),
+        Rational::new(3, 2).into(),
+    ]);
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::named("Artist"), "Ada"),
+        Edit::set(TagSelector::named("GPSLatitude"), angle.clone()),
+        Edit::set(TagSelector::named("GPSLatitudeRef"), "S"),
+    ]);
+    let mut bytes = Vec::new();
+    let mut options = WriteOptions::default();
+    options.new_exif_byte_order = ByteOrder::Little;
+    let report = rewrite(&mut Cursor::new(JPEG), &mut bytes, &plan, &options).unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied; 3]);
+    assert_eq!(&bytes[..20], &JPEG[..20]);
+    assert_eq!(&bytes[30..34], b"II\x2a\0");
+    assert!(bytes.ends_with(&JPEG[20..]));
+
+    let info = read_bytes(&bytes, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        info.get(&TagSelector::named("Artist")).unwrap().value(),
+        &"Ada".into()
+    );
+    let gps = info
+        .get(&TagSelector::qualified(Group::Gps, "GPSLatitude"))
+        .unwrap();
+    assert_eq!(gps.raw_value(), &angle);
+    assert_eq!(gps.display_value(), "55 deg 10' 1.50\"");
+    let signed = info.get(&TagSelector::named("GPSLatitude")).unwrap();
+    assert_eq!(signed.group(), Group::Composite);
+    assert_eq!(signed.display_value(), "55 deg 10' 1.50\" S");
+}
+
+#[test]
+fn no_op_preserves_original_and_explicit_groups_keep_occurrences() {
+    let remove = EditPlan::from([Edit::remove(TagSelector::named("Artist"))]);
+    let mut bytes = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(JPEG),
+        &mut bytes,
+        &remove,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Absent]);
+    assert_eq!(bytes, JPEG);
+
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "main"),
+        Edit::set(TagSelector::qualified(Group::Ifd1, "Artist"), "thumbnail"),
+    ]);
+    bytes.clear();
+    rewrite(
+        &mut Cursor::new(JPEG),
+        &mut bytes,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    let image = read_bytes(&bytes, &Default::default()).unwrap();
+    let selector = TagSelector::named("ARTIST");
+    assert_eq!(
+        image
+            .select(&selector)
+            .map(|tag| tag.group())
+            .collect::<Vec<_>>(),
+        [Group::Ifd0, Group::Ifd1],
+    );
+    assert_eq!(image.get(&selector).unwrap().value(), &"main".into());
+
+    let remove_thumbnail_artist =
+        EditPlan::from([Edit::remove(TagSelector::qualified(Group::Ifd1, "Artist"))]);
+    let mut removed = Vec::new();
+    rewrite(
+        &mut Cursor::new(&bytes),
+        &mut removed,
+        &remove_thumbnail_artist,
+        &Default::default(),
+    )
+    .unwrap();
+    let main_artist = EditPlan::from([Edit::set(TagSelector::named("Artist"), "main")]);
+    let mut expected = Vec::new();
+    rewrite(
+        &mut Cursor::new(JPEG),
+        &mut expected,
+        &main_artist,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(removed, expected);
+}
+
+#[test]
+fn malformed_exif_is_reported_and_rewrite_preflight_leaves_output_empty() {
+    let cyclic = with_exif(b"II\x2a\0\x08\0\0\0\0\0\x08\0\0\0");
+    let info = read_bytes(&cyclic, &Default::default()).unwrap();
+    assert_eq!(info.diagnostics().len(), 1);
+    assert_eq!(
+        info.get(&TagSelector::named("ImageWidth"))
+            .unwrap()
+            .value()
+            .as_u64(),
+        Some(16)
+    );
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "Ada")]);
+    let mut bytes = Vec::new();
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(&cyclic),
+            &mut bytes,
+            &plan,
+            &Default::default()
+        ),
+        Err(Error::InvalidExif(_)),
+    ));
+    assert!(bytes.is_empty());
+
+    let mut trailer = JPEG.to_vec();
+    trailer.extend(b"external trailer with possible offsets");
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(&trailer),
+            &mut bytes,
+            &plan,
+            &Default::default()
+        ),
+        Err(Error::UnsafeRewrite(_)),
+    ));
+    assert!(bytes.is_empty());
+
+    let overlength = EditPlan::from([Edit::set(TagSelector::named("Artist"), "a".repeat(65535))]);
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(JPEG),
+            &mut bytes,
+            &overlength,
+            &Default::default()
+        ),
+        Err(Error::ExifTooLarge),
+    ));
+    assert!(bytes.is_empty());
+}
+
+#[test]
+fn truncated_headers_do_not_hide_malformed_input() {
+    let truncated = &JPEG[..10];
+    assert!(matches!(
+        read_bytes(truncated, &Default::default()),
+        Err(Error::InvalidJpeg(_))
+    ));
+    assert!(matches!(
+        read_bytes(b"no JPEG here", &Default::default()),
+        Err(Error::UnsupportedFormat)
+    ));
+    let mut options = ReadOptions::default();
+    options.max_metadata_bytes = 0;
+    assert!(matches!(
+        read_bytes(JPEG, &options),
+        Err(Error::LimitExceeded("JPEG metadata bytes"))
+    ));
+}

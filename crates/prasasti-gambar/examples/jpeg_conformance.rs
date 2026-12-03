@@ -1,0 +1,173 @@
+//! Test adapter for exchanging native JPEG observations with the reference harness.
+
+use std::error::Error;
+use std::fs::{self, File};
+use std::io::{self, Write};
+
+use metagambar::{
+    Edit, EditPlan, Group, Metadata, Rational, TagSelector, Value, read_path, rewrite,
+};
+use serde_json::{Value as Json, json};
+
+fn text<'a>(value: &'a Json, key: &str) -> Result<&'a str, Box<dyn Error>> {
+    value[key]
+        .as_str()
+        .ok_or_else(|| format!("expected a string for {key}").into())
+}
+
+fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
+    let name = text(value, "name")?;
+    let group = match value["group"].as_str() {
+        None => return Ok(TagSelector::named(name)),
+        Some("IFD0") => Group::Ifd0,
+        Some("IFD1") => Group::Ifd1,
+        Some("ExifIFD") => Group::ExifIfd,
+        Some("GPS") => Group::Gps,
+        Some("JFXX") => Group::Jfxx,
+        Some(other) => return Err(format!("unsupported group {other}").into()),
+    };
+    Ok(TagSelector::qualified(group, name))
+}
+
+fn parse_value(input: &Json) -> Result<Value, Box<dyn Error>> {
+    if let Some(text) = input.as_str() {
+        return Ok(text.into());
+    }
+    if let Some(number) = input.as_i64() {
+        return Ok(Value::Signed(number));
+    }
+    if let Some(values) = input.as_array() {
+        return Ok(Value::List(
+            values.iter().map(parse_value).collect::<Result<_, _>>()?,
+        ));
+    }
+    if let Some([num, den]) = input["rational"].as_array().map(Vec::as_slice)
+        && let (Some(num), Some(den)) = (num.as_i64(), den.as_i64())
+    {
+        return Ok(Rational::new(num, den).into());
+    }
+    Err("unsupported test edit value".into())
+}
+
+fn parse_edit(input: &Json) -> Result<Edit, Box<dyn Error>> {
+    match text(input, "edit")? {
+        "set" => Ok(Edit::set(selector(input)?, parse_value(&input["value"])?)),
+        "remove" => Ok(Edit::remove(selector(input)?)),
+        "clear" => Ok(Edit::ClearExif),
+        "copy" => {
+            let image = read_path(text(input, "source")?, &Default::default())?;
+            let source = selector(&input["source_tag"])?;
+            let tag = image
+                .get(&source)
+                .ok_or_else(|| format!("source tag not found: {source}"))?;
+            Ok(Edit::copy(tag, selector(input)?))
+        }
+        _ => Err("unsupported test edit".into()),
+    }
+}
+
+fn numeric(value: &Value) -> Json {
+    match value {
+        Value::List(values) => Json::Array(values.iter().map(numeric).collect()),
+        Value::Rational(value) => json!(value.as_f64()),
+        Value::Float(value) => json!(value),
+        _ => json!(value.to_string()),
+    }
+}
+
+fn inspect(image: &Metadata, profile: &str) -> Json {
+    let grouped = matches!(profile, "jpeg-grouped-display" | "jpeg-grouped-numeric");
+    let mut groups = Vec::new();
+    let mut families = Vec::new();
+    let mut occurrences: Vec<_> = image.tags().iter().collect();
+    if grouped {
+        for tag in &occurrences {
+            let group = tag.group();
+            if !groups.contains(&group) {
+                groups.push(group);
+            }
+            if !families.contains(&group.family()) {
+                families.push(group.family());
+            }
+        }
+        occurrences.sort_by_key(|tag| {
+            let group = tag.group();
+            (
+                families.iter().position(|family| *family == group.family()),
+                groups.iter().position(|location| *location == group),
+            )
+        });
+    }
+    let mut tags = Vec::new();
+    for tag in occurrences {
+        if !grouped
+            && !image
+                .get(&TagSelector::named(tag.name()))
+                .is_some_and(|selected| std::ptr::eq(tag, selected))
+        {
+            continue;
+        }
+        let key = if grouped {
+            if tag.group().family() == tag.group().name() {
+                format!("{}:{}", tag.group().name(), tag.name())
+            } else {
+                format!(
+                    "{}:{}:{}",
+                    tag.group().family(),
+                    tag.group().name(),
+                    tag.name()
+                )
+            }
+        } else {
+            tag.name().to_owned()
+        };
+        let value = if profile == "jpeg-grouped-numeric" {
+            numeric(tag.value())
+        } else {
+            json!(tag.display_value())
+        };
+        tags.push(json!([key, value]));
+    }
+    json!({"outcome": "read", "diagnostics": image.diagnostics().iter().map(|item| &item.message).collect::<Vec<_>>(), "tags": tags})
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let request: Json = serde_json::from_reader(io::stdin().lock())?;
+    let path = text(&request, "path")?;
+    match text(&request, "operation")? {
+        "read" => {
+            let image = read_path(path, &Default::default())?;
+            let profile = text(&request, "profile")?;
+            if profile == "binary" {
+                let selected = selector(&request["selector"])?;
+                if let Some(tag) = image.get(&selected) {
+                    match tag.binary_value() {
+                        Ok(Some(bytes)) => io::stdout().lock().write_all(bytes)?,
+                        Ok(None) => {}
+                        Err(metagambar::Error::InvalidJpeg(message)) => {
+                            eprintln!("Warning: [minor] {message} - {path}");
+                        }
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+            } else {
+                serde_json::to_writer(io::stdout().lock(), &inspect(&image, profile))?;
+            }
+        }
+        "write" => {
+            let edits: EditPlan = request["edits"]
+                .as_array()
+                .ok_or("expected edits")?
+                .iter()
+                .map(parse_edit)
+                .collect::<Result<_, _>>()?;
+            let mut input = File::open(path)?;
+            let mut output = Vec::new();
+            let report = rewrite(&mut input, &mut output, &edits, &Default::default())?;
+            fs::write(text(&request, "output")?, output)?;
+            serde_json::to_writer(io::stdout().lock(), &json!(report.changed()))?;
+        }
+        _ => return Err("unsupported test operation".into()),
+    }
+    Ok(())
+}

@@ -1,0 +1,412 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING, Any
+
+from inventory import reference_environment
+from oracle import REFERENCE, REPO, VERSION, Oracle, ReferenceError, digest, write_json
+from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, tsv
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
+DEFERRED = ("File:CurrentIPTCDigest", "Composite:FocalLength35efl")
+BARE = "Writer.jpg"
+GPS = "GPS.jpg"
+COMBINED = "ExifTool.jpg"
+GPS_DEFAULT = (
+    "FileType",
+    "FileTypeExtension",
+    "MIMEType",
+    "ExifByteOrder",
+    "ImageDescription",
+    "Orientation",
+    "Artist",
+    "ExifVersion",
+    "DateTimeOriginal",
+    "FNumber",
+    "ColorSpace",
+    "GPSVersionID",
+    "GPSLatitudeRef",
+    "GPSLongitudeRef",
+    "GPSTimeStamp",
+    "ThumbnailOffset",
+    "ThumbnailLength",
+    "ThumbnailImage",
+    "ImageWidth",
+    "ImageHeight",
+    "EncodingProcess",
+    "BitsPerSample",
+    "YCbCrSubSampling",
+    "Aperture",
+    "ImageSize",
+    "Megapixels",
+    "ShutterSpeed",
+    "GPSLatitude",
+    "GPSLongitude",
+    "GPSPosition",
+)
+COMBINED_DEFAULT = (
+    "FileType",
+    "ExifByteOrder",
+    "Orientation",
+    "Software",
+    "Artist",
+    "FNumber",
+    "ExifVersion",
+    "CreateDate",
+    "ComponentsConfiguration",
+    "MeteringMode",
+    "FocalLength",
+    "ExifImageWidth",
+    "ExifImageHeight",
+    "ThumbnailImage",
+    "ImageWidth",
+    "ImageHeight",
+    "EncodingProcess",
+    "BitsPerSample",
+    "YCbCrSubSampling",
+    "ImageSize",
+)
+
+
+@dataclass
+class Scenario:
+    case: Case
+    include: tuple[str, ...] = GROUPED
+    exclude: tuple[str, ...] = DEFERRED
+    edits: Sequence[dict[str, Any]] = ()
+    binary: dict[str, str] | None = None
+    deferred_diagnostics: tuple[str, ...] = ()
+    backup: bool = False
+
+
+def scenario_read(
+    case_id: str,
+    filename: str,
+    profile: str,
+    *,
+    include: tuple[str, ...] = GROUPED,
+    exclude: tuple[str, ...] = DEFERRED,
+    selector: dict[str, str] | None = None,
+    deferred_diagnostics: tuple[str, ...] = (),
+) -> Scenario:
+    args = [filename]
+    if selector is not None:
+        tag = selector["name"]
+        group = selector.get("group")
+        if group == "IFD1":
+            tag = f"{group}:{tag}"
+        args.insert(0, f"-{tag}")
+    return Scenario(
+        {
+            "id": case_id,
+            "extension": "JPG",
+            "format": "JPEG",
+            "metadata": "JPEG/EXIF",
+            "operation": "read",
+            "profile": profile,
+            "expected": "read",
+            "fixtures": [f"t/images/{filename}"],
+            "args": args,
+        },
+        include,
+        exclude,
+        binary=selector,
+        deferred_diagnostics=deferred_diagnostics,
+    )
+
+
+def scenario_edit(
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    *,
+    expected: str = "updated",
+    source: str | None = None,
+) -> Scenario:
+    fixtures = [f"t/images/{filename}"]
+    args = ["-overwrite_original"]
+    if source is not None:
+        fixtures.append(f"t/images/{source}")
+        args = ["-tagsFromFile", source]
+    return Scenario(
+        {
+            "id": case_id,
+            "extension": "JPG",
+            "format": "JPEG",
+            "metadata": "JPEG/EXIF",
+            "operation": "write",
+            "profile": case_id,
+            "expected": expected,
+            "fixtures": fixtures,
+            "args": [*args, *reference_args, filename],
+            "target": filename,
+            "readback_profile": "jpeg-grouped-numeric",
+        },
+        edits=edits,
+        backup=source is not None,
+    )
+
+
+def set_tag(name: str, value: Any, group: str | None = None) -> dict[str, Any]:
+    return {"edit": "set", "name": name, "value": value, "group": group}
+
+
+def remove_tag(name: str) -> dict[str, str]:
+    return {"edit": "remove", "name": name}
+
+
+def scenarios() -> list[Scenario]:
+    latitude = [37, 25, {"rational": [96, 5]}]
+    longitude = [122, 5, {"rational": [12, 5]}]
+    date = "2026:01:02 03:04:05"
+    return [
+        scenario_read("jpeg-bare-default", BARE, "default", include=(), exclude=("ExifToolVersion",)),
+        scenario_read("jpeg-exiftool-default-selected", COMBINED, "default", include=COMBINED_DEFAULT),
+        scenario_read("jpeg-gps-default-selected", GPS, "default", include=GPS_DEFAULT),
+        scenario_read("jpeg-gps-numeric", GPS, "jpeg-grouped-numeric"),
+        scenario_read("jpeg-gps-display", GPS, "jpeg-grouped-display"),
+        scenario_read("jpeg-canon-numeric", "Canon.jpg", "jpeg-grouped-numeric", include=("File:", "EXIF:")),
+        scenario_read(
+            "jpeg-app0-thumbnail",
+            COMBINED,
+            "binary",
+            selector={"name": "ThumbnailImage", "group": "JFXX"},
+            deferred_diagnostics=("Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",),
+        ),
+        scenario_read("jpeg-ifd1-thumbnail", GPS, "binary", selector={"name": "ThumbnailImage", "group": "IFD1"}),
+        scenario_edit("jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]),
+        scenario_edit("jpeg-explicit-artist", GPS, ["-IFD0:Artist=Ada"], [set_tag("Artist", "Ada", "IFD0")]),
+        scenario_edit("jpeg-jfif-density", "IPTC.jpg", ["-EXIF:Artist=Ada"], [set_tag("Artist", "Ada", "IFD0")]),
+        scenario_edit("jpeg-create-exif-ifd", BARE, [f"-DateTimeOriginal={date}"], [set_tag("DateTimeOriginal", date)]),
+        scenario_edit(
+            "jpeg-create-gps",
+            BARE,
+            ["-GPSLatitude=37 25 19.2", "-GPSLatitudeRef=N", "-GPSLongitude=122 5 2.4", "-GPSLongitudeRef=W"],
+            [
+                set_tag("GPSLatitude", latitude),
+                set_tag("GPSLatitudeRef", "N"),
+                set_tag("GPSLongitude", longitude),
+                set_tag("GPSLongitudeRef", "W"),
+            ],
+        ),
+        scenario_edit(
+            "jpeg-update-gps",
+            GPS,
+            ["-GPSLatitude=37 25 19.2", "-GPSLatitudeRef=N"],
+            [set_tag("GPSLatitude", latitude), set_tag("GPSLatitudeRef", "N")],
+        ),
+        scenario_edit("jpeg-orientation", GPS, ["-Orientation#=3"], [set_tag("Orientation", 3)]),
+        scenario_edit("jpeg-remove-artist", GPS, ["-Artist="], [remove_tag("Artist")]),
+        scenario_edit("jpeg-remove-exif", GPS, ["-EXIF:all="], [{"edit": "clear"}]),
+        scenario_edit("jpeg-remove-absent", BARE, ["-EXIF:Artist="], [remove_tag("Artist")], expected="unchanged"),
+        scenario_edit(
+            "jpeg-assign-same", GPS, ["-IFD0:Artist=Ian Britton"], [set_tag("Artist", "Ian Britton", "IFD0")]
+        ),
+        scenario_edit(
+            "jpeg-copy-artist",
+            BARE,
+            ["-IFD0:Artist"],
+            [
+                {
+                    "edit": "copy",
+                    "source": GPS,
+                    "source_tag": {"group": "IFD0", "name": "Artist"},
+                    "group": "IFD0",
+                    "name": "Artist",
+                }
+            ],
+            source=GPS,
+        ),
+    ]
+
+
+def comparison_value(value: Any) -> str:
+    if isinstance(value, list):
+        return " ".join(comparison_value(item) for item in value)
+    if isinstance(value, float):
+        return format(value, ".15g")
+    return value
+
+
+def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = False) -> None:
+    if scenario.deferred_diagnostics:
+        observation["diagnostics"] = [
+            line for line in observation["diagnostics"] if line not in scenario.deferred_diagnostics
+        ]
+    if observation.get("readback") is not None:
+        project(observation["readback"], scenario, native=native)
+    if "tags" in observation:
+        observation["tags"] = [
+            [key, comparison_value(value) if native else value]
+            for key, value in observation["tags"]
+            if key not in scenario.exclude
+            and (
+                not scenario.include
+                or key in scenario.include
+                or any(key.startswith(selector) for selector in scenario.include if selector.endswith(":"))
+            )
+        ]
+
+
+def without_exif(data: bytes) -> bytes:
+    # Compare every non-EXIF marker and all bytes from the first scan onwards.
+    position = 2
+    output = bytearray(data[:position])
+    while position + 4 <= len(data) and data[position] == 0xFF:
+        marker = data[position + 1]
+        if marker in (0xDA, 0xD9):
+            break
+        size = int.from_bytes(data[position + 2 : position + 4], "big")
+        end = position + 2 + size
+        if size < 2 or end > len(data):
+            raise ValueError("invalid fixture segment")
+        if marker != 0xE1 or not data.startswith(b"Exif\0\0", position + 4):
+            output.extend(data[position:end])
+        position = end
+    output.extend(data[position:])
+    return bytes(output)
+
+
+def invoke(adapter: Path, scratch: Path, **request: Any) -> subprocess.CompletedProcess[bytes]:
+    process = subprocess.run(
+        [adapter],
+        cwd=scratch,
+        input=json.dumps(request).encode(),
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if process.returncode != 0:
+        raise ValueError(process.stderr.decode().strip())
+    return process
+
+
+def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> dict[str, Any]:
+    case = scenario.case
+    filename = Path(case["fixtures"][0]).name
+    if case["operation"] == "read":
+        process = invoke(
+            adapter,
+            scratch,
+            operation="read",
+            path=filename,
+            profile=case["profile"],
+            selector=scenario.binary,
+        )
+        if scenario.binary is None:
+            return json.loads(process.stdout)
+        return {
+            "outcome": "read",
+            "diagnostics": process.stderr.decode().splitlines(),
+            "binary": {
+                "bytes": len(process.stdout),
+                "sha256": hashlib.sha256(process.stdout).hexdigest(),
+            },
+        }
+
+    target = scratch / filename
+    staged = scratch / "staged.jpeg"
+    process = invoke(adapter, scratch, operation="write", path=filename, output=staged.name, edits=scenario.edits)
+    changed = json.loads(process.stdout)
+    original = target.read_bytes()
+    result = staged.read_bytes()
+    if without_exif(original) != without_exif(result):
+        raise ValueError("native writer changed a non-EXIF segment or scan bytes")
+    if not changed and original != result:
+        raise ValueError("native writer changed a file during a no-op")
+    if scenario.backup and changed:
+        target.rename(target.with_name(f"{filename}_original"))
+    staged.replace(target)
+    readback = invoke(adapter, scratch, operation="read", path=filename, profile=case["readback_profile"])
+    return {
+        "outcome": "updated" if changed else "unchanged",
+        "diagnostics": [],
+        "outputs": {path.name: digest(path) for path in sorted(scratch.iterdir())},
+        "readback": json.loads(readback.stdout),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.64")
+    name = "jpeg_conformance.exe" if os.name == "nt" else "jpeg_conformance"
+    parser.add_argument("--adapter", type=Path, default=REPO / "target/debug/examples" / name)
+    parser.add_argument("--reference", type=Path, default=REFERENCE)
+    parser.add_argument("--output", type=Path, default=RESULTS / "jpeg")
+    parser.add_argument("--case", action="append", default=[], help="select a case ID, repeat for more")
+    options = parser.parse_args()
+    adapter = options.adapter.resolve()
+    if not adapter.is_file():
+        parser.error("build the adapter with cargo build -p metagambar --example jpeg_conformance")
+    try:
+        oracle = Oracle(options.reference)
+        pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
+        cases = scenarios()
+        unknown = set(options.case) - {scenario.case["id"] for scenario in cases}
+        if unknown:
+            raise ValueError(f"unknown JPEG case IDs: {', '.join(sorted(unknown))}")
+
+        reference_cases = []
+        candidate_cases = []
+        for scenario in cases:
+            case = scenario.case
+            if options.case and case["id"] not in options.case:
+                continue
+            reference = capture_case(case, oracle, oracle.root, pins)
+            reference["capability"]["include_tags"] = scenario.include
+            reference["capability"]["exclude_tags"] = scenario.exclude
+            reference["capability"]["deferred_diagnostics"] = scenario.deferred_diagnostics
+            reference_cases.append(reference)
+            if reference["status"] != "captured":
+                print(f"{case['id']}: {reference['status']} {reference['detail']}", file=sys.stderr)
+                continue
+            project(reference["observation"], scenario)
+            candidate = {key: reference[key] for key in ("id", "capability", "inputs")}
+            with TemporaryDirectory(prefix="metagambar-native-") as directory:
+                scratch = Path(directory)
+                for filename in case["fixtures"]:
+                    source = oracle.root / filename
+                    staged = scratch / source.name
+                    shutil.copyfile(source, staged)
+                    if digest(staged) != reference["inputs"][filename]:
+                        raise ValueError(f"candidate fixture changed after reference capture: {filename}")
+                try:
+                    observation = candidate_observation(scenario, adapter, scratch)
+                    project(observation, scenario, native=True)
+                    candidate.update(status="captured", observation=observation)
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    print(f"{case['id']}: {exc}", file=sys.stderr)
+                    candidate.update(status="candidate_error", detail=str(exc))
+            candidate_cases.append(candidate)
+        reference_path = options.output / "reference.json"
+        candidate_path = options.output / "candidate.json"
+        write_json(
+            reference_path,
+            {
+                "schema_version": SCHEMA_VERSION,
+                "oracle_version": VERSION,
+                "environment": reference_environment(oracle),
+                "cases": reference_cases,
+            },
+        )
+        write_json(candidate_path, {"schema_version": SCHEMA_VERSION, "cases": candidate_cases})
+        return compare(reference_path, candidate_path)
+    except (OSError, ReferenceError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

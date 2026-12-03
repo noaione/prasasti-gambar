@@ -69,6 +69,31 @@ environment information. Each capture also lists advertised extensions
 without a positive reference observation in that run. These lists measure
 case omissions. A reference observation by itself establishes no Rust parity.
 
+## jpeg and exif suite
+
+Run from the workspace root to build the test-only adapter and compare the
+native library with fresh ExifTool observations.
+
+```sh
+cargo build -p metagambar --example jpeg_conformance
+python3 crates/metagambar/conformance/jpeg_suite.py
+cargo test -p metagambar
+```
+
+The suite records its scope with each case. Default reads on compound
+fixtures select named JPEG and EXIF fields. Grouped reads cover EXIF and
+the declared JPEG fields and composites. One JFXX extraction excludes
+the unrelated IPTC/XMP synchronization warning. The invalid IFD1 thumbnail
+case compares the actual binary-extraction warning and empty result.
+
+Each edit compares the full output digest and the grouped numeric readback.
+The suite also compares every non-EXIF header segment and all bytes from the
+first scan onwards against the input. The copy case stages the backup in the
+test driver. Filesystem publication and backup policy remain future work for
+the library. Both snapshots are saved in `sandbox/metagambar-conformance/jpeg`.
+Use `--case` to reproduce one scenario, or `--adapter` for a non-default
+Cargo target directory.
+
 ## local corpus
 
 | Set | Location | Scope |

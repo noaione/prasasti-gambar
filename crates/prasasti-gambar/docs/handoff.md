@@ -35,14 +35,53 @@ coverage work. Native RAW currently has grouped display reads. Dedicated
 payload-preservation, filesystem time and permission profiles, and per-format
 write coverage are later gates.
 
-## resume at milestone 1
+## milestone 1 complete
 
-Wait for the maintainer to resume, then start the JPEG/EXIF vertical slice
-described in [the plan](README.md). The Rust crate still contains its original
-stub. Use the existing `jpeg-default`, `jpeg-gps-numeric` and
-`jpeg-thumbnail` cases to constrain the first native reader. Add a
-test-only adapter that emits the documented comparison record from Rust
-results and compare it with fresh reference captures. Expand the JPEG matrix
-to cover the milestone gate before advancing. Reuse the existing set, copy
-and absent-delete cases as the writer comes online. Update this handoff after
+- The JPEG handler in [jpeg.rs](../src/jpeg.rs) reads marker headers and
+  rewrites EXIF APP1 segments while streaming the original JPEG through to
+  the destination. It checks scan boundaries and rejects edits that would
+  move known offsets in unhandled APP segments or trailers.
+- The EXIF code in [exif/](../src/exif/mod.rs) parses both TIFF byte orders,
+  IFD0, IFD1, Exif, GPS and Interop directories. It preserves raw fractions
+  and typed values alongside selected reference display conversions.
+  Qualified selectors preserve duplicate names across groups. Thumbnail
+  listing, valid binary extraction, and malformed thumbnail extraction have
+  separate cases.
+- EXIF edits can create metadata, set or remove a tag, copy a raw tag value,
+  or remove the EXIF block. The writer carries existing thumbnail data and
+  copies JFIF density into new EXIF when applicable. Edit planning and
+  validation run before output starts.
+- The [JPEG suite](../conformance/jpeg_suite.py) and
+  [test adapter](../examples/jpeg_conformance.rs) produce snapshots in the
+  milestone 0 schema. All 20 cases matched ExifTool 13.64. The 12 edit cases
+  matched complete output bytes and scoped numeric readback, including a
+  no-op and a repeated assignment. They also passed the independent check
+  for preservation of non-EXIF segments and scan bytes.
+- Four Rust integration tests and four harness unit tests pass. The crate
+  README example compiled and ran on `GPS.jpg` with an output matching
+  ExifTool byte for byte. Formatting, Ruff, Pyrefly, and Clippy checks pass.
+
+### remaining gaps
+
+The combined fixture `ExifTool.jpg` also contains XMP, IPTC,
+FlashPix, MPF, and trailers. The JPEG suite uses it for selected default reads
+and JFXX extraction. The milestone 0 full-tag and edit snapshots of that
+fixture remain reference-only. The original copy case targeting `Canon.jpg`
+would need MakerNote relocation. The native suite instead copies an EXIF tag
+from `GPS.jpg` into `Writer.jpg` and checks the adapter's backup bytes.
+The absent-delete case uses an absent EXIF tag. XMP deletion, BMP write
+diagnostics, and XMP creation still have only reference captures.
+
+Some EXIF enumerations, composites, invalid-input diagnostics, protected
+data relocation, and raw-value oracle comparisons are still incomplete.
+Thumbnail editing and path-level backup or timestamp policy also remain
+open. Keep the JPEG cases' recorded scopes when reporting parity.
+
+## resume at milestone 2
+
+Start the shared metadata and remaining still-image work in [the plan](README.md)
+when the maintainer resumes. The JPEG marker handler is the entry point for
+XMP, IPTC, Photoshop resources, and ICC. Add carrier-specific cases while
+keeping the existing full-output EXIF comparisons passing, then extend the
+shared codecs to the other containers. Update this handoff at the end of
 each milestone and stop at the milestone boundary.

@@ -45,6 +45,7 @@ class Case(TypedDict):
     fixtures: list[str]
     args: list[str]
     target: NotRequired[str]
+    readback_profile: NotRequired[str]
     expected: str
 
 
@@ -91,7 +92,8 @@ def observe(case: Case, oracle: Oracle, scratch: Path) -> tuple[dict[str, object
     elif target not in outputs:
         raise ReferenceError(f"the reference did not leave the expected target {target}")
     else:
-        readback, read_command = oracle.read("grouped-numeric", (target,), scratch)
+        profile = case.get("readback_profile", "grouped-numeric")
+        readback, read_command = oracle.read(profile, (target,), scratch)
     observation = {"outcome": outcome, "diagnostics": diagnostics(result), "outputs": outputs, "readback": readback}
     write_command = {
         "args": case["args"],

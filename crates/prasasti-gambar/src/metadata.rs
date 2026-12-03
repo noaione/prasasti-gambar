@@ -1,0 +1,300 @@
+use std::fmt;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ByteOrder {
+    Little,
+    #[default]
+    Big,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[non_exhaustive]
+pub enum Group {
+    File,
+    Jfif,
+    Jfxx,
+    Ifd0,
+    Ifd1,
+    ExifIfd,
+    Gps,
+    InteropIfd,
+    Composite,
+}
+
+impl Group {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::File => "File",
+            Self::Jfif => "JFIF",
+            Self::Jfxx => "JFXX",
+            Self::Ifd0 => "IFD0",
+            Self::Ifd1 => "IFD1",
+            Self::ExifIfd => "ExifIFD",
+            Self::Gps => "GPS",
+            Self::InteropIfd => "InteropIFD",
+            Self::Composite => "Composite",
+        }
+    }
+
+    pub fn family(self) -> &'static str {
+        match self {
+            Self::Ifd0 | Self::Ifd1 | Self::ExifIfd | Self::Gps | Self::InteropIfd => "EXIF",
+            Self::Jfxx | Self::Jfif => "JFIF",
+            _ => self.name(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TagSelector {
+    pub(crate) group: Option<Group>,
+    pub(crate) name: String,
+}
+
+impl TagSelector {
+    pub fn named(name: impl Into<String>) -> Self {
+        Self {
+            group: None,
+            name: name.into(),
+        }
+    }
+
+    pub fn qualified(group: Group, name: impl Into<String>) -> Self {
+        Self {
+            group: Some(group),
+            name: name.into(),
+        }
+    }
+
+    fn matches(&self, tag: &Tag) -> bool {
+        self.group.is_none_or(|group| group == tag.group)
+            && self.name.eq_ignore_ascii_case(tag.name())
+    }
+}
+
+impl fmt::Display for TagSelector {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(group) = self.group {
+            write!(f, "{}:", group.name())?;
+        }
+        f.write_str(&self.name)
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Rational {
+    pub numerator: i64,
+    pub denominator: i64,
+}
+
+impl Rational {
+    pub const fn new(numerator: i64, denominator: i64) -> Self {
+        Self {
+            numerator,
+            denominator,
+        }
+    }
+
+    pub fn as_f64(self) -> f64 {
+        self.numerator as f64 / self.denominator as f64
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Value {
+    Text(String),
+    Unsigned(u64),
+    Signed(i64),
+    Rational(Rational),
+    Float(f64),
+    Bytes(Vec<u8>),
+    List(Vec<Value>),
+}
+
+impl Value {
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::Rational(value) => Some(value.as_f64()),
+            Self::Unsigned(value) => Some(*value as f64),
+            Self::Signed(value) => Some(*value as f64),
+            Self::Float(value) => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn as_u64(&self) -> Option<u64> {
+        match self {
+            Self::Unsigned(value) => Some(*value),
+            Self::Signed(value) => u64::try_from(*value).ok(),
+            _ => None,
+        }
+    }
+}
+
+impl From<&str> for Value {
+    fn from(text: &str) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl From<String> for Value {
+    fn from(text: String) -> Self {
+        Self::Text(text)
+    }
+}
+
+impl From<Rational> for Value {
+    fn from(value: Rational) -> Self {
+        Self::Rational(value)
+    }
+}
+
+impl From<u32> for Value {
+    fn from(value: u32) -> Self {
+        Self::Unsigned(value.into())
+    }
+}
+
+impl From<i32> for Value {
+    fn from(value: i32) -> Self {
+        Self::Signed(value.into())
+    }
+}
+
+impl fmt::Display for Value {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(value) => f.write_str(value),
+            Self::Unsigned(value) => value.fmt(f),
+            Self::Signed(value) => value.fmt(f),
+            Self::Rational(value) => value.as_f64().fmt(f),
+            Self::Float(value) => value.fmt(f),
+            Self::Bytes(bytes) => write!(
+                f,
+                "(Binary data {} bytes, use -b option to extract)",
+                bytes.len()
+            ),
+            Self::List(values) => {
+                for (index, value) in values.iter().enumerate() {
+                    if index != 0 {
+                        f.write_str(" ")?;
+                    }
+                    value.fmt(f)?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TagId {
+    Tiff(u16),
+    Named,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tag {
+    pub(crate) group: Group,
+    pub(crate) name: String,
+    pub(crate) id: TagId,
+    pub(crate) raw: Value,
+    pub(crate) stored: Option<Vec<u8>>,
+    pub(crate) converted: Option<Value>,
+    pub(crate) display: Option<String>,
+}
+
+impl Tag {
+    pub(crate) fn new(group: Group, name: impl Into<String>, raw: Value) -> Self {
+        Self {
+            group,
+            name: name.into(),
+            id: TagId::Named,
+            raw,
+            stored: None,
+            converted: None,
+            display: None,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+    pub fn group(&self) -> Group {
+        self.group
+    }
+    pub fn id(&self) -> &TagId {
+        &self.id
+    }
+    pub fn raw_value(&self) -> &Value {
+        &self.raw
+    }
+    pub fn stored_bytes(&self) -> Option<&[u8]> {
+        self.stored.as_deref()
+    }
+    /// Extracts a binary tag. A malformed JPEG thumbnail remains visible in
+    /// metadata and is rejected here when requested as an image.
+    pub fn binary_value(&self) -> Result<Option<&[u8]>, crate::Error> {
+        let Value::Bytes(bytes) = self.value() else {
+            return Ok(None);
+        };
+        if self.name == "ThumbnailImage" && !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+            return Err(crate::Error::InvalidJpeg(
+                "ThumbnailImage is not a valid JPEG image",
+            ));
+        }
+        Ok(Some(bytes))
+    }
+    pub fn value(&self) -> &Value {
+        self.converted.as_ref().unwrap_or(&self.raw)
+    }
+    pub fn display_value(&self) -> String {
+        self.display
+            .clone()
+            .unwrap_or_else(|| self.value().to_string())
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Diagnostic {
+    pub offset: u64,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Metadata {
+    pub(crate) tags: Vec<Tag>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+}
+
+impl Metadata {
+    pub fn tags(&self) -> &[Tag] {
+        &self.tags
+    }
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    pub fn select<'a>(&'a self, selector: &'a TagSelector) -> impl Iterator<Item = &'a Tag> + 'a {
+        self.tags.iter().filter(|tag| selector.matches(tag))
+    }
+
+    pub fn get(&self, selector: &TagSelector) -> Option<&Tag> {
+        self.tags
+            .iter()
+            .filter(|tag| selector.matches(tag))
+            .min_by_key(|tag| match tag.group {
+                Group::Composite
+                    if matches!(tag.name(), "GPSLatitude" | "GPSLongitude" | "GPSAltitude") =>
+                {
+                    0
+                }
+                Group::File => 0,
+                Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd => 1,
+                Group::Jfif | Group::Jfxx | Group::Composite => 2,
+                Group::Ifd1 => 3,
+            })
+    }
+}

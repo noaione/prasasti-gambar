@@ -57,10 +57,10 @@ together before expanding the public surface.
 
 ## current state
 
-Milestone 0 is complete. The harness inventories the pinned reference, captures
-observations on verified fixtures, and compares snapshots case by case. The
-Rust library is a workspace stub. The [implementation handoff](handoff.md)
-records the verified scope, open gaps, and JPEG/EXIF milestone entry point.
+Milestones 0 and 1 are complete. The native JPEG/EXIF reader and writer are
+verified against the pinned reference on the scoped JPEG suite. The
+[implementation handoff](handoff.md) records the tested scope and the entry
+point for shared metadata and still image formats.
 
 ## references
 

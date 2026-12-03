@@ -2,28 +2,13 @@
 
 ## library interface
 
-The API names below are proposals. Make file access, tag selection, conversion,
-and edit intent explicit through types. Keep options extensible as reference
-cases come online.
+The [crate README](../README.md) shows the implemented JPEG/EXIF entry points.
+`read`, `read_bytes`, and `read_path` return ordered tag occurrences and
+recoverable metadata diagnostics. `rewrite` takes an ordered `EditPlan` and
+reports which operations applied. A successful assignment of an existing
+value can report an update with identical output bytes.
 
-```rust,ignore
-use metagambar::{read, rewrite, Edit, EditPlan, TagSelector};
-use std::fs::File;
-use std::io::Seek;
-
-let mut source = File::open("input.jpg")?;
-let metadata = read(&mut source, &Default::default())?;
-let artist = TagSelector::qualified("IFD0", "Artist");
-for tag in metadata.select(&artist) {
-    println!("{}", tag.display_value());
-}
-
-let plan = EditPlan::from([Edit::set(artist, "Ada")]);
-source.rewind()?;
-let mut destination = File::create("output.jpg")?;
-let report = rewrite(&mut source, &mut destination, &plan, &Default::default())?;
-assert!(report.changed());
-```
+### design through later milestones
 
 - Accept seekable input through `Read + Seek`, with slice and path entry points.
   Path entry points supply the filename hint and filesystem context. A buffer
@@ -87,3 +72,7 @@ Record provenance for tag data and fixtures and review the terms before
 checking in or redistributing upstream tables, code, or fixture derivatives.
 The compatibility harness can query the external reference locally to produce
 test observations and versioned inventories. [ExifTool 13.64 license terms](https://github.com/exiftool/exiftool/blob/13.64/README#L171)
+
+The JPEG and EXIF implementation uses the standard marker layout, TIFF
+directory types and Exif tag definitions. [ITU-T JPEG APP marker assignments](https://www.itu.int/epublications/publication/itu-t-t-86-v2-2024-02-information-technology-digital-compression-and-coding-of-continuous-tone-still-images-appn-markers),
+[CIPA Exif standards](https://www.cipa.jp/e/std/std-sec.html)
