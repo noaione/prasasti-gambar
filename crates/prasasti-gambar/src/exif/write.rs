@@ -95,6 +95,9 @@ pub(crate) fn apply_file(
         return Ok((None, report));
     }
     let mut tiff = tiff.expect("TIFF stays parsed");
+    if tiff.root.entry(0xc612).is_some() {
+        return Err(Error::UnsafeRewrite("DNG image offsets"));
+    }
     for (id, kind, data) in raw {
         tiff.root.entries.retain(|entry| entry.id != *id);
         if let Some(data) = data {
@@ -400,22 +403,30 @@ fn write_directory(
 ) -> Result<u32, Error> {
     let order = layout.order;
     // The caller appends strips and tiles after writing the TIFF directories.
-    let image_ids: &[(u16, u16)] =
-        if layout.image.is_some() && matches!(directory.group, Group::Ifd0 | Group::Ifd1) {
-            &[(0x0111, 0x0117), (0x0144, 0x0145)]
-        } else {
-            &[]
-        };
+    let image_ids: &[(u16, u16)] = if layout.image.is_some()
+        && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
+    {
+        &[(0x0111, 0x0117), (0x0144, 0x0145)]
+    } else {
+        &[]
+    };
     for entry in &directory.entries {
         if image_ids.iter().any(|(offsets, _)| *offsets == entry.id) {
+            continue;
+        }
+        if entry.id == 0x014a
+            && layout.image.is_some()
+            && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
+            && matches!(entry.kind, Kind::Long | Kind::Ifd)
+        {
             continue;
         }
         if matches!(
             (directory.group, entry.id),
             (Group::ExifIfd, 0x927c)
-                | (Group::Ifd0, 0x0201)
+                | (Group::Ifd0 | Group::SubIfd, 0x0201)
                 | (
-                    Group::Ifd0 | Group::Ifd1,
+                    Group::Ifd0 | Group::Ifd1 | Group::SubIfd,
                     0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209
                 )
         ) || (matches!(entry.kind, Kind::Ifd) && entry.child.is_none())
@@ -486,6 +497,22 @@ fn write_directory(
         if let Some(child) = &mut entry.child {
             let offset = write_directory(child, layout, bytes)?;
             let position = start + 2 + 12 * index + 8;
+            bytes[position..position + 4].copy_from_slice(&order.put32(offset));
+        }
+    }
+    for (index, entry) in directory.entries.iter_mut().enumerate() {
+        if entry.sub_ifds.is_empty() {
+            continue;
+        }
+        let field = start + 2 + 12 * index + 8;
+        let at = if entry.data.len() > 4 {
+            order.u32(&bytes[field..]) as usize
+        } else {
+            field
+        };
+        for (index, child) in &mut entry.sub_ifds {
+            let offset = write_directory(child, layout, bytes)?;
+            let position = at + 4 * *index;
             bytes[position..position + 4].copy_from_slice(&order.put32(offset));
         }
     }

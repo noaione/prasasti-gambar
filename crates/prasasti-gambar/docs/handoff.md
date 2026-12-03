@@ -182,7 +182,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   and ICC embedding, replacement and deletion compare byte for byte. An
   independent check compares IFD0 strips and tiles. A two-page fixture
   verifies that later-page strips keep their bytes and move in reference
-  order.
+  order. A second fixture verifies a two-entry SubIFD array.
 - BigTIFF reads handle 64-bit fields. ExifTool 13.64 rejects BigTIFF writes,
   and the native writer also rejects changes before producing output.
 
@@ -195,7 +195,7 @@ marking the milestone 2 gate complete.
 | Carrier | Verified operations | Remaining carrier coverage |
 | --- | --- | --- |
 | JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads and image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Dedicated MPF removal, valid Google payload fixtures, and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
-| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages. BigTIFF read and write refusal. | SubIFD payload relocation, larger files, and IPTC that resides in the TIFF Photoshop block. |
+| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays. BigTIFF read and write refusal. | Chained SubIFD variants, larger files, and IPTC that resides in the TIFF Photoshop block. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Legacy raw-profile write variants, remaining native PNG edit tags and more APNG frame layouts. |
 | GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format, metadata removal and restoration of the original bytes. | Animated VP8X variants and broader ICC removal and copy cases. |
@@ -222,7 +222,7 @@ marking the milestone 2 gate complete.
 
 The ExifTool 13.64 differential suite matched 172 standard cases and five
 additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 50 Rust tests and the harness passed four Python tests.
+The crate passed 51 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.
 

@@ -19,6 +19,7 @@ const MAX_FIELD_BYTES: usize = 4 * u16::MAX as usize;
 
 struct Directory<'a> {
     group: Group,
+    location: Option<Box<str>>,
     entries: Vec<Entry<'a>>,
     next: Option<Box<Directory<'a>>>,
     thumbnail: Option<&'a [u8]>,
@@ -28,6 +29,7 @@ impl<'a> Directory<'a> {
     fn new(group: Group) -> Self {
         Self {
             group,
+            location: None,
             entries: Vec::new(),
             next: None,
             thumbnail: None,
@@ -52,6 +54,7 @@ struct Parser<'a> {
     bytes: &'a [u8],
     visited: HashSet<u32>,
     field_bytes: usize,
+    sub_ifd_count: usize,
 }
 
 fn subdirectory(group: Group, id: u16) -> Option<Group> {
@@ -132,6 +135,7 @@ impl<'a> Parser<'a> {
                 count,
                 data: Cow::Borrowed(data),
                 child: None,
+                sub_ifds: Vec::new(),
             };
             if let Some(child_group) = subdirectory(group, id) {
                 let child_offset = entry
@@ -139,6 +143,30 @@ impl<'a> Parser<'a> {
                     .ok_or(Error::InvalidExif("invalid subdirectory pointer"))?;
                 if child_offset != 0 {
                     entry.child = Some(Box::new(self.directory(child_group, child_offset)?));
+                }
+            }
+            if id == 0x014a && matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
+                let width = match kind {
+                    Kind::Long | Kind::Ifd => 4,
+                    Kind::Long8 | Kind::Ifd8 => 8,
+                    _ => return Err(Error::InvalidExif("invalid SubIFD offset type")),
+                };
+                for (index, value) in data.chunks_exact(width).enumerate() {
+                    let offset = if width == 4 {
+                        self.order.u32(value)
+                    } else {
+                        u32::try_from(self.order.u64(value))
+                            .map_err(|_| Error::InvalidExif("SubIFD offset is too large"))?
+                    };
+                    if offset != 0 {
+                        let number = self.sub_ifd_count;
+                        self.sub_ifd_count += 1;
+                        let mut child = self.directory(Group::SubIfd, offset)?;
+                        if number != 0 {
+                            child.location = Some(format!("SubIFD{number}").into());
+                        }
+                        entry.sub_ifds.push((index, child));
+                    }
                 }
             }
             directory.entries.push(entry);
@@ -190,6 +218,7 @@ impl<'a> Exif<'a> {
             bytes,
             visited: HashSet::new(),
             field_bytes: 0,
+            sub_ifd_count: 0,
         };
         let root_offset = if big {
             // the offset size, always 8, then a reserved zero
@@ -259,6 +288,14 @@ fn collect_tags(
     embedded: &mut Vec<Embedded>,
 ) {
     for entry in &directory.entries {
+        if entry.id == 0x014a
+            && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
+        {
+            for (_, child) in &entry.sub_ifds {
+                collect_tags(child, order, base, output, options, embedded);
+            }
+            continue;
+        }
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
                 collect_tags(child, order, base, output, options, embedded);
@@ -277,6 +314,7 @@ fn collect_tags(
         };
         let mut tag = Tag::new(directory.group, name, entry.kind.decode(&entry.data, order));
         tag.id = TagId::Tiff(entry.id);
+        tag.location = directory.location.clone();
         tag.stored = Some(entry.data.to_vec());
         if directory.group == Group::Ifd1
             && entry.id == 0x0201

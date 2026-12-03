@@ -208,6 +208,7 @@ pub(super) struct Entry<'a> {
     pub count: u32,
     pub data: Cow<'a, [u8]>,
     pub child: Option<Box<super::Directory<'a>>>,
+    pub sub_ifds: Vec<(usize, super::Directory<'a>)>,
 }
 
 impl Entry<'_> {
@@ -220,6 +221,7 @@ impl Entry<'_> {
             count,
             data: Cow::Owned(data),
             child: None,
+            sub_ifds: Vec::new(),
         }
     }
 

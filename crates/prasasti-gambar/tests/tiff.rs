@@ -120,3 +120,32 @@ fn preserves_strips_from_later_pages() {
     assert_eq!(&out[strip(Group::Ifd0)..][..4], &[10; 4]);
     assert_eq!(&out[strip(Group::Ifd1)..][..3], &[20, 65, 75]);
 }
+
+#[test]
+fn preserves_strips_in_an_array_of_subifds() {
+    use metagambar::{Edit, EditPlan, Group, rewrite};
+    use std::io::Cursor;
+
+    let original = include_bytes!("data/subifds.tif");
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(original),
+        &mut out,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    // ExifTool 13.64 -Artist=A on a 2x2 TIFF with two 2x2 SubIFDs.
+    assert_eq!(out, include_bytes!("data/subifds-artist.tif"));
+    let info = read_bytes(&out, &ReadOptions::default()).unwrap();
+    let selector = TagSelector::qualified(Group::SubIfd, "StripOffsets");
+    let mut tags = info.select(&selector);
+    for (location, value) in [("SubIFD", 20), ("SubIFD1", 30)] {
+        let tag = tags.next().unwrap();
+        assert_eq!(tag.location(), location);
+        let offset = tag.value().as_u64().unwrap() as usize;
+        assert_eq!(&out[offset..offset + 4], &[value; 4]);
+    }
+    assert!(tags.next().is_none());
+}

@@ -15,6 +15,7 @@ pub enum Group {
     Jfxx,
     Ifd0,
     Ifd1,
+    SubIfd,
     ExifIfd,
     Gps,
     InteropIfd,
@@ -50,6 +51,7 @@ impl Group {
             Self::Jfxx => "JFXX",
             Self::Ifd0 => "IFD0",
             Self::Ifd1 => "IFD1",
+            Self::SubIfd => "SubIFD",
             Self::ExifIfd => "ExifIFD",
             Self::Gps => "GPS",
             Self::InteropIfd => "InteropIFD",
@@ -77,7 +79,12 @@ impl Group {
 
     pub fn family(self) -> &'static str {
         match self {
-            Self::Ifd0 | Self::Ifd1 | Self::ExifIfd | Self::Gps | Self::InteropIfd => "EXIF",
+            Self::Ifd0
+            | Self::Ifd1
+            | Self::SubIfd
+            | Self::ExifIfd
+            | Self::Gps
+            | Self::InteropIfd => "EXIF",
             Self::Jfxx | Self::Jfif => "JFIF",
             Self::IccProfile | Self::IccHeader | Self::IccView | Self::IccMeas => "ICC_Profile",
             Self::Samsung => "MakerNotes",
@@ -388,7 +395,7 @@ impl Metadata {
                 | Group::Samsung => 3,
                 Group::Jfxx | Group::Composite => 2,
                 // the reference reads these at priority zero, so the first one found wins
-                Group::Ifd1 | Group::Photoshop => 3,
+                Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
                 Group::Xmp | Group::Mpf => 1,
                 // JFIF density has priority -1 and yields to every other location

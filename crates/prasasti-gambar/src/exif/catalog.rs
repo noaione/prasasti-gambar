@@ -168,7 +168,7 @@ const INTEROP: &[Definition] = &[
 
 fn table(group: Group) -> &'static [Definition] {
     match group {
-        Group::Ifd0 | Group::Ifd1 => IMAGE,
+        Group::Ifd0 | Group::Ifd1 | Group::SubIfd => IMAGE,
         Group::ExifIfd => EXIF,
         Group::Gps => GPS,
         Group::InteropIfd => INTEROP,
@@ -194,7 +194,8 @@ pub(super) fn for_edit(group: Group, name: &str) -> Option<(u16, Kind)> {
             Group::Ifd0 | Group::Ifd1,
             0x0111 | 0x0117 | 0x0201 | 0x0202 | 0x013d | 0x0140 | 0x85d8,
         )
-        | (Group::ExifIfd, 0x927c) => None,
+        | (Group::ExifIfd, 0x927c)
+        | (Group::SubIfd, _) => None,
         _ => Some((id, kind)),
     }
 }
