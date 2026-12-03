@@ -12,7 +12,10 @@ pub(super) enum Kind {
     Afcp,
     FotoStation,
     PhotoMechanic,
+    Vivo,
 }
+
+const VIVO_FOOTER: &[u8] = b"\xff\xff\xff\xff\x1b*9HWfu\x84\x93\xa2\xb1";
 
 pub(super) struct Trailer {
     pub kind: Kind,
@@ -40,7 +43,23 @@ pub(super) fn scan(
     // reference knows stop the scan and are copied as unknown data
     while end - first >= 12 {
         let tail = read_at(input, end - 12, 12)?;
-        let start = if tail.starts_with(b"AXS!") || tail.starts_with(b"AXS*") {
+        let start = if end - first >= VIVO_FOOTER.len() as u64
+            && tail == VIVO_FOOTER[VIVO_FOOTER.len() - 12..]
+            && end - first < 10_000_000
+        {
+            let data = read_at(input, first, (end - first) as usize)?;
+            data.ends_with(VIVO_FOOTER)
+                .then(|| {
+                    let stream = data.windows(10).position(|bytes| bytes == b"streamdata");
+                    let json = data.windows(6).position(|bytes| bytes == b"vivo{\"");
+                    stream
+                        .into_iter()
+                        .chain(json)
+                        .min()
+                        .map(|at| (Kind::Vivo, first + at as u64))
+                })
+                .flatten()
+        } else if tail.starts_with(b"AXS!") || tail.starts_with(b"AXS*") {
             let order = tail[3];
             let at = u64::from(if order == b'!' {
                 u32::from_be_bytes(tail[4..8].try_into().expect("4 bytes"))
@@ -255,9 +274,35 @@ pub(super) fn extract(
             Kind::Afcp => afcp(&data, trailer.start, output, iptc_count, &mut warnings),
             Kind::FotoStation => foto_station(&data, output, iptc_count, &mut warnings),
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
+            Kind::Vivo => vivo(&data, output),
         }
     }
     Ok(warnings)
+}
+
+fn vivo(data: &[u8], output: &mut Metadata) {
+    let mut tag = |name, value| {
+        let mut tag = Tag::new(Group::Trailer, name, value);
+        tag.location = Some("Vivo".into());
+        output.tags.push(tag);
+    };
+    if let Some(image) = data.strip_prefix(b"streamdata")
+        && image.starts_with(b"\xff\xd8\xff")
+        && let Some(end) = image
+            .windows(12)
+            .position(|bytes| bytes == b"\xff\xd9streaminfo" || bytes == b"\xff\xd9streamcoun")
+    {
+        tag("HDRImage", Value::Bytes(image[..end + 2].to_vec()));
+    }
+    if let Some(start) = data.windows(6).position(|bytes| bytes == b"vivo{\"") {
+        let json = &data[start + 4..];
+        if let Some(end) = json.windows(2).position(|bytes| bytes == b"}\0") {
+            tag(
+                "JSONInfo",
+                String::from_utf8_lossy(&json[..=end]).into_owned().into(),
+            );
+        }
+    }
 }
 
 fn trailer_iptc(

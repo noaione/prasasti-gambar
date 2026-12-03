@@ -376,6 +376,10 @@ def scenarios() -> list[Scenario]:
             for stem in ("AFCP", "FotoStation", "PhotoMechanic")
             for mode in ("numeric", "display")
         ),
+        scenario_read(
+            "jpeg-trailer-vivo", "ExifTool.jpg", "jpeg-grouped-numeric",
+            include=("Trailer:Vivo:",), metadata="JPEG Vivo trailer",
+        ),
         *(
             scenario_read(
                 f"tiff-{Path(name).stem.lower()}-{mode}",
