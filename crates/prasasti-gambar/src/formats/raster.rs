@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    openexr, png, xcf,
+    miff, openexr, png, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -20,11 +20,15 @@ pub(crate) enum Format {
     OpenExr,
     Xcf,
     Dpx,
+    Miff,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
     if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
         return Some(Format::Dpx);
+    }
+    if miff::detect(head) {
+        return Some(Format::Miff);
     }
     if xcf::detect(head) {
         return Some(Format::Xcf);
@@ -83,6 +87,7 @@ pub(crate) fn read(
         Format::OpenExr => openexr::read(input, options)?,
         Format::Xcf => xcf::read(input, options)?,
         Format::Dpx => dpx(input, options, &mut budget)?,
+        Format::Miff => miff::read(input, options)?,
     };
     exif::composites(&mut output);
     Ok(output)

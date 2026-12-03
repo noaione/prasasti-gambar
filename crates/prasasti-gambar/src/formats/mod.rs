@@ -10,6 +10,7 @@ pub(crate) mod flif;
 pub(crate) mod gif;
 pub(crate) mod heif;
 pub(crate) mod jpeg2000;
+mod miff;
 pub(crate) mod netpbm;
 mod openexr;
 pub(crate) mod png;

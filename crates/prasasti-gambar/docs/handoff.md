@@ -226,7 +226,8 @@ candidate handler can still reject their signatures or miss their variant rules.
 | OpenEXR | Typed attributes in the first header match in both read modes. Write refusal matches. Multipart subdocuments and some print conversions remain open. |
 | XCF | GIMP image properties and embedded EXIF, XMP, ICC and IPTC. Both read modes and write refusal match upstream. |
 | DPX | Fixed image, orientation and acquisition header fields match both read modes. Write refusal matches upstream. |
-| Other read-only raster families | FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
+| MIFF | ImageMagick text headers and embedded Photoshop/IPTC, EXIF and XMP. Both read modes and write refusal match upstream. |
+| Other read-only raster families | FPX, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.

@@ -146,6 +146,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "exr": ("EXR", "EXR"),
         "xcf": ("XCF", "XCF"),
         "dpx": ("DPX", "DPX"),
+        "miff": ("MIFF", "MIFF"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -284,6 +285,9 @@ RASTER_READ = (
     "Radiance:",
     "OpenEXR:",
     "GIMP:",
+    "MIFF:",
+    "IPTC:",
+    "Photoshop:",
     "Composite:",
     "ExifTool:Warning",
 )
@@ -297,6 +301,7 @@ RASTER_FIXTURES = (
     "OpenEXR.exr",
     "GIMP.xcf",
     "DPX.dpx",
+    "MIFF.miff",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,
