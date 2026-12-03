@@ -59,6 +59,7 @@ struct Parser<F> {
     visited: HashSet<u64>,
     field_bytes: usize,
     field_limit: usize,
+    offset_base: u64,
     sub_ifd_count: usize,
 }
 
@@ -97,7 +98,12 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         if self.big {
             self.order.u64(bytes)
         } else {
-            self.order.u32(bytes).into()
+            let offset = u64::from(self.order.u32(bytes));
+            if offset == 0 {
+                offset
+            } else {
+                offset + self.offset_base
+            }
         }
     }
 
@@ -226,12 +232,14 @@ impl<'a> Exif<'a> {
         Self::parse_source(
             |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
             MAX_FIELD_BYTES,
+            0,
         )
     }
 
     fn parse_source(
         mut bytes: impl FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>,
         field_limit: usize,
+        offset_base: u64,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -249,6 +257,7 @@ impl<'a> Exif<'a> {
             visited: HashSet::new(),
             field_bytes: 0,
             field_limit,
+            offset_base,
             sub_ifd_count: 0,
         };
         let root_offset = if big {
@@ -289,7 +298,7 @@ pub(crate) fn open_tiff(
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    Ok((Exif::parse_source(source, field_limit)?, len))
+    Ok((Exif::parse_source(source, field_limit, 0)?, len))
 }
 
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
@@ -306,6 +315,29 @@ pub(crate) fn extract(
 ) -> Result<Vec<Embedded>, Error> {
     let exif = Exif::parse(bytes)?;
     Ok(exif.tags(base, output, options))
+}
+
+pub(crate) fn extract_psp(
+    bytes: &[u8],
+    base: u64,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Result<(), Error> {
+    // Paint Shop Pro stores field offsets relative to the first IFD.
+    let exif = Exif::parse_source(
+        |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
+        MAX_FIELD_BYTES,
+        8,
+    )?;
+    collect_tags(
+        &exif.root,
+        exif.order,
+        base,
+        output,
+        options,
+        &mut Vec::new(),
+    );
+    Ok(())
 }
 
 impl Exif<'_> {

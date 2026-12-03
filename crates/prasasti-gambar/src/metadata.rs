@@ -38,6 +38,7 @@ pub enum Group {
     OpenExr,
     Gimp,
     Miff,
+    Psp,
     Svg,
     Jumbf,
     Gif,
@@ -81,6 +82,7 @@ impl Group {
             Self::OpenExr => "OpenEXR",
             Self::Gimp => "GIMP",
             Self::Miff => "MIFF",
+            Self::Psp => "PSP",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
             Self::Gif => "GIF",
@@ -417,7 +419,7 @@ impl Metadata {
                 | Group::FotoStation
                 | Group::PhotoMechanic
                 | Group::Samsung => 3,
-                Group::Jfxx | Group::Composite => 2,
+                Group::Jfxx | Group::Composite | Group::Psp => 2,
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,

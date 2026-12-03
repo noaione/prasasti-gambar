@@ -576,6 +576,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Mng, name))
             .or_else(|| get(Group::Gimp, name))
             .or_else(|| get(Group::Miff, name))
+            .or_else(|| get(Group::Psp, name))
             .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))

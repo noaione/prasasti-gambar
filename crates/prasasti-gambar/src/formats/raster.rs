@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    miff, openexr, png, wpg, xcf,
+    miff, openexr, png, psp, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -23,6 +23,7 @@ pub(crate) enum Format {
     Miff,
     Xisf,
     Wpg,
+    Psp,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
@@ -31,6 +32,9 @@ pub(crate) fn detect(head: &[u8]) -> Option<Format> {
     }
     if head.starts_with(b"XISF0100") {
         return Some(Format::Xisf);
+    }
+    if psp::detect(head) {
+        return Some(Format::Psp);
     }
     if wpg::detect(head) {
         return Some(Format::Wpg);
@@ -80,6 +84,7 @@ pub(crate) fn read(
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let mut budget = options.max_metadata_bytes;
+    let file_extension = extension;
     let extension = |name: &str| extension.is_some_and(|ext| ext.eq_ignore_ascii_case(name));
     let mut output = match format {
         Format::Bmp => bmp(input, options, &mut budget, extension("dib"))?,
@@ -98,6 +103,7 @@ pub(crate) fn read(
         Format::Miff => miff::read(input, options)?,
         Format::Xisf => xisf(input, &mut budget)?,
         Format::Wpg => wpg::read(input, options)?,
+        Format::Psp => psp::read(input, options, file_extension)?,
     };
     exif::composites(&mut output);
     Ok(output)

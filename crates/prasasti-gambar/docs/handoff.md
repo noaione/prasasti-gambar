@@ -229,7 +229,8 @@ candidate handler can still reject their signatures or miss their variant rules.
 | MIFF | ImageMagick text headers and embedded Photoshop/IPTC, EXIF and XMP. Both read modes and write refusal match upstream. |
 | XISF | Flattened XML properties, the original XML block and embedded image data. Both flattened read modes and write refusal match upstream. Structured read projection remains open. |
 | WPG | WordPerfect Graphics record sequences and dimensions. Both read modes and write refusal match upstream. A version 2 fixture remains open. |
-| Other read-only raster families | FPX, PCD, PCT/PICT, PMP, PaintShop Pro aliases and QIF/QTI/QTIF require read and write-refusal checks. Open. |
+| PaintShop Pro | Image and creator blocks, including its IFD-relative embedded EXIF. Both read modes and write refusal match upstream with the character encoding scoped in the comparison. More version and alias fixtures remain open. |
+| Other read-only raster families | FPX, PCD, PCT/PICT, PMP and QIF/QTI/QTIF require read and write-refusal checks. Open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.

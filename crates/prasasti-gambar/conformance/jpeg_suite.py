@@ -149,6 +149,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "miff": ("MIFF", "MIFF"),
         "xisf": ("XISF", "XISF"),
         "wpg": ("WPG", "WPG"),
+        "psp": ("PSP", "PSP"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -288,6 +289,7 @@ RASTER_READ = (
     "OpenEXR:",
     "GIMP:",
     "MIFF:",
+    "PSP:",
     "XML:",
     "IPTC:",
     "Photoshop:",
@@ -307,6 +309,7 @@ RASTER_FIXTURES = (
     "MIFF.miff",
     "XISF.xisf",
     "WPG.wpg",
+    "PSP.psp",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,
@@ -979,6 +982,11 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
             for key in (duplicate_key(stored),)
             if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
         ]
+        if native and scenario.case["extension"] == "PSP":
+            # ExifTool's default ASCII decoding substitutes '?' in these fields.
+            for tag in observation["tags"]:
+                if tag[0] in ("EXIF:IFD0:Copyright", "PSP:Copyright") and isinstance(tag[1], str):
+                    tag[1] = tag[1].encode("ascii", "replace").decode("ascii")
         if scenario.case["id"] in ("jp2-xml-numeric", "jp2-xml-display"):
             # The JSON reference serializes the extra copies after the main groups.
             observation["tags"].sort(key=lambda entry: entry[0])

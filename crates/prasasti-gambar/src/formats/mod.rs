@@ -14,6 +14,7 @@ mod miff;
 pub(crate) mod netpbm;
 mod openexr;
 pub(crate) mod png;
+mod psp;
 pub(crate) mod raster;
 pub(crate) mod webp;
 mod wpg;
