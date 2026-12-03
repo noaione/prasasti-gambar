@@ -31,6 +31,7 @@ pub enum Group {
     Mpf,
     Riff,
     Png,
+    Mng,
     Svg,
     Jumbf,
     Gif,
@@ -67,6 +68,7 @@ impl Group {
             Self::Mpf => "MPF",
             Self::Riff => "RIFF",
             Self::Png => "PNG",
+            Self::Mng => "MNG",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
             Self::Gif => "GIF",
@@ -387,6 +389,7 @@ impl Metadata {
                 | Group::Riff
                 | Group::Svg
                 | Group::Png
+                | Group::Mng
                 | Group::Gif
                 | Group::Jpeg2000
                 | Group::QuickTime => 0,

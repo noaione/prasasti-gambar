@@ -43,6 +43,16 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             "FLIF",
             "dc05605126d0f6dbaa7b5e02b2005b4d",
         ),
+        (
+            include_bytes!("data/simple.jng").as_slice(),
+            "JNG",
+            "90f51361c1647c8a9902b99e2bfa3680",
+        ),
+        (
+            include_bytes!("data/animated.mng").as_slice(),
+            "MNG",
+            "b0fccaf291520231911005fe35543d2e",
+        ),
     ] {
         let original = read_bytes(data, &Default::default()).unwrap();
         let file_type = TagSelector::named("FileType");
@@ -61,6 +71,12 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         assert_eq!(actual, digest, "{kind}");
+        if matches!(kind, "JNG" | "MNG") {
+            assert_eq!(
+                network_graphics_images(&output),
+                network_graphics_images(data)
+            );
+        }
         let edited = read_bytes(&output, &Default::default()).unwrap();
         for selector in [&artist, &title] {
             assert_eq!(edited.get(selector).unwrap().display_value(), "Frames");
@@ -83,4 +99,18 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             assert_eq!(second, data);
         }
     }
+}
+
+fn network_graphics_images(mut bytes: &[u8]) -> Vec<&[u8]> {
+    let mut payloads = Vec::new();
+    bytes = &bytes[8..];
+    while !bytes.is_empty() {
+        let size = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
+        if matches!(&bytes[4..8], b"IDAT" | b"JDAT" | b"JDAA") {
+            payloads.push(&bytes[8..8 + size]);
+        }
+        bytes = &bytes[12 + size..];
+    }
+    assert!(!payloads.is_empty());
+    payloads
 }

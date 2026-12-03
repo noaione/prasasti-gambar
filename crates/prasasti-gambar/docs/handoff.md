@@ -216,7 +216,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | --- | --- |
 | PBM, PGM, PPM | Writable Netpbm comments. PPM reads, replacement, deletion and no-op match the reference. |
 | FLIF | Raw-deflate EXIF, XMP and ICC reads and edits. EXIF and XMP creation matches complete reference output. The coded image stream is independently compared. Animated and duplicate metadata variants remain open. |
-| JNG, MNG | Writable PNG-family chunks, with separate signatures and ordering rules. Open. |
+| JNG, MNG | Reads PNG-family chunks and JNG/MNG headers. EXIF and XMP creation matches complete output on JNG and a two-frame MNG, with independently compared image chunks. More animation and metadata variants remain open. |
 | JXR, HDP, WDP | Writable TIFF-derived JPEG XR metadata, with coded-data offsets. Open. |
 | JP2 aliases and variants | J2K, JPF, JPH, JPM and JPX advertise writes. J2C and JPC are read-only codestreams. Test the actual container or codestream for each representative layout. |
 | JPEG and HEIF aliases | JPE, JPS, THM, MPO and INSP use the JPEG candidate. HEIC, HEIF, HIF and AVIF use the ISO BMFF candidate. Test distinct payload and metadata layouts. |
@@ -243,9 +243,9 @@ executable where the extension inventory and format-specific behavior differ.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched 172 standard cases and five
+The ExifTool 13.64 differential suite matched 190 standard cases and five
 additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 52 Rust tests and the harness passed four Python tests.
+The crate passed 58 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.
 

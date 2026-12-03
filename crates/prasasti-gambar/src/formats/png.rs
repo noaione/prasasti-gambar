@@ -1,4 +1,4 @@
-//! PNG and APNG metadata chunks. IDAT and animation frame data are copied
+//! PNG, APNG, MNG and JNG metadata chunks. IDAT and animation frame data are copied
 //! verbatim, without inflating or interpreting image data.
 
 use crc32fast::Hasher;
@@ -11,7 +11,9 @@ use crate::{
     WriteReport, exif, iptc, photoshop, xmp,
 };
 
-const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+const PNG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+const MNG: &[u8; 8] = b"\x8aMNG\r\n\x1a\n";
+const JNG: &[u8; 8] = b"\x8bJNG\r\n\x1a\n";
 const XMP_KEY: &[u8] = b"XML:com.adobe.xmp";
 const IPTC_KEY: &[u8] = b"Raw profile type iptc";
 
@@ -35,15 +37,68 @@ impl Chunk {
 }
 
 pub(crate) fn detect(head: &[u8]) -> bool {
-    head.starts_with(SIGNATURE)
+    [PNG, MNG, JNG]
+        .iter()
+        .any(|signature| head.starts_with(*signature))
+}
+
+struct Layout {
+    signature: [u8; 8],
+    end: [u8; 4],
+    chunks: Vec<Chunk>,
+    len: u64,
+}
+
+impl Layout {
+    fn file(&self) -> (&str, &str, &str) {
+        match &self.signature {
+            MNG => ("MNG", "MNG", "video/mng"),
+            JNG => ("JNG", "JNG", "image/jng"),
+            _ if self.chunks.iter().any(|chunk| &chunk.id == b"acTL") => {
+                ("APNG", "PNG", "image/png")
+            }
+            _ => ("PNG", "PNG", "image/png"),
+        }
+    }
+}
+
+fn image_data(id: &[u8; 4]) -> bool {
+    matches!(id, b"IDAT" | b"JDAT" | b"JDAA")
+}
+
+fn move_barrier(id: &[u8; 4]) -> bool {
+    matches!(
+        id,
+        b"SAVE"
+            | b"SEEK"
+            | b"IHDR"
+            | b"JHDR"
+            | b"IEND"
+            | b"MEND"
+            | b"DHDR"
+            | b"BASI"
+            | b"CLON"
+            | b"PAST"
+            | b"SHOW"
+            | b"MAGN"
+    )
 }
 
 fn be32(data: &[u8]) -> u32 {
     u32::from_be_bytes(data[..4].try_into().expect("four bytes"))
 }
 
-fn scan(input: &mut (impl Read + Seek)) -> Result<(Vec<Chunk>, u64), Error> {
+fn scan(input: &mut (impl Read + Seek)) -> Result<Layout, Error> {
     let len = input.seek(SeekFrom::End(0))?;
+    input.rewind()?;
+    let mut signature = [0; 8];
+    input.read_exact(&mut signature)?;
+    let (first, end) = match &signature {
+        PNG => (*b"IHDR", *b"IEND"),
+        MNG => (*b"MHDR", *b"MEND"),
+        JNG => (*b"JHDR", *b"IEND"),
+        _ => return Err(Error::UnsupportedFormat),
+    };
     let mut at = 8;
     let mut chunks = Vec::new();
     while len.saturating_sub(at) >= 12 {
@@ -61,11 +116,16 @@ fn scan(input: &mut (impl Read + Seek)) -> Result<(Vec<Chunk>, u64), Error> {
         };
         at = chunk.span().end;
         chunks.push(chunk);
-        if &id == b"IEND" {
-            if size != 0 || chunks.first().is_none_or(|chunk| &chunk.id != b"IHDR") {
+        if id == end {
+            if size != 0 || chunks.first().is_none_or(|chunk| chunk.id != first) {
                 return Err(Error::InvalidContainer("invalid PNG header or end chunk"));
             }
-            return Ok((chunks, len));
+            return Ok(Layout {
+                signature,
+                end,
+                chunks,
+                len,
+            });
         }
     }
     Err(Error::InvalidContainer("missing PNG end chunk"))
@@ -165,26 +225,26 @@ pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
 ) -> Result<Metadata, Error> {
-    let (chunks, len) = scan(input)?;
-    let kind = if chunks.iter().any(|chunk| &chunk.id == b"acTL") {
-        "APNG"
-    } else {
-        "PNG"
-    };
-    let mut output = blocks::file(kind, "PNG", "image/png");
+    let layout = scan(input)?;
+    let (kind, extension, mime) = layout.file();
+    let chunks = &layout.chunks;
+    let mut output = blocks::file(kind, extension, mime);
     let mut budget = options.max_metadata_bytes;
-    let mut image = false;
+    let mut image = None;
     let mut late_text = chunks
         .iter()
-        .skip_while(|chunk| &chunk.id != b"IDAT")
+        .skip_while(|chunk| !image_data(&chunk.id))
         .filter(|chunk| chunk.move_before_data())
         .count();
-    for chunk in &chunks {
+    for chunk in chunks {
         let at = chunk.data.start;
-        if &chunk.id == b"IDAT" {
-            image = true;
+        if image_data(&chunk.id) {
+            image = Some(String::from_utf8_lossy(&chunk.id));
         }
-        if image && chunk.move_before_data() && late_text != 0 {
+        if let Some(data_chunk) = &image
+            && chunk.move_before_data()
+            && late_text != 0
+        {
             let count = if late_text > 1 {
                 format!(" [x{late_text}]")
             } else {
@@ -194,7 +254,7 @@ pub(crate) fn read(
                 &mut output,
                 at,
                 format!(
-                    "[minor] Text/EXIF chunk(s) found after {kind} IDAT (may be ignored by some readers){count}"
+                    "[minor] Text/EXIF chunk(s) found after {kind} {data_chunk} (may be ignored by some readers){count}"
                 ),
             );
             late_text = 0;
@@ -230,6 +290,10 @@ pub(crate) fn read(
             continue;
         }
         match &chunk.id {
+            b"MHDR" | b"JHDR" | b"TERM" if &layout.signature != PNG => {
+                let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+                network_header(&chunk.id, &data, &mut output)?;
+            }
             b"IHDR" | b"bKGD" | b"acTL" | b"pHYs" | b"gAMA" | b"sRGB" | b"cHRM" => {
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 header_tags(&chunk.id, &data, &mut output)?;
@@ -269,12 +333,13 @@ pub(crate) fn read(
             _ => {}
         }
     }
-    let end = chunks.last().expect("IEND").span().end;
-    if end < len {
+    let end = chunks.last().expect("end chunk").span().end;
+    if end < layout.len {
+        let end_chunk = String::from_utf8_lossy(&layout.end);
         warning(
             &mut output,
             end,
-            format!("[minor] Trailer data after {kind} IEND chunk"),
+            format!("[minor] Trailer data after {kind} {end_chunk} chunk"),
         );
     }
     exif::composites(&mut output);
@@ -307,6 +372,120 @@ fn extract_profile(
             _ => {}
         }
     }
+}
+
+fn network_header(id: &[u8; 4], data: &[u8], output: &mut Metadata) -> Result<(), Error> {
+    let start = output.tags.len();
+    match (id, data) {
+        (b"MHDR", data) if data.len() == 28 => {
+            for (name, bytes) in [
+                "ImageWidth",
+                "ImageHeight",
+                "TicksPerSecond",
+                "NominalLayerCount",
+                "NominalFrameCount",
+                "NominalPlayTime",
+                "SimplicityProfile",
+            ]
+            .into_iter()
+            .zip(data.as_chunks::<4>().0)
+            {
+                let value = be32(bytes);
+                let display = (name == "SimplicityProfile").then(|| format!("0x{value:08x}"));
+                add_tag(output, name, value, display.as_deref());
+            }
+        }
+        (b"TERM", [action, rest @ ..]) if rest.is_empty() || rest.len() == 9 => {
+            let actions = [
+                "Show Last Frame",
+                "Display Nothing",
+                "Show First Frame",
+                "Repeat Sequence",
+            ];
+            add_tag(
+                output,
+                "TerminationAction",
+                u32::from(*action),
+                actions.get(usize::from(*action)).copied(),
+            );
+            if let [end, delay @ ..] = rest {
+                add_tag(
+                    output,
+                    "IterationEndAction",
+                    u32::from(*end),
+                    actions[..3].get(usize::from(*end)).copied(),
+                );
+                add_tag(output, "Delay", be32(delay), None);
+                add_tag(output, "IterationMax", be32(&delay[4..]), None);
+            }
+        }
+        (b"JHDR", data) if data.len() == 16 => {
+            add_tag(output, "ImageWidth", be32(data), None);
+            add_tag(output, "ImageHeight", be32(&data[4..]), None);
+            let [
+                color,
+                depth,
+                compression,
+                interlace,
+                alpha_depth,
+                alpha_compression,
+                alpha_filter,
+                alpha_interlace,
+            ] = data[8..].try_into().expect("eight JHDR fields");
+            let color_display = match color {
+                8 => Some("Gray"),
+                10 => Some("Color"),
+                12 => Some("Gray Alpha"),
+                14 => Some("Color Alpha"),
+                _ => None,
+            };
+            for (name, value, display) in [
+                ("ColorType", color, color_display),
+                ("BitDepth", depth, None),
+                (
+                    "Compression",
+                    compression,
+                    (compression == 8).then_some("Huffman-coded baseline JPEG"),
+                ),
+                (
+                    "Interlace",
+                    interlace,
+                    match interlace {
+                        0 => Some("Sequential"),
+                        8 => Some("Progressive"),
+                        _ => None,
+                    },
+                ),
+                ("AlphaBitDepth", alpha_depth, None),
+                (
+                    "AlphaCompression",
+                    alpha_compression,
+                    match alpha_compression {
+                        0 => Some("MNG Grayscale IDAT"),
+                        8 => Some("JNG 8-bit Grayscale JDAA"),
+                        _ => None,
+                    },
+                ),
+                (
+                    "AlphaFilter",
+                    alpha_filter,
+                    (alpha_filter == 0).then_some("Adaptive MNG (N/A for JPEG)"),
+                ),
+                (
+                    "AlphaInterlace",
+                    alpha_interlace,
+                    (alpha_interlace == 0).then_some("Noninterlaced"),
+                ),
+            ] {
+                add_tag(output, name, u32::from(value), display);
+            }
+        }
+        _ => return Err(Error::InvalidContainer("invalid MNG or JNG header")),
+    }
+    for tag in &mut output.tags[start..] {
+        tag.group = Group::Mng;
+    }
+    Ok(())
 }
 
 fn header_tags(id: &[u8; 4], data: &[u8], output: &mut Metadata) -> Result<(), Error> {
@@ -509,7 +688,9 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    let (chunks, len) = scan(input)?;
+    let layout = scan(input)?;
+    let (kind, _, _) = layout.file();
+    let chunks = &layout.chunks;
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let keys = chunks
         .iter()
@@ -629,7 +810,7 @@ pub(crate) fn rewrite(
     }
     report.outcomes = text_outcomes;
     if !report.changed() {
-        copy(input, output, 0..len)?;
+        copy(input, output, 0..layout.len)?;
         return Ok(report);
     }
     if chunks
@@ -642,30 +823,34 @@ pub(crate) fn rewrite(
     }
     let first_data = chunks
         .iter()
-        .position(|chunk| matches!(&chunk.id, b"IDAT" | b"IEND"))
-        .expect("IEND");
+        .position(|chunk| image_data(&chunk.id) || chunk.id == layout.end)
+        .expect("end chunk");
     let first_palette = chunks
         .iter()
         .position(|chunk| &chunk.id == b"PLTE")
         .unwrap_or(first_data)
         .min(first_data);
     let mut moved = vec![false; chunks.len()];
-    let mut first_image = false;
-    for (index, chunk) in chunks.iter().enumerate() {
-        first_image |= &chunk.id == b"IDAT";
-        if first_image && chunk.move_before_data() {
-            moved[index] = true;
+    if image_data(&chunks[first_data].id) {
+        let mut data_chunk = String::from_utf8_lossy(&chunks[first_data].id);
+        let mut can_move = true;
+        for (index, chunk) in chunks.iter().enumerate().skip(first_data + 1) {
+            if move_barrier(&chunk.id) {
+                can_move = false;
+            }
+            if image_data(&chunk.id) {
+                data_chunk = String::from_utf8_lossy(&chunk.id);
+            } else if chunk.move_before_data() {
+                moved[index] = can_move;
+                let action = if can_move { "fixed" } else { "can't be moved" };
+                let warning = format!(
+                    "[minor] Text/EXIF chunk(s) found after {kind} {data_chunk} ({action})"
+                );
+                if !report.warnings.contains(&warning) {
+                    report.warnings.push(warning);
+                }
+            }
         }
-    }
-    if moved.contains(&true) {
-        let kind = if chunks.iter().any(|chunk| &chunk.id == b"acTL") {
-            "APNG"
-        } else {
-            "PNG"
-        };
-        report.warnings.push(format!(
-            "[minor] Text/EXIF chunk(s) found after {kind} IDAT (fixed)"
-        ));
     }
 
     let mut added = vec![Vec::new(); chunks.len()];
@@ -755,7 +940,7 @@ pub(crate) fn rewrite(
             copy(input, output, chunks[index].span())
         }
     };
-    output.write_all(SIGNATURE)?;
+    output.write_all(&layout.signature)?;
     for index in 0..chunks.len() {
         if index == first_data {
             for (moved_index, _) in moved.iter().enumerate().filter(|(_, moved)| **moved) {
@@ -769,6 +954,10 @@ pub(crate) fn rewrite(
             write_chunk(index, input, output)?;
         }
     }
-    copy(input, output, chunks.last().expect("IEND").span().end..len)?;
+    copy(
+        input,
+        output,
+        chunks.last().expect("end chunk").span().end..layout.len,
+    )?;
     Ok(report)
 }
