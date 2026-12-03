@@ -232,7 +232,8 @@ candidate handler can still reject their signatures or miss their variant rules.
 | PaintShop Pro | Image and creator blocks, including its IFD-relative embedded EXIF. Both read modes and write refusal match upstream with the character encoding scoped in the comparison. More version and alias fixtures remain open. |
 | Kodak Photo CD | Image Pac header at the second sector, including scene balance and film IDs. Both read modes and write refusal match upstream. |
 | Sony PMP | The DSC-F1 header as `MakerNotes:Sony`, the reference's own `Make` and `Model`, and the embedded JPEG through the JPEG reader. Both read modes and write refusal match upstream. |
-| Other read-only raster families | FPX, PCT/PICT and QIF/QTI/QTIF require read and write-refusal checks. Open. |
+| PICT, PCT | Version 1 and 2 picture frames at offset 0 or after the 512-byte file header, with extended version 2 resolution. Both read modes and write refusal match upstream. The opcode walk the reference runs only with its Unknown option (a QuickTime JPEG preview) is not ported. |
+| Other read-only raster families | FPX and QIF/QTI/QTIF require read and write-refusal checks. Open. |
 
 Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
 project files and MIE stay in the milestone 4 work already assigned to them.
@@ -255,9 +256,9 @@ executable where the extension inventory and format-specific behavior differ.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched 249 standard cases and five
+The ExifTool 13.64 differential suite matched 252 standard cases and five
 additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 69 Rust tests and the harness passed four Python tests.
+The crate passed 70 Rust tests and the harness passed four Python tests.
 Rust formatting and Clippy passed, along with Ruff lint, formatting for the
 changed Python files, and Pyrefly. These checks ran on macOS.
 

@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    miff, openexr, photocd, pmp, png, psp, wpg, xcf,
+    miff, openexr, photocd, pict, pmp, png, psp, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -26,19 +26,22 @@ pub(crate) enum Format {
     Psp,
     PhotoCd,
     Pmp,
+    Pict(pict::Header),
 }
 
 pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Option<Format>, Error> {
     if let Some(format) = detect_head(head) {
         return Ok(Some(format));
     }
-    let mut header = [0; 128];
+    // PICT files may start after a 512-byte header
+    let mut probe = Vec::new();
     input.rewind()?;
-    match input.read_exact(&mut header) {
-        Ok(()) if pmp::detect(&header) => return Ok(Some(Format::Pmp)),
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(error) => return Err(error.into()),
+    input.take(534).read_to_end(&mut probe)?;
+    if probe.first_chunk().is_some_and(pmp::detect) {
+        return Ok(Some(Format::Pmp));
+    }
+    if let Some(header) = pict::parse(&probe) {
+        return Ok(Some(Format::Pict(header)));
     }
     input.seek(SeekFrom::Start(2048))?;
     let mut signature = [0; 7];
@@ -130,6 +133,7 @@ pub(crate) fn read(
         Format::Psp => psp::read(input, options, file_extension)?,
         Format::PhotoCd => photocd::read(input, options)?,
         Format::Pmp => pmp::read(input, options)?,
+        Format::Pict(header) => pict::read(header),
     };
     exif::composites(&mut output);
     Ok(output)

@@ -16,19 +16,19 @@ are read-only.
 use metagambar::{Edit, EditPlan, Group, TagSelector, read, rewrite};
 use std::fs::File;
 
-# fn main() -> Result<(), Box<dyn std::error::Error>> {
-let mut input = File::open("input.jpg")?;
-let artist = TagSelector::qualified(Group::Ifd0, "Artist");
-let metadata = read(&mut input, &Default::default())?;
-if let Some(tag) = metadata.get(&artist) {
-    println!("{}", tag.display_value());
-}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut input = File::open("input.jpg")?;
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let metadata = read(&mut input, &Default::default())?;
+    if let Some(tag) = metadata.get(&artist) {
+        println!("{}", tag.display_value());
+    }
 
-let edits = EditPlan::from([Edit::set(artist, "Ada")]);
-let mut output = File::create("output.jpg")?;
-rewrite(&mut input, &mut output, &edits, &Default::default())?;
-# Ok(())
-# }
+    let edits = EditPlan::from([Edit::set(artist, "Ada")]);
+    let mut output = File::create("output.jpg")?;
+    rewrite(&mut input, &mut output, &edits, &Default::default())?;
+    Ok(())
+}
 ```
 
 Use separate input and output files when editing. The writer preserves JPEG

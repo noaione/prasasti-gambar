@@ -152,6 +152,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "psp": ("PSP", "PSP"),
         "pcd": ("PCD", "PCD"),
         "pmp": ("PMP", "PMP"),
+        "pict": ("PICT", "PICT"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -318,6 +319,7 @@ RASTER_FIXTURES = (
     "PSP.psp",
     "PhotoCD.pcd",
     "Sony.pmp",
+    "PICT.pict",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,
