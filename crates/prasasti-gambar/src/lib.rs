@@ -1,4 +1,4 @@
-//! Native JPEG metadata reading with EXIF and IPTC editing.
+//! Native still-image and sidecar metadata reading and editing.
 
 mod exif;
 mod formats;
@@ -75,7 +75,8 @@ impl From<io::Error> for Error {
 pub struct ReadOptions {
     /// Expose unrecognized TIFF tag IDs alongside known tags.
     pub unknown_tags: bool,
-    /// Maximum combined payload size of JPEG APP0, APP1, APP2, APP13, and comment segments.
+    /// Maximum metadata bytes read, including decoded compressed metadata.
+    /// The TIFF reader currently applies this limit to the entire file.
     pub max_metadata_bytes: u64,
 }
 
@@ -104,7 +105,7 @@ fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 40], Error> {
     Ok(head)
 }
 
-/// Reads JPEG, TIFF or XMP-file metadata from the start of a seekable input.
+/// Reads metadata from the start of a seekable still image or sidecar.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
     let head = head(input)?;
     if jpeg::detect(&head) {
@@ -222,10 +223,10 @@ impl WriteReport {
     }
 }
 
-/// Writes a new JPEG or XMP file from the start of `input`. An unchanged
-/// file is copied verbatim. In a JPEG each edit goes to the first family
-/// that writes its tag, in the reference's order: EXIF, IPTC, the
-/// `ICC_Profile` block, then XMP; in an XMP file every edit writes XMP. The destination can contain partial data if output I/O fails.
+/// Writes the edited still image or sidecar from the start of `input`.
+/// When no edit applies, the original is copied verbatim. A tag's explicit
+/// group, or the carrier's preferred write group, determines where it is stored.
+/// An output I/O error may leave a partial destination.
 pub fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,

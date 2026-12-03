@@ -3,11 +3,12 @@
 portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
 
-a Rust library for reading and editing metadata with behavior matched against
-ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources,
-IPTC, ICC profiles and XMP, and edits standard EXIF fields, IPTC datasets,
-the embedded ICC profile and XMP properties in JPEGs. It also reads TIFF and BigTIFF
-metadata, edits EXIF and XMP tags in TIFF files, and reads, edits and creates XMP sidecar files (`.xmp`).
+A Rust library for reading and editing still-image metadata. It reads EXIF,
+IPTC, XMP, ICC profiles and Photoshop resources where supported by the image
+format. JPEG, TIFF, PNG/APNG, GIF, WebP, JPEG 2000, JPEG XL, HEIF and AVIF
+have native readers and metadata writers for the operations listed in the
+[coverage handoff](docs/handoff.md). BigTIFF and bare JPEG 2000 codestreams
+are read-only.
 
 ## usage as a library
 
@@ -39,15 +40,14 @@ not update `IPTCDigest`. List datasets such as `Keywords` take a
 the profile. XMP edits name the tag with `Group::Xmp`; a list tag takes
 `Value::List`, a lang-alt tag takes a language suffix such as `Title-fr`,
 and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet.
-`read` and `rewrite` take an XMP sidecar as well as a JPEG; in a sidecar
-every edit writes XMP, so `Make` becomes `XMP-tiff:Make`, and
-`create_sidecar` writes a new one. Data after the
-end of the image (MPF images and other trailers) is copied unchanged, as
-ExifTool does, except that an AFCP trailer is written again at its new offset.
-IPTC edits are refused while an AFCP or FotoStation trailer exists, because
-ExifTool edits the IPTC in those trailers too. It returns an error when an edit would require relocating
-offsets: a resized segment after the MPF index, or a trailer in a file whose
-EXIF has a maker note.
+`create_sidecar` writes a new XMP packet. Use `create_sidecar_as` for EXIF,
+EXV or ICC sidecars. Set `WriteOptions::wrap_jxl_codestream` to allow JPEG XL
+metadata edits to wrap a bare codestream in a container.
+
+In JPEG files, AFCP and FotoStation IPTC are edited along with APP13. Remove
+`TagSelector::qualified(Group::Trailer, "All")` to delete data after the
+end-of-image marker. The writer refuses resizing when it cannot repair the
+affected MPF or MakerNote offsets.
 
 ## project docs
 

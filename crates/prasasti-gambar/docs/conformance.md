@@ -69,7 +69,7 @@ environment information. Each capture also lists advertised extensions
 without a positive reference observation in that run. These lists measure
 case omissions. A reference observation by itself establishes no Rust parity.
 
-## jpeg and exif suite
+## still-image suite
 
 Run from the workspace root to build the test-only adapter and compare the
 native library with fresh ExifTool observations.
@@ -142,13 +142,23 @@ IPTC plan. Their preservation check also skips the Photoshop APP13 segment.
 Readback compares only the composites derived from IPTC because MakerNote
 and SubSec composites are not built yet.
 
-Each edit compares the full output digest and the grouped numeric readback.
-The suite also compares every non-EXIF header segment and all bytes from the
-first scan onwards against the input. The copy case stages the backup in the
-test driver. Filesystem publication and backup policy remain future work for
-the library. Both snapshots are saved in `sandbox/metagambar-conformance/jpeg`.
-Use `--case` to reproduce one scenario, or `--adapter` for a non-default
-Cargo target directory.
+Each edit compares the full output digest and grouped numeric readback.
+Independent checks compare JPEG scan bytes and unrelated header segments,
+TIFF strips and tiles, PNG/APNG image chunks, GIF image and control blocks,
+WebP image chunks, JP2 and JXL codestream boxes, HEIF image media, and
+SlimHEIF image and codec configuration bytes. The tests also exercise
+two-page TIFF, APNG, conventional AVIF, and simple lossless WebP with the
+small fixtures in `tests/data`.
+
+The reference uses its optional `Compress::Zlib` module for PNG profile
+compression. Brotli-compressed JPEG XL fixture comparisons currently cover
+codestream tags. ExifTool needs the optional Perl Brotli modules for full
+compressed metadata comparisons. Scoped exclusions are part of each case.
+
+The copy case stages the backup in the driver. Filesystem publication and
+backup policy are future library work. Both snapshots are saved in
+`sandbox/metagambar-conformance/jpeg`. Use `--case` for a single scenario
+or `--adapter` for a non-default Cargo target directory.
 
 ## local corpus
 

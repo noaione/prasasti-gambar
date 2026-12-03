@@ -57,11 +57,10 @@ together before expanding the public surface.
 
 ## current state
 
-Milestones 0 and 1 are complete and milestone 2 is in progress: JPEG now
-reads Photoshop resources and IPTC and edits IPTC. The native reader and
-writer are verified against the pinned reference on the scoped JPEG suite. The
-[implementation handoff](handoff.md) records the tested scope and the entry
-point for shared metadata and still image formats.
+Milestones 0 and 1 are complete. Every still-image format named in milestone 2
+has a native handler and a verified reference case. The carrier coverage and
+remaining parts of the completion gate are recorded in the
+[implementation handoff](handoff.md).
 
 ## references
 

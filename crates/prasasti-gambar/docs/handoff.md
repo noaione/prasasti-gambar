@@ -163,75 +163,71 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   refuses resizing after EXIF when EXIF has a maker note and a trailer
   exists (the reference relocates maker-note previews).
 
-### done: JPEG trailers
+### jpeg trailers
 
-- [formats/jpeg/trailer.rs](../src/formats/jpeg/trailer.rs) finds AFCP, FotoStation and
-  PhotoMechanic trailers from the end of the file, reads their tags and
-  IPTC (numbered `IPTC2`, ... with low priority), and rebuilds AFCP at its
-  new offset as the reference does on every write.
-- IPTC edits are refused while an AFCP or FotoStation trailer exists.
+- [The JPEG trailer handler](../src/formats/jpeg/trailer.rs) reads AFCP,
+  FotoStation, PhotoMechanic, Vivo and Samsung metadata. It uses the XMP
+  directory to locate Google trailer payloads.
+- The writer edits IPTC in AFCP and FotoStation, moves AFCP entries and
+  updates absolute offsets in Samsung QDIO audio records. The reader walks
+  through recognized MIE and Canon VRD boundaries to reach earlier trailers.
+- `Group::Trailer` and the name `All` select the complete tail for deletion.
+  Edits that require MPF offset repair are still refused.
 
-### done: TIFF and BigTIFF reads
+### tiff and bigtiff
 
-- [formats/tiff.rs](../src/formats/tiff.rs) reads the whole file through the EXIF IFD
-  parser, which now also handles BigTIFF (8-byte counts and offsets,
-  20-byte entries, LONG8/SLONG8/IFD8), and hands IFD0's XMP, IPTC,
-  Photoshop and ICC blocks to their codecs.
-- The suite reads three TIFF fixtures in both modes.
-- TIFF EXIF edits reuse the EXIF serializer in a file layout (no segment
-  limit, IFD0 strip and tile offsets left for the caller), then append the
-  image data in order and patch the offsets; five edits match the
-  reference byte for byte. A block's tags are read where its IFD0 entry is.
-- TIFF XMP goes in IFD0 tag 0x02bc as a padded BYTE packet with no size
-  limit (`xmp::Carrier::Embedded`); three edits match byte for byte.
+- [The TIFF handler](../src/formats/tiff.rs) uses the EXIF IFD parser and
+  dispatches IFD0 embedded blocks to their metadata codecs.
+- Classic TIFF EXIF and XMP edits, IPTC creation, replacement and removal,
+  and ICC embedding, replacement and deletion compare byte for byte. An
+  independent check compares IFD0 strips and tiles. A two-page fixture
+  verifies that later-page strips keep their bytes and move in reference
+  order.
+- BigTIFF reads handle 64-bit fields. ExifTool 13.64 rejects BigTIFF writes,
+  and the native writer also rejects changes before producing output.
 
-### open in this area
+### still-image carrier coverage
 
-- IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
-  unknown datasets with `unknown_tags`, list add/remove edits, `IPTCDigest`
-  updates on request, and inverse print conversions (`8 (least urgent)`).
-- ICC, XMP and EXIF resources inside the IRB, and Pascal-string resources.
-- A time without an offset is written as UTC; ExifTool uses the local zone.
-- ICC: `chrm`, `cicp`, `clrt` and `meta` elements, and writes of single ICC
-  tags (the reference only writes the whole block too).
-- XMP tag coverage: 43 tags with Perl value conversions and the code print
-  conversions other than units, fixed decimals and PhotoMechanic `Prefs`
-  keep their stored value (GPS coordinates, PLUS URIs aside, Unix times,
-  base64 doubles). Blank nodes (`rdf:nodeID`), `rdf:datatype` base64 values,
-  namespace URIs that differ only by version, unknown fields in known
-  structures (named from the path, not `FlatName`), variable-namespace
-  structure fields and the `Invalid XMP encoding marker` warning are not
-  handled yet.
-- XMP writes: structures and flattened structure fields, `rdf:type`,
-  incorrect list-type fixes, blank nodes, the literal-resource warning, a
-  BOM on packets without the xpacket wrapper, and print-conversion input
-  (`8 (least urgent)`). A name that EXIF or IPTC also writes is not edited
-  in XMP as well.
-- JPEG trailers: CanonVRD, MIE, Samsung, Google, Insta360, NikonApp, Vivo
-  and OnePlus trailers and the reference's scan for trailers it cannot find
-  from the end (`ExifTool.jpg` hides its trailers behind Vivo), AFCP `Nail`
-  and `PrVw` images, IPTC edits inside trailers, trailer and MPF deletion
-  (`Trailer:All`), and an MPF preview outside the file (the reference still
-  lists it).
-- TIFF: IPTC and ICC writes, BigTIFF writes, image data in IFD1 or
-  later pages, SubIFDs, files larger than the
-  metadata budget (the file is read whole), GeoTIFF keys, SubIFDs and later
-  pages, DNG, and the `SubfileType` bitmask fallback.
-- XMP sidecars: UTF-16/32 files, leading comments, `.xml`/`.svg`/`.inx`
-  carriers and the BOM kept on packets without an xpacket wrapper.
-  `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
-  custom namespaces), `XMP5.xmp`, `XMP9.xmp` (empty lang-alt list items)
-  and the PLUS `MediaSummaryCode` print do not match yet.
+The checks below compare complete output bytes where the reference outcome is
+deterministic. More variant and operation cases are still needed before
+marking the milestone 2 gate complete.
 
-File formats live in `src/formats/` (one module or folder per container);
-the metadata families they share (`exif`, `iptc`, `photoshop`, `icc`, `xmp`)
-stay at the top of `src/`.
+| Carrier | Verified operations | Remaining carrier coverage |
+| --- | --- | --- |
+| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads and image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Dedicated MPF removal, valid Google payload fixtures, and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
+| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages. BigTIFF read and write refusal. | SubIFD payload relocation, larger files, and IPTC that resides in the TIFF Photoshop block. |
+| PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Legacy raw-profile write variants, remaining native PNG edit tags and more APNG frame layouts. |
+| GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |
+| WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format, metadata removal and restoration of the original bytes. | Animated VP8X variants and broader ICC removal and copy cases. |
+| JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC and XMP edits. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoTIFF and XML coverage and JP2-family fixture variants remain open. |
+| JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits when wrapping a bare codestream by opt-in. | Full reference comparisons for Brotli rewrites require the optional Perl Brotli modules. More boxed edits and split-codestream cases remain. |
+| HEIF and AVIF | HEIF item creation and relocation. Conventional AVIF creation, existing EXIF edits and XMP deletion. SlimHEIF EXIF, XMP and ICC edits, with independent coded-image and configuration preservation checks. | Derived and multipart metadata edits, multiple primary relationships, and more compressed and HDR fixture variants. |
+| Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. | Broader sidecar copy cases and the XML, SVG and INX carriers. |
+
+### shared tag coverage still open
+
+- IPTC charset conversion, unknown datasets, list add/remove, explicit
+  `IPTCDigest` updates and inverse print conversions. A time without an offset
+  is written as UTC. ExifTool uses the local zone.
+- ICC structured `chrm`, `cicp`, `clrt` and `meta` elements. Both writers use
+  whole ICC blocks for the covered image carriers.
+- XMP structure edits, blank nodes, namespace/version variations and the
+  unported value and print conversions. `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`,
+  `XMP9.xmp` and PLUS `MediaSummaryCode` remain comparison gaps.
+- GeoTIFF keys, later TIFF page group numbering, additional IPTC and XMP
+  precedence combinations, and the reference's handling of offset-bearing
+  MakerNotes.
+
+### latest verification
+
+The ExifTool 13.64 differential suite matched all 172 selected cases.
+The crate passed 50 Rust tests and the harness passed four Python tests.
+Rust formatting and Clippy passed, along with Ruff lint, formatting for the
+changed Python files, and Pyrefly. These checks ran on macOS.
 
 ## resume at milestone 2
 
-Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. TIFF IPTC/ICC writes are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
-for JPEG. Add carrier-specific cases while
-keeping the existing full-output EXIF comparisons passing, then extend the
-shared codecs to the other containers. Update this handoff at the end of
-each milestone and stop at the milestone boundary.
+Use the coverage table to add the remaining carrier cases and keep the full
+byte and payload comparisons enabled. Run the adapter and crate tests as
+described in the [conformance guide](conformance.md). Leave Camera RAW expansion
+for milestone 3.
