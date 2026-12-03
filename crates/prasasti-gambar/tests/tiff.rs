@@ -163,10 +163,24 @@ fn streams_tiff_with_a_strip_larger_than_the_metadata_budget() {
 
 #[test]
 fn preserves_strips_in_an_array_of_subifds() {
+    check_subifds(
+        include_bytes!("data/subifds.tif"),
+        include_bytes!("data/subifds-artist.tif"),
+    );
+}
+
+#[test]
+fn preserves_strips_in_chained_subifds() {
+    check_subifds(
+        include_bytes!("data/subifds-chain.tif"),
+        include_bytes!("data/subifds-chain-artist.tif"),
+    );
+}
+
+fn check_subifds(original: &[u8], expected: &[u8]) {
     use metagambar::{Edit, EditPlan, Group, rewrite};
     use std::io::Cursor;
 
-    let original = include_bytes!("data/subifds.tif");
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
     let mut out = Vec::new();
     rewrite(
@@ -176,8 +190,8 @@ fn preserves_strips_in_an_array_of_subifds() {
         &Default::default(),
     )
     .unwrap();
-    // ExifTool 13.64 -Artist=A on a 2x2 TIFF with two 2x2 SubIFDs.
-    assert_eq!(out, include_bytes!("data/subifds-artist.tif"));
+    // ExifTool 13.64 -Artist=A on a TIFF with two SubIFDs.
+    assert_eq!(out, expected);
     let info = read_bytes(&out, &ReadOptions::default()).unwrap();
     let selector = TagSelector::qualified(Group::SubIfd, "StripOffsets");
     let mut tags = info.select(&selector);

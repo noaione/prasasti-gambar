@@ -79,6 +79,16 @@ fn byte_range(bytes: &[u8], offset: u64, size: usize) -> Result<&[u8], Error> {
 }
 
 impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
+    fn sub_ifd(&mut self, offset: u64) -> Result<Directory<'a>, Error> {
+        let number = self.sub_ifd_count;
+        self.sub_ifd_count += 1;
+        let mut directory = self.directory(Group::SubIfd, offset)?;
+        if number != 0 {
+            directory.location = Some(format!("SubIFD{number}").into());
+        }
+        Ok(directory)
+    }
+
     /// An offset field: four bytes, or eight in BigTIFF.
     fn link(&self, bytes: &[u8]) -> u64 {
         if self.big {
@@ -167,13 +177,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                         self.order.u64(value)
                     };
                     if offset != 0 {
-                        let number = self.sub_ifd_count;
-                        self.sub_ifd_count += 1;
-                        let mut child = self.directory(Group::SubIfd, offset)?;
-                        if number != 0 {
-                            child.location = Some(format!("SubIFD{number}").into());
-                        }
-                        entry.sub_ifds.push((index, child));
+                        entry.sub_ifds.push((index, self.sub_ifd(offset)?));
                     }
                 }
             }
@@ -197,12 +201,15 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
 
         let next = self.link(&fields[head + width * count..]);
         if next != 0 {
-            if !matches!(group, Group::Ifd0 | Group::Ifd1) {
-                return Err(Error::InvalidExif(
-                    "unexpected next IFD in an EXIF subdirectory",
-                ));
-            }
-            directory.next = Some(Box::new(self.directory(Group::Ifd1, next)?));
+            directory.next = Some(Box::new(match group {
+                Group::Ifd0 | Group::Ifd1 => self.directory(Group::Ifd1, next)?,
+                Group::SubIfd => self.sub_ifd(next)?,
+                _ => {
+                    return Err(Error::InvalidExif(
+                        "unexpected next IFD in an EXIF subdirectory",
+                    ));
+                }
+            }));
         }
         Ok(directory)
     }
