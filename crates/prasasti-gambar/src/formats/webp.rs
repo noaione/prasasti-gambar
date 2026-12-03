@@ -281,6 +281,7 @@ pub(crate) fn rewrite(
         &[Family::Exif, Family::Icc, Family::Xmp],
         options,
         true,
+        crate::xmp::Carrier::Embedded,
         |family| {
             let mut found = chunks.iter().filter(|chunk| chunk.family() == Some(family));
             let Some(chunk) = found.next() else {

@@ -859,6 +859,8 @@ pub(crate) enum Carrier {
     Segment(usize),
     /// A block inside another file, such as a TIFF tag: padded, no limit.
     Embedded,
+    /// PNG packets are read-only and omit padding.
+    ReadOnly,
     /// An XMP file: never padded, and kept when it is empty.
     File,
 }
@@ -874,7 +876,7 @@ pub(crate) fn apply(
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let max_len = match carrier {
         Carrier::Segment(max) => Some(max),
-        Carrier::Embedded | Carrier::File => None,
+        Carrier::Embedded | Carrier::ReadOnly | Carrier::File => None,
     };
     let mut packet = match existing.filter(|data| !data.is_empty()) {
         Some(data) => capture(data)
@@ -979,7 +981,7 @@ pub(crate) fn apply(
     // an XMP file is never padded
     let no_padding = match room {
         Some(room) => out.len() + 101 * PADDING_LINES > room,
-        None => matches!(carrier, Carrier::File),
+        None => matches!(carrier, Carrier::File | Carrier::ReadOnly),
     };
     out.push_str(RDF_CLOSE);
     if !packet.no_xmpmeta {
@@ -992,7 +994,11 @@ pub(crate) fn apply(
                 out.push('\n');
             }
         }
-        out.push_str(PACKET_CLOSE);
+        out.push_str(if matches!(carrier, Carrier::ReadOnly) {
+            "<?xpacket end='r'?>"
+        } else {
+            PACKET_CLOSE
+        });
     }
     if max_len.is_some_and(|max| out.len() > max) {
         return Err(Error::UnsafeRewrite("XMP larger than one segment"));

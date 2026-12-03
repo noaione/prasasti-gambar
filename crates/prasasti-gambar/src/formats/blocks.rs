@@ -112,6 +112,7 @@ pub(super) fn rewrite(
     families: &[Family],
     options: &WriteOptions,
     webp_exif: bool,
+    xmp_carrier: xmp::Carrier,
     mut existing: impl FnMut(Family) -> Result<Option<Vec<u8>>, Error>,
 ) -> Result<(Changes, WriteReport), Error> {
     let mut report = WriteReport {
@@ -178,7 +179,7 @@ pub(super) fn rewrite(
                     before.as_deref(),
                     &values.collect::<Vec<_>>(),
                     &xmp::toolkit(options),
-                    xmp::Carrier::Embedded,
+                    xmp_carrier,
                 )?;
                 (
                     packet.map(|packet| packet.packet).unwrap_or_default(),

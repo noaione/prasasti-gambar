@@ -121,7 +121,7 @@ class Scenario:
 def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
     suffix = filename.rsplit(".", 1)[-1].lower()
-    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP")}.get(suffix, ("JPG", "JPEG"))
+    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG")}.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -229,6 +229,15 @@ WEBP_READ = ("File:", "RIFF:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "E
 
 # The CLI JSON projection drops VP8 dimensions when VP8X has the same tag names.
 WEBP_EXCLUDE = (*DEFERRED, "RIFF:ImageWidth", "RIFF:ImageHeight")
+
+
+PNG_READ = ("File:", "PNG:", "EXIF:", "XMP:", "IPTC:", "ICC_Profile:", "Photoshop:", "Composite:", "ExifTool:Warning")
+
+
+def png_edit(
+    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, "PNG.png", reference_args, edits, metadata="PNG", include=PNG_READ, **kwargs)
 
 
 def webp_edit(
@@ -455,6 +464,16 @@ def scenarios() -> list[Scenario]:
             scenario_read(f"webp-{mode}", "RIFF.webp", f"jpeg-grouped-{mode}", include=WEBP_READ, exclude=WEBP_EXCLUDE, metadata="WebP")
             for mode in ("numeric", "display")
         ],
+        *[
+            scenario_read(f"png-{mode}", "PNG.png", f"jpeg-grouped-{mode}", include=PNG_READ, metadata="PNG")
+            for mode in ("numeric", "display")
+        ],
+        png_edit("png-comment-edit", ["-PNG:Comment=Updated"], [set_tag("Comment", "Updated", "PNG")]),
+        png_edit("png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
+        png_edit("png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
+        png_edit("png-xmp-delete", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
+        png_edit("png-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
+        png_edit("png-iptc-create", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
         webp_edit("webp-exif-edit", ["-Artist=Somebody"], [set_tag("Artist", "Somebody")]),
         webp_edit("webp-xmp-edit", ["-XMP:Title=Web image"], [set_tag("Title", "Web image", "XMP")]),
         webp_edit("webp-xmp-delete", ["-XMP:Subject="], [remove_tag("Subject", "XMP")]),
@@ -673,6 +692,21 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     )
 
 
+def png_payload(data: bytes) -> tuple[bytes, ...]:
+    chunks = []
+    position = 8
+    while position + 12 <= len(data):
+        size = int.from_bytes(data[position : position + 4], "big")
+        kind = data[position + 4 : position + 8]
+        end = position + 12 + size
+        if kind in (b"IHDR", b"PLTE", b"IDAT", b"acTL", b"fcTL", b"fdAT", b"IEND"):
+            chunks.append(data[position:end])
+        position = end
+        if kind == b"IEND":
+            break
+    return tuple(chunks)
+
+
 def webp_payload(data: bytes) -> tuple[bytes, ...]:
     chunks = []
     position = 12
@@ -735,6 +769,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a TIFF image strip or tile")
     if case["extension"] == "WEBP" and webp_payload(original) != webp_payload(result):
         raise ValueError("native writer changed an unrelated WebP chunk")
+    if case["extension"] == "PNG" and png_payload(original) != png_payload(result):
+        raise ValueError("native writer changed a PNG image or frame chunk")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:

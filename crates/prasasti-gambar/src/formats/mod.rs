@@ -5,4 +5,5 @@ pub(crate) mod sidecar;
 pub(crate) mod tiff;
 
 mod blocks;
+pub(crate) mod png;
 pub(crate) mod webp;

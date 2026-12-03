@@ -26,6 +26,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("JFXX") => Group::Jfxx,
         Some("IPTC") => Group::Iptc,
         Some("Photoshop") => Group::Photoshop,
+        Some("PNG") => Group::Png,
         Some("XMP") => Group::Xmp,
         Some(other) => return Err(format!("unsupported group {other}").into()),
     };
