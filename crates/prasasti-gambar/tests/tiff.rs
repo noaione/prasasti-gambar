@@ -22,3 +22,56 @@ fn reads_bigtiff_directories() {
     assert_eq!(get("ImageSize"), Value::from("8 4"));
     assert!(info.get(&TagSelector::named("ExifByteOrder")).is_none());
 }
+
+#[test]
+fn edits_move_every_strip() {
+    use metagambar::{Edit, EditPlan, rewrite};
+    use std::io::Cursor;
+
+    // little-endian TIFF, IFD0 at 8 with two strips stored after it
+    let entry = |tag: u16, kind: u16, count: u32, value: u32| {
+        [
+            tag.to_le_bytes().as_slice(),
+            &kind.to_le_bytes(),
+            &count.to_le_bytes(),
+            &value.to_le_bytes(),
+        ]
+        .concat()
+    };
+    let mut data = b"II\x2a\0\x08\0\0\0".to_vec();
+    data.extend(3u16.to_le_bytes());
+    // offsets (two LONGs at 50) and byte counts (two SHORTs inline)
+    data.extend(entry(0x0100, 3, 1, 2));
+    data.extend(entry(0x0111, 4, 2, 50));
+    data.extend(entry(0x0117, 3, 2, 3 | (2 << 16)));
+    data.extend(0u32.to_le_bytes());
+    data.extend(58u32.to_le_bytes());
+    data.extend(61u32.to_le_bytes());
+    data.extend(b"abcde");
+
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "Me")]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(&data),
+        &mut out,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    let info = read_bytes(&out, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        info.get(&TagSelector::named("Artist")).unwrap().value(),
+        &Value::from("Me")
+    );
+    let offsets = info
+        .get(&TagSelector::named("StripOffsets"))
+        .unwrap()
+        .value()
+        .clone();
+    let Value::List(offsets) = offsets else {
+        panic!("{offsets:?}")
+    };
+    let at = |index: usize| offsets[index].as_u64().unwrap() as usize;
+    assert_eq!(&out[at(0)..at(0) + 3], b"abc");
+    assert_eq!(&out[at(1)..at(1) + 2], b"de");
+}

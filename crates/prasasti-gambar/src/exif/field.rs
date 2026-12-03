@@ -187,14 +187,14 @@ impl ByteOrder {
         }
     }
 
-    pub(super) fn put16(self, value: u16) -> [u8; 2] {
+    pub(crate) fn put16(self, value: u16) -> [u8; 2] {
         match self {
             Self::Little => value.to_le_bytes(),
             Self::Big => value.to_be_bytes(),
         }
     }
 
-    pub(super) fn put32(self, value: u32) -> [u8; 4] {
+    pub(crate) fn put32(self, value: u32) -> [u8; 4] {
         match self {
             Self::Little => value.to_le_bytes(),
             Self::Big => value.to_be_bytes(),

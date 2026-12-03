@@ -101,7 +101,6 @@ fn structured(value: &Value, numeric_mode: bool) -> Json {
 fn inspect(image: &Metadata, profile: &str) -> Json {
     let grouped = matches!(profile, "jpeg-grouped-display" | "jpeg-grouped-numeric");
     let mut groups = Vec::new();
-    let mut families = Vec::new();
     let mut occurrences: Vec<_> = image.tags().iter().collect();
     if grouped {
         for tag in &occurrences {
@@ -109,15 +108,12 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
             if !groups.contains(&location) {
                 groups.push(location);
             }
-            let family = tag.group().family();
-            if !families.contains(&family) {
-                families.push(family);
-            }
         }
+        // the reference lists File tags first, then each family 1 group in
+        // the order it first found one
         occurrences.sort_by_key(|tag| {
-            let group = tag.group();
             (
-                families.iter().position(|family| *family == group.family()),
+                tag.group() != Group::File,
                 groups
                     .iter()
                     .position(|location| *location == tag.location()),

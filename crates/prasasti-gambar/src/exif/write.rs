@@ -1,5 +1,7 @@
 use crate::jpeg::Density;
-use crate::{ByteOrder, Edit, EditOutcome, Error, Group, TagSelector, WriteOptions, WriteReport};
+use crate::{
+    ByteOrder, Edit, EditOutcome, Error, Group, TagSelector, Value, WriteOptions, WriteReport,
+};
 
 use super::field::{Entry, Kind};
 use super::{Directory, Exif, catalog};
@@ -14,14 +16,90 @@ pub(crate) fn apply(
     options: &WriteOptions,
     density: Option<Density>,
 ) -> Result<EditResult, Error> {
+    if edits.is_empty() {
+        let report = WriteReport {
+            outcomes: Vec::new(),
+            warnings: Vec::new(),
+        };
+        return Ok((None, report));
+    }
+    let mut tiff = existing.map(Exif::parse).transpose()?;
+    let report = edit(&mut tiff, edits, options, density, MAX_TIFF_LENGTH)?;
+    let replacement = if report.changed()
+        && let Some(mut tiff) = tiff
+        && !prune_empty(&mut tiff.root)
+    {
+        let mut layout = Layout::segment(tiff.order);
+        Some(serialize(tiff, &mut layout)?)
+    } else {
+        None
+    };
+    Ok((replacement, report))
+}
+
+/// Where an IFD0 offset array goes in the output, its field type, and the
+/// original offsets and byte counts of the image data it points at.
+pub(crate) type ImageData = (usize, Kind, Vec<u64>, Vec<u64>);
+
+/// A rewritten TIFF file: the directories and values, and where each IFD0
+/// strip or tile offset goes, for the caller that appends the image data.
+pub(crate) struct TiffFile {
+    pub bytes: Vec<u8>,
+    pub order: ByteOrder,
+    /// (position of the offset array, its field type, the data id's
+    /// offsets and byte counts as stored in the original file)
+    pub image: Vec<ImageData>,
+}
+
+/// Applies EXIF edits to a whole TIFF file's directories. `None` when
+/// nothing changed.
+pub(crate) fn apply_file(
+    data: &[u8],
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<(Option<TiffFile>, WriteReport), Error> {
+    let mut tiff = Some(Exif::parse(data)?);
+    if edits.iter().any(|edit| matches!(edit, Edit::ClearExif)) {
+        // shortcut: a TIFF file's IFD0 is its image, so clearing is refused
+        return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
+    }
+    let report = edit(&mut tiff, edits, options, None, usize::MAX)?;
+    if !report.changed() {
+        return Ok((None, report));
+    }
+    let mut tiff = tiff.expect("TIFF stays parsed");
+    if tiff.big {
+        return Err(Error::UnsafeRewrite("BigTIFF writes"));
+    }
+    prune_empty(&mut tiff.root);
+    let order = tiff.order;
+    let mut layout = Layout {
+        order,
+        limit: u32::MAX as usize,
+        image: Some(Vec::new()),
+    };
+    let bytes = serialize(tiff, &mut layout)?;
+    Ok((
+        Some(TiffFile {
+            bytes,
+            order,
+            image: layout.image.unwrap_or_default(),
+        }),
+        report,
+    ))
+}
+
+fn edit(
+    tiff: &mut Option<Exif<'_>>,
+    edits: &[Edit],
+    options: &WriteOptions,
+    density: Option<Density>,
+    limit: usize,
+) -> Result<WriteReport, Error> {
     let mut report = WriteReport {
         outcomes: Vec::with_capacity(edits.len()),
         warnings: Vec::new(),
     };
-    if edits.is_empty() {
-        return Ok((None, report));
-    }
-    let mut tiff = existing.map(Exif::parse).transpose()?;
     for edit in edits {
         let applied = match edit {
             Edit::ClearExif => tiff.take().is_some(),
@@ -31,7 +109,7 @@ pub(crate) fn apply(
                 let bytes = kind.encode(value, tiff.order).ok_or_else(|| {
                     invalid_value(selector, "value does not fit the TIFF field type")
                 })?;
-                if bytes.len() > MAX_TIFF_LENGTH {
+                if bytes.len() > limit {
                     return Err(Error::ExifTooLarge);
                 }
                 validate_value(selector, group, id, kind, &bytes, tiff.order)?;
@@ -60,15 +138,7 @@ pub(crate) fn apply(
         });
     }
 
-    let replacement = if report.changed()
-        && let Some(mut tiff) = tiff
-        && !prune_empty(&mut tiff.root)
-    {
-        Some(serialize(tiff)?)
-    } else {
-        None
-    };
-    Ok((replacement, report))
+    Ok(report)
 }
 
 fn prune_empty(directory: &mut Directory<'_>) -> bool {
@@ -243,32 +313,61 @@ fn directory_mut<'d, 'a>(
     }
 }
 
-fn append(bytes: &mut Vec<u8>, data: &[u8]) -> Result<u32, Error> {
+/// How a TIFF structure is laid out: in a JPEG segment, or as a file whose
+/// IFD0 image data the caller appends.
+struct Layout {
+    order: ByteOrder,
+    limit: usize,
+    image: Option<Vec<ImageData>>,
+}
+
+impl Layout {
+    fn segment(order: ByteOrder) -> Self {
+        Self {
+            order,
+            limit: MAX_TIFF_LENGTH,
+            image: None,
+        }
+    }
+}
+
+fn append(bytes: &mut Vec<u8>, data: &[u8], limit: usize) -> Result<u32, Error> {
     let offset = bytes.len();
     let end = offset
         .checked_add(data.len().next_multiple_of(2))
-        .filter(|end| *end <= MAX_TIFF_LENGTH)
+        .filter(|end| *end <= limit)
         .ok_or(Error::ExifTooLarge)?;
     bytes.extend(data);
     bytes.resize(end, 0);
     Ok(offset as u32)
 }
 
-fn serialize(mut tiff: Exif<'_>) -> Result<Vec<u8>, Error> {
+fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> {
     let mut bytes = match tiff.order {
         ByteOrder::Little => b"II\x2a\0\x08\0\0\0".to_vec(),
         ByteOrder::Big => b"MM\0\x2a\0\0\0\x08".to_vec(),
     };
-    write_directory(&mut tiff.root, tiff.order, &mut bytes)?;
+    write_directory(&mut tiff.root, layout, &mut bytes)?;
     Ok(bytes)
 }
 
 fn write_directory(
     directory: &mut Directory<'_>,
-    order: ByteOrder,
+    layout: &mut Layout,
     bytes: &mut Vec<u8>,
 ) -> Result<u32, Error> {
+    let order = layout.order;
+    // in a TIFF file, IFD0's strips or tiles are the image: their offsets are
+    // filled in by the caller, with the byte counts beside them
+    let image_ids: &[(u16, u16)] = if layout.image.is_some() && directory.group == Group::Ifd0 {
+        &[(0x0111, 0x0117), (0x0144, 0x0145)]
+    } else {
+        &[]
+    };
     for entry in &directory.entries {
+        if image_ids.iter().any(|(offsets, _)| *offsets == entry.id) {
+            continue;
+        }
         if matches!(
             (directory.group, entry.id),
             (Group::ExifIfd, 0x927c)
@@ -289,7 +388,7 @@ fn write_directory(
     let count = directory.entries.len();
     let start = bytes.len();
     let header_end = start + 6 + count * 12;
-    if header_end > MAX_TIFF_LENGTH {
+    if header_end > layout.limit {
         return Err(Error::ExifTooLarge);
     }
     bytes.resize(header_end, 0);
@@ -301,11 +400,37 @@ fn write_directory(
         bytes[position..position + 2].copy_from_slice(&order.put16(entry.id));
         bytes[position + 2..position + 4].copy_from_slice(&order.put16(entry.kind as u16));
         bytes[position + 4..position + 8].copy_from_slice(&order.put32(entry.count));
-        if entry.data.len() > 4 {
-            let offset = append(bytes, &entry.data)?;
+        let at = if entry.data.len() > 4 {
+            let offset = append(bytes, &entry.data, layout.limit)?;
             bytes[position + 8..position + 12].copy_from_slice(&order.put32(offset));
+            offset as usize
         } else {
             bytes[position + 8..position + 8 + entry.data.len()].copy_from_slice(&entry.data);
+            position + 8
+        };
+        if let Some((_, counts)) = image_ids.iter().find(|(offsets, _)| *offsets == entry.id) {
+            let values = |entry: &Entry<'_>| -> Option<Vec<u64>> {
+                match entry.kind.decode(&entry.data, order) {
+                    Value::List(items) => items.iter().map(Value::as_u64).collect(),
+                    Value::Bytes(_) => None,
+                    item => Some(vec![item.as_u64()?]),
+                }
+            };
+            let sizes = directory
+                .entries
+                .iter()
+                .find(|other| other.id == *counts)
+                .and_then(values)
+                .ok_or(Error::UnsafeRewrite("image data without byte counts"))?;
+            let starts = values(entry).ok_or(Error::UnsafeRewrite("invalid image data offsets"))?;
+            if starts.len() != sizes.len() || !matches!(entry.kind, Kind::Short | Kind::Long) {
+                return Err(Error::UnsafeRewrite("invalid image data offsets"));
+            }
+            layout
+                .image
+                .as_mut()
+                .expect("file layout")
+                .push((at, entry.kind, starts, sizes));
         }
         if directory.group == Group::Ifd1 && entry.id == 0x0201 {
             if directory.thumbnail.is_none()
@@ -320,7 +445,7 @@ fn write_directory(
 
     for (index, entry) in directory.entries.iter_mut().enumerate() {
         if let Some(child) = &mut entry.child {
-            let offset = write_directory(child, order, bytes)?;
+            let offset = write_directory(child, layout, bytes)?;
             let position = start + 2 + 12 * index + 8;
             bytes[position..position + 4].copy_from_slice(&order.put32(offset));
         }
@@ -329,11 +454,12 @@ fn write_directory(
         let offset = append(
             bytes,
             directory.thumbnail.expect("validated thumbnail range"),
+            layout.limit,
         )?;
         bytes[pointer..pointer + 4].copy_from_slice(&order.put32(offset));
     }
     if let Some(next) = &mut directory.next {
-        let offset = write_directory(next, order, bytes)?;
+        let offset = write_directory(next, layout, bytes)?;
         bytes[header_end - 4..header_end].copy_from_slice(&order.put32(offset));
     }
     Ok(start as u32)

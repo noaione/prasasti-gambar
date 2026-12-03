@@ -218,6 +218,12 @@ def trailer_edit(
     return scenario_edit(case_id, filename, reference_args, edits, metadata="JPEG trailers", include=readback, **kwargs)
 
 
+def tiff_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="TIFF", include=TIFF_READ, **kwargs)
+
+
 def xmp_edit(
     case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
 ) -> Scenario:
@@ -430,6 +436,22 @@ def scenarios() -> list[Scenario]:
             ],
         ),
         xmp_edit("xmp-replace", "XMP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        tiff_edit(
+            "tiff-set-artist", "ExifTool.tif", ["-EXIF:Artist=Somebody"], [set_tag("Artist", "Somebody", "IFD0")]
+        ),
+        tiff_edit(
+            "tiff-create-exif-gps",
+            "ExifTool.tif",
+            ["-ExposureTime=0.01", "-GPSLatitude=1", "-GPSLatitudeRef=N"],
+            [
+                set_tag("ExposureTime", {"rational": [1, 100]}),
+                set_tag("GPSLatitude", [{"rational": [1, 1]}, {"rational": [0, 1]}, {"rational": [0, 1]}]),
+                set_tag("GPSLatitudeRef", "N"),
+            ],
+        ),
+        tiff_edit("tiff-remove-software", "ExifTool.tif", ["-EXIF:Software="], [remove_tag("Software", "IFD0")]),
+        tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
+        tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
         # the header grows, so the AFCP trailer moves and its offsets change
         trailer_edit(
             "trailer-afcp-exif", "AFCP.jpg", ["-EXIF:Artist=Somebody"], [set_tag("Artist", "Somebody", "IFD0")]

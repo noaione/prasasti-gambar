@@ -12,7 +12,7 @@ use self::field::Entry;
 
 pub(crate) use field::Kind;
 pub(crate) use interpret::composites;
-pub(crate) use write::{apply, writes};
+pub(crate) use write::{apply, apply_file, writes};
 
 const MAX_IFDS: usize = 32;
 const MAX_FIELD_BYTES: usize = 4 * u16::MAX as usize;
@@ -205,12 +205,18 @@ impl<'a> Exif<'a> {
     }
 }
 
+/// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
+/// resources, ICC), the number of tags read before it, and its data.
+pub(crate) type Embedded = (u16, usize, Vec<u8>);
+
+/// Reads the EXIF tags. Returns the IFD0 entries that hold other metadata,
+/// which a TIFF file reads in their place.
 pub(crate) fn extract(
     bytes: &[u8],
     base: u64,
     output: &mut Metadata,
     options: &ReadOptions,
-) -> Result<(), Error> {
+) -> Result<Vec<Embedded>, Error> {
     let exif = Exif::parse(bytes)?;
     let (code, description) = match exif.order {
         ByteOrder::Little => ("II", "Little-endian (Intel, II)"),
@@ -222,22 +228,9 @@ pub(crate) fn extract(
         order.display = Some(description.into());
         output.tags.push(order);
     }
-    collect_tags(&exif.root, exif.order, base, output, options);
-    Ok(())
-}
-
-/// The data of IFD0 entries that hold other metadata blocks in a TIFF file
-/// (XMP, IPTC, Photoshop resources, ICC), by tag id.
-pub(crate) fn embedded(bytes: &[u8]) -> Vec<(u16, Vec<u8>)> {
-    let Ok(exif) = Exif::parse(bytes) else {
-        return Vec::new();
-    };
-    exif.root
-        .entries
-        .iter()
-        .filter(|entry| matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773))
-        .map(|entry| (entry.id, entry.data.to_vec()))
-        .collect()
+    let mut embedded = Vec::new();
+    collect_tags(&exif.root, exif.order, base, output, options, &mut embedded);
+    Ok(embedded)
 }
 
 /// Whether the EXIF block has a maker note, whose own offsets may point
@@ -257,12 +250,17 @@ fn collect_tags(
     base: u64,
     output: &mut Metadata,
     options: &ReadOptions,
+    embedded: &mut Vec<Embedded>,
 ) {
     for entry in &directory.entries {
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
-                collect_tags(child, order, base, output, options);
+                collect_tags(child, order, base, output, options, embedded);
             }
+            continue;
+        }
+        if directory.group == Group::Ifd0 && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773) {
+            embedded.push((entry.id, output.tags.len(), entry.data.to_vec()));
             continue;
         }
         let name = match catalog::by_id(directory.group, entry.id) {
@@ -291,6 +289,6 @@ fn collect_tags(
         ));
     }
     if let Some(next) = &directory.next {
-        collect_tags(next, order, base, output, options);
+        collect_tags(next, order, base, output, options, embedded);
     }
 }

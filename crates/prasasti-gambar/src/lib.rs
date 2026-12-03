@@ -96,10 +96,6 @@ fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 4], Error> {
     Ok(head)
 }
 
-fn is_jpeg(input: &mut (impl Read + Seek)) -> Result<bool, Error> {
-    Ok(head(input)?.starts_with(&[0xff, 0xd8]))
-}
-
 /// Reads JPEG, TIFF or XMP-file metadata from the start of a seekable input.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
     let head = head(input)?;
@@ -212,8 +208,11 @@ pub fn rewrite(
     plan: &EditPlan,
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    if is_jpeg(input)? {
+    let head = head(input)?;
+    if head.starts_with(&[0xff, 0xd8]) {
         jpeg::rewrite(input, output, &plan.0, options)
+    } else if tiff::detect(&head) {
+        tiff::rewrite(input, output, &plan.0, options)
     } else {
         sidecar::rewrite(Some(input), output, &plan.0, options)
     }
