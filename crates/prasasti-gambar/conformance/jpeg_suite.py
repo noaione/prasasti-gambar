@@ -242,12 +242,8 @@ GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:War
 JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
 
 
-HEIF_READ = (
-    "File:", "QuickTime:MajorBrand", "QuickTime:MinorVersion", "QuickTime:CompatibleBrands",
-    "QuickTime:CompatibleBrand", "QuickTime:HandlerType", "QuickTime:Meta:", "QuickTime:Mini:",
-    "QuickTime:ImageSpatialExtent", "QuickTime:MediaDataSize", "QuickTime:MediaDataOffset",
-    "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning",
-)
+HEIF_READ = ("File:", "QuickTime:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
 
 
 def heif_edit(

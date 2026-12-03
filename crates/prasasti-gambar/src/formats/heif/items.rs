@@ -414,6 +414,89 @@ impl Meta {
                             options,
                         );
                     }
+                    (b"av1C", [version, _, format, _, ..]) => {
+                        quicktime(
+                            output,
+                            None,
+                            "AV1ConfigurationVersion",
+                            u32::from(version & 127),
+                            None,
+                        );
+                        let chroma = (format >> 2) & 7;
+                        let display = match chroma {
+                            0 => Some("YUV 4:4:4"),
+                            2 => Some("YUV 4:2:2"),
+                            3 => Some("YUV 4:2:0"),
+                            7 => Some("Monochrome 4:0:0"),
+                            _ => None,
+                        };
+                        quicktime(output, None, "ChromaFormat", u32::from(chroma), display);
+                        let pos = usize::from(format & 3);
+                        quicktime(
+                            output,
+                            None,
+                            "ChromaSamplePosition",
+                            pos as u32,
+                            Some(["Unknown", "Vertical", "Colocated", "(reserved)"][pos]),
+                        );
+                    }
+                    (b"hvcC", header) if header.len() >= 22 => hevc(output, header),
+                    (b"colr", [kind @ .., p0, p1, t0, t1, m0, m1, full]) if kind == b"nclx" => {
+                        quicktime(output, None, "ColorProfiles", "nclx", None);
+                        let primaries = u16::from_be_bytes([*p0, *p1]);
+                        let transfer = u16::from_be_bytes([*t0, *t1]);
+                        let matrix = u16::from_be_bytes([*m0, *m1]);
+                        for (name, value, display) in [
+                            (
+                                "ColorPrimaries",
+                                primaries,
+                                match primaries {
+                                    1 => Some("BT.709"),
+                                    2 => Some("Unspecified"),
+                                    6 => Some("BT.601"),
+                                    9 => Some("BT.2020, BT.2100"),
+                                    12 => Some("SMPTE EG 432-1"),
+                                    _ => None,
+                                },
+                            ),
+                            (
+                                "TransferCharacteristics",
+                                transfer,
+                                match transfer {
+                                    1 => Some("BT.709"),
+                                    2 => Some("Unspecified"),
+                                    6 => Some("BT.601"),
+                                    8 => Some("Linear"),
+                                    13 => Some("sRGB or sYCC"),
+                                    16 => Some("SMPTE ST 2084, ITU BT.2100 PQ"),
+                                    18 => Some("BT.2100 HLG, ARIB STD-B67"),
+                                    _ => None,
+                                },
+                            ),
+                            (
+                                "MatrixCoefficients",
+                                matrix,
+                                match matrix {
+                                    0 => Some("Identity matrix"),
+                                    1 => Some("BT.709"),
+                                    2 => Some("Unspecified"),
+                                    6 => Some("BT.601"),
+                                    9 => Some("BT.2020 non-constant luminance, BT.2100 YCbCr"),
+                                    _ => None,
+                                },
+                            ),
+                        ] {
+                            quicktime(output, None, name, u32::from(value), display);
+                        }
+                        let full = full >> 7;
+                        quicktime(
+                            output,
+                            None,
+                            "VideoFullRangeFlag",
+                            u32::from(full),
+                            Some(if full != 0 { "Full" } else { "Limited" }),
+                        );
+                    }
                     (b"irot", [angle]) => {
                         let rotation = angle & 3;
                         quicktime(
@@ -627,6 +710,126 @@ impl Meta {
         self.write_plan(input, output, list, locations, &new_items, patches)?;
         Ok(report)
     }
+}
+
+fn hevc(output: &mut Metadata, data: &[u8]) {
+    const PROFILES: &[&str] = &[
+        "No Profile",
+        "Main",
+        "Main 10",
+        "Main Still Picture",
+        "Format Range Extensions",
+        "High Throughput",
+        "Multiview Main",
+        "Scalable Main",
+        "3D Main",
+        "Screen Content Coding Extensions",
+        "Scalable Format Range Extensions",
+        "High Throughput Screen Content Coding Extensions",
+    ];
+    let level = data[12];
+    let print_level = format!("{level} (level {:.1})", f32::from(level) / 30.0);
+    let compatibility = u32be(&data[2..]);
+    let print_compatibility = PROFILES
+        .iter()
+        .enumerate()
+        .rev()
+        .filter_map(|(index, profile)| {
+            (compatibility & (1 << (31 - index)) != 0).then_some(*profile)
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let flags = data[6..12]
+        .iter()
+        .map(u8::to_string)
+        .collect::<Vec<_>>()
+        .join(" ");
+    fn tag(output: &mut Metadata, name: &str, value: u32, display: Option<&str>) {
+        quicktime(output, None, name, value, display);
+    }
+    let profile_space = data[1] >> 6;
+    let tier = (data[1] >> 5) & 1;
+    let profile = data[1] & 31;
+    tag(output, "HEVCConfigurationVersion", u32::from(data[0]), None);
+    tag(
+        output,
+        "GeneralProfileSpace",
+        u32::from(profile_space),
+        (profile_space == 0).then_some("Conforming"),
+    );
+    tag(
+        output,
+        "GeneralTierFlag",
+        u32::from(tier),
+        Some(if tier == 0 { "Main Tier" } else { "High Tier" }),
+    );
+    tag(
+        output,
+        "GeneralProfileIDC",
+        u32::from(profile),
+        PROFILES.get(usize::from(profile)).copied(),
+    );
+    tag(
+        output,
+        "GenProfileCompatibilityFlags",
+        compatibility,
+        Some(if print_compatibility.is_empty() {
+            "(none)"
+        } else {
+            &print_compatibility
+        }),
+    );
+    quicktime(output, None, "ConstraintIndicatorFlags", flags, None);
+    tag(
+        output,
+        "GeneralLevelIDC",
+        u32::from(level),
+        Some(&print_level),
+    );
+    tag(
+        output,
+        "MinSpatialSegmentationIDC",
+        u32::from(u16::from_be_bytes([data[13], data[14]]) & 0x0fff),
+        None,
+    );
+    tag(output, "ParallelismType", u32::from(data[15] & 3), None);
+    let chroma = data[16] & 3;
+    tag(
+        output,
+        "ChromaFormat",
+        u32::from(chroma),
+        Some(["Monochrome", "4:2:0", "4:2:2", "4:4:4"][usize::from(chroma)]),
+    );
+    tag(output, "BitDepthLuma", u32::from(data[17] & 7) + 8, None);
+    tag(output, "BitDepthChroma", u32::from(data[18] & 7) + 8, None);
+    let rate = f64::from(u16::from_be_bytes([data[19], data[20]])) / 256.0;
+    quicktime(output, None, "AverageFrameRate", Value::Float(rate), None);
+    let frame_rate = data[21] >> 6;
+    tag(
+        output,
+        "ConstantFrameRate",
+        u32::from(frame_rate),
+        [
+            "Unknown",
+            "Constant Frame Rate",
+            "Each Temporal Layer is Constant Frame Rate",
+        ]
+        .get(usize::from(frame_rate))
+        .copied(),
+    );
+    tag(
+        output,
+        "NumTemporalLayers",
+        u32::from((data[21] >> 3) & 7),
+        None,
+    );
+    let nested = (data[21] >> 2) & 1;
+    tag(
+        output,
+        "TemporalIDNested",
+        u32::from(nested),
+        Some(if nested == 0 { "No" } else { "Yes" }),
+    );
 }
 
 struct Patch {

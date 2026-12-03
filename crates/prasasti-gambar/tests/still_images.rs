@@ -49,5 +49,22 @@ fn writes_exif_and_xmp_into_three_carrier_variants() {
         for selector in [&artist, &title] {
             assert_eq!(edited.get(selector).unwrap().display_value(), "Frames");
         }
+        let mut second = Vec::new();
+        if kind == "AVIF" {
+            let plan = EditPlan::from([
+                Edit::set(artist.clone(), "After"),
+                Edit::remove(title.clone()),
+            ]);
+            rewrite(&mut Cursor::new(output), &mut second, &plan, &options).unwrap();
+            let digest: String = Md5::digest(&second)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            assert_eq!(digest, "7a75f8550f56985dfc2d3053ca60c69d");
+        } else if kind == "WEBP (lossless)" {
+            let plan = EditPlan::from([Edit::ClearExif, Edit::remove(title.clone())]);
+            rewrite(&mut Cursor::new(output), &mut second, &plan, &options).unwrap();
+            assert_eq!(second, data);
+        }
     }
 }
