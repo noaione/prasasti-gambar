@@ -3,6 +3,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
+mod trailer;
 mod write;
 
 use crate::{exif, icc, iptc, mpf, photoshop, xmp};
@@ -271,7 +272,7 @@ pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
 ) -> Result<Metadata, Error> {
-    let (segments, _) = header(input)?;
+    let (segments, file_len) = header(input)?;
     let mut output = Metadata::default();
     output.tags.extend([
         Tag::new(Group::File, "FileType", "JPEG".into()),
@@ -435,6 +436,17 @@ pub(crate) fn read(
             let mut tag = Tag::new(Group::Mpf, "PreviewImage", Value::Bytes(image));
             tag.location = Some(location.into());
             output.tags.push(tag);
+        }
+    }
+    // trailers follow the end of the image; a stream that cannot be walked
+    // to its end has none the reader trusts
+    if let Some(last) = segments.last()
+        && let Ok(image_end) = verify_scan(input, last, file_len)
+    {
+        let trailers = trailer::scan(input, image_end, file_len)?;
+        let mut iptc_count = 0;
+        for message in trailer::extract(input, &trailers, &mut output, &mut iptc_count)? {
+            warn(&mut output, image_end, message);
         }
     }
     exif::composites(&mut output);

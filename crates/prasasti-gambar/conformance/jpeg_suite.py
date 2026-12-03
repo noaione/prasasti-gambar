@@ -32,8 +32,9 @@ IRB = (
     "Composite:DigitalCreationDateTime",
     "Composite:DateTimeOriginal",
 )
-# IPTC2/IPTC3 come from JPEG trailers, which are not read yet, and so does
-# ExifTool.jpg's second comment
+# ExifTool.jpg's second comment and its IPTC2 come from segments that are
+# not read yet, and its IPTC3 sits in trailers behind a Vivo trailer that the
+# reference finds by scanning
 TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:", "File:Comment")
 IRB_READBACK = (*IRB, "EXIF:", "JFIF:")
 IRB_DEFAULT = (
@@ -209,6 +210,13 @@ def icc_edit(
     return scenario_edit(case_id, filename, reference_args, edits, metadata="ICC_Profile", include=readback, **kwargs)
 
 
+def trailer_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    readback = ("File:", "EXIF:", "XMP:", "IPTC:", "AFCP:", "FotoStation:", "PhotoMechanic:", "ExifTool:Warning")
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="JPEG trailers", include=readback, **kwargs)
+
+
 def xmp_edit(
     case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
 ) -> Scenario:
@@ -278,6 +286,17 @@ def scenarios() -> list[Scenario]:
                 metadata="XMP",
             )
             for stem in ("XMP", "ExifTool", "ExtendedXMP", "MWG", "Google", "PhotoMechanic")
+            for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
+                f"jpeg-trailer-{stem.lower()}-{mode}",
+                f"{stem}.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("IPTC:", "AFCP:", "FotoStation:", "PhotoMechanic:", "ExifTool:Warning"),
+                metadata="JPEG trailers",
+            )
+            for stem in ("AFCP", "FotoStation", "PhotoMechanic")
             for mode in ("numeric", "display")
         ),
         *(
@@ -387,6 +406,15 @@ def scenarios() -> list[Scenario]:
             ],
         ),
         xmp_edit("xmp-replace", "XMP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        # the header grows, so the AFCP trailer moves and its offsets change
+        trailer_edit(
+            "trailer-afcp-exif", "AFCP.jpg", ["-EXIF:Artist=Somebody"], [set_tag("Artist", "Somebody", "IFD0")]
+        ),
+        trailer_edit("trailer-afcp-xmp", "AFCP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        trailer_edit(
+            "trailer-fotostation-exif", "FotoStation.jpg", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]
+        ),
+        trailer_edit("trailer-photomechanic-xmp", "PhotoMechanic.jpg", ["-XMP:City=X"], [set_tag("City", "X", "XMP")]),
         xmp_edit("xmp-replace-list", "XMP.jpg", ["-XMP:Subject=only"], [set_tag("Subject", "only", "XMP")]),
         xmp_edit("xmp-replace-lang", "XMP.jpg", ["-XMP:Title=Retitled"], [set_tag("Title", "Retitled", "XMP")]),
         xmp_edit("xmp-add-lang", "XMP.jpg", ["-XMP:Title-fr=Titre"], [set_tag("Title-fr", "Titre", "XMP")]),
@@ -509,7 +537,11 @@ def without_exif(data: bytes) -> bytes:
         if not (exif or irb or icc or xmp):
             output.extend(data[position:end])
         position = end
-    output.extend(data[position:])
+    end = len(data)
+    if data[-12:-9] == b"AXS" and data[-9:-8] in (b"!", b"*"):
+        # an AFCP trailer is written again at its new offset
+        end = int.from_bytes(data[-8:-4], "big" if data[-9:-8] == b"!" else "little")
+    output.extend(data[position:end])
     return bytes(output)
 
 

@@ -43,7 +43,9 @@ and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet.
 every edit writes XMP, so `Make` becomes `XMP-tiff:Make`, and
 `create_sidecar` writes a new one. Data after the
 end of the image (MPF images and other trailers) is copied unchanged, as
-ExifTool does. It returns an error when an edit would require relocating
+ExifTool does, except that an AFCP trailer is written again at its new offset.
+IPTC edits are refused while an AFCP or FotoStation trailer exists, because
+ExifTool edits the IPTC in those trailers too. It returns an error when an edit would require relocating
 offsets: a resized segment after the MPF index, or a trailer in a file whose
 EXIF has a maker note.
 

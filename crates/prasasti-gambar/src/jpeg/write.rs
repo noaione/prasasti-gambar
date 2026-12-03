@@ -6,7 +6,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::{
     Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, PHOTOSHOP_OLD_ID, Segment, XMP_EXTENSION_ID, XMP_ID,
-    header, verify_scan,
+    header, trailer, verify_scan,
 };
 use crate::{
     Edit, EditOutcome, Error, TagSelector, Value, WriteOptions, WriteReport, exif, icc, iptc,
@@ -282,11 +282,22 @@ pub(crate) fn rewrite(
     if exif_report.changed() && multiple_exif {
         return Err(Error::UnsafeRewrite("multiple EXIF segments"));
     }
-    let trailer = verify_scan(
+    let image_end = verify_scan(
         input,
         segments.last().expect("header ends at SOS or EOI"),
         file_len,
-    )? < file_len;
+    )?;
+    let trailer = image_end < file_len;
+    let trailers = trailer::scan(input, image_end, file_len)?;
+    // shortcut: the reference edits IPTC in AFCP and FotoStation trailers
+    // too; refused until trailer IPTC is written
+    if !iptc_edits.is_empty()
+        && trailers
+            .iter()
+            .any(|found| matches!(found.kind, trailer::Kind::Afcp | trailer::Kind::FotoStation))
+    {
+        return Err(Error::UnsafeRewrite("IPTC in a JPEG trailer"));
+    }
 
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
@@ -392,6 +403,38 @@ pub(crate) fn rewrite(
     {
         return Err(Error::UnsafeRewrite(
             "a trailer that maker notes may point into",
+        ));
+    }
+    // AFCP points at its own data by file offset; the reference writes it
+    // again wherever it lands
+    let shift: i64 = splices
+        .iter()
+        .map(|(start, end, bytes)| bytes.len() as i64 - (end - start) as i64)
+        .sum();
+    let mut moved = 0i64;
+    for found in trailers.iter().rev() {
+        if found.kind != trailer::Kind::Afcp {
+            continue;
+        }
+        let len = usize::try_from(found.end - found.start)
+            .map_err(|_| Error::LimitExceeded("JPEG trailer"))?;
+        input.seek(SeekFrom::Start(found.start))?;
+        let mut old = vec![0; len];
+        input.read_exact(&mut old)?;
+        let new_start = found
+            .start
+            .checked_add_signed(shift + moved)
+            .ok_or(Error::InvalidJpeg("trailer offset"))?;
+        let rebuilt = trailer::afcp_at(&old, found.start, new_start)
+            .ok_or(Error::UnsafeRewrite("a malformed AFCP trailer"))?;
+        moved += rebuilt.len() as i64 - len as i64;
+        if rebuilt != old {
+            splices.push((found.start, found.end, rebuilt));
+        }
+    }
+    if moved != 0 && multipicture.is_some() {
+        return Err(Error::UnsafeRewrite(
+            "an AFCP trailer that would move MPF images",
         ));
     }
     if let Some(mpf) = multipicture

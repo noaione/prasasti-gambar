@@ -163,6 +163,14 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   refuses resizing after EXIF when EXIF has a maker note and a trailer
   exists (the reference relocates maker-note previews).
 
+### done: JPEG trailers
+
+- [jpeg/trailer.rs](../src/jpeg/trailer.rs) finds AFCP, FotoStation and
+  PhotoMechanic trailers from the end of the file, reads their tags and
+  IPTC (numbered `IPTC2`, ... with low priority), and rebuilds AFCP at its
+  new offset as the reference does on every write.
+- IPTC edits are refused while an AFCP or FotoStation trailer exists.
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -185,10 +193,12 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   BOM on packets without the xpacket wrapper, and print-conversion input
   (`8 (least urgent)`). A name that EXIF or IPTC also writes is not edited
   in XMP as well.
-- JPEG trailers: reading AFCP (IPTC2), FotoStation, PhotoMechanic, CanonVRD,
-  MIE, Samsung and Google trailers, trailer edits and deletions
-  (`Trailer:All`), MPF deletion, and an MPF preview outside the file (the
-  reference still lists it).
+- JPEG trailers: CanonVRD, MIE, Samsung, Google, Insta360, NikonApp, Vivo
+  and OnePlus trailers and the reference's scan for trailers it cannot find
+  from the end (`ExifTool.jpg` hides its trailers behind Vivo), AFCP `Nail`
+  and `PrVw` images, IPTC edits inside trailers, trailer and MPF deletion
+  (`Trailer:All`), and an MPF preview outside the file (the reference still
+  lists it).
 - XMP sidecars: UTF-16/32 files, leading comments, `.xml`/`.svg`/`.inx`
   carriers and the BOM kept on packets without an xpacket wrapper.
   `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
@@ -198,7 +208,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. reading JPEG trailers (AFCP, FotoStation, PhotoMechanic) is next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+when the maintainer resumes. TIFF and BigTIFF are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
 for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of
