@@ -24,6 +24,8 @@ PROFILES = {
     "jpeg-duplicates-display": ("-a", "-G0:1:4", "-s"),
     "jpeg-duplicates-numeric": ("-a", "-G0:1:4", "-s", "-n"),
     "jpeg-grouped-display": ("-a", "-G0:1", "-s"),
+    "jpeg-unstructured-display": ("-a", "-G0:1", "-s"),
+    "jpeg-unstructured-numeric": ("-a", "-G0:1", "-s", "-n"),
     "jpeg-flat-numeric": ("-a", "-G0:1", "-s", "-n"),
     "jpeg-grouped-numeric": ("-a", "-G0:1", "-s", "-n"),
 }
@@ -113,7 +115,12 @@ class Oracle:
         if profile == "binary":
             command = ("-b", *args)
         else:
-            struct = () if profile == "jpeg-flat-numeric" else ("-struct", "-api", "StructFormat=JSONQ")
+            if profile == "jpeg-flat-numeric":
+                struct = ()
+            elif profile.startswith("jpeg-unstructured-"):
+                struct = ("-api", "StructFormat=JSONQ")
+            else:
+                struct = ("-struct", "-api", "StructFormat=JSONQ")
             command = ("-j", *struct, "--System:all", *PROFILES[profile], *args)
         result = self.cli(command, cwd)
         evidence = {"args": command, "exit_code": result.returncode}

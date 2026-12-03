@@ -147,6 +147,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "xcf": ("XCF", "XCF"),
         "dpx": ("DPX", "DPX"),
         "miff": ("MIFF", "MIFF"),
+        "xisf": ("XISF", "XISF"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -286,6 +287,7 @@ RASTER_READ = (
     "OpenEXR:",
     "GIMP:",
     "MIFF:",
+    "XML:",
     "IPTC:",
     "Photoshop:",
     "Composite:",
@@ -302,6 +304,7 @@ RASTER_FIXTURES = (
     "GIMP.xcf",
     "DPX.dpx",
     "MIFF.miff",
+    "XISF.xisf",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,
@@ -635,7 +638,13 @@ def scenarios() -> list[Scenario]:
             scenario_read(
                 f"{Path(filename).stem.lower()}-{mode}",
                 filename,
-                f"jpeg-duplicates-{mode}" if filename == "Radiance.hdr" else f"jpeg-grouped-{mode}",
+                (
+                    f"jpeg-duplicates-{mode}"
+                    if filename == "Radiance.hdr"
+                    else f"jpeg-unstructured-{mode}"
+                    if filename == "XISF.xisf"
+                    else f"jpeg-grouped-{mode}"
+                ),
                 include=RASTER_READ,
                 exclude=RASTER_EXCLUDE,
                 metadata="Raster headers",
@@ -652,7 +661,13 @@ def scenarios() -> list[Scenario]:
                 include=RASTER_READ,
                 exclude=RASTER_EXCLUDE,
                 metadata="Raster headers",
-                readback_profile="jpeg-duplicates-numeric" if filename == "Radiance.hdr" else "jpeg-grouped-numeric",
+                readback_profile=(
+                    "jpeg-duplicates-numeric"
+                    if filename == "Radiance.hdr"
+                    else "jpeg-unstructured-numeric"
+                    if filename == "XISF.xisf"
+                    else "jpeg-grouped-numeric"
+                ),
                 expected="rejected",
             )
             for filename in RASTER_FIXTURES

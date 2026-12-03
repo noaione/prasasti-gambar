@@ -44,6 +44,7 @@ pub(super) struct Parser<'a> {
     /// Capture properties for rewriting instead of reading them.
     capture: bool,
     pub svg: bool,
+    pub xisf: bool,
     /// Prefixes the packet declares and their URIs, first declaration first.
     pub ns_used: Vec<(String, String)>,
     /// The first `rdf:about`, as written.
@@ -181,6 +182,7 @@ impl<'a> Parser<'a> {
             warnings: Vec::new(),
             capture: false,
             svg: false,
+            xisf: false,
             ns_used: Vec::new(),
             about: None,
             error: None,
@@ -413,6 +415,15 @@ impl<'a> Parser<'a> {
                 prop = format!("{new}{}", &prop[prefix.len()..]);
             }
             let mut parse_resource = false;
+            let xisf_value = if self.xisf && prop == "Property" {
+                if let Some(id) = values.remove("id") {
+                    prop = id.strip_prefix("XISF:").unwrap_or(&id).to_owned();
+                }
+                values.remove("type");
+                values.remove("value")
+            } else {
+                None
+            };
             if prop == "rdf:li" {
                 if items == 0 && !props.iter().any(|p| p.starts_with("rdf:li ")) {
                     self.list_starts.push(self.events.len());
@@ -451,6 +462,9 @@ impl<'a> Parser<'a> {
             let mut shorthand = false;
             let mut ignored = None;
             for (short, _) in &attrs {
+                if self.xisf && matches!(prop.as_str(), "xisf" | "Metadata" | "Property") {
+                    break;
+                }
                 let Some(short_value) = values.get(short).cloned() else {
                     continue;
                 };
@@ -536,7 +550,9 @@ impl<'a> Parser<'a> {
                     ));
                 }
             } else if !nested {
-                let mut value = String::from_utf8_lossy(&data[value_start..value_end]).into_owned();
+                let mut value = xisf_value.unwrap_or_else(|| {
+                    String::from_utf8_lossy(&data[value_start..value_end]).into_owned()
+                });
                 let mut was_empty = false;
                 if prop == "rdf:Description" && !value.is_empty() {
                     value = strip_comments(&value).trim().to_owned();

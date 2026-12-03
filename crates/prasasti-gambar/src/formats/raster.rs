@@ -21,11 +21,15 @@ pub(crate) enum Format {
     Xcf,
     Dpx,
     Miff,
+    Xisf,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
     if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
         return Some(Format::Dpx);
+    }
+    if head.starts_with(b"XISF0100") {
+        return Some(Format::Xisf);
     }
     if miff::detect(head) {
         return Some(Format::Miff);
@@ -88,6 +92,7 @@ pub(crate) fn read(
         Format::Xcf => xcf::read(input, options)?,
         Format::Dpx => dpx(input, options, &mut budget)?,
         Format::Miff => miff::read(input, options)?,
+        Format::Xisf => xisf(input, &mut budget)?,
     };
     exif::composites(&mut output);
     Ok(output)
@@ -971,5 +976,46 @@ fn dpx(
         tag(&mut output, "Reserved5", text(1972, 76), None);
     }
     tag(&mut output, "UserID", text(2048, 32), None);
+    Ok(output)
+}
+
+fn xisf(input: &mut (impl Read + Seek), budget: &mut u64) -> Result<Metadata, Error> {
+    let header = blocks::bytes(input, 0..16, budget)?;
+    let length = u64::from(le32(&header, 8));
+    let end = input.seek(SeekFrom::End(0))?;
+    let mut output = blocks::file("XISF", "XISF", "image/x-xisf");
+    if 16 + length > end {
+        warn(&mut output, 16, "Error reading XISF header");
+        return Ok(output);
+    }
+    let xml = blocks::bytes(input, 16..16 + length, budget)?;
+    let warnings = crate::xmp::extract_xisf(&xml, &mut output);
+    for message in warnings {
+        warn(&mut output, 16, message);
+    }
+    let geometry = output
+        .get(&crate::TagSelector::qualified(Group::Xml, "ImageGeometry"))
+        .and_then(|tag| {
+            let Value::Text(value) = tag.value() else {
+                return None;
+            };
+            let mut dimensions = value.split(':').map(str::parse::<u32>);
+            Some([
+                dimensions.next()?.ok()?,
+                dimensions.next()?.ok()?,
+                dimensions.next()?.ok()?,
+            ])
+        });
+    if let Some(dimensions) = geometry {
+        for (name, value) in ["ImageWidth", "ImageHeight", "NumPlanes"]
+            .into_iter()
+            .zip(dimensions)
+        {
+            tag(&mut output, name, value, None);
+        }
+    }
+    output
+        .tags
+        .insert(3, Tag::new(Group::Xml, "XML", Value::Bytes(xml)));
     Ok(output)
 }

@@ -119,6 +119,8 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         "jpeg-grouped-display"
             | "jpeg-grouped-numeric"
             | "jpeg-flat-numeric"
+            | "jpeg-unstructured-display"
+            | "jpeg-unstructured-numeric"
             | "jpeg-duplicates-display"
             | "jpeg-duplicates-numeric"
     );
@@ -162,7 +164,10 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         };
         let numeric_mode = matches!(
             profile,
-            "jpeg-grouped-numeric" | "jpeg-flat-numeric" | "jpeg-duplicates-numeric"
+            "jpeg-grouped-numeric"
+                | "jpeg-flat-numeric"
+                | "jpeg-duplicates-numeric"
+                | "jpeg-unstructured-numeric"
         );
         let value = match tag.value() {
             // XMP keeps lists and structures, the reference's -struct output

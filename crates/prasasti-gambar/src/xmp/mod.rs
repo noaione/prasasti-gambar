@@ -810,15 +810,29 @@ pub(crate) fn extract_svg(data: &[u8], output: &mut Metadata) -> Vec<String> {
 }
 
 pub(crate) fn extract_xml(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    extract_generic_xml(data, output, false)
+}
+
+pub(crate) fn extract_xisf(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    extract_generic_xml(data, output, true)
+}
+
+fn extract_generic_xml(data: &[u8], output: &mut Metadata, xisf: bool) -> Vec<String> {
     let data = decode(data);
     let lookup = lookup();
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
+    parser.xisf = xisf;
     parser.element(0, data.len(), &mut Vec::new());
     for event in parser.events {
-        let Event::Property(property) = event else {
+        let Event::Property(mut property) = event else {
             continue;
         };
+        if xisf {
+            property
+                .props
+                .retain(|path| !matches!(path.as_str(), "xisf" | "Metadata" | "Property"));
+        }
         let Some((name, _, _)) = tag_id(&property.props) else {
             continue;
         };
@@ -827,7 +841,34 @@ pub(crate) fn extract_xml(data: &[u8], output: &mut Metadata) -> Vec<String> {
             continue;
         }
         let value = convert_date(&value, true).unwrap_or(value);
-        let mut tag = Tag::new(Group::Xml, ucfirst(&name), value.into());
+        let name = ucfirst(&name);
+        let (name, value) = if xisf {
+            let name = match name.as_str() {
+                "ImageImageType" => "ImageType",
+                "ImageColorSpace" => "ColorSpace",
+                "ImageResolutionHorizontal" => "XResolution",
+                "ImageResolutionVertical" => "YResolution",
+                "ImageResolutionUnit" => "ResolutionUnit",
+                "ImageICCProfile" => "ICC_Profile",
+                "ImageICCProfileLocation" => "ICCProfileLocation",
+                "ImageOffset" => "ImagePixelOffset",
+                "ImageOrientation" => "Orientation",
+                "ImageId" => "ImageID",
+                "ImageUuid" => "UUID",
+                "CreationTime" => "CreateDate",
+                "OriginalCreationTime" => "DateTimeOriginal",
+                _ => &name,
+            };
+            let value = match name {
+                "ICC_Profile" => Value::Bytes(decode_base64(&value)),
+                "ImageData" => Value::Bytes(value.into_bytes()),
+                _ => value.into(),
+            };
+            (name.to_owned(), value)
+        } else {
+            (name, value.into())
+        };
+        let mut tag = Tag::new(Group::Xml, name, value);
         if let Some(namespace) = property
             .props
             .iter()
