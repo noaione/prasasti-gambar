@@ -2,11 +2,10 @@
 //! verbatim, without inflating or interpreting image data.
 
 use crc32fast::Hasher;
-use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::blocks::{self, Family};
+use super::blocks::{self, Family, compress, decompress};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions,
     WriteReport, exif, iptc, photoshop, xmp,
@@ -75,24 +74,6 @@ fn scan(input: &mut (impl Read + Seek)) -> Result<(Vec<Chunk>, u64), Error> {
 fn split(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     let end = bytes.iter().position(|&byte| byte == 0)?;
     Some((&bytes[..end], &bytes[end + 1..]))
-}
-
-fn decompress(bytes: &[u8], budget: &mut u64) -> Result<Vec<u8>, Error> {
-    let mut out = Vec::new();
-    ZlibDecoder::new(bytes)
-        .take(budget.saturating_add(1))
-        .read_to_end(&mut out)
-        .map_err(|_| Error::InvalidContainer("invalid compressed PNG metadata"))?;
-    *budget = budget
-        .checked_sub(out.len() as u64)
-        .ok_or(Error::LimitExceeded("decompressed PNG metadata bytes"))?;
-    Ok(out)
-}
-
-fn compress(bytes: &[u8]) -> Result<Vec<u8>, Error> {
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(bytes)?;
-    Ok(encoder.finish()?)
 }
 
 fn text_payload(id: &[u8; 4], bytes: &[u8], budget: &mut u64) -> Result<(Vec<u8>, String), Error> {

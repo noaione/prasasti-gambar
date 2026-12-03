@@ -1,6 +1,7 @@
 //! Shared metadata blocks used by chunk and box carriers.
 
-use std::io::{Read, Seek, SeekFrom};
+use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
 use crate::{
@@ -198,4 +199,22 @@ pub(super) fn rewrite(
         }
     }
     Ok((changes, report))
+}
+
+pub(super) fn decompress(bytes: &[u8], budget: &mut u64) -> Result<Vec<u8>, Error> {
+    let mut out = Vec::new();
+    ZlibDecoder::new(bytes)
+        .take(budget.saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|_| Error::InvalidContainer("invalid zlib metadata"))?;
+    *budget = budget
+        .checked_sub(out.len() as u64)
+        .ok_or(Error::LimitExceeded("decompressed metadata bytes"))?;
+    Ok(out)
+}
+
+pub(super) fn compress(bytes: &[u8]) -> Result<Vec<u8>, Error> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(bytes)?;
+    Ok(encoder.finish()?)
 }

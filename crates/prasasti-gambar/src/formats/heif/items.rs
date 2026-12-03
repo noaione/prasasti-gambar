@@ -1,0 +1,868 @@
+//! Item tables and relocation for item-based HEIF/AVIF.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read, Seek, Write};
+use std::ops::Range;
+
+use super::{quicktime, text};
+use crate::formats::{
+    blocks::{self, Family, compress, decompress},
+    boxes::{self, BoxHeader, u32be},
+    jpeg2000::exif_start,
+};
+use crate::{
+    Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport, icc, xmp,
+};
+
+const MALFORMED: Error = Error::InvalidContainer("invalid HEIF item table");
+
+fn take<'a>(bytes: &mut &'a [u8], size: usize) -> Result<&'a [u8], Error> {
+    let (value, rest) = bytes.split_at_checked(size).ok_or(MALFORMED)?;
+    *bytes = rest;
+    Ok(value)
+}
+
+fn uint(bytes: &mut &[u8], width: usize) -> Result<u64, Error> {
+    if width > 8 {
+        return Err(MALFORMED);
+    }
+    Ok(take(bytes, width)?
+        .iter()
+        .fold(0, |value, &byte| (value << 8) | u64::from(byte)))
+}
+
+fn put(out: &mut Vec<u8>, width: usize, value: u64) -> Result<(), Error> {
+    if width > 8 || (width != 8 && value >= 1 << (width * 8)) {
+        return Err(Error::LimitExceeded("HEIF item table integer"));
+    }
+    out.extend(&value.to_be_bytes()[8 - width..]);
+    Ok(())
+}
+
+fn c_string<'a>(bytes: &mut &'a [u8]) -> Result<&'a [u8], Error> {
+    let end = bytes.iter().position(|&byte| byte == 0).ok_or(MALFORMED)?;
+    Ok(&take(bytes, end + 1)?[..end])
+}
+
+fn range(bytes: &[u8], span: Range<u64>) -> &[u8] {
+    &bytes[span.start as usize..span.end as usize]
+}
+
+struct Extent {
+    index: u64,
+    offset: u64,
+    length: u64,
+}
+
+struct Location {
+    id: u64,
+    method: u64,
+    reference: u64,
+    base: u64,
+    extents: Vec<Extent>,
+}
+
+struct Locations {
+    header: [u8; 6],
+    id_width: usize,
+    offset_width: usize,
+    length_width: usize,
+    base_width: usize,
+    index_width: usize,
+    entries: Vec<Location>,
+}
+
+impl Locations {
+    fn parse(mut data: &[u8]) -> Result<Self, Error> {
+        let header: [u8; 6] = take(&mut data, 6)?.try_into().expect("6 bytes");
+        let version = header[0];
+        if version > 2 {
+            return Err(MALFORMED);
+        }
+        let mut table = Self {
+            header,
+            id_width: if version < 2 { 2 } else { 4 },
+            offset_width: (header[4] >> 4) as usize,
+            length_width: (header[4] & 15) as usize,
+            base_width: (header[5] >> 4) as usize,
+            index_width: if version == 0 {
+                0
+            } else {
+                (header[5] & 15) as usize
+            },
+            entries: Vec::new(),
+        };
+        let count = uint(&mut data, table.id_width)?;
+        for _ in 0..count {
+            let id = uint(&mut data, table.id_width)?;
+            let method = if version == 0 { 0 } else { uint(&mut data, 2)? };
+            let reference = uint(&mut data, 2)?;
+            let base = uint(&mut data, table.base_width)?;
+            let count = uint(&mut data, 2)?;
+            if count != 0 && table.index_width + table.offset_width + table.length_width == 0 {
+                return Err(MALFORMED);
+            }
+            let mut extents = Vec::new();
+            for _ in 0..count {
+                extents.push(Extent {
+                    index: uint(&mut data, table.index_width)?,
+                    offset: uint(&mut data, table.offset_width)?,
+                    length: uint(&mut data, table.length_width)?,
+                });
+            }
+            table.entries.push(Location {
+                id,
+                method,
+                reference,
+                base,
+                extents,
+            });
+        }
+        if !data.is_empty() {
+            return Err(MALFORMED);
+        }
+        Ok(table)
+    }
+
+    fn encode(&self) -> Result<Vec<u8>, Error> {
+        let mut data = self.header.to_vec();
+        put(&mut data, self.id_width, self.entries.len() as u64)?;
+        for item in &self.entries {
+            put(&mut data, self.id_width, item.id)?;
+            if self.header[0] != 0 {
+                put(&mut data, 2, item.method)?;
+            }
+            put(&mut data, 2, item.reference)?;
+            put(&mut data, self.base_width, item.base)?;
+            put(&mut data, 2, item.extents.len() as u64)?;
+            for extent in &item.extents {
+                put(&mut data, self.index_width, extent.index)?;
+                put(&mut data, self.offset_width, extent.offset)?;
+                put(&mut data, self.length_width, extent.length)?;
+            }
+        }
+        Ok(data)
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Info {
+    family: Option<Family>,
+    compressed: bool,
+    protection: u64,
+}
+
+pub(super) struct Meta {
+    parent: BoxHeader,
+    data: Vec<u8>,
+    children: Vec<BoxHeader>,
+    locations: Option<Locations>,
+    info: BTreeMap<u64, Info>,
+    references: BTreeMap<u64, Vec<u64>>,
+    primary: Option<u64>,
+}
+
+impl Meta {
+    pub(super) fn read(
+        input: &mut (impl Read + Seek),
+        parent: &BoxHeader,
+        budget: &mut u64,
+    ) -> Result<Self, Error> {
+        let data = blocks::bytes(input, parent.data.clone(), budget)?;
+        if data.get(..4) != Some(&[0; 4]) {
+            return Err(MALFORMED);
+        }
+        let children = boxes::scan(&mut Cursor::new(&data), 4..data.len() as u64)?;
+        let mut meta = Self {
+            parent: parent.clone(),
+            data,
+            children,
+            locations: None,
+            info: BTreeMap::new(),
+            references: BTreeMap::new(),
+            primary: None,
+        };
+        for child in &meta.children {
+            let mut bytes = range(&meta.data, child.data.clone());
+            match &child.id {
+                b"pitm" => {
+                    let version = take(&mut bytes, 4)?[0];
+                    meta.primary = Some(uint(&mut bytes, if version == 0 { 2 } else { 4 })?);
+                }
+                b"iloc" => {
+                    if meta.locations.replace(Locations::parse(bytes)?).is_some() {
+                        return Err(MALFORMED);
+                    }
+                }
+                b"iinf" => {
+                    let version = take(&mut bytes, 4)?[0];
+                    let count = uint(&mut bytes, if version == 0 { 2 } else { 4 })?;
+                    let begin = if version == 0 { 6 } else { 8 };
+                    let children = boxes::scan(
+                        &mut Cursor::new(range(&meta.data, child.data.clone())),
+                        begin..begin + bytes.len() as u64,
+                    )?;
+                    if children.len() as u64 != count {
+                        return Err(MALFORMED);
+                    }
+                    for entry in children.iter().filter(|entry| &entry.id == b"infe") {
+                        let mut bytes = range(
+                            &meta.data,
+                            child.data.start + entry.data.start..child.data.start + entry.data.end,
+                        );
+                        let version = take(&mut bytes, 4)?[0];
+                        if version > 3 {
+                            continue;
+                        }
+                        let id = uint(&mut bytes, if version == 3 { 4 } else { 2 })?;
+                        let protection = uint(&mut bytes, 2)?;
+                        let kind = if version >= 2 {
+                            take(&mut bytes, 4)?
+                        } else {
+                            b"mime"
+                        };
+                        let _ = c_string(&mut bytes)?;
+                        let mut info = Info {
+                            protection,
+                            ..Info::default()
+                        };
+                        if kind == b"Exif" {
+                            info.family = Some(Family::Exif);
+                        } else if kind == b"mime"
+                            && !bytes.is_empty()
+                            && c_string(&mut bytes)? == b"application/rdf+xml"
+                        {
+                            let encoding = if bytes.is_empty() {
+                                &[][..]
+                            } else {
+                                c_string(&mut bytes)?
+                            };
+                            if encoding.is_empty() || encoding == b"deflate" {
+                                info.family = Some(Family::Xmp);
+                                info.compressed = encoding == b"deflate";
+                            }
+                        }
+                        meta.info.insert(id, info);
+                    }
+                }
+                b"iref" => {
+                    let version = take(&mut bytes, 4)?[0];
+                    let width = if version == 0 { 2 } else { 4 };
+                    let entries = boxes::scan(&mut Cursor::new(bytes), 0..bytes.len() as u64)?;
+                    for entry in entries.iter().filter(|entry| &entry.id == b"cdsc") {
+                        let mut data = range(bytes, entry.data.clone());
+                        let from = uint(&mut data, width)?;
+                        let count = uint(&mut data, 2)?;
+                        for _ in 0..count {
+                            meta.references
+                                .entry(from)
+                                .or_default()
+                                .push(uint(&mut data, width)?);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(meta)
+    }
+
+    fn child(&self, id: &[u8; 4]) -> Option<&BoxHeader> {
+        self.children.iter().find(|item| &item.id == id)
+    }
+
+    fn primary(&self) -> Option<u64> {
+        self.primary.or_else(|| self.info.keys().next().copied())
+    }
+
+    fn is_primary_metadata(&self, id: u64) -> bool {
+        self.references.get(&id).is_none_or(|targets| {
+            self.primary()
+                .is_some_and(|primary| targets.contains(&primary))
+        })
+    }
+
+    fn payload(
+        &self,
+        input: &mut (impl Read + Seek),
+        item: &Location,
+        budget: &mut u64,
+    ) -> Result<(Vec<u8>, u64), Error> {
+        if item.reference != 0 || item.method > 1 {
+            return Err(Error::UnsafeRewrite("external or derived HEIF item data"));
+        }
+        let idat = if item.method == 1 {
+            Some(self.child(b"idat").ok_or(MALFORMED)?.data.clone())
+        } else {
+            None
+        };
+        let mut at = 0;
+        let mut out = Vec::new();
+        for (index, extent) in item.extents.iter().enumerate() {
+            let start = item.base.checked_add(extent.offset).ok_or(MALFORMED)?;
+            let end = start.checked_add(extent.length).ok_or(MALFORMED)?;
+            if index == 0 {
+                at = start;
+            }
+            if let Some(idat) = &idat {
+                if end > idat.end - idat.start {
+                    return Err(MALFORMED);
+                }
+                *budget = budget
+                    .checked_sub(extent.length)
+                    .ok_or(Error::LimitExceeded("HEIF item bytes"))?;
+                out.extend(range(&self.data, idat.start + start..idat.start + end));
+                if index == 0 {
+                    at += self.parent.data.start + idat.start;
+                }
+            } else {
+                out.extend(blocks::bytes(input, start..end, budget)?);
+            }
+        }
+        if self.info.get(&item.id).is_some_and(|info| info.compressed) && !out.is_empty() {
+            out = decompress(&out, budget)?;
+        }
+        Ok((out, at))
+    }
+
+    pub(super) fn extract(
+        &self,
+        output: &mut Metadata,
+        options: &ReadOptions,
+    ) -> Result<(), Error> {
+        if let Some(child) = self.child(b"hdlr") {
+            let data = range(&self.data, child.data.clone());
+            if let Some(kind) = data.get(8..12) {
+                quicktime(
+                    output,
+                    None,
+                    "HandlerType",
+                    text(kind),
+                    (kind == b"pict").then_some("Picture"),
+                );
+            }
+        }
+        if let Some(primary) = self.primary {
+            quicktime(
+                output,
+                Some("Meta"),
+                "PrimaryItemReference",
+                Value::Unsigned(primary),
+                None,
+            );
+        }
+        if let Some(child) = self.child(b"iprp") {
+            let data = range(&self.data, child.data.clone());
+            let reader = &mut Cursor::new(data);
+            let children = boxes::scan(reader, 0..data.len() as u64)?;
+            let Some(container) = children.iter().find(|item| &item.id == b"ipco") else {
+                return Ok(());
+            };
+            let properties = boxes::scan(reader, container.data.clone())?;
+            let mut selected = Vec::new();
+            for child in children.iter().filter(|child| &child.id == b"ipma") {
+                let mut data = range(data, child.data.clone());
+                let header = take(&mut data, 4)?;
+                let id_width = if header[0] == 0 { 2 } else { 4 };
+                let property_width = if header[3] & 1 == 0 { 1 } else { 2 };
+                let count = uint(&mut data, 4)?;
+                for _ in 0..count {
+                    let id = uint(&mut data, id_width)?;
+                    let count = uint(&mut data, 1)?;
+                    for _ in 0..count {
+                        let index = uint(&mut data, property_width)?
+                            & if property_width == 1 { 127 } else { 32767 };
+                        if Some(id) == self.primary() && index != 0 {
+                            selected.push(usize::try_from(index - 1).map_err(|_| MALFORMED)?);
+                        }
+                    }
+                }
+            }
+            // Without item associations, use the first spatial extent as the reference does.
+            if selected.is_empty()
+                && let Some(index) = properties.iter().position(|item| &item.id == b"ispe")
+            {
+                selected.push(index);
+            }
+            for index in selected {
+                let property = properties.get(index).ok_or(MALFORMED)?;
+                let bytes = range(data, property.data.clone());
+                match (&property.id, bytes) {
+                    (b"ispe", [0, 0, 0, 0, rest @ ..]) if rest.len() == 8 => {
+                        let w = u32be(rest);
+                        let h = u32be(&rest[4..]);
+                        output.tags.extend([
+                            Tag::new(Group::File, "ImageWidth", w.into()),
+                            Tag::new(Group::File, "ImageHeight", h.into()),
+                        ]);
+                        quicktime(
+                            output,
+                            None,
+                            "ImageSpatialExtent",
+                            format!("{w} {h}"),
+                            Some(&format!("{w}x{h}")),
+                        );
+                    }
+                    (
+                        b"colr",
+                        [b'p', b'r', b'o', b'f', body @ ..] | [b'r', b'I', b'C', b'C', body @ ..],
+                    ) => {
+                        Family::Icc.extract(
+                            body,
+                            self.parent.data.start + child.data.start + property.data.start + 4,
+                            output,
+                            options,
+                        );
+                    }
+                    (b"irot", [angle]) => {
+                        let rotation = angle & 3;
+                        quicktime(
+                            output,
+                            None,
+                            "Rotation",
+                            u32::from(rotation),
+                            Some(
+                                [
+                                    "Horizontal (normal)",
+                                    "Rotate 270 CW",
+                                    "Rotate 180",
+                                    "Rotate 90 CW",
+                                ][rotation as usize],
+                            ),
+                        );
+                    }
+                    (b"imir", [axis]) => quicktime(
+                        output,
+                        None,
+                        "Mirroring",
+                        u32::from(axis & 1),
+                        Some(if axis & 1 == 0 {
+                            "Vertical"
+                        } else {
+                            "Horizontal"
+                        }),
+                    ),
+                    (b"pixi", [0, 0, 0, 0, count, body @ ..])
+                        if usize::from(*count) == body.len() =>
+                    {
+                        let depths = body.iter().map(u8::to_string).collect::<Vec<_>>().join(" ");
+                        quicktime(output, None, "ImagePixelDepth", depths, None);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn extract_items(
+        &self,
+        input: &mut (impl Read + Seek),
+        output: &mut Metadata,
+        options: &ReadOptions,
+        budget: &mut u64,
+    ) -> Result<(), Error> {
+        let Some(locations) = &self.locations else {
+            return Ok(());
+        };
+        for (&id, info) in &self.info {
+            let Some(family) = info.family else {
+                continue;
+            };
+            if info.protection != 0 || !self.is_primary_metadata(id) {
+                continue;
+            }
+            let Some(location) = locations.entries.iter().find(|item| item.id == id) else {
+                continue;
+            };
+            if location.method > 1 || location.reference != 0 {
+                continue;
+            }
+            let (data, at) = self.payload(input, location, budget)?;
+            if data.is_empty() {
+                continue;
+            }
+            let start = if family == Family::Exif {
+                exif_start(&data).ok_or(MALFORMED)?
+            } else {
+                0
+            };
+            family.extract(&data[start..], at + start as u64, output, options);
+        }
+        Ok(())
+    }
+
+    pub(super) fn rewrite(
+        mut self,
+        input: &mut (impl Read + Seek),
+        output: &mut impl Write,
+        list: &[BoxHeader],
+        edits: &[Edit],
+        options: &WriteOptions,
+        budget: &mut u64,
+    ) -> Result<WriteReport, Error> {
+        let mut selected = Vec::new();
+        let mut original = edits;
+        // HEIF's item-property ICC is permanent. ExifTool only writes ICC in mini boxes.
+        let has_icc_edit = edits
+            .iter()
+            .any(|edit| matches!(edit, Edit::Set(tag, _) | Edit::Remove(tag) if icc::writes(tag)));
+        if has_icc_edit {
+            selected.extend(edits.iter().enumerate().filter(|(_, edit)| {
+                !matches!(edit, Edit::Set(tag, _) | Edit::Remove(tag) if icc::writes(tag))
+            }));
+        }
+        let filtered: Vec<_> = selected.iter().map(|(_, edit)| (*edit).clone()).collect();
+        if has_icc_edit {
+            original = &filtered;
+        }
+        let mut edited = BTreeMap::new();
+        let (changes, mut report) = blocks::rewrite(
+            original,
+            &[Family::Exif, Family::Xmp],
+            options,
+            false,
+            xmp::Carrier::Embedded,
+            |family| {
+                let mut candidates = self.info.iter().filter(|(id, info)| {
+                    info.family == Some(family) && self.is_primary_metadata(**id)
+                });
+                let Some((&id, info)) = candidates.next() else {
+                    return Ok(None);
+                };
+                if candidates.next().is_some() || info.protection != 0 {
+                    return Err(Error::UnsafeRewrite(
+                        "multiple or protected HEIF metadata items",
+                    ));
+                }
+                let item = self
+                    .locations
+                    .as_ref()
+                    .and_then(|table| table.entries.iter().find(|item| item.id == id))
+                    .ok_or(MALFORMED)?;
+                if item.method != 0 || item.reference != 0 || item.extents.len() != 1 {
+                    return Err(Error::UnsafeRewrite(
+                        "HEIF metadata item is not a single file extent",
+                    ));
+                }
+                let (data, at) = self.payload(input, item, budget)?;
+                let start = if family == Family::Exif && !data.is_empty() {
+                    exif_start(&data).ok_or(MALFORMED)?
+                } else {
+                    0
+                };
+                let extent = &item.extents[0];
+                let end = at.checked_add(extent.length).ok_or(MALFORMED)?;
+                edited.insert(
+                    id,
+                    (family, at..end, data[..start].to_vec(), info.compressed),
+                );
+                Ok(Some(data[start..].to_vec()).filter(|data| !data.is_empty()))
+            },
+        )?;
+        if has_icc_edit {
+            let mut outcomes = vec![crate::EditOutcome::Absent; edits.len()];
+            for ((index, _), outcome) in selected.into_iter().zip(report.outcomes) {
+                outcomes[index] = outcome;
+            }
+            report.outcomes = outcomes;
+        }
+        if !report.changed() {
+            boxes::copy(input, output, 0..list.last().ok_or(MALFORMED)?.span.end)?;
+            return Ok(report);
+        }
+        let mut locations = self.locations.take().ok_or(MALFORMED)?;
+        let mut last_id = self
+            .info
+            .keys()
+            .copied()
+            .chain(locations.entries.iter().map(|item| item.id))
+            .max()
+            .unwrap_or(0);
+        let mut new_items = Vec::new();
+        let mut patches = Vec::new();
+        for (family, data) in changes {
+            let old = edited.iter().find(|(_, (kind, ..))| *kind == family);
+            let mut bytes = Vec::new();
+            if !data.is_empty() {
+                if let Some((_, (_, _, prefix, _))) =
+                    old.filter(|(_, (_, span, _, _))| !span.is_empty())
+                {
+                    bytes.extend(prefix);
+                } else if family == Family::Exif {
+                    bytes.extend(b"\0\0\0\x06Exif\0\0");
+                }
+                bytes.extend(data);
+            }
+            if let Some((&id, (_, span, _, compressed))) = old {
+                if *compressed {
+                    bytes = compress(&bytes)?;
+                }
+                patches.push(Patch {
+                    span: span.clone(),
+                    id,
+                    bytes,
+                });
+            } else if !bytes.is_empty() {
+                last_id = last_id.checked_add(1).ok_or(MALFORMED)?;
+                new_items.push((last_id, family));
+                locations.entries.push(Location {
+                    id: last_id,
+                    method: 0,
+                    reference: 0,
+                    base: 0,
+                    extents: vec![Extent {
+                        index: 0,
+                        offset: 0,
+                        length: bytes.len() as u64,
+                    }],
+                });
+                patches.push(Patch {
+                    span: 0..0,
+                    id: last_id,
+                    bytes,
+                });
+            }
+        }
+        self.write_plan(input, output, list, locations, &new_items, patches)?;
+        Ok(report)
+    }
+}
+
+struct Patch {
+    span: Range<u64>,
+    id: u64,
+    bytes: Vec<u8>,
+}
+
+enum Part {
+    Copy(Range<u64>),
+    New(u64, Vec<u8>),
+}
+
+impl Part {
+    fn size(&self) -> u64 {
+        match self {
+            Self::Copy(span) => span.end - span.start,
+            Self::New(_, bytes) => bytes.len() as u64,
+        }
+    }
+}
+
+impl Meta {
+    fn encode(
+        &self,
+        locations: &Locations,
+        primary: u64,
+        added: &[(u64, Family)],
+    ) -> Result<Vec<u8>, Error> {
+        let iinf = self.child(b"iinf");
+        let iref = self.child(b"iref");
+        if !added.is_empty() && iinf.is_none() {
+            return Err(Error::UnsafeRewrite("missing HEIF item information box"));
+        }
+        let mut inf = Vec::new();
+        let mut refs = Vec::new();
+        let ref_version = iref.map_or(u8::from(primary > u16::MAX.into()), |item| {
+            self.data[item.data.start as usize]
+        });
+        for &(id, family) in added {
+            let wide = id > u16::MAX.into();
+            let mut data = vec![if wide { 3 } else { 2 }, 0, 0, 1];
+            put(&mut data, if wide { 4 } else { 2 }, id)?;
+            data.extend([0, 0]);
+            data.extend(if family == Family::Exif {
+                b"Exif\0".as_slice()
+            } else {
+                b"mime\0application/rdf+xml\0"
+            });
+            boxes::append(&mut inf, b"infe", &data)?;
+            let width = if ref_version == 0 { 2 } else { 4 };
+            data.clear();
+            put(&mut data, width, id)?;
+            data.extend([0, 1]);
+            put(&mut data, width, primary)?;
+            boxes::append(&mut refs, b"cdsc", &data)?;
+        }
+        let mut data = self.data[..4].to_vec();
+        for child in &self.children {
+            match &child.id {
+                b"iloc" => boxes::append(&mut data, b"iloc", &locations.encode()?)?,
+                b"iinf" if !added.is_empty() => {
+                    let mut body = range(&self.data, child.data.clone()).to_vec();
+                    let width = if body[0] == 0 { 2 } else { 4 };
+                    let count = uint(&mut &body[4..], width)? + added.len() as u64;
+                    let mut field = Vec::new();
+                    put(&mut field, width, count)?;
+                    body[4..4 + width].copy_from_slice(&field);
+                    body.extend(&inf);
+                    boxes::append(&mut data, b"iinf", &body)?;
+                    if iref.is_none() {
+                        let mut body = vec![ref_version, 0, 0, 0];
+                        body.extend(&refs);
+                        boxes::append(&mut data, b"iref", &body)?;
+                    }
+                }
+                b"iref" if !refs.is_empty() => {
+                    let mut body = range(&self.data, child.data.clone()).to_vec();
+                    body.extend(&refs);
+                    boxes::append(&mut data, b"iref", &body)?;
+                }
+                _ => data.extend(range(&self.data, child.span.clone())),
+            }
+            if !added.is_empty() && self.primary.is_none() && &child.id == b"hdlr" {
+                let width = if primary > u16::MAX.into() { 4 } else { 2 };
+                let mut body = vec![u8::from(width == 4), 0, 0, 0];
+                put(&mut body, width, primary)?;
+                boxes::append(&mut data, b"pitm", &body)?;
+            }
+        }
+        let mut metadata = Vec::new();
+        boxes::append(&mut metadata, b"meta", &data)?;
+        Ok(metadata)
+    }
+
+    fn write_plan(
+        &self,
+        input: &mut (impl Read + Seek),
+        output: &mut impl Write,
+        list: &[BoxHeader],
+        mut locations: Locations,
+        added: &[(u64, Family)],
+        mut patches: Vec<Patch>,
+    ) -> Result<(), Error> {
+        let primary = self
+            .primary()
+            .ok_or(Error::UnsafeRewrite("missing HEIF primary item"))?;
+        patches.sort_by_key(|patch| patch.span.start);
+        let provisional = self.encode(&locations, primary, added)?;
+        let mut cursor = 0;
+        let mut parts = Vec::new();
+        let mut stashed = Vec::new();
+        let mut mapped = Vec::new();
+        let mut rewritten_items = BTreeMap::new();
+        let mut first = true;
+        for item in list {
+            if item.span == self.parent.span {
+                cursor += provisional.len() as u64;
+                parts.push((Vec::new(), Vec::new()));
+                continue;
+            }
+            if &item.id != b"mdat" {
+                cursor += item.span.end - item.span.start;
+                parts.push((Vec::new(), vec![Part::Copy(item.span.clone())]));
+                continue;
+            }
+            let mut contents = Vec::new();
+            let mut old = item.data.start;
+            let mut applicable = Vec::new();
+            let mut others = Vec::new();
+            for mut patch in std::mem::take(&mut patches) {
+                if patch.span == (0..0) && first {
+                    patch.span = old..old;
+                    applicable.push(patch);
+                } else if patch.span.start >= item.data.start && patch.span.end <= item.data.end {
+                    applicable.push(patch);
+                } else {
+                    others.push(patch);
+                }
+            }
+            patches = others;
+            for patch in applicable {
+                if patch.span.start < old {
+                    return Err(Error::UnsafeRewrite("overlapping HEIF metadata extents"));
+                }
+                if old != patch.span.start {
+                    contents.push(Part::Copy(old..patch.span.start));
+                }
+                contents.push(Part::New(patch.id, patch.bytes));
+                old = patch.span.end;
+            }
+            if old < item.data.end {
+                contents.push(Part::Copy(old..item.data.end));
+            }
+            let size = contents.iter().map(Part::size).sum();
+            let header = boxes::header(b"mdat", size)?;
+            cursor += header.len() as u64;
+            for part in &contents {
+                match part {
+                    Part::Copy(span) => mapped.push((span.clone(), cursor)),
+                    Part::New(id, bytes) => {
+                        rewritten_items.insert(*id, (cursor, bytes.len() as u64));
+                    }
+                }
+                cursor += part.size();
+            }
+            parts.push((header, contents));
+            first = false;
+        }
+        if !patches.is_empty() {
+            return Err(Error::UnsafeRewrite("HEIF metadata outside media data"));
+        }
+        let map = |start: u64, length: u64| -> Result<u64, Error> {
+            let end = start.checked_add(length).ok_or(MALFORMED)?;
+            mapped
+                .iter()
+                .find_map(|(span, new)| {
+                    (start >= span.start && end <= span.end).then(|| new + start - span.start)
+                })
+                .ok_or(Error::UnsafeRewrite(
+                    "HEIF item overlaps a metadata edit or falls outside media data",
+                ))
+        };
+        for item in &mut locations.entries {
+            if item.reference != 0 || item.method == 1 {
+                continue;
+            }
+            if item.method != 0 {
+                return Err(Error::UnsafeRewrite("derived HEIF item offsets"));
+            }
+            if let Some((at, length)) = rewritten_items.get(&item.id) {
+                let extent = item.extents.first_mut().ok_or(MALFORMED)?;
+                if locations.offset_width != 0 {
+                    if item.base != 0 {
+                        item.base = *at;
+                        extent.offset = 0;
+                    } else {
+                        extent.offset = *at;
+                    }
+                } else {
+                    item.base = *at;
+                }
+                extent.length = *length;
+                continue;
+            }
+            if item.extents.is_empty() {
+                continue;
+            }
+            stashed.clear();
+            for extent in &item.extents {
+                let old = item.base.checked_add(extent.offset).ok_or(MALFORMED)?;
+                stashed.push(map(old, extent.length)?);
+            }
+            if item.base != 0 || (locations.offset_width == 0 && locations.base_width != 0) {
+                let old_offset = item.extents[0].offset;
+                item.base = stashed[0].checked_sub(old_offset).unwrap_or(stashed[0]);
+            }
+            for (extent, new) in item.extents.iter_mut().zip(stashed.iter()) {
+                extent.offset = new.checked_sub(item.base).ok_or(MALFORMED)?;
+            }
+        }
+        let meta = self.encode(&locations, primary, added)?;
+        debug_assert_eq!(meta.len(), provisional.len());
+        for (item, (header, parts)) in list.iter().zip(parts) {
+            if item.span == self.parent.span {
+                output.write_all(&meta)?;
+            } else {
+                output.write_all(&header)?;
+                for part in parts {
+                    match part {
+                        Part::Copy(span) => boxes::copy(input, output, span)?,
+                        Part::New(_, bytes) => output.write_all(&bytes)?,
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}

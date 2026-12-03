@@ -1,0 +1,428 @@
+//! SlimHEIF (mif3) keeps its metadata and coded images in one bit-framed box.
+
+use std::io::{Read, Seek};
+use std::ops::Range;
+
+use super::quicktime;
+use crate::formats::{
+    blocks::{self, Family, compress, decompress},
+    boxes::{self, BoxHeader},
+};
+use crate::{Edit, EditOutcome, Error, Metadata, ReadOptions, WriteOptions, WriteReport, xmp};
+
+const CHUNKS: [(Family, usize); 3] = [(Family::Icc, 3), (Family::Exif, 9), (Family::Xmp, 10)];
+const BAD: Error = Error::InvalidContainer("invalid SlimHEIF mini header");
+
+struct Bits<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl Bits<'_> {
+    fn take(&mut self, count: usize) -> Result<u32, Error> {
+        let mut result = 0;
+        for _ in 0..count {
+            let byte = self.bytes.get(self.pos / 8).ok_or(BAD)?;
+            result = (result << 1) | u32::from((byte >> (7 - self.pos % 8)) & 1);
+            self.pos += 1;
+        }
+        Ok(result)
+    }
+
+    fn flag(&mut self) -> Result<bool, Error> {
+        self.take(1).map(|bit| bit != 0)
+    }
+
+    fn skip(&mut self, count: usize) {
+        self.pos += count;
+    }
+}
+
+#[derive(Default)]
+struct Writer {
+    bytes: Vec<u8>,
+    pos: usize,
+}
+
+impl Writer {
+    fn put(&mut self, value: u32, width: usize) {
+        for bit in (0..width).rev() {
+            if self.pos.is_multiple_of(8) {
+                self.bytes.push(0);
+            }
+            *self.bytes.last_mut().expect("storage for bit") |=
+                (((value >> bit) & 1) as u8) << (7 - self.pos % 8);
+            self.pos += 1;
+        }
+    }
+
+    fn copy(&mut self, source: &[u8], span: Range<usize>) -> Result<(), Error> {
+        let len = span.end - span.start;
+        let mut bits = Bits {
+            bytes: source,
+            pos: span.start,
+        };
+        for _ in 0..len {
+            self.put(bits.take(1)?, 1);
+        }
+        Ok(())
+    }
+}
+
+struct Mini {
+    header: Vec<u8>,
+    dimensions: (u32, u32),
+    orientation: u32,
+    chroma: u32,
+    flags_end: usize,
+    size_flags: Range<usize>,
+    codec_flags: Range<usize>,
+    config_sizes: Range<usize>,
+    metadata_width: usize,
+    gain: Option<GainMap>,
+    compressed: bool,
+    ranges: [Range<u64>; 11],
+}
+
+struct GainMap {
+    icc: u32,
+    meta: u32,
+    spans: Range<usize>,
+}
+
+fn size_if(bits: &mut Bits<'_>, flag: bool, width: usize) -> Result<u32, Error> {
+    if flag {
+        Ok(bits.take(width)? + 1)
+    } else {
+        Ok(0)
+    }
+}
+
+fn subsampling(bits: &mut Bits<'_>, chroma: u32) {
+    if matches!(chroma, 1 | 2) {
+        bits.skip(1);
+    }
+    if chroma == 1 {
+        bits.skip(1);
+    }
+}
+
+fn depth(bits: &mut Bits<'_>, float: bool) -> Result<(), Error> {
+    if float {
+        bits.skip(2);
+    } else if bits.flag()? {
+        bits.skip(3);
+    }
+    Ok(())
+}
+
+impl Mini {
+    fn load(input: &mut (impl Read + Seek), item: &BoxHeader) -> Result<Self, Error> {
+        let header = blocks::bytes(
+            input,
+            item.data.start..item.data.end.min(item.data.start + 128),
+            &mut 128,
+        )?;
+        let mut bits = Bits {
+            bytes: &header,
+            pos: 0,
+        };
+        if bits.take(2)? != 0 {
+            return Err(Error::InvalidContainer("unsupported SlimHEIF mini version"));
+        }
+        let explicit_codec = bits.flag()?;
+        let float = bits.flag()?;
+        bits.skip(1);
+        let alpha = bits.flag()?;
+        let cicp = bits.flag()?;
+        let hdr = bits.flag()?;
+        let icc = bits.flag()?;
+        let exif = bits.flag()?;
+        let xmp = bits.flag()?;
+        let flags_end = bits.pos;
+        let chroma = bits.take(2)?;
+        let orientation = bits.take(3)? + 1;
+        let dimension_width = if bits.flag()? { 15 } else { 7 };
+        let dimensions = (
+            bits.take(dimension_width)? + 1,
+            bits.take(dimension_width)? + 1,
+        );
+        subsampling(&mut bits, chroma);
+        depth(&mut bits, float)?;
+        if alpha {
+            bits.skip(1);
+        }
+        if cicp {
+            bits.skip(if chroma == 0 { 16 } else { 24 });
+        }
+        if explicit_codec {
+            bits.skip(64);
+        }
+        let mut gainmap_icc = false;
+        let gainmap = hdr && bits.flag()?;
+        if gainmap {
+            bits.skip(dimension_width * 2 + 9);
+            let gainmap_chroma = bits.take(2)?;
+            subsampling(&mut bits, gainmap_chroma);
+            let float = bits.flag()?;
+            depth(&mut bits, float)?;
+            gainmap_icc = bits.flag()?;
+            if bits.flag()? {
+                bits.skip(25);
+            }
+        }
+        let size_flags = flags_end..bits.pos;
+        let wide = (icc || exif || xmp || gainmap) && bits.flag()?;
+        let metadata_width = if wide { 20 } else { 10 };
+        let start = bits.pos;
+        let config_width = if bits.flag()? { 12 } else { 3 };
+        let item_width = if bits.flag()? { 28 } else { 15 };
+        let codec_flags = start..bits.pos;
+        let icc_size = size_if(&mut bits, icc, metadata_width)?;
+        let gain_icc_size = size_if(&mut bits, gainmap_icc, metadata_width)?;
+        let mut gain_meta_size = 0;
+        let mut gain_image_size = 0;
+        let mut gain_config_size = 0;
+        let mut gain = None;
+        if gainmap {
+            gain_meta_size = bits.take(metadata_width)?;
+            let start = bits.pos;
+            gain_image_size = bits.take(item_width)?;
+            if gain_image_size != 0 {
+                gain_config_size = bits.take(config_width)?;
+            }
+            gain = Some(GainMap {
+                icc: gain_icc_size,
+                meta: gain_meta_size,
+                spans: start..bits.pos,
+            });
+        }
+        let start = bits.pos;
+        let config_size = bits.take(config_width)?;
+        let image_size = bits.take(item_width)? + 1;
+        let alpha_size = if alpha { bits.take(item_width)? } else { 0 };
+        let alpha_config = if alpha_size != 0 {
+            bits.take(config_width)?
+        } else {
+            0
+        };
+        let config_sizes = start..bits.pos;
+        let compressed = (exif || xmp) && bits.flag()?;
+        let exif_size = size_if(&mut bits, exif, metadata_width)?;
+        let xmp_size = size_if(&mut bits, xmp, metadata_width)?;
+        let mut at = item.data.start + bits.pos.div_ceil(8) as u64;
+        let ranges = [
+            config_size,
+            alpha_config,
+            gain_config_size,
+            icc_size,
+            gain_icc_size,
+            gain_meta_size,
+            alpha_size,
+            gain_image_size,
+            image_size,
+            exif_size,
+            xmp_size,
+        ]
+        .map(|size| {
+            let start = at;
+            at += u64::from(size);
+            start..at
+        });
+        if at != item.data.end {
+            return Err(Error::InvalidContainer("unexpected SlimHEIF mini box size"));
+        }
+        Ok(Self {
+            header,
+            dimensions,
+            orientation,
+            chroma,
+            flags_end,
+            size_flags,
+            codec_flags,
+            config_sizes,
+            metadata_width,
+            gain,
+            compressed,
+            ranges,
+        })
+    }
+
+    fn payload(
+        &self,
+        input: &mut (impl Read + Seek),
+        family: Family,
+        budget: &mut u64,
+    ) -> Result<Option<Vec<u8>>, Error> {
+        let index = CHUNKS
+            .iter()
+            .find(|(kind, _)| *kind == family)
+            .expect("mini family")
+            .1;
+        let span = self.ranges[index].clone();
+        if span.is_empty() {
+            return Ok(None);
+        }
+        let data = blocks::bytes(input, span, budget)?;
+        if self.compressed && family != Family::Icc {
+            Ok(Some(decompress(&data, budget)?))
+        } else {
+            Ok(Some(data))
+        }
+    }
+
+    fn encode_header(&self, sizes: [u32; 3]) -> Result<Vec<u8>, Error> {
+        let [icc, exif, xmp] = sizes;
+        let mut bits = Writer::default();
+        bits.copy(&self.header, 0..8)?;
+        for size in sizes {
+            bits.put(u32::from(size != 0), 1);
+        }
+        debug_assert_eq!(self.flags_end, 11);
+        bits.copy(&self.header, self.size_flags.clone())?;
+        let wide = self.metadata_width == 20 || sizes.iter().any(|size| *size > 1024);
+        let width = if wide { 20 } else { 10 };
+        if sizes.iter().any(|size| *size > 1 << width) {
+            return Err(Error::LimitExceeded("SlimHEIF mini metadata bytes"));
+        }
+        if sizes != [0; 3] || self.gain.is_some() {
+            bits.put(u32::from(wide), 1);
+        }
+        bits.copy(&self.header, self.codec_flags.clone())?;
+        if icc != 0 {
+            bits.put(icc - 1, width);
+        }
+        if let Some(gain) = &self.gain {
+            if gain.icc != 0 {
+                bits.put(gain.icc - 1, width);
+            }
+            bits.put(gain.meta, width);
+            bits.copy(&self.header, gain.spans.clone())?;
+        }
+        bits.copy(&self.header, self.config_sizes.clone())?;
+        if exif != 0 || xmp != 0 {
+            bits.put(u32::from(self.compressed), 1);
+            if exif != 0 {
+                bits.put(exif - 1, width);
+            }
+            if xmp != 0 {
+                bits.put(xmp - 1, width);
+            }
+        }
+        Ok(bits.bytes)
+    }
+}
+
+pub(super) fn read(
+    input: &mut (impl Read + Seek),
+    item: &BoxHeader,
+    output: &mut Metadata,
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<(), Error> {
+    let mini = Mini::load(input, item)?;
+    let group = Some("Mini");
+    quicktime(
+        output,
+        group,
+        "ChromaSubsampling",
+        mini.chroma,
+        Some(["4:0:0", "4:2:0", "4:2:2", "4:4:4"][mini.chroma as usize]),
+    );
+    quicktime(
+        output,
+        group,
+        "Orientation",
+        mini.orientation,
+        Some(
+            [
+                "Horizontal (normal)",
+                "Mirror horizontal",
+                "Rotate 180",
+                "Mirror vertical",
+                "Mirror horizontal and rotate 270 CW",
+                "Rotate 90 CW",
+                "Mirror horizontal and rotate 90 CW",
+                "Rotate 270 CW",
+            ][mini.orientation as usize - 1],
+        ),
+    );
+    quicktime(output, group, "ImageWidth", mini.dimensions.0, None);
+    quicktime(output, group, "ImageHeight", mini.dimensions.1, None);
+    for (family, index) in CHUNKS {
+        if let Some(data) = mini.payload(input, family, budget)? {
+            family.extract(&data, mini.ranges[index].start, output, options);
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn rewrite(
+    input: &mut (impl Read + Seek),
+    item: &BoxHeader,
+    edits: &[Edit],
+    options: &WriteOptions,
+    budget: &mut u64,
+) -> Result<(Option<Vec<u8>>, WriteReport), Error> {
+    let mini = Mini::load(input, item)?;
+    let mut original = [None, None, None];
+    let (changes, mut report) = blocks::rewrite(
+        edits,
+        &[Family::Exif, Family::Icc, Family::Xmp],
+        options,
+        false,
+        xmp::Carrier::Embedded,
+        |family| {
+            let index = CHUNKS
+                .iter()
+                .position(|(known, _)| *known == family)
+                .expect("mini family");
+            let data = mini.payload(input, family, budget)?;
+            original[index] = data.clone();
+            Ok(data)
+        },
+    )?;
+    let mut replacements = [None, None, None];
+    for (family, bytes) in changes {
+        let index = CHUNKS
+            .iter()
+            .position(|(known, _)| *known == family)
+            .expect("mini family");
+        if original[index].as_deref() != Some(&bytes) {
+            replacements[index] = Some(
+                if mini.compressed && family != Family::Icc && !bytes.is_empty() {
+                    compress(&bytes)?
+                } else {
+                    bytes
+                },
+            );
+        }
+    }
+    if replacements.iter().all(Option::is_none) {
+        report.outcomes.fill(EditOutcome::Absent);
+        return Ok((None, report));
+    }
+    let sizes = std::array::from_fn(|index| {
+        replacements[index].as_ref().map_or_else(
+            || (mini.ranges[CHUNKS[index].1].end - mini.ranges[CHUNKS[index].1].start) as u32,
+            |data| u32::try_from(data.len()).unwrap_or(u32::MAX),
+        )
+    });
+    let mut data = mini.encode_header(sizes)?;
+    // shortcut: the mini box is assembled in memory up to the rewrite budget.
+    // Stream its coded ranges when large SlimHEIF files need editing.
+    for (index, range) in mini.ranges.into_iter().enumerate() {
+        if let Some(replacement) = CHUNKS
+            .iter()
+            .position(|(_, chunk)| *chunk == index)
+            .and_then(|index| replacements[index].take())
+        {
+            data.extend(replacement);
+        } else {
+            data.extend(blocks::bytes(input, range, budget)?);
+        }
+    }
+    let mut encoded = Vec::new();
+    boxes::append(&mut encoded, b"mini", &data)?;
+    Ok((Some(encoded), report))
+}

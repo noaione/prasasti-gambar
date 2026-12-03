@@ -17,7 +17,7 @@ from oracle import REFERENCE, REPO, VERSION, Oracle, ReferenceError, digest, wri
 from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, tsv
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 DEFERRED = ("Composite:FocalLength35efl",)
@@ -123,7 +123,7 @@ def file_kind(filename: str) -> tuple[str, str]:
     if filename == "JXL.jxl":
         return ("JXL", "JXL Codestream")
     suffix = filename.rsplit(".", 1)[-1].lower()
-    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF"), "jp2": ("JP2", "JP2"), "j2c": ("J2C", "J2C"), "jxl": ("JXL", "JXL")}.get(suffix, ("JPG", "JPEG"))
+    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF"), "jp2": ("JP2", "JP2"), "j2c": ("J2C", "J2C"), "jxl": ("JXL", "JXL"), "heic": ("HEIC", "HEIF"), "avif": ("AVIF", "MIF3")}.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -240,6 +240,20 @@ GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:War
 
 
 JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
+
+HEIF_READ = (
+    "File:", "QuickTime:MajorBrand", "QuickTime:MinorVersion", "QuickTime:CompatibleBrands",
+    "QuickTime:CompatibleBrand", "QuickTime:HandlerType", "QuickTime:Meta:", "QuickTime:Mini:",
+    "QuickTime:ImageSpatialExtent", "QuickTime:MediaDataSize", "QuickTime:MediaDataOffset",
+    "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning",
+)
+
+
+def heif_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="HEIF", include=HEIF_READ, **kwargs)
 
 
 def jp2_edit(
@@ -505,6 +519,18 @@ def scenarios() -> list[Scenario]:
             for mode in ("numeric", "display")
         ],
         *[
+            scenario_read(f"{Path(name).stem.lower()}-{mode}", name, f"jpeg-grouped-{mode}", include=HEIF_READ, metadata="HEIF")
+            for name in ("QuickTime.heic", "Mini.avif")
+            for mode in ("numeric", "display")
+        ],
+        heif_edit("heif-exif-create", "QuickTime.heic", ["-Artist=A"], [set_tag("Artist", "A")]),
+        heif_edit("heif-xmp-create", "QuickTime.heic", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
+        heif_edit("heif-exif-xmp-create", "QuickTime.heic", ["-Artist=A", "-XMP:Title=A"], [set_tag("Artist", "A"), set_tag("Title", "A", "XMP")]),
+        heif_edit("avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]),
+        heif_edit("avif-xmp-edit", "Mini.avif", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
+        heif_edit("avif-xmp-delete", "Mini.avif", ["-XMP:Subject="], [remove_tag("Subject", "XMP")]),
+        heif_edit("avif-icc-delete", "Mini.avif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+        *[
             scenario_read(
                 f"jxl-boxed-{mode}", "JXL2.jxl", f"jpeg-grouped-{mode}",
                 include=("File:FileType", "File:FileTypeExtension", "File:MIMEType", "Jpeg2000:", "Composite:"),
@@ -750,11 +776,8 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     )
 
 
-def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
-    streams = []
-    if data.startswith(b"\xff\x0a"):
-        return (data,)
-    position = 12
+def bmff_boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
+    position = 0
     while position + 8 <= len(data):
         size = int.from_bytes(data[position : position + 4], "big")
         kind = data[position + 4 : position + 8]
@@ -763,10 +786,45 @@ def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
             size = int.from_bytes(data[start : start + 8], "big")
             start += 8
         end = position + size if size else len(data)
-        if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"):
-            streams.append(data[start:end])
+        if not start <= end <= len(data):
+            raise ValueError("invalid ISO BMFF fixture box size")
+        yield kind, data[start:end]
         position = end
-    return tuple(streams)
+
+
+def mini_image_payload(data: bytes) -> tuple[bytes, bytes]:
+    """Extract the image and its codec configuration in the pinned Mini.avif profile."""
+    mini = next(body for kind, body in bmff_boxes(data) if kind == b"mini")
+    prefix = int.from_bytes(mini[:16], "big")
+    position = 0
+
+    def take(width: int) -> int:
+        nonlocal position
+        position += width
+        return (prefix >> (128 - position)) & ((1 << width) - 1)
+
+    if take(8) != 8:
+        raise ValueError("expected the pinned simple SlimHEIF header")
+    icc, exif, xmp = take(1), take(1), take(1)
+    if take(6) != 16:
+        raise ValueError("expected the pinned SlimHEIF dimension flags")
+    take(17)
+    metadata_width = 20 if (icc or exif or xmp) and take(1) else 10
+    codec_width = 12 if take(1) else 3
+    image_width = 28 if take(1) else 15
+    icc_size = take(metadata_width) + 1 if icc else 0
+    config_size, image_size = take(codec_width), take(image_width) + 1
+    if exif or xmp:
+        take(1 + metadata_width * (exif + xmp))
+    start = (position + 7) // 8
+    image = start + config_size + icc_size
+    return mini[start : start + config_size], mini[image : image + image_size]
+
+
+def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
+    if data.startswith(b"\xff\x0a"):
+        return (data,)
+    return tuple(body for kind, body in bmff_boxes(data) if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"))
 
 
 def gif_payload(data: bytes) -> tuple[bytes, ...]:
@@ -879,6 +937,15 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a GIF image or control block")
     if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
+    if case["extension"] == "HEIC":
+        old_media = [body for kind, body in bmff_boxes(original) if kind == b"mdat"]
+        new_media = [body for kind, body in bmff_boxes(result) if kind == b"mdat"]
+        if len(old_media) != len(new_media) or not all(
+            after.endswith(before) for before, after in zip(old_media, new_media, strict=True)
+        ):
+            raise ValueError("native writer changed the HEIF image media")
+    if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(result):
+        raise ValueError("native writer changed the SlimHEIF image or its codec configuration")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
