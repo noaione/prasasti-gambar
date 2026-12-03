@@ -33,6 +33,7 @@ pub enum Group {
     Png,
     Mng,
     Radiance,
+    OpenExr,
     Svg,
     Jumbf,
     Gif,
@@ -71,6 +72,7 @@ impl Group {
             Self::Png => "PNG",
             Self::Mng => "MNG",
             Self::Radiance => "Radiance",
+            Self::OpenExr => "OpenEXR",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
             Self::Gif => "GIF",
@@ -393,6 +395,7 @@ impl Metadata {
                 | Group::Png
                 | Group::Mng
                 | Group::Radiance
+                | Group::OpenExr
                 | Group::Gif
                 | Group::Jpeg2000
                 | Group::QuickTime => 0,

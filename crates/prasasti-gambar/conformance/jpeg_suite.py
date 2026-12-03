@@ -143,6 +143,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "bpg": ("BPG", "BPG"),
         "pgf": ("PGF", "PGF"),
         "hdr": ("HDR", "HDR"),
+        "exr": ("EXR", "EXR"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -270,8 +271,18 @@ GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:War
 NETPBM_READ = ("File:", "Composite:", "ExifTool:Warning")
 
 
-RASTER_READ = ("File:", "ICC_Profile:", "EXIF:", "XMP:", "PNG:", "Radiance:", "Composite:", "ExifTool:Warning")
-RASTER_FIXTURES = ("BMP.bmp", "ICO.ico", "PCX.pcx", "BPG.bpg", "PGF.pgf", "Radiance.hdr")
+RASTER_READ = (
+    "File:",
+    "ICC_Profile:",
+    "EXIF:",
+    "XMP:",
+    "PNG:",
+    "Radiance:",
+    "OpenEXR:",
+    "Composite:",
+    "ExifTool:Warning",
+)
+RASTER_FIXTURES = ("BMP.bmp", "ICO.ico", "PCX.pcx", "BPG.bpg", "PGF.pgf", "Radiance.hdr", "OpenEXR.exr")
 RASTER_EXCLUDE = (
     *DEFERRED,
     "Composite:CircleOfConfusion",
