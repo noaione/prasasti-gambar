@@ -5,7 +5,7 @@ and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/ga
 
 a Rust library for reading and editing metadata with behavior matched against
 ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources and
-IPTC, and edits standard EXIF fields in JPEGs.
+IPTC, and edits standard EXIF fields and IPTC datasets in JPEGs.
 
 ## usage as a library
 
@@ -29,7 +29,10 @@ rewrite(&mut input, &mut output, &edits, &Default::default())?;
 ```
 
 Use separate input and output files when editing. The writer preserves JPEG
-scan bytes and unrelated segments for supported edits. It returns an error
+scan bytes and unrelated segments for supported edits. IPTC edits rewrite the
+Photoshop APP13 segment and keep its other resources; like ExifTool, they do
+not update `IPTCDigest`. List datasets such as `Keywords` take a
+`Value::List`, and a time without a zone offset is written as UTC. It returns an error
 when an edit would require relocating offsets in MakerNotes, MPF, or trailing
 data.
 

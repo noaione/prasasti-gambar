@@ -187,3 +187,61 @@ fn truncated_headers_do_not_hide_malformed_input() {
         Err(Error::LimitExceeded("JPEG metadata bytes"))
     ));
 }
+
+#[test]
+fn iptc_edits_create_then_remove_the_photoshop_segment() {
+    let keywords = TagSelector::named("Keywords");
+    let words = Value::List(vec!["a".into(), "b".into()]);
+    let plan = EditPlan::from([
+        Edit::set(keywords.clone(), words.clone()),
+        Edit::set(TagSelector::named("DateCreated"), "2026:01:02"),
+    ]);
+    let mut created = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(JPEG),
+        &mut created,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied; 2]);
+    // APP13 goes after the JFIF segment and the rest is untouched
+    assert_eq!(&created[..20], &JPEG[..20]);
+    assert_eq!(&created[20..22], &[0xff, 0xed]);
+    assert!(created.ends_with(&JPEG[20..]));
+
+    let info = read_bytes(&created, &ReadOptions::default()).unwrap();
+    let tag = info.get(&keywords).unwrap();
+    assert_eq!(tag.group(), Group::Iptc);
+    assert!(tag.is_list());
+    assert_eq!(tag.value(), &words);
+    let date = info.get(&TagSelector::named("DateCreated")).unwrap();
+    assert_eq!(date.value(), &"2026:01:02".into());
+    assert!(info.get(&TagSelector::named("CurrentIPTCDigest")).is_some());
+
+    let plan = EditPlan::from([
+        Edit::remove(TagSelector::qualified(Group::Iptc, "Keywords")),
+        Edit::remove(TagSelector::named("DateCreated")),
+    ]);
+    let mut removed = Vec::new();
+    rewrite(
+        &mut Cursor::new(&created),
+        &mut removed,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(removed, JPEG);
+}
+
+#[test]
+fn rejects_invalid_iptc_values() {
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Urgency"), "high")]);
+    let error = rewrite(
+        &mut Cursor::new(JPEG),
+        &mut Vec::new(),
+        &plan,
+        &Default::default(),
+    );
+    assert!(matches!(error, Err(Error::InvalidValue { .. })));
+}

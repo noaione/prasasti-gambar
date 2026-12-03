@@ -1,4 +1,4 @@
-//! Native JPEG metadata reading and EXIF editing.
+//! Native JPEG metadata reading with EXIF and IPTC editing.
 
 mod exif;
 mod iptc;
@@ -40,7 +40,7 @@ impl fmt::Display for Error {
             Self::UnsupportedFormat => f.write_str("unsupported file format"),
             Self::InvalidJpeg(reason) => write!(f, "invalid JPEG: {reason}"),
             Self::InvalidExif(reason) => write!(f, "invalid EXIF: {reason}"),
-            Self::UnsupportedTag(tag) => write!(f, "unsupported EXIF edit for {tag}"),
+            Self::UnsupportedTag(tag) => write!(f, "unsupported metadata edit for {tag}"),
             Self::InvalidValue { tag, reason } => write!(f, "invalid value for {tag}: {reason}"),
             Self::LimitExceeded(resource) => write!(f, "limit exceeded for {resource}"),
             Self::UnsafeRewrite(reason) => write!(f, "cannot safely rewrite JPEG: {reason}"),
@@ -169,7 +169,8 @@ impl WriteReport {
 }
 
 /// Writes a new JPEG stream from the start of `input`. An unchanged JPEG is
-/// copied verbatim. The destination can contain partial data if output I/O fails.
+/// copied verbatim. Each edit goes to EXIF when it names a writable EXIF tag
+/// and otherwise to IPTC, the reference's preferred order. The destination can contain partial data if output I/O fails.
 pub fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,

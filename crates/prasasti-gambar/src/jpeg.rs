@@ -2,9 +2,10 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
 use crate::{
-    Diagnostic, Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
+    WriteOptions, WriteReport,
 };
-use crate::{exif, photoshop};
+use crate::{exif, iptc, photoshop};
 
 const EXIF_ID: &[u8] = b"Exif\0\0";
 pub(crate) const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
@@ -362,6 +363,7 @@ pub(crate) fn read(
         }
     }
     exif::composites(&mut output);
+    iptc::composites(&mut output);
     Ok(output)
 }
 
@@ -377,7 +379,10 @@ pub(crate) fn rewrite(
     let mut insert_at = 2;
     let mut multiple_exif = false;
     let mut multipicture = false;
-    for part in &segments {
+    // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
+    let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    let mut old_irb = false;
+    for (index, part) in segments.iter().enumerate() {
         match part.marker {
             0xe0 => {
                 let bytes = part.bytes(input)?;
@@ -407,18 +412,98 @@ pub(crate) fn rewrite(
             0xe2 if part.bytes(input)?.starts_with(b"MPF\0") => {
                 multipicture = true;
             }
+            0xed => {
+                let bytes = part.bytes(input)?;
+                if let Some(rest) = bytes.strip_prefix(PHOTOSHOP_ID) {
+                    match irbs.last_mut() {
+                        Some((_, last, data)) if *last + 1 == index => {
+                            *last = index;
+                            data.extend_from_slice(rest);
+                        }
+                        _ => irbs.push((index, index, rest.to_vec())),
+                    }
+                } else if bytes.starts_with(PHOTOSHOP_OLD_ID) {
+                    old_irb = true;
+                }
+            }
             _ => {}
         }
     }
 
+    // route each edit to the first metadata family that writes it, as the
+    // reference prefers EXIF over IPTC
+    let mut exif_edits = Vec::new();
+    let mut iptc_edits: Vec<(&TagSelector, Option<&Value>)> = Vec::new();
+    let mut routes = Vec::with_capacity(edits.len());
+    for edit in edits {
+        let selector = match edit {
+            Edit::ClearExif => None,
+            Edit::Set(selector, _) | Edit::Remove(selector) => Some(selector),
+        };
+        if selector.is_none_or(exif::writes) {
+            exif_edits.push(edit.clone());
+            routes.push(false);
+        } else if let Some(selector) = selector.filter(|selector| iptc::writes(selector)) {
+            let value = match edit {
+                Edit::Set(_, value) => Some(value),
+                _ => None,
+            };
+            iptc_edits.push((selector, value));
+            routes.push(true);
+        } else {
+            return Err(Error::UnsupportedTag(
+                selector.expect("checked above").clone(),
+            ));
+        }
+    }
+
     let before = existing.as_ref().map(|(_, bytes)| &bytes[EXIF_ID.len()..]);
-    let (replacement, report) = exif::apply(before, edits, options, density)?;
+    let (replacement, exif_report) = exif::apply(before, &exif_edits, options, density)?;
+    let mut new_irb = None;
+    let mut iptc_applied = Vec::new();
+    if !iptc_edits.is_empty() {
+        if irbs.len() > 1 || old_irb {
+            return Err(Error::UnsafeRewrite(
+                "multiple or legacy Photoshop segments",
+            ));
+        }
+        let irb = irbs.first().map(|(_, _, data)| data.as_slice());
+        let block = irb.map(photoshop::iptc_block).transpose()?.flatten();
+        let (new_iptc, applied) = iptc::apply(block, &iptc_edits)?;
+        iptc_applied = applied;
+        new_irb = new_iptc
+            .map(|block| photoshop::with_iptc(irb.unwrap_or_default(), &block))
+            .transpose()?;
+    }
+    let (mut exif_outcomes, mut iptc_outcomes) = (
+        exif_report.outcomes().iter(),
+        iptc_applied.iter().map(|applied| {
+            if *applied {
+                EditOutcome::Applied
+            } else {
+                EditOutcome::Absent
+            }
+        }),
+    );
+    let report = WriteReport {
+        outcomes: routes
+            .iter()
+            .map(|iptc| {
+                if *iptc {
+                    iptc_outcomes.next()
+                } else {
+                    exif_outcomes.next().copied()
+                }
+                .expect("one outcome per routed edit")
+            })
+            .collect(),
+    };
     if !report.changed() {
         input.rewind()?;
         io::copy(input, output)?;
         return Ok(report);
     }
-    if multiple_exif || multipicture {
+    if (exif_report.changed() && multiple_exif) || multipicture {
         return Err(Error::UnsafeRewrite(
             "multiple EXIF segments or MPF offsets",
         ));
@@ -429,28 +514,67 @@ pub(crate) fn rewrite(
         file_len,
     )?;
 
-    let size = replacement
-        .as_ref()
-        .map(|bytes| {
-            u16::try_from(2 + EXIF_ID.len() + bytes.len()).map_err(|_| Error::ExifTooLarge)
-        })
-        .transpose()?;
-    let (start, end) = existing
-        .as_ref()
-        .map_or((insert_at, insert_at), |(part, _)| {
-            (part.start, part.data.end)
-        });
+    // (start, end, bytes) replacements in output order
+    let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
+    if exif_report.changed() {
+        let mut bytes = Vec::new();
+        if let Some(tiff) = replacement {
+            let size =
+                u16::try_from(2 + EXIF_ID.len() + tiff.len()).map_err(|_| Error::ExifTooLarge)?;
+            bytes.extend([0xff, 0xe1]);
+            bytes.extend(size.to_be_bytes());
+            bytes.extend(EXIF_ID);
+            bytes.extend(tiff);
+        }
+        let (start, end) = existing
+            .as_ref()
+            .map_or((insert_at, insert_at), |(part, _)| {
+                (part.start, part.data.end)
+            });
+        splices.push((start, end, bytes));
+    }
+    if let Some(irb) = new_irb {
+        let (start, end) = if let Some((first, last, _)) = irbs.first() {
+            (segments[*first].start, segments[*last].data.end)
+        } else {
+            // the reference creates APP13 after JFIF APP0 and EXIF APP1
+            let exif_end = existing.as_ref().map_or(0, |(part, _)| part.data.end);
+            let at = segments
+                .iter()
+                .find(|part| part.start >= exif_end && part.marker != 0xe0)
+                .expect("header ends at SOS or EOI")
+                .start;
+            (at, at)
+        };
+        splices.push((start, end, photoshop_segments(&irb)));
+    }
+    splices.sort_by_key(|(start, _, _)| *start);
+
     input.rewind()?;
-    if io::copy(&mut input.take(start), output)? != start {
-        return Err(Error::InvalidJpeg("input changed during rewrite"));
-    }
-    if let (Some(bytes), Some(size)) = (replacement, size) {
-        output.write_all(&[0xff, 0xe1])?;
-        output.write_all(&size.to_be_bytes())?;
-        output.write_all(EXIF_ID)?;
+    let mut position = 0;
+    for (start, end, bytes) in splices {
+        if io::copy(&mut (&mut *input).take(start - position), output)? != start - position {
+            return Err(Error::InvalidJpeg("input changed during rewrite"));
+        }
         output.write_all(&bytes)?;
+        input.seek(SeekFrom::Start(end))?;
+        position = end;
     }
-    input.seek(SeekFrom::Start(end))?;
     io::copy(input, output)?;
     Ok(report)
+}
+
+/// Splits IRB data over as many APP13 segments as it needs, each with the
+/// Photoshop header, as the reference does.
+fn photoshop_segments(irb: &[u8]) -> Vec<u8> {
+    const MAX_DATA: usize = 0xfffd - PHOTOSHOP_ID.len();
+    let mut out = Vec::with_capacity(irb.len() + 18);
+    for chunk in irb.chunks(MAX_DATA) {
+        let size = u16::try_from(2 + PHOTOSHOP_ID.len() + chunk.len()).expect("chunk fits");
+        out.extend([0xff, 0xed]);
+        out.extend(size.to_be_bytes());
+        out.extend(PHOTOSHOP_ID);
+        out.extend(chunk);
+    }
+    out
 }

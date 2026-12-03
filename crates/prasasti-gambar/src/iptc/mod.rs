@@ -1,11 +1,43 @@
 //! IPTC-IIM datasets (records 1 and 2), independent of the carrier.
 
 mod catalog;
+mod write;
 
 use crate::{Group, Metadata, Tag, TagId, Value};
 
 use self::catalog::Format::{Digits, Int, Text};
-use self::catalog::{Format, dataset, display};
+use self::catalog::{Format, dataset, display, is_date, is_time};
+
+pub(crate) use write::{apply, writes};
+
+/// Adds the reference's IPTC date/time composites and the EXIF
+/// `DateTimeOriginal` fallback it builds from them.
+pub(crate) fn composites(output: &mut Metadata) {
+    let value = |name: &str| {
+        output
+            .get(&crate::TagSelector::qualified(Group::Iptc, name))
+            .map(|tag| tag.value().to_string())
+    };
+    let pair = |date: &str, time: &str| Some(format!("{} {}", value(date)?, value(time)?));
+    let created = pair("DateCreated", "TimeCreated");
+    let digital = pair("DigitalCreationDate", "DigitalCreationTime");
+    let original = output
+        .get(&crate::TagSelector::named("DateTimeOriginal"))
+        .is_none()
+        .then(|| created.clone())
+        .flatten();
+    for (name, value) in [
+        ("DateTimeCreated", created),
+        ("DigitalCreationDateTime", digital),
+        ("DateTimeOriginal", original),
+    ] {
+        if let Some(value) = value {
+            output
+                .tags
+                .push(Tag::new(Group::Composite, name, Value::Text(value)));
+        }
+    }
+}
 
 /// Reformats `YYYYMMDD` dates and `HHMMSS+HHMM` times with colons.
 fn convert(record: u8, id: u8, text: &str) -> Option<String> {
@@ -16,10 +48,10 @@ fn convert(record: u8, id: u8, text: &str) -> Option<String> {
             .is_some_and(|part| part.iter().all(u8::is_ascii_digit))
     };
     match (record, id) {
-        (1, 70) | (2, 30 | 37 | 47 | 55 | 62) if bytes.len() == 8 && digits(0..8) => {
+        _ if is_date(record, id) && bytes.len() == 8 && digits(0..8) => {
             Some(format!("{}:{}:{}", &text[..4], &text[4..6], &text[6..]))
         }
-        (1, 80) | (2, 35 | 38 | 60 | 63) if digits(0..6) => {
+        _ if is_time(record, id) && digits(0..6) => {
             let mut time = format!("{}:{}:{}", &text[..2], &text[2..4], &text[4..6]);
             let zone = &text[6..];
             if zone.len() == 5
@@ -62,6 +94,8 @@ pub(crate) struct Field<'a> {
     pub record: u8,
     pub id: u8,
     pub data: &'a [u8],
+    /// The header and data as stored.
+    pub raw: &'a [u8],
 }
 
 /// Splits an IIM block into datasets. Stops at the first malformed dataset and
@@ -73,6 +107,7 @@ pub(crate) fn fields(bytes: &[u8]) -> (Vec<Field<'_>>, Option<String>) {
         let [marker, record, id, high, low] = bytes[pos..pos + 5] else {
             unreachable!()
         };
+        let start = pos;
         if marker != 0x1c {
             if marker == 0 && bytes[pos..].iter().all(|byte| *byte == 0) {
                 break;
@@ -97,7 +132,12 @@ pub(crate) fn fields(bytes: &[u8]) -> (Vec<Field<'_>>, Option<String>) {
         let Some(data) = pos.checked_add(size).and_then(|end| bytes.get(pos..end)) else {
             break;
         };
-        fields.push(Field { record, id, data });
+        fields.push(Field {
+            record,
+            id,
+            data,
+            raw: &bytes[start..pos + size],
+        });
         pos += size;
     }
     (fields, None)
@@ -107,7 +147,7 @@ pub(crate) fn extract(bytes: &[u8], output: &mut Metadata) -> Option<String> {
     let (fields, warning) = fields(bytes);
     let first = output.tags.len();
     for field in fields {
-        let Some(&(record, id, name, format, list)) = dataset(field.record, field.id) else {
+        let Some(&(record, id, name, format, list, ..)) = dataset(field.record, field.id) else {
             // shortcut: unknown datasets are skipped, report them with unknown_tags later
             continue;
         };

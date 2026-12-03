@@ -1,0 +1,435 @@
+//! Rewrites an IIM block the way the reference's IPTC writer does: replaced
+//! datasets keep the position of their first occurrence, new ones go to the
+//! end of their record in dataset order, and records that become non-empty
+//! get their mandatory version dataset.
+
+use std::collections::{BTreeMap, HashMap};
+
+use super::catalog::{Dataset, Format, by_name, is_date, is_time};
+use super::fields;
+use crate::{Error, Group, TagSelector, Value};
+
+/// Whether the selector names an IPTC dataset this writer can store.
+pub(crate) fn writes(selector: &TagSelector) -> bool {
+    selector.group.is_none_or(|group| group == Group::Iptc) && by_name(&selector.name).is_some()
+}
+
+const EXISTED: u8 = 1;
+const DELETED: u8 = 2;
+const CREATED: u8 = 4;
+
+fn mandatory(record: u8) -> bool {
+    matches!(record, 1..=3)
+}
+
+fn is_mandatory((record, id): (u8, u8)) -> bool {
+    mandatory(record) && id == 0
+}
+
+fn invalid(tag: &TagSelector, reason: &'static str) -> Error {
+    Error::InvalidValue {
+        tag: tag.clone(),
+        reason,
+    }
+}
+
+fn text(value: &Value) -> Option<String> {
+    match value {
+        Value::Text(text) => Some(text.clone()),
+        Value::Unsigned(_) | Value::Signed(_) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+/// `YYYY:MM:DD` (or any date with up to one separator between parts) to digits.
+fn date(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    (0..bytes.len()).find_map(|start| {
+        let mut digits = String::new();
+        let mut pos = start;
+        for (part, width) in [4, 2, 2].into_iter().enumerate() {
+            if part > 0 && matches!(bytes.get(pos), Some(b'-' | b':' | b'/' | b'.')) {
+                pos += 1;
+            }
+            let chunk = bytes.get(pos..pos + width)?;
+            if !chunk.iter().all(u8::is_ascii_digit) {
+                return None;
+            }
+            digits.push_str(std::str::from_utf8(chunk).ok()?);
+            pos += width;
+        }
+        Some(digits)
+    })
+}
+
+/// `HH:MM:SS[+HH:MM]` to `HHMMSS+HHMM`.
+fn time(text: &str) -> Option<String> {
+    let text = text.trim_end();
+    let digits_end = text
+        .find(|c: char| !(c.is_ascii_digit() || c == ':'))
+        .unwrap_or(text.len());
+    let (clock, zone) = text.split_at(digits_end);
+    let parts: Vec<&str> = clock.split(':').collect();
+    let clock = match parts.as_slice() {
+        [h, m, s] if (1..=2).contains(&h.len()) && m.len() == 2 && s.len() == 2 => {
+            format!("{h:0>2}{m}{s}")
+        }
+        [all] if all.len() == 6 => (*all).to_owned(),
+        _ => return None,
+    };
+    let zone = if zone.eq_ignore_ascii_case("z") {
+        "+0000".to_owned()
+    } else if let Some(sign @ ('+' | '-')) = zone.chars().next() {
+        let rest: String = zone[1..].chars().filter(|c| *c != ':').collect();
+        if rest.len() != 4 || !rest.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        format!("{sign}{rest}")
+    } else if zone.is_empty() {
+        // shortcut: the reference uses the local zone here, this uses UTC; pass
+        // an explicit offset for portable results
+        "+0000".to_owned()
+    } else {
+        return None;
+    };
+    Some(clock + &zone)
+}
+
+fn truncate(mut text: String, max: usize) -> String {
+    if text.len() > max {
+        let mut end = max;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+    }
+    text
+}
+
+fn encode(tag: &TagSelector, entry: &Dataset, value: &Value) -> Result<Vec<u8>, Error> {
+    let &(record, id, _, format, _, min, max) = entry;
+    match format {
+        Format::Int => {
+            let number = value
+                .as_u64()
+                .or_else(|| text(value)?.parse().ok())
+                .ok_or_else(|| invalid(tag, "not an integer"))?;
+            let number =
+                u16::try_from(number).map_err(|_| invalid(tag, "value too large for 2 bytes"))?;
+            Ok(number.to_be_bytes().to_vec())
+        }
+        Format::Digits => {
+            let mut digits = text(value).ok_or_else(|| invalid(tag, "expected text"))?;
+            if is_date(record, id) {
+                digits =
+                    date(&digits).ok_or_else(|| invalid(tag, "invalid date, use YYYY:MM:DD"))?;
+            }
+            if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(invalid(tag, "non-numeric characters in value"));
+            }
+            if digits.is_empty() && min > 0 {
+                return Err(invalid(tag, "string too short"));
+            }
+            Ok(truncate(format!("{digits:0>min$}"), max).into_bytes())
+        }
+        Format::Text => {
+            let mut text = text(value).ok_or_else(|| invalid(tag, "expected text"))?;
+            if is_time(record, id) {
+                text = time(&text)
+                    .ok_or_else(|| invalid(tag, "invalid time, use HH:MM:SS[+/-HH:MM]"))?;
+            }
+            // the reference pads short strings with spaces and truncates long ones
+            Ok(truncate(format!("{text:<min$}"), max).into_bytes())
+        }
+        Format::Binary => match value {
+            Value::Bytes(bytes) if bytes.len() <= max => Ok(bytes.clone()),
+            Value::Bytes(_) => Err(invalid(tag, "value exceeds the dataset length limit")),
+            _ => Err(invalid(tag, "expected binary data")),
+        },
+    }
+}
+
+fn header(record: u8, id: u8, size: usize) -> Vec<u8> {
+    let mut out = vec![0x1c, record, id];
+    if let Ok(short) = u16::try_from(size).map(|size| size & 0x7fff)
+        && usize::from(short) == size
+    {
+        out.extend(short.to_be_bytes());
+    } else {
+        out.extend(0x8004u16.to_be_bytes());
+        out.extend(u32::try_from(size).unwrap_or(u32::MAX).to_be_bytes());
+    }
+    out
+}
+
+struct Writer {
+    out: Vec<u8>,
+    found: HashMap<(u8, u8), u8>,
+    last_record: Option<u8>,
+    last_record_pos: usize,
+    all_mandatory: u32,
+}
+
+impl Writer {
+    fn flags(&mut self, key: (u8, u8)) -> &mut u8 {
+        self.found.entry(key).or_default()
+    }
+
+    fn write(&mut self, key: (u8, u8), values: &[Vec<u8>]) {
+        if values.is_empty() {
+            return;
+        }
+        *self.flags(key) |= CREATED;
+        if self.all_mandatory > 0 && !is_mandatory(key) {
+            self.all_mandatory = 0;
+        }
+        for value in values {
+            self.out.extend(header(key.0, key.1, value.len()));
+            self.out.extend(value);
+        }
+    }
+
+    /// Mirrors the reference's queued-tag rule for a dataset it has not
+    /// written yet at the end of its record.
+    fn queued(&mut self, key: (u8, u8), values: &[Vec<u8>], list: bool) {
+        let found = self.found.get(&key).copied().unwrap_or(0);
+        let set = if found & DELETED != 0 {
+            found & CREATED == 0
+        } else {
+            (list || found == 0) && !values.is_empty()
+        };
+        if set {
+            self.write(key, values);
+        }
+    }
+
+    fn finish_record(&mut self) {
+        let Some(record) = self.last_record else {
+            return;
+        };
+        if self.out.len() <= self.last_record_pos {
+            return;
+        }
+        let in_record = || {
+            self.found
+                .iter()
+                .filter(move |((rec, _), _)| *rec == record)
+        };
+        if self.all_mandatory > 1 {
+            // only mandatory datasets remain after a deletion: drop the record
+            // unless a mandatory dataset was written explicitly
+            let created = in_record().any(|(_, code)| code & CREATED != 0);
+            let kept = in_record().any(|(_, code)| code & (EXISTED | DELETED) == EXISTED);
+            if !created && kept {
+                self.out.truncate(self.last_record_pos);
+            }
+        } else if mandatory(record) && !self.found.contains_key(&(record, 0)) {
+            self.out.extend([0x1c, record, 0, 0, 2, 0, 4]);
+        }
+    }
+
+    fn start_record(&mut self, record: u8) {
+        self.last_record = Some(record);
+        self.last_record_pos = self.out.len();
+        self.all_mandatory = 1;
+    }
+}
+
+type Change = (Vec<Vec<u8>>, bool);
+
+/// Applies IPTC edits. Returns the new block when anything changed, and the
+/// applied flag of each edit.
+pub(crate) fn apply(
+    existing: Option<&[u8]>,
+    edits: &[(&TagSelector, Option<&Value>)],
+) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
+    let block = existing.unwrap_or_default();
+    let (datasets, warning) = fields(block);
+    if warning.is_some() {
+        return Err(Error::UnsafeRewrite("unrecognized data in IPTC"));
+    }
+    let present = |record: u8, id: u8| {
+        datasets
+            .iter()
+            .any(|item| (item.record, item.id) == (record, id))
+    };
+
+    // later edits of the same dataset replace earlier ones
+    let mut changes: BTreeMap<(u8, u8), Change> = BTreeMap::new();
+    let mut applied = Vec::with_capacity(edits.len());
+    for (selector, value) in edits {
+        let entry =
+            by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag((*selector).clone()))?;
+        let &(record, id, _, _, list, ..) = entry;
+        let values = match value {
+            None => Vec::new(),
+            Some(Value::List(items)) if list => items
+                .iter()
+                .map(|item| encode(selector, entry, item))
+                .collect::<Result<_, _>>()?,
+            Some(Value::List(_)) => return Err(invalid(selector, "the dataset takes one value")),
+            Some(value) => vec![encode(selector, entry, value)?],
+        };
+        applied.push(!values.is_empty() || present(record, id));
+        changes.insert((record, id), (values, list));
+    }
+    if !applied.contains(&true) {
+        return Ok((None, applied));
+    }
+
+    let mut queue: Vec<(u8, u8)> = changes.keys().copied().collect();
+    let mut writer = Writer {
+        out: Vec::with_capacity(block.len()),
+        found: HashMap::new(),
+        last_record: None,
+        last_record_pos: 0,
+        all_mandatory: 0,
+    };
+    for item in datasets.iter().map(Some).chain([None]) {
+        let record = item.map(|item| item.record);
+        if record.is_none() || record != writer.last_record {
+            // flush queued datasets of records that end here
+            loop {
+                let next = queue.first().map(|key| key.0);
+                if next.is_none() || next != writer.last_record {
+                    writer.finish_record();
+                    let Some(next) = next else { break };
+                    writer.start_record(next);
+                }
+                let next = queue[0];
+                if record.is_some_and(|record| record <= next.0) {
+                    break;
+                }
+                queue.remove(0);
+                let (values, list) = &changes[&next];
+                writer.queued(next, values, *list);
+            }
+            let Some(record) = record else { break };
+            writer.start_record(record);
+        }
+        let item = item.expect("the sentinel ends the loop");
+        let key = (item.record, item.id);
+        let flags = writer.flags(key);
+        if *flags == 0 {
+            *flags = EXISTED;
+        }
+        if let Some((values, _)) = changes.get(&key) {
+            *writer.flags(key) |= DELETED;
+            if writer.all_mandatory > 0 {
+                writer.all_mandatory += 1;
+            }
+            // a replaced dataset is written where its first occurrence was
+            if writer.found[&key] & CREATED == 0
+                && queue.first().is_some_and(|next| next.0 == key.0)
+            {
+                writer.write(key, values);
+            }
+            continue;
+        }
+        if writer.all_mandatory > 0 && !is_mandatory(key) {
+            writer.all_mandatory = 0;
+        }
+        writer.out.extend(item.raw);
+    }
+    Ok((Some(writer.out), applied))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(name: &str) -> TagSelector {
+        TagSelector::named(name)
+    }
+
+    fn names(block: &[u8]) -> Vec<(u8, Vec<u8>)> {
+        fields(block)
+            .0
+            .iter()
+            .map(|item| (item.id, item.data.to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn creates_record_with_mandatory_version_last() {
+        let keywords = set("Keywords");
+        let value = Value::from("new");
+        let (block, applied) = apply(None, &[(&keywords, Some(&value))]).unwrap();
+        assert_eq!(applied, [true]);
+        assert_eq!(
+            names(&block.unwrap()),
+            [(25, b"new".to_vec()), (0, vec![0, 4])]
+        );
+    }
+
+    #[test]
+    fn replaces_lists_in_place_and_appends_new_datasets() {
+        let mut block = Vec::new();
+        for (id, data) in [
+            (0u8, &b"\0\x02"[..]),
+            (25, b"a"),
+            (90, b"x"),
+            (25, b"b"),
+            (116, b"c"),
+        ] {
+            block.extend(header(2, id, data.len()));
+            block.extend(data);
+        }
+        let keywords = set("Keywords");
+        let contact = set("Contact");
+        let list = Value::List(vec!["one".into(), "two".into()]);
+        let me = Value::from("me");
+        let (out, _) = apply(
+            Some(&block),
+            &[(&keywords, Some(&list)), (&contact, Some(&me))],
+        )
+        .unwrap();
+        let ids: Vec<_> = names(&out.unwrap())
+            .into_iter()
+            .map(|(id, data)| (id, String::from_utf8(data).unwrap()))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                (0, "\0\x02".into()),
+                (25, "one".into()),
+                (25, "two".into()),
+                (90, "x".into()),
+                (116, "c".into()),
+                (118, "me".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn removing_the_last_dataset_drops_the_record() {
+        let mut block = header(2, 0, 2);
+        block.extend([0, 2]);
+        block.extend(header(2, 5, 1));
+        block.push(b'x');
+        let name = set("ObjectName");
+        let (out, applied) = apply(Some(&block), &[(&name, None)]).unwrap();
+        assert_eq!(applied, [true]);
+        assert!(out.unwrap().is_empty());
+        let absent = set("City");
+        let (out, applied) = apply(Some(&block), &[(&absent, None)]).unwrap();
+        assert_eq!((out, applied), (None, vec![false]));
+    }
+
+    #[test]
+    fn converts_dates_times_and_lengths() {
+        assert_eq!(date("2004:02:26").as_deref(), Some("20040226"));
+        assert_eq!(time("10:30:55-05:00").as_deref(), Some("103055-0500"));
+        assert_eq!(time("10:30:55").as_deref(), Some("103055+0000"));
+        let urgency = by_name("Urgency").unwrap();
+        assert_eq!(
+            encode(&set("Urgency"), urgency, &Value::Unsigned(5)).unwrap(),
+            b"5"
+        );
+        let category = by_name("Category").unwrap();
+        assert_eq!(
+            encode(&set("Category"), category, &"abcd".into()).unwrap(),
+            b"abc"
+        );
+    }
+}

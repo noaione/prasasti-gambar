@@ -3,10 +3,13 @@
 use md5::{Digest, Md5};
 
 mod resource;
+mod write;
 
 use crate::{Group, Metadata, Tag, Value, iptc};
 
 use self::resource::{Out, resource};
+
+pub(crate) use write::{iptc_block, with_iptc};
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
 pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
@@ -14,6 +17,8 @@ pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
 pub(crate) struct Resource<'a> {
     pub kind: &'a [u8],
     pub id: u16,
+    /// The padded Pascal name, including its length byte.
+    pub name: &'a [u8],
     pub data: &'a [u8],
 }
 
@@ -41,9 +46,11 @@ pub(crate) fn resources(bytes: &[u8]) -> (Vec<Resource<'_>>, Option<String>) {
             );
         }
         let id = u16::from_be_bytes([bytes[pos + 4], bytes[pos + 5]]);
-        let name = usize::from(bytes[pos + 6]);
+        let name_start = pos + 6;
+        let name = usize::from(bytes[name_start]);
         // the Pascal name and its length byte are padded to an even size
         pos += 7 + name + usize::from(name & 1 == 0);
+        let name = bytes.get(name_start..pos).unwrap_or_default();
         let Some(size) = bytes.get(pos..pos + 4) else {
             return (resources, Some("Bad Photoshop resource block".into()));
         };
@@ -59,7 +66,12 @@ pub(crate) fn resources(bytes: &[u8]) -> (Vec<Resource<'_>>, Option<String>) {
             );
         };
         pos += data.len() + (data.len() & 1);
-        resources.push(Resource { kind, id, data });
+        resources.push(Resource {
+            kind,
+            id,
+            name,
+            data,
+        });
     }
     (resources, None)
 }

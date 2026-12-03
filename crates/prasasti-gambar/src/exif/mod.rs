@@ -11,7 +11,7 @@ use crate::{ByteOrder, Error, Group, Metadata, ReadOptions, Tag, TagId, Value};
 use self::field::{Entry, Kind};
 
 pub(crate) use interpret::composites;
-pub(crate) use write::apply;
+pub(crate) use write::{apply, writes};
 
 const MAX_IFDS: usize = 32;
 const MAX_FIELD_BYTES: usize = 4 * u16::MAX as usize;

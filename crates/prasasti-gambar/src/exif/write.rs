@@ -127,6 +127,11 @@ fn validate_value(
     Ok(())
 }
 
+/// Whether the selector names an EXIF tag this writer can store.
+pub(crate) fn writes(selector: &TagSelector) -> bool {
+    resolve(selector).is_ok()
+}
+
 fn resolve(selector: &TagSelector) -> Result<(Group, u16, Kind), Error> {
     for group in [
         Group::Ifd0,

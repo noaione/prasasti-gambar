@@ -93,6 +93,13 @@ read warnings as `ExifTool:Warning` tags. IPTC from JPEG trailers
 (`IPTC2`/`IPTC3`) and `ExifTool.jpg`'s trailer comment are excluded until
 trailers are read.
 
+The `iptc-*` edits cover replacement in place, list replacement, appended
+datasets, creation of APP13 with and without existing EXIF, removal, an
+absent removal, date, time and digit conversions, and a combined EXIF and
+IPTC plan. Their preservation check also skips the Photoshop APP13 segment.
+Readback compares only the composites derived from IPTC because MakerNote
+and SubSec composites are not built yet.
+
 Each edit compares the full output digest and the grouped numeric readback.
 The suite also compares every non-EXIF header segment and all bytes from the
 first scan onwards against the input. The copy case stages the backup in the

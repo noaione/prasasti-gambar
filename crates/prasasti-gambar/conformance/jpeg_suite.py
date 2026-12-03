@@ -21,10 +21,21 @@ if TYPE_CHECKING:
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 DEFERRED = ("Composite:FocalLength35efl",)
-IRB = ("File:", "IPTC:", "Photoshop:", "ExifTool:Warning")
+# MakerNote and SubSec composites are not built yet, so IPTC cases compare
+# only the composites derived from IPTC
+IRB = (
+    "File:",
+    "IPTC:",
+    "Photoshop:",
+    "ExifTool:Warning",
+    "Composite:DateTimeCreated",
+    "Composite:DigitalCreationDateTime",
+    "Composite:DateTimeOriginal",
+)
 # IPTC2/IPTC3 come from JPEG trailers, which are not read yet, and so does
 # ExifTool.jpg's second comment
 TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:", "File:Comment")
+IRB_READBACK = (*IRB, "EXIF:", "JFIF:")
 IRB_DEFAULT = (
     "Keywords",
     "Urgency",
@@ -151,6 +162,7 @@ def scenario_edit(
     *,
     expected: str = "updated",
     source: str | None = None,
+    metadata: str = "JPEG/EXIF",
 ) -> Scenario:
     fixtures = [f"t/images/{filename}"]
     args = ["-overwrite_original"]
@@ -162,7 +174,7 @@ def scenario_edit(
             "id": case_id,
             "extension": "JPG",
             "format": "JPEG",
-            "metadata": "JPEG/EXIF",
+            "metadata": metadata,
             "operation": "write",
             "profile": case_id,
             "expected": expected,
@@ -171,17 +183,24 @@ def scenario_edit(
             "target": filename,
             "readback_profile": "jpeg-grouped-numeric",
         },
+        include=IRB_READBACK if metadata != "JPEG/EXIF" else GROUPED,
         edits=edits,
         backup=source is not None,
     )
+
+
+def iptc_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs)
 
 
 def set_tag(name: str, value: Any, group: str | None = None) -> dict[str, Any]:
     return {"edit": "set", "name": name, "value": value, "group": group}
 
 
-def remove_tag(name: str) -> dict[str, str]:
-    return {"edit": "remove", "name": name}
+def remove_tag(name: str, group: str | None = None) -> dict[str, Any]:
+    return {"edit": "remove", "name": name, "group": group}
 
 
 def scenarios() -> list[Scenario]:
@@ -246,6 +265,36 @@ def scenarios() -> list[Scenario]:
         scenario_edit(
             "jpeg-assign-same", GPS, ["-IFD0:Artist=Ian Britton"], [set_tag("Artist", "Ian Britton", "IFD0")]
         ),
+        iptc_edit("iptc-replace-city", "IPTC.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        iptc_edit(
+            "iptc-replace-list-and-append",
+            GPS,
+            ["-IPTC:Keywords=one", "-IPTC:Keywords=two", "-IPTC:Contact=me"],
+            [set_tag("Keywords", ["one", "two"], "IPTC"), set_tag("Contact", "me", "IPTC")],
+        ),
+        iptc_edit("iptc-create", BARE, ["-Keywords=new"], [set_tag("Keywords", "new")]),
+        iptc_edit("iptc-create-after-exif", "Canon.jpg", ["-Keywords=new"], [set_tag("Keywords", "new")]),
+        iptc_edit("iptc-remove", GPS, ["-IPTC:City="], [remove_tag("City", "IPTC")]),
+        iptc_edit(
+            "iptc-remove-absent", "IPTC.jpg", ["-IPTC:Contact="], [remove_tag("Contact", "IPTC")], expected="unchanged"
+        ),
+        iptc_edit(
+            "iptc-date-time-digits",
+            "IPTC.jpg",
+            ["-IPTC:DateCreated=2026:01:02", "-IPTC:TimeCreated=03:04:05+01:00", "-IPTC:Urgency=2"],
+            [
+                set_tag("DateCreated", "2026:01:02", "IPTC"),
+                set_tag("TimeCreated", "03:04:05+01:00", "IPTC"),
+                set_tag("Urgency", "2", "IPTC"),
+            ],
+        ),
+        iptc_edit(
+            "iptc-with-exif",
+            GPS,
+            ["-IFD0:Artist=Ada", "-IPTC:By-line=Ada"],
+            [set_tag("Artist", "Ada", "IFD0"), set_tag("By-line", "Ada", "IPTC")],
+        ),
+        iptc_edit("iptc-mwg-headline", "MWG.jpg", ["-IPTC:Headline=New"], [set_tag("Headline", "New", "IPTC")]),
         scenario_edit(
             "jpeg-copy-artist",
             BARE,
@@ -295,7 +344,8 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
 
 
 def without_exif(data: bytes) -> bytes:
-    # Compare every non-EXIF marker and all bytes from the first scan onwards.
+    # Compare every marker except EXIF APP1 and Photoshop APP13, and all bytes
+    # from the first scan onwards.
     position = 2
     output = bytearray(data[:position])
     while position + 4 <= len(data) and data[position] == 0xFF:
@@ -306,7 +356,9 @@ def without_exif(data: bytes) -> bytes:
         end = position + 2 + size
         if size < 2 or end > len(data):
             raise ValueError("invalid fixture segment")
-        if marker != 0xE1 or not data.startswith(b"Exif\0\0", position + 4):
+        exif = marker == 0xE1 and data.startswith(b"Exif\0\0", position + 4)
+        irb = marker == 0xED and data.startswith(b"Photoshop 3.0\0", position + 4)
+        if not (exif or irb):
             output.extend(data[position:end])
         position = end
     output.extend(data[position:])
@@ -357,7 +409,7 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     original = target.read_bytes()
     result = staged.read_bytes()
     if without_exif(original) != without_exif(result):
-        raise ValueError("native writer changed a non-EXIF segment or scan bytes")
+        raise ValueError("native writer changed a segment outside EXIF and APP13 or scan bytes")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
