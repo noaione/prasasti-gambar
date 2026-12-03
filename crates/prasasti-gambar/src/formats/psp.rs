@@ -180,7 +180,7 @@ fn subblocks(
             continue;
         };
         match id {
-            1 | 2 if body.len() >= 4 => tag(output, name, date(order.u32(body)), None),
+            1 | 2 if body.len() >= 4 => tag(output, name, blocks::unix_date(order.u32(body)), None),
             6 if body.len() >= 4 => {
                 let value = order.u32(body);
                 tag(
@@ -217,42 +217,4 @@ fn subblocks(
             _ => {}
         }
     }
-}
-
-fn date(seconds: u32) -> String {
-    let (mut year, mut day) = (1970, seconds / 86400);
-    let leap = |year: u32| {
-        year.is_multiple_of(400) || (year.is_multiple_of(4) && !year.is_multiple_of(100))
-    };
-    while day >= 365 + u32::from(leap(year)) {
-        day -= 365 + u32::from(leap(year));
-        year += 1;
-    }
-    let span = [
-        31,
-        28 + u32::from(leap(year)),
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    let mut month = 0;
-    while day >= span[month] {
-        day -= span[month];
-        month += 1;
-    }
-    let hour = seconds / 3600 % 24;
-    let minute = seconds / 60 % 60;
-    let second = seconds % 60;
-    format!(
-        "{year:04}:{:02}:{:02} {hour:02}:{minute:02}:{second:02}+00:00",
-        month + 1,
-        day + 1
-    )
 }

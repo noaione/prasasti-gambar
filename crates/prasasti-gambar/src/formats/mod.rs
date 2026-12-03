@@ -13,6 +13,7 @@ pub(crate) mod jpeg2000;
 mod miff;
 pub(crate) mod netpbm;
 mod openexr;
+mod photocd;
 pub(crate) mod png;
 mod psp;
 pub(crate) mod raster;

@@ -143,7 +143,7 @@ fn read_with_extension(
         netpbm::read(input, options)
     } else if flif::detect(&head) {
         flif::read(input, options)
-    } else if let Some(format) = raster::detect(&head) {
+    } else if let Some(format) = raster::detect(input, &head)? {
         raster::read(format, input, options, extension)
     } else {
         sidecar::read(input, options)
@@ -281,7 +281,7 @@ pub fn rewrite(
         netpbm::rewrite(input, output, &plan.0)
     } else if flif::detect(&head) {
         flif::rewrite(input, output, &plan.0, options)
-    } else if raster::detect(&head).is_some() {
+    } else if raster::detect(input, &head)?.is_some() {
         Err(Error::UnsafeRewrite("read-only raster image"))
     } else {
         sidecar::rewrite(Some(input), output, &plan.0, options)

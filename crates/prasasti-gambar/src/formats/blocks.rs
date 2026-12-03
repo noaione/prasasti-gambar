@@ -218,3 +218,42 @@ pub(super) fn compress(bytes: &[u8]) -> Result<Vec<u8>, Error> {
     encoder.write_all(bytes)?;
     Ok(encoder.finish()?)
 }
+
+/// Formats a Unix timestamp in UTC, as used by the pinned reference run.
+pub(super) fn unix_date(seconds: u32) -> String {
+    let (mut year, mut day) = (1970, seconds / 86400);
+    let leap = |year: u32| {
+        year.is_multiple_of(400) || (year.is_multiple_of(4) && !year.is_multiple_of(100))
+    };
+    while day >= 365 + u32::from(leap(year)) {
+        day -= 365 + u32::from(leap(year));
+        year += 1;
+    }
+    let span = [
+        31,
+        28 + u32::from(leap(year)),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let mut month = 0;
+    while day >= span[month] {
+        day -= span[month];
+        month += 1;
+    }
+    let hour = seconds / 3600 % 24;
+    let minute = seconds / 60 % 60;
+    let second = seconds % 60;
+    format!(
+        "{year:04}:{:02}:{:02} {hour:02}:{minute:02}:{second:02}+00:00",
+        month + 1,
+        day + 1
+    )
+}

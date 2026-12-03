@@ -150,6 +150,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "xisf": ("XISF", "XISF"),
         "wpg": ("WPG", "WPG"),
         "psp": ("PSP", "PSP"),
+        "pcd": ("PCD", "PCD"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -290,6 +291,7 @@ RASTER_READ = (
     "GIMP:",
     "MIFF:",
     "PSP:",
+    "PhotoCD:",
     "XML:",
     "IPTC:",
     "Photoshop:",
@@ -310,6 +312,7 @@ RASTER_FIXTURES = (
     "XISF.xisf",
     "WPG.wpg",
     "PSP.psp",
+    "PhotoCD.pcd",
 )
 RASTER_EXCLUDE = (
     *DEFERRED,

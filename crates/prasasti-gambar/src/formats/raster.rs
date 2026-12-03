@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    miff, openexr, png, psp, wpg, xcf,
+    miff, openexr, photocd, png, psp, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -24,9 +24,24 @@ pub(crate) enum Format {
     Xisf,
     Wpg,
     Psp,
+    PhotoCd,
 }
 
-pub(crate) fn detect(head: &[u8]) -> Option<Format> {
+pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Option<Format>, Error> {
+    if let Some(format) = detect_head(head) {
+        return Ok(Some(format));
+    }
+    input.seek(SeekFrom::Start(2048))?;
+    let mut signature = [0; 7];
+    match input.read_exact(&mut signature) {
+        Ok(()) if &signature == b"PCD_IPI" => Ok(Some(Format::PhotoCd)),
+        Ok(()) => Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn detect_head(head: &[u8]) -> Option<Format> {
     if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
         return Some(Format::Dpx);
     }
@@ -104,6 +119,7 @@ pub(crate) fn read(
         Format::Xisf => xisf(input, &mut budget)?,
         Format::Wpg => wpg::read(input, options)?,
         Format::Psp => psp::read(input, options, file_extension)?,
+        Format::PhotoCd => photocd::read(input, options)?,
     };
     exif::composites(&mut output);
     Ok(output)
