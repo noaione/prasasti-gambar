@@ -1,0 +1,725 @@
+//! JPEG 2000 and JPEG XL share ISO base media framing and metadata boxes.
+
+use std::io::{Read, Seek, SeekFrom, Write};
+
+use super::{
+    blocks::{self, Family},
+    boxes::{self, BoxHeader, u32be},
+};
+use crate::{
+    Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
+    exif, xmp,
+};
+
+const JP2: &[u8] = b"\0\0\0\x0cjP  \r\n\x87\n";
+const JP2_ALT: &[u8] = b"\0\0\0\x0cjP\x1a\x1a\r\n\x87\n";
+const JXL: &[u8] = b"\0\0\0\x0cJXL \r\n\x87\n";
+const J2C: &[u8] = b"\xff\x4f\xff\x51";
+const JXLC: &[u8] = b"\xff\x0a";
+const UUID_EXIF: &[u8] = b"JpgTiffExif->JP2";
+const UUID_GEO: &[u8] = b"\xb1\x4b\xf8\xbd\x08\x3d\x4b\x43\xa5\xae\x8c\xd7\xd5\xa6\xce\x03";
+const UUID_IPTC: &[u8] = b"\x33\xc7\xa4\xd2\xb8\x1d\x47\x23\xa0\xba\xf1\xa3\xe0\x97\xad\x38";
+const UUID_XMP: &[u8] = b"\xbe\x7a\xcf\xcb\x97\xa9\x42\xe8\x9c\x71\x99\x94\x91\xe3\xaf\xac";
+const UUID_PHOTOSHOP: &[u8] = b"\x2c\x4c\x01\x00\x85\x04\x40\xb9\xa0\x3e\x56\x21\x48\xd6\xdf\xeb";
+
+pub(crate) fn detect(head: &[u8]) -> bool {
+    [JXL, JP2, JP2_ALT, JXLC, J2C]
+        .into_iter()
+        .any(|signature| head.starts_with(signature))
+}
+
+fn heading(input: &mut (impl Read + Seek)) -> Result<(u64, [u8; 12]), Error> {
+    let size = input.seek(SeekFrom::End(0))?;
+    input.rewind()?;
+    let mut header = [0; 12];
+    input.read_exact(&mut header)?;
+    Ok((size, header))
+}
+
+fn tag(output: &mut Metadata, name: &str, value: impl Into<Value>, print: Option<&str>) {
+    let mut tag = Tag::new(Group::Jpeg2000, name, value.into());
+    tag.display = print.map(str::to_owned);
+    output.tags.push(tag);
+}
+
+fn parse_jxl(data: &[u8], output: &mut Metadata) -> Option<()> {
+    let data = data.strip_prefix(JXLC)?;
+    let mut pos = 0;
+    let mut bits = |count| {
+        let mut result = 0u32;
+        for bit in 0..count {
+            let byte = *data.get(pos / 8)?;
+            result |= u32::from((byte >> (pos % 8)) & 1) << bit;
+            pos += 1;
+        }
+        Some(result)
+    };
+    fn size(bits: &mut impl FnMut(u32) -> Option<u32>, small: bool) -> Option<u32> {
+        if small {
+            Some((bits(5)? + 1) * 8)
+        } else {
+            let selector = bits(2)? as usize;
+            Some(bits([9, 13, 18, 30][selector])? + 1)
+        }
+    }
+    let small = bits(1)? != 0;
+    let height = size(&mut bits, small)?;
+    let ratio = bits(3)?;
+    let width = if ratio == 0 {
+        size(&mut bits, small)?
+    } else {
+        let (numerator, denominator) =
+            [(1, 1), (12, 10), (4, 3), (3, 2), (16, 9), (5, 4), (2, 1)][ratio as usize - 1];
+        (u64::from(height) * numerator / denominator) as u32
+    };
+    let orientation = if bits(1)? == 0 && bits(1)? != 0 {
+        bits(3)? + 1
+    } else {
+        1
+    };
+    tag(output, "ImageWidth", width, None);
+    tag(output, "ImageHeight", height, None);
+    tag(
+        output,
+        "Orientation",
+        orientation,
+        Some(
+            [
+                "Horizontal (normal)",
+                "Mirror horizontal",
+                "Rotate 180",
+                "Mirror vertical",
+                "Mirror horizontal and rotate 270 CW",
+                "Rotate 90 CW",
+                "Mirror horizontal and rotate 90 CW",
+                "Rotate 270 CW",
+            ][orientation as usize - 1],
+        ),
+    );
+    for tag in output.tags.iter_mut().rev().take(3) {
+        tag.location = Some("JXL".into());
+    }
+    Some(())
+}
+
+fn read_j2c(
+    input: &mut (impl Read + Seek),
+    len: u64,
+    options: &ReadOptions,
+) -> Result<Metadata, Error> {
+    let mut output = blocks::file("J2C", "J2C", "image/x-j2c");
+    let mut at = 2;
+    let mut budget = options.max_metadata_bytes;
+    while len.saturating_sub(at) >= 4 {
+        input.seek(SeekFrom::Start(at))?;
+        let mut header = [0; 4];
+        input.read_exact(&mut header)?;
+        let [0xff, marker, high, low] = header else {
+            return Err(Error::InvalidContainer("bad JPEG 2000 marker"));
+        };
+        if matches!(marker, 0x90 | 0x93 | 0xd9) {
+            break;
+        }
+        let size = u64::from(u16::from_be_bytes([high, low]));
+        if size < 2 || size > len - at - 2 {
+            return Err(Error::InvalidContainer("truncated JPEG 2000 marker"));
+        }
+        let end = at + 2 + size;
+        if marker == 0x51 && size >= 38 {
+            let data = blocks::bytes(input, at + 4..at + 22, &mut budget)?;
+            let width = u32be(&data[2..]).checked_sub(u32be(&data[10..]));
+            let height = u32be(&data[6..]).checked_sub(u32be(&data[14..]));
+            if let Some((width, height)) = width.zip(height) {
+                output
+                    .tags
+                    .push(Tag::new(Group::File, "ImageWidth", width.into()));
+                output
+                    .tags
+                    .push(Tag::new(Group::File, "ImageHeight", height.into()));
+            }
+        } else if marker == 0x64 && size >= 4 {
+            let bytes = blocks::bytes(input, at + 6..end, &mut budget)?;
+            let comment = String::from_utf8_lossy(&bytes)
+                .trim_end_matches('\0')
+                .to_owned();
+            output
+                .tags
+                .push(Tag::new(Group::File, "Comment", comment.into()));
+        }
+        at = end;
+    }
+    exif::composites(&mut output);
+    Ok(output)
+}
+
+fn brand(data: &[u8]) -> &str {
+    std::str::from_utf8(data).unwrap_or_default()
+}
+
+fn brand_display(brand: &str) -> Option<&'static str> {
+    match brand.trim_end_matches(' ') {
+        "jp2" => Some("JPEG 2000 Image (.JP2)"),
+        "jpm" => Some("JPEG 2000 Compound Image (.JPM)"),
+        "jpx" => Some("JPEG 2000 with extensions (.JPX)"),
+        "jxl" => Some("JPEG XL Image (.JXL)"),
+        "jph" => Some("High-throughput JPEG 2000 (.JPH)"),
+        _ => None,
+    }
+}
+
+fn file_type(
+    input: &mut (impl Read + Seek),
+    boxes: &[BoxHeader],
+    jxl: bool,
+) -> Result<Metadata, Error> {
+    let available = boxes.iter().find(|item| &item.id == b"ftyp");
+    let major = available
+        .filter(|item| item.data.end - item.data.start >= 4)
+        .map(|item| blocks::bytes(input, item.data.start..item.data.start + 4, &mut 4))
+        .transpose()?
+        .unwrap_or_default();
+    let (name, mime) = if jxl {
+        ("JXL", "image/jxl")
+    } else {
+        match major.as_slice() {
+            b"jpm " => ("JPM", "image/jpm"),
+            b"jpx " => ("JPX", "image/jpx"),
+            b"jph " => ("JPH", "image/jph"),
+            _ => ("JP2", "image/jp2"),
+        }
+    };
+    Ok(blocks::file(name, name, mime))
+}
+
+fn payload_kind(item: &BoxHeader, prefix: &[u8], jxl: bool) -> Option<(Family, usize)> {
+    match (&item.id, prefix) {
+        (b"Exif", _) if jxl => Some((Family::Exif, 0)),
+        (b"xml ", _) if jxl => Some((Family::Xmp, 0)),
+        (b"brob", kind) if jxl && kind.eq_ignore_ascii_case(b"Exif") => Some((Family::Exif, 4)),
+        (b"brob", kind) if jxl && kind.eq_ignore_ascii_case(b"xml ") => Some((Family::Xmp, 4)),
+        (b"uuid", UUID_EXIF | UUID_GEO) if !jxl => Some((Family::Exif, 16)),
+        (b"uuid", UUID_IPTC) if !jxl => Some((Family::Iptc, 16)),
+        (b"uuid", UUID_XMP) if !jxl => Some((Family::Xmp, 16)),
+        (b"uuid", UUID_PHOTOSHOP) if !jxl => Some((Family::Irb, 16)),
+        _ => None,
+    }
+}
+
+fn lookup(
+    input: &mut (impl Read + Seek),
+    item: &BoxHeader,
+    jxl: bool,
+) -> Result<Option<(Family, usize)>, Error> {
+    let mut count = match &item.id {
+        b"brob" => 4,
+        b"uuid" => 16,
+        _ => 0,
+    };
+    let prefix = blocks::bytes(
+        input,
+        item.data.start..item.data.end.min(item.data.start + count),
+        &mut count,
+    )?;
+    Ok(payload_kind(item, &prefix, jxl))
+}
+
+fn brotli(data: &[u8], budget: &mut u64) -> Result<Vec<u8>, Error> {
+    let mut plain = Vec::new();
+    brotli::Decompressor::new(data, 4096)
+        .take(budget.saturating_add(1))
+        .read_to_end(&mut plain)
+        .map_err(|_| Error::InvalidContainer("invalid Brotli metadata box"))?;
+    *budget = budget
+        .checked_sub(plain.len() as u64)
+        .ok_or(Error::LimitExceeded("Brotli metadata bytes"))?;
+    Ok(plain)
+}
+
+pub(super) fn exif_start(data: &[u8]) -> Option<usize> {
+    if data.starts_with(b"II\x2a\0") || data.starts_with(b"MM\0\x2a") {
+        return Some(0);
+    }
+    let offset = 4usize.checked_add(u32be(data.get(..4)?) as usize)?;
+    (offset <= data.len()).then_some(offset)
+}
+
+fn metadata(
+    input: &mut (impl Read + Seek),
+    item: &BoxHeader,
+    family: Family,
+    prefix: usize,
+    jxl: bool,
+    budget: &mut u64,
+) -> Result<(Vec<u8>, u64), Error> {
+    let mut at = item.data.start + prefix as u64;
+    let mut data = blocks::bytes(input, at..item.data.end, budget)?;
+    if &item.id == b"brob" {
+        data = brotli(&data, budget)?;
+    }
+    if family == Family::Exif {
+        let start = if jxl {
+            exif_start(&data).ok_or(Error::InvalidContainer("invalid JPEG XL EXIF offset"))?
+        } else if data.starts_with(b"Exif\0\0") {
+            6
+        } else {
+            0
+        };
+        data.drain(..start);
+        at += start as u64;
+    }
+    Ok((data, at))
+}
+
+pub(crate) fn read(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+) -> Result<Metadata, Error> {
+    let (len, signature) = heading(input)?;
+    if signature.starts_with(JXLC) {
+        let mut output = blocks::file("JXL Codestream", "JXL", "image/jxl");
+        let data = blocks::bytes(input, 0..len.min(64), &mut 64)?;
+        if parse_jxl(&data, &mut output).is_none() {
+            return Err(Error::InvalidContainer(
+                "truncated JPEG XL codestream header",
+            ));
+        }
+        exif::composites(&mut output);
+        return Ok(output);
+    }
+    if signature.starts_with(J2C) {
+        return read_j2c(input, len, options);
+    }
+    let jxl = signature == JXL;
+    let list = boxes::scan(input, 12..len)?;
+    let mut output = file_type(input, &list, jxl)?;
+    let mut budget = options.max_metadata_bytes;
+    let mut codestream = false;
+    for item in &list {
+        if let Some((family, prefix)) = lookup(input, item, jxl)? {
+            let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
+            if family == Family::Iptc {
+                if let Some(message) = crate::iptc::extract(&data, &mut output) {
+                    output.diagnostics.push(crate::Diagnostic {
+                        offset: at,
+                        message,
+                    });
+                }
+            } else if family == Family::Exif && !jxl {
+                let start = output.tags.len();
+                family.extract(&data, at, &mut output, options);
+                if let Some(relative) = output.tags[start..]
+                    .iter_mut()
+                    .find(|tag| tag.group == Group::Ifd0 && tag.name() == "StripOffsets")
+                {
+                    relative.converted = relative
+                        .raw_value()
+                        .as_u64()
+                        .and_then(|offset| offset.checked_add(at))
+                        .map(Value::Unsigned);
+                }
+                if let Some(last) = output.tags[start..]
+                    .iter()
+                    .position(|tag| tag.group == Group::File && tag.name() == "ExifByteOrder")
+                    && let Some(first) = output.tags[..start]
+                        .iter()
+                        .position(|tag| tag.group == Group::File && tag.name() == "ExifByteOrder")
+                {
+                    output.tags.remove(first);
+                    debug_assert!(output.tags[start + last - 1].name() == "ExifByteOrder");
+                }
+            } else {
+                family.extract(&data, at, &mut output, options);
+            }
+            continue;
+        }
+        match &item.id {
+            b"ftyp" => {
+                let data = blocks::bytes(input, item.data.clone(), &mut budget)?;
+                if data.len() >= 8 {
+                    let major = brand(&data[..4]);
+                    tag(&mut output, "MajorBrand", major, brand_display(major));
+                    tag(
+                        &mut output,
+                        "MinorVersion",
+                        format!(
+                            "{:x}.{:x}.{:x}",
+                            u16::from_be_bytes([data[4], data[5]]),
+                            data[6],
+                            data[7]
+                        ),
+                        None,
+                    );
+                    let brands = data[8..]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .filter(|value| !value.contains(&0))
+                        .map(|value| brand(value).into())
+                        .collect::<Vec<_>>();
+                    if !brands.is_empty() {
+                        tag(&mut output, "CompatibleBrands", Value::List(brands), None);
+                        output.tags.last_mut().expect("brand tag").list = true;
+                    }
+                }
+            }
+            b"jp2h" => read_header(input, item, &mut output, options, &mut budget)?,
+            b"jxlc" | b"jxlp" if jxl && !codestream => {
+                let start = item.data.start + if &item.id == b"jxlp" { 4 } else { 0 };
+                if start <= item.data.end {
+                    let data = blocks::bytes(input, start..item.data.end.min(start + 64), &mut 64)?;
+                    codestream = parse_jxl(&data, &mut output).is_some();
+                }
+            }
+            _ => {}
+        }
+    }
+    exif::composites(&mut output);
+    Ok(output)
+}
+
+fn read_header(
+    input: &mut (impl Read + Seek),
+    parent: &BoxHeader,
+    output: &mut Metadata,
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<(), Error> {
+    for item in boxes::scan(input, parent.data.clone())? {
+        match &item.id {
+            b"ihdr" => {
+                let data = blocks::bytes(input, item.data, budget)?;
+                if data.len() < 14 {
+                    return Err(Error::InvalidContainer("truncated JPEG 2000 image header"));
+                }
+                tag(output, "ImageHeight", u32be(&data), None);
+                tag(output, "ImageWidth", u32be(&data[4..]), None);
+                tag(
+                    output,
+                    "NumberOfComponents",
+                    u32::from(u16::from_be_bytes([data[8], data[9]])),
+                    None,
+                );
+                let bits = data[10];
+                let description = if bits == 255 {
+                    "Variable".into()
+                } else {
+                    format!(
+                        "{} Bits, {}",
+                        (bits & 127) + 1,
+                        if bits & 128 == 0 {
+                            "Unsigned"
+                        } else {
+                            "Signed"
+                        }
+                    )
+                };
+                tag(
+                    output,
+                    "BitsPerComponent",
+                    u32::from(bits),
+                    Some(&description),
+                );
+                tag(
+                    output,
+                    "Compression",
+                    u32::from(data[11]),
+                    (data[11] == 7).then_some("JPEG 2000"),
+                );
+            }
+            b"colr" => {
+                let data = blocks::bytes(input, item.data.clone(), budget)?;
+                let [method, precedence, approx, body @ ..] = data.as_slice() else {
+                    continue;
+                };
+                tag(
+                    output,
+                    "ColorSpecMethod",
+                    u32::from(*method),
+                    [
+                        "",
+                        "Enumerated",
+                        "Restricted ICC",
+                        "Any ICC",
+                        "Vendor Color",
+                    ]
+                    .get(usize::from(*method))
+                    .copied(),
+                );
+                tag(
+                    output,
+                    "ColorSpecPrecedence",
+                    i32::from(*precedence as i8),
+                    None,
+                );
+                tag(
+                    output,
+                    "ColorSpecApproximation",
+                    u32::from(*approx),
+                    [
+                        "Not Specified",
+                        "Accurate",
+                        "Exceptional Quality",
+                        "Reasonable Quality",
+                        "Poor Quality",
+                    ]
+                    .get(usize::from(*approx))
+                    .copied(),
+                );
+                if matches!(method, 2 | 3) {
+                    Family::Icc.extract(body, item.data.start + 3, output, options);
+                } else if *method == 1 && body.len() >= 4 {
+                    let value = u32be(body);
+                    let display = match value {
+                        16 => Some("sRGB"),
+                        17 => Some("Grayscale"),
+                        18 => Some("sYCC"),
+                        _ => None,
+                    };
+                    tag(output, "ColorSpace", value, display);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn encode(
+    family: Family,
+    data: &[u8],
+    jxl: bool,
+    compressed: bool,
+    exif_prefix: bool,
+) -> Result<Vec<u8>, Error> {
+    let mut out = Vec::new();
+    if data.is_empty() {
+        return Ok(out);
+    }
+    let (id, prefix) = match (family, jxl) {
+        (Family::Exif, true) => (b"Exif", b"\0\0\0\0".as_slice()),
+        (Family::Xmp, true) => (b"xml ", b"".as_slice()),
+        (Family::Exif, false) => (b"uuid", UUID_EXIF),
+        (Family::Iptc, false) => (b"uuid", UUID_IPTC),
+        (Family::Xmp, false) => (b"uuid", UUID_XMP),
+        _ => unreachable!("not a metadata box"),
+    };
+    let mut body = prefix.to_vec();
+    if exif_prefix {
+        body.extend(b"Exif\0\0");
+    }
+    body.extend(data);
+    if compressed {
+        let mut compressed = id.to_vec();
+        {
+            let mut writer = brotli::CompressorWriter::new(&mut compressed, 4096, 11, 22);
+            writer.write_all(&body)?;
+        }
+        boxes::append(&mut out, b"brob", &compressed)?;
+    } else {
+        boxes::append(&mut out, id, &body)?;
+    }
+    Ok(out)
+}
+
+pub(crate) fn rewrite(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    let (len, signature) = heading(input)?;
+    if signature.starts_with(JXLC) {
+        if !options.wrap_jxl_codestream {
+            return Err(Error::UnsafeRewrite(
+                "writing a JPEG XL codestream requires wrapping it in a container",
+            ));
+        }
+        let (changes, mut report) = blocks::rewrite(
+            edits,
+            &[Family::Exif, Family::Xmp],
+            options,
+            false,
+            xmp::Carrier::Embedded,
+            |_| Ok(None),
+        )?;
+        if !report.changed() {
+            boxes::copy(input, output, 0..len)?;
+            return Ok(report);
+        }
+        let mut header = JXL.to_vec();
+        boxes::append(&mut header, b"ftyp", b"jxl \0\0\0\0jxl ")?;
+        for (family, data) in changes {
+            header.extend(encode(family, &data, true, false, false)?);
+        }
+        header.extend(boxes::header(b"jxlc", len)?);
+        output.write_all(&header)?;
+        boxes::copy(input, output, 0..len)?;
+        report
+            .warnings
+            .push("Wrapped JXL codestream in ISO BMFF container".into());
+        return Ok(report);
+    }
+    if signature.starts_with(J2C) {
+        return Err(Error::UnsafeRewrite("writing a JPEG 2000 codestream"));
+    }
+    let jxl = signature == JXL;
+    let list = boxes::scan(input, 12..len)?;
+    let mut budget = ReadOptions::default().max_metadata_bytes;
+    let mut kinds = Vec::new();
+    let mut header = None;
+    let mut color = Vec::new();
+    let mut exif_prefix = false;
+    for (index, item) in list.iter().enumerate() {
+        let mut kind = lookup(input, item, jxl)?;
+        if kind == Some((Family::Exif, 16)) {
+            let prefix = blocks::bytes(input, item.data.start..item.data.start + 16, &mut 16)?;
+            if prefix == UUID_GEO {
+                kind = None;
+            }
+        }
+        kinds.push(kind);
+        if &item.id == b"jp2h" && !jxl {
+            let children = boxes::scan(input, item.data.clone())?;
+            for child in children.iter().filter(|child| &child.id == b"colr") {
+                if child.data.end - child.data.start >= 3 {
+                    let method =
+                        blocks::bytes(input, child.data.start..child.data.start + 1, &mut 1)?;
+                    if matches!(method[0], 2 | 3) {
+                        color.push(child.data.start + 3..child.data.end);
+                    }
+                }
+            }
+            if header.replace((index, children)).is_some() {
+                return Err(Error::UnsafeRewrite("multiple JP2 header boxes"));
+            }
+        }
+    }
+    let families: &[_] = if jxl {
+        &[Family::Exif, Family::Xmp]
+    } else {
+        &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp]
+    };
+    let (changes, mut report) = blocks::rewrite(
+        edits,
+        families,
+        options,
+        false,
+        xmp::Carrier::Embedded,
+        |family| {
+            if family == Family::Icc {
+                return color
+                    .first()
+                    .map(|range| blocks::bytes(input, range.clone(), &mut budget))
+                    .transpose();
+            }
+            let mut found = list.iter().zip(&kinds).filter_map(|(item, kind)| {
+                kind.filter(|(known, _)| *known == family)
+                    .map(|(_, prefix)| (item, prefix))
+            });
+            let Some((item, prefix)) = found.next() else {
+                return Ok(None);
+            };
+            if found.next().is_some() {
+                return Err(Error::UnsafeRewrite(
+                    "duplicate JPEG 2000 or JPEG XL metadata boxes",
+                ));
+            }
+            let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
+            if family == Family::Exif && !jxl {
+                exif_prefix = at != item.data.start + prefix as u64;
+            }
+            Ok(Some(data))
+        },
+    )?;
+    let mut changes = changes;
+    if changes
+        .iter()
+        .any(|(family, data)| *family == Family::Icc && data.is_empty())
+    {
+        changes.retain(|(family, _)| *family != Family::Icc);
+        for (edit, outcome) in edits.iter().zip(&mut report.outcomes) {
+            if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+                && crate::icc::writes(selector)
+            {
+                *outcome = EditOutcome::Absent;
+            }
+        }
+    }
+    if !report.changed() {
+        boxes::copy(input, output, 0..len)?;
+        return Ok(report);
+    }
+    if list
+        .iter()
+        .any(|item| matches!(&item.id, b"ftbl" | b"chck"))
+    {
+        return Err(Error::UnsafeRewrite(
+            "JPEG 2000 fragmented codestream or digital signature",
+        ));
+    }
+    let mut additions = Vec::new();
+    let mut replacements = vec![None; list.len()];
+    // ExifTool emits outstanding EXIF, IPTC and XMP boxes in name order.
+    for family in [Family::Exif, Family::Iptc, Family::Xmp] {
+        let Some((_, data)) = changes.iter().find(|(kind, _)| *kind == family) else {
+            continue;
+        };
+        if let Some(index) = kinds
+            .iter()
+            .position(|kind| kind.is_some_and(|(kind, _)| kind == family))
+        {
+            replacements[index] = Some(encode(
+                family,
+                data,
+                jxl,
+                &list[index].id == b"brob",
+                family == Family::Exif && exif_prefix,
+            )?);
+        } else {
+            additions.extend(encode(family, data, jxl, false, false)?);
+        }
+    }
+    if let Some((_, data)) = changes.iter().find(|(family, _)| *family == Family::Icc) {
+        let (index, children) = header.ok_or(Error::InvalidContainer("missing JP2 header box"))?;
+        let mut new_header = Vec::new();
+        let mut wrote_color = false;
+        for child in children {
+            if &child.id == b"colr" {
+                continue;
+            }
+            new_header.extend(blocks::bytes(input, child.span, &mut budget)?);
+            if &child.id == b"ihdr" {
+                let mut body = vec![2, 0, 0];
+                body.extend(data);
+                boxes::append(&mut new_header, b"colr", &body)?;
+                wrote_color = true;
+            }
+        }
+        if !wrote_color {
+            return Err(Error::InvalidContainer("missing JP2 image header box"));
+        }
+        let mut rebuilt = Vec::new();
+        boxes::append(&mut rebuilt, b"jp2h", &new_header)?;
+        replacements[index] = Some(rebuilt);
+    }
+    report
+        .warnings
+        .retain(|warning| warning != crate::icc::DELETED_WARNING);
+    let insert = list
+        .iter()
+        .position(|item| item.to_end)
+        .unwrap_or(list.len());
+    output.write_all(&signature)?;
+    for (index, (item, replacement)) in list.into_iter().zip(replacements).enumerate() {
+        if index == insert {
+            output.write_all(&std::mem::take(&mut additions))?;
+        }
+        if let Some(bytes) = replacement {
+            output.write_all(&bytes)?;
+        } else {
+            boxes::copy(input, output, item.span)?;
+        }
+    }
+    output.write_all(&additions)?;
+    Ok(report)
+}

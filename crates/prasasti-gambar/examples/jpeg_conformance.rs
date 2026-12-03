@@ -152,7 +152,9 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                 }
             }
             // other multi-item list tags are arrays and one item is a scalar
-            Value::List(items) if tag.is_list() && items.len() != 1 => {
+            Value::List(items)
+                if tag.is_list() && (items.len() != 1 || tag.group() == Group::Jpeg2000) =>
+            {
                 json!({"list": items.iter().map(ToString::to_string).collect::<Vec<_>>()})
             }
             value if numeric_mode => numeric(value),
@@ -215,6 +217,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             // the output bytes comparable
             let mut options = WriteOptions::default();
             options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+            options.wrap_jxl_codestream =
+                request["wrap_jxl_codestream"].as_bool().unwrap_or_default();
             let report = rewrite(&mut input, &mut output, &edits, &options)?;
             fs::write(text(&request, "output")?, output)?;
             for warning in report.warnings() {

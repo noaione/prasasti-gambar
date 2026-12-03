@@ -40,6 +40,8 @@ const IMAGE: &[Definition] = &[
     (0x0213, "YCbCrPositioning", Short),
     (0x0214, "ReferenceBlackWhite", Rational),
     (0x8298, "Copyright", Ascii),
+    (0x830e, "PixelScale", Double),
+    (0x8482, "ModelTiePoint", Double),
     (0x85d8, "ModelTransform", Double),
 ];
 

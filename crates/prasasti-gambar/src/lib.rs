@@ -9,7 +9,7 @@ mod number;
 mod photoshop;
 mod xmp;
 
-use formats::{gif, jpeg, png, sidecar, tiff, webp};
+use formats::{gif, jpeg, jpeg2000, png, sidecar, tiff, webp};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -111,6 +111,8 @@ pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Met
         jpeg::read(input, options)
     } else if tiff::detect(&head) {
         tiff::read(input, options)
+    } else if jpeg2000::detect(&head) {
+        jpeg2000::read(input, options)
     } else if gif::detect(&head) {
         gif::read(input, options)
     } else if png::detect(&head) {
@@ -182,6 +184,8 @@ pub struct WriteOptions {
     /// The `x:xmptk` toolkit written into rewritten XMP; `None` names this
     /// crate and its version.
     pub xmp_toolkit: Option<String>,
+    /// Allow metadata edits to wrap a bare JPEG XL codestream in a container.
+    pub wrap_jxl_codestream: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -227,6 +231,8 @@ pub fn rewrite(
         jpeg::rewrite(input, output, &plan.0, options)
     } else if tiff::detect(&head) {
         tiff::rewrite(input, output, &plan.0, options)
+    } else if jpeg2000::detect(&head) {
+        jpeg2000::rewrite(input, output, &plan.0, options)
     } else if gif::detect(&head) {
         gif::rewrite(input, output, &plan.0, options)
     } else if png::detect(&head) {

@@ -120,8 +120,10 @@ class Scenario:
 
 def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
+    if filename == "JXL.jxl":
+        return ("JXL", "JXL Codestream")
     suffix = filename.rsplit(".", 1)[-1].lower()
-    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF")}.get(suffix, ("JPG", "JPEG"))
+    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF"), "jp2": ("JP2", "JP2"), "j2c": ("J2C", "J2C"), "jxl": ("JXL", "JXL")}.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -235,6 +237,15 @@ PNG_READ = ("File:", "PNG:", "EXIF:", "XMP:", "IPTC:", "ICC_Profile:", "Photosho
 
 
 GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
+
+JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
+
+def jp2_edit(
+    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, "Jpeg2000.jp2", reference_args, edits, metadata="JP2", include=JP2_READ, **kwargs)
 
 
 def gif_edit(
@@ -481,6 +492,34 @@ def scenarios() -> list[Scenario]:
             scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
             for mode in ("numeric", "display")
         ],
+        *[
+            scenario_read(
+                f"{Path(name).stem.lower()}-{Path(name).suffix[1:]}-{mode}",
+                name,
+                f"jpeg-grouped-{mode}",
+                include=JP2_READ,
+                exclude=(*DEFERRED, "File:Comment") if name.endswith(".j2c") else DEFERRED,
+                metadata="JPEG 2000 or JPEG XL",
+            )
+            for name in ("Jpeg2000.jp2", "Jpeg2000.j2c", "JXL.jxl")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
+                f"jxl-boxed-{mode}", "JXL2.jxl", f"jpeg-grouped-{mode}",
+                include=("File:FileType", "File:FileTypeExtension", "File:MIMEType", "Jpeg2000:", "Composite:"),
+                metadata="JPEG XL boxed codestream header",
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_edit(
+            "jxl-wrap-exif-xmp", "JXL.jxl", ["-m", "-Artist=A", "-XMP:Title=Box"],
+            [set_tag("Artist", "A"), set_tag("Title", "Box", "XMP")], metadata="JXL", include=JP2_READ,
+        ),
+        jp2_edit("jp2-exif-edit", ["-Artist=Updated"], [set_tag("Artist", "Updated")]),
+        jp2_edit("jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]),
+        jp2_edit("jp2-iptc-create", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        jp2_edit("jp2-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
         gif_edit("gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]),
         gif_edit("gif-comment-delete", ["-Comment="], [remove_tag("Comment")]),
         gif_edit("gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
@@ -711,6 +750,25 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     )
 
 
+def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
+    streams = []
+    if data.startswith(b"\xff\x0a"):
+        return (data,)
+    position = 12
+    while position + 8 <= len(data):
+        size = int.from_bytes(data[position : position + 4], "big")
+        kind = data[position + 4 : position + 8]
+        start = position + 8
+        if size == 1:
+            size = int.from_bytes(data[start : start + 8], "big")
+            start += 8
+        end = position + size if size else len(data)
+        if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"):
+            streams.append(data[start:end])
+        position = end
+    return tuple(streams)
+
+
 def gif_payload(data: bytes) -> tuple[bytes, ...]:
     def table(flags: int) -> int:
         return 6 << (flags & 7) if flags & 128 else 0
@@ -802,7 +860,10 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
 
     target = scratch / filename
     staged = scratch / "staged.jpeg"
-    process = invoke(adapter, scratch, operation="write", path=filename, output=staged.name, edits=scenario.edits)
+    process = invoke(
+        adapter, scratch, operation="write", path=filename, output=staged.name, edits=scenario.edits,
+        wrap_jxl_codestream=case["id"].startswith("jxl-wrap-"),
+    )
     changed = json.loads(process.stdout)
     original = target.read_bytes()
     result = staged.read_bytes()
@@ -816,6 +877,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a PNG image or frame chunk")
     if case["extension"] == "GIF" and gif_payload(original) != gif_payload(result):
         raise ValueError("native writer changed a GIF image or control block")
+    if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
+        raise ValueError("native writer changed a JP2 or JXL codestream")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
