@@ -157,11 +157,17 @@ pub enum EditOutcome {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WriteReport {
     outcomes: Vec<EditOutcome>,
+    warnings: Vec<String>,
 }
 
 impl WriteReport {
     pub fn outcomes(&self) -> &[EditOutcome] {
         &self.outcomes
+    }
+
+    /// Warnings for a successful write, worded like the reference's.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
     }
 
     /// Reports an applied edit, including reassignment of an existing value.
@@ -171,8 +177,8 @@ impl WriteReport {
 }
 
 /// Writes a new JPEG stream from the start of `input`. An unchanged JPEG is
-/// copied verbatim. Each edit goes to EXIF when it names a writable EXIF tag
-/// and otherwise to IPTC, the reference's preferred order. The destination can contain partial data if output I/O fails.
+/// copied verbatim. Each edit goes to the first family that writes its tag,
+/// in the reference's order: EXIF, IPTC, then the `ICC_Profile` block. The destination can contain partial data if output I/O fails.
 pub fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,

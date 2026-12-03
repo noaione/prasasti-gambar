@@ -4,8 +4,9 @@ portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
 
 a Rust library for reading and editing metadata with behavior matched against
-ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources and
-IPTC, and edits standard EXIF fields and IPTC datasets in JPEGs.
+ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources,
+IPTC and ICC profiles, and edits standard EXIF fields, IPTC datasets and the
+embedded ICC profile in JPEGs.
 
 ## usage as a library
 
@@ -32,7 +33,9 @@ Use separate input and output files when editing. The writer preserves JPEG
 scan bytes and unrelated segments for supported edits. IPTC edits rewrite the
 Photoshop APP13 segment and keep its other resources; like ExifTool, they do
 not update `IPTCDigest`. List datasets such as `Keywords` take a
-`Value::List`, and a time without a zone offset is written as UTC. It returns an error
+`Value::List`, and a time without a zone offset is written as UTC. Set
+`ICC_Profile` to `Value::Bytes` to embed a profile, or remove it to delete
+the profile. It returns an error
 when an edit would require relocating offsets in MakerNotes, MPF, or trailing
 data.
 

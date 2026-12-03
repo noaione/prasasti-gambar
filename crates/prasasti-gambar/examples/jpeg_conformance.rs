@@ -32,6 +32,9 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
 }
 
 fn parse_value(input: &Json) -> Result<Value, Box<dyn Error>> {
+    if let Some(path) = input["file"].as_str() {
+        return Ok(Value::Bytes(fs::read(path)?));
+    }
     if let Some(text) = input.as_str() {
         return Ok(text.into());
     }
@@ -186,6 +189,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut output = Vec::new();
             let report = rewrite(&mut input, &mut output, &edits, &Default::default())?;
             fs::write(text(&request, "output")?, output)?;
+            for warning in report.warnings() {
+                eprintln!("Warning: {warning} - {path}");
+            }
             serde_json::to_writer(io::stdout().lock(), &json!(report.changed()))?;
         }
         _ => return Err("unsupported test operation".into()),

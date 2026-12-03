@@ -6,6 +6,51 @@ use crate::{Group, Metadata, Tag, Value};
 
 use self::catalog::{CLASSES, MANUFACTURERS, TAGS, TECHNOLOGY};
 
+/// Whether the selector names the ICC profile block, the only ICC tag the
+/// reference writes.
+pub(crate) fn writes(selector: &crate::TagSelector) -> bool {
+    selector
+        .group
+        .is_none_or(|group| group == Group::IccProfile)
+        && selector.name.eq_ignore_ascii_case("ICC_Profile")
+}
+
+/// Checks a profile the way the reference does before embedding it.
+pub(crate) fn validate(data: &[u8]) -> Result<(), &'static str> {
+    if data.len() < 24 {
+        return Err("invalid ICC profile");
+    }
+    let space = |code: &[u8]| {
+        matches!(
+            code,
+            b"XYZ "
+                | b"Lab "
+                | b"Luv "
+                | b"YCbr"
+                | b"Yxy "
+                | b"RGB "
+                | b"GRAY"
+                | b"HSV "
+                | b"HLS "
+                | b"CMYK"
+                | b"CMY "
+                | b"\0\0\0\0"
+        ) || matches!(code, [b'2'..=b'9' | b'A'..=b'F', b'C', b'L', b'R'])
+            || code.starts_with(b"nc")
+    };
+    if !CLASSES.iter().any(|(class, _)| class == &data[12..16]) {
+        return Err("invalid ICC profile (bad profile class)");
+    }
+    // the reference reports the last failing check
+    if !space(&data[20..24]) {
+        return Err("invalid ICC profile (bad connection space)");
+    }
+    if !space(&data[16..20]) {
+        return Err("invalid ICC profile (bad color space)");
+    }
+    Ok(())
+}
+
 fn u16_at(data: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes(data.get(at..at + 2)?.try_into().ok()?))
 }
@@ -51,6 +96,15 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&bytes[..end]).into_owned()
 }
 
+/// A fixed-size header string, which the reference ends at the first NUL.
+fn fixed(bytes: &[u8]) -> String {
+    let end = bytes
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end]).into_owned()
+}
+
 fn lookup(table: &[([u8; 4], &str)], key: &[u8]) -> Option<String> {
     table
         .iter()
@@ -81,7 +135,7 @@ impl Out<'_> {
 
 /// A four-character code shown through `table`, or as itself when unknown.
 fn signature(out: &mut Out<'_>, name: &str, bytes: &[u8], table: &[([u8; 4], &str)]) {
-    let raw = text(bytes);
+    let raw = fixed(bytes);
     let display = lookup(table, bytes).unwrap_or_else(|| raw.clone());
     out.push(name, Value::Text(raw), Some(display));
 }
@@ -115,10 +169,14 @@ fn header(output: &mut Metadata, data: &[u8]) -> Option<()> {
         )),
     );
     signature(&mut out, "ProfileClass", data.get(12..16)?, CLASSES);
-    out.push("ColorSpaceData", Value::Text(text(data.get(16..20)?)), None);
+    out.push(
+        "ColorSpaceData",
+        Value::Text(fixed(data.get(16..20)?)),
+        None,
+    );
     out.push(
         "ProfileConnectionSpace",
-        Value::Text(text(data.get(20..24)?)),
+        Value::Text(fixed(data.get(20..24)?)),
         None,
     );
     let date: Vec<u16> = (0..6)
@@ -134,7 +192,7 @@ fn header(output: &mut Metadata, data: &[u8]) -> Option<()> {
     );
     out.push(
         "ProfileFileSignature",
-        Value::Text(text(data.get(36..40)?)),
+        Value::Text(fixed(data.get(36..40)?)),
         None,
     );
     signature(
@@ -173,7 +231,7 @@ fn header(output: &mut Metadata, data: &[u8]) -> Option<()> {
         data.get(48..52)?,
         MANUFACTURERS,
     );
-    out.push("DeviceModel", Value::Text(text(data.get(52..56)?)), None);
+    out.push("DeviceModel", Value::Text(fixed(data.get(52..56)?)), None);
     let attributes = [u32_at(data, 56)?, u32_at(data, 60)?];
     let low = attributes[1];
     out.push(

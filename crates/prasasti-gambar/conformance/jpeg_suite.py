@@ -163,8 +163,10 @@ def scenario_edit(
     expected: str = "updated",
     source: str | None = None,
     metadata: str = "JPEG/EXIF",
+    extra: Sequence[str] = (),
+    include: tuple[str, ...] | None = None,
 ) -> Scenario:
-    fixtures = [f"t/images/{filename}"]
+    fixtures = [f"t/images/{filename}", *(f"t/images/{name}" for name in extra)]
     args = ["-overwrite_original"]
     if source is not None:
         fixtures.append(f"t/images/{source}")
@@ -183,7 +185,7 @@ def scenario_edit(
             "target": filename,
             "readback_profile": "jpeg-grouped-numeric",
         },
-        include=IRB_READBACK if metadata != "JPEG/EXIF" else GROUPED,
+        include=include or (IRB_READBACK if metadata != "JPEG/EXIF" else GROUPED),
         edits=edits,
         backup=source is not None,
     )
@@ -195,12 +197,25 @@ def iptc_edit(
     return scenario_edit(case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs)
 
 
+def icc_edit(
+    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    readback = ("File:", "ICC_Profile:", "ExifTool:Warning")
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="ICC_Profile", include=readback, **kwargs)
+
+
+ICC_FILE = "ICC_Profile.icc"
+
+
 def set_tag(name: str, value: Any, group: str | None = None) -> dict[str, Any]:
     return {"edit": "set", "name": name, "value": value, "group": group}
 
 
 def remove_tag(name: str, group: str | None = None) -> dict[str, Any]:
     return {"edit": "remove", "name": name, "group": group}
+
+
+EMBED_ICC = ([f"-ICC_Profile<={ICC_FILE}"], [set_tag("ICC_Profile", {"file": ICC_FILE})])
 
 
 def scenarios() -> list[Scenario]:
@@ -306,6 +321,11 @@ def scenarios() -> list[Scenario]:
             [set_tag("Artist", "Ada", "IFD0"), set_tag("By-line", "Ada", "IPTC")],
         ),
         iptc_edit("iptc-mwg-headline", "MWG.jpg", ["-IPTC:Headline=New"], [set_tag("Headline", "New", "IPTC")]),
+        icc_edit("icc-embed", BARE, *EMBED_ICC, extra=[ICC_FILE]),
+        icc_edit("icc-embed-after-app13", GPS, *EMBED_ICC, extra=[ICC_FILE]),
+        icc_edit("icc-replace", "XMP.jpg", *EMBED_ICC, extra=[ICC_FILE]),
+        icc_edit("icc-delete", "XMP.jpg", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+        icc_edit("icc-delete-absent", BARE, ["-ICC_Profile="], [remove_tag("ICC_Profile")], expected="unchanged"),
         scenario_edit(
             "jpeg-copy-artist",
             BARE,
@@ -355,8 +375,8 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
 
 
 def without_exif(data: bytes) -> bytes:
-    # Compare every marker except EXIF APP1 and Photoshop APP13, and all bytes
-    # from the first scan onwards.
+    # Compare every marker except the rewritten EXIF APP1, Photoshop APP13 and
+    # ICC APP2, and all bytes from the first scan onwards.
     position = 2
     output = bytearray(data[:position])
     while position + 4 <= len(data) and data[position] == 0xFF:
@@ -369,7 +389,8 @@ def without_exif(data: bytes) -> bytes:
             raise ValueError("invalid fixture segment")
         exif = marker == 0xE1 and data.startswith(b"Exif\0\0", position + 4)
         irb = marker == 0xED and data.startswith(b"Photoshop 3.0\0", position + 4)
-        if not (exif or irb):
+        icc = marker == 0xE2 and data.startswith(b"ICC_PROFILE\0", position + 4)
+        if not (exif or irb or icc):
             output.extend(data[position:end])
         position = end
     output.extend(data[position:])
@@ -420,7 +441,7 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     original = target.read_bytes()
     result = staged.read_bytes()
     if without_exif(original) != without_exif(result):
-        raise ValueError("native writer changed a segment outside EXIF and APP13 or scan bytes")
+        raise ValueError("native writer changed an unrelated segment or scan bytes")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
@@ -429,7 +450,7 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     readback = invoke(adapter, scratch, operation="read", path=filename, profile=case["readback_profile"])
     return {
         "outcome": "updated" if changed else "unchanged",
-        "diagnostics": [],
+        "diagnostics": process.stderr.decode().splitlines(),
         "outputs": {path.name: digest(path) for path in sorted(scratch.iterdir())},
         "readback": json.loads(readback.stdout),
     }

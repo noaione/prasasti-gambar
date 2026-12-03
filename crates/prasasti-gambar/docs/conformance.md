@@ -96,6 +96,10 @@ trailers are read.
 The `jpeg-icc-*` cases read the ICC profiles of `XMP.jpg` and `ExifTool.jpg`
 in both modes.
 
+The `icc-*` edits embed `ICC_Profile.icc` into files with and without other
+metadata, replace an existing profile, delete one and delete an absent one.
+They also compare the reference's deletion warning.
+
 The `iptc-*` edits cover replacement in place, list replacement, appended
 datasets, creation of APP13 with and without existing EXIF, removal, an
 absent removal, date, time and digit conversions, and a combined EXIF and

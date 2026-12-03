@@ -16,6 +16,7 @@ pub(crate) fn apply(
 ) -> Result<EditResult, Error> {
     let mut report = WriteReport {
         outcomes: Vec::with_capacity(edits.len()),
+        warnings: Vec::new(),
     };
     if edits.is_empty() {
         return Ok((None, report));
