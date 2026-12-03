@@ -401,3 +401,55 @@ fn clears_the_mpf_index_and_keeps_the_secondary_image() {
     let image = read_bytes(&edited, &Default::default()).unwrap();
     assert!(image.tags().iter().all(|tag| tag.group() != Group::Mpf));
 }
+
+#[test]
+fn extracts_and_preserves_a_google_gain_map_trailer() {
+    use md5::{Digest, Md5};
+
+    let source = include_bytes!("data/google-gain-map.jpg");
+    let expected_map = &source[source.len() - 633..];
+    let map = TagSelector::qualified(Group::Trailer, "GainMapImage");
+    let original = read_bytes(source, &Default::default()).unwrap();
+    assert_eq!(
+        original.get(&map).unwrap().binary_value().unwrap(),
+        Some(expected_map)
+    );
+
+    let edit = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Ifd0, "Artist"),
+        "Frames",
+    )]);
+    let mut updated = Vec::new();
+    rewrite(
+        &mut Cursor::new(source),
+        &mut updated,
+        &edit,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        Md5::digest(&updated)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "326fef17374c81ff8a3cc2c5f6718f19"
+    );
+    assert!(updated.ends_with(expected_map));
+
+    let edit = EditPlan::from([Edit::remove(TagSelector::qualified(Group::Trailer, "All"))]);
+    updated.clear();
+    rewrite(
+        &mut Cursor::new(source),
+        &mut updated,
+        &edit,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        Md5::digest(&updated)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "3d4068fa4cf99f69cc8a65c68bc5a727"
+    );
+}
