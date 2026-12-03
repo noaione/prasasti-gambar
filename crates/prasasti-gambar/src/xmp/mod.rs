@@ -1,0 +1,869 @@
+//! XMP packets, independent of the carrier: decoding, the RDF walk and the
+//! reference's tag naming.
+
+mod catalog;
+mod parse;
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use crate::{Group, Metadata, Tag, Value};
+
+use self::parse::{Event, Parser, Property};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Str,
+    Date,
+    Rational,
+    Integer,
+    Real,
+    Boolean,
+    LangAlt,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum List {
+    Single,
+    Bag,
+    Seq,
+}
+
+/// The tag's value conversion.
+#[derive(Clone, Copy, PartialEq)]
+enum Convert {
+    Plain,
+    /// Strips the PLUS vocabulary URI.
+    Vocabulary,
+    Base64,
+    /// Kept as written but shown as binary data.
+    Binary,
+    XmpDate,
+    ExifTime,
+    NoSlash,
+    /// shortcut: Perl code conversions without a port yet keep the value,
+    /// add them when a fixture needs one
+    Unported,
+}
+
+/// The tag's print conversion when it is code rather than a table.
+#[derive(Clone, Copy, PartialEq)]
+enum Print {
+    Same,
+    Meters,
+    MetersOrInf,
+    Fixed1,
+    Fixed2,
+    Millimeters,
+    Fixed1Mm,
+    Prefs,
+    NotPorted,
+}
+
+/// The reference's `DecodeBase64`, which stops at the first character that
+/// is not base64 or white space.
+fn decode_base64(text: &str) -> Vec<u8> {
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut out = Vec::new();
+    for byte in text.bytes() {
+        let value = match byte {
+            b'A'..=b'Z' => byte - b'A',
+            b'a'..=b'z' => byte - b'a' + 26,
+            b'0'..=b'9' => byte - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b' ' | b'\t' | b'\n' | b'\r' | 0x0c => continue,
+            _ => break,
+        };
+        bits = (bits << 6) | u32::from(value);
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((bits >> count) as u8);
+        }
+    }
+    out
+}
+
+/// The reference's `ExifTime`.
+fn exif_time(value: &str) -> String {
+    let mut time = value.replace(' ', ":");
+    if time.ends_with('\0') {
+        time.pop();
+    }
+    let bytes = time.as_bytes();
+    if bytes.len() >= 6 && bytes[..6].iter().all(u8::is_ascii_digit) {
+        time = format!(
+            "{}:{}:{}{}",
+            &time[..2],
+            &time[2..4],
+            &time[4..6],
+            &time[6..]
+        );
+    }
+    let trimmed = time.trim_end();
+    let tail = trimmed.as_bytes();
+    if tail.len() >= 5 {
+        let zone = &tail[tail.len() - 5..];
+        if matches!(zone[0], b'+' | b'-') && zone[1..].iter().all(u8::is_ascii_digit) {
+            let at = trimmed.len() - 5;
+            time = format!(
+                "{}{}:{}",
+                &trimmed[..at],
+                &trimmed[at..at + 3],
+                &trimmed[at + 3..]
+            );
+        }
+    }
+    time
+}
+
+/// Perl's `sprintf("%.Nf")` of a value that may not be numeric.
+fn fixed(value: &Value, decimals: usize) -> String {
+    let number = value
+        .as_f64()
+        .or_else(|| value.to_string().trim().parse().ok())
+        .unwrap_or(0.0);
+    format!("{number:.decimals$}")
+}
+
+fn print(code: Print, value: &Value) -> Option<String> {
+    let text = value.to_string();
+    Some(match code {
+        Print::Same | Print::NotPorted => return None,
+        Print::Meters => format!("{text} m"),
+        Print::MetersOrInf if matches!(text.as_str(), "inf" | "undef") => text,
+        Print::MetersOrInf => format!("{text} m"),
+        Print::Fixed1 => fixed(value, 1),
+        Print::Fixed2 => fixed(value, 2),
+        Print::Millimeters => format!("{text} mm"),
+        Print::Fixed1Mm => format!("{} mm", fixed(value, 1)),
+        Print::Prefs => {
+            // `s[\s*(\d+):\s*(\d+):\s*(\d+):\s*(\S*)][Tagged:$1, ...]`
+            let parts: Vec<&str> = text.splitn(4, ':').collect();
+            let number = |part: &str| {
+                let part = part.trim_start();
+                (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+                    .then(|| part.to_owned())
+            };
+            match parts.as_slice() {
+                [a, b, c, rest] => match (number(a), number(b), number(c)) {
+                    (Some(a), Some(b), Some(c)) => {
+                        let rest = rest.trim_start();
+                        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+                        format!(
+                            "Tagged:{a}, ColorClass:{b}, Rating:{c}, FrameNum:{}{}",
+                            &rest[..end],
+                            &rest[end..]
+                        )
+                    }
+                    _ => text,
+                },
+                _ => text,
+            }
+        }
+    })
+}
+
+/// (namespace, tag ID, name, kind, list, print table index, value
+/// conversion, print conversion)
+type Entry = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Kind,
+    List,
+    u16,
+    Convert,
+    Print,
+);
+
+/// Namespace prefixes the reference shortens for its group names.
+const SHORT_PREFIXES: &[(&str, &str)] = &[
+    ("Iptc4xmpCore", "iptcCore"),
+    ("Iptc4xmpExt", "iptcExt"),
+    ("photomechanic", "photomech"),
+    ("MicrosoftPhoto", "microsoft"),
+    ("prismusagerights", "pur"),
+    ("GettyImagesGIFT", "getty"),
+    ("hdr_metadata", "hdr"),
+];
+
+struct Lookup {
+    uri2ns: HashMap<&'static str, &'static str>,
+    prefixes: HashMap<&'static str, ()>,
+    tables: HashMap<&'static str, ()>,
+    tags: HashMap<(&'static str, &'static str), usize>,
+}
+
+fn lookup() -> &'static Lookup {
+    static LOOKUP: OnceLock<Lookup> = OnceLock::new();
+    LOOKUP.get_or_init(|| {
+        let mut uri2ns: HashMap<_, _> = catalog::NAMESPACES
+            .iter()
+            .map(|(prefix, uri)| (*uri, *prefix))
+            .collect();
+        uri2ns.insert("http://ns.exiftool.ca/1.0/", "et");
+        Lookup {
+            uri2ns,
+            prefixes: catalog::NAMESPACES.iter().map(|(p, _)| (*p, ())).collect(),
+            tables: catalog::TAGS.iter().map(|tag| (tag.0, ())).collect(),
+            tags: catalog::TAGS
+                .iter()
+                .enumerate()
+                .map(|(index, tag)| ((tag.0, tag.1), index))
+                .collect(),
+        }
+    })
+}
+
+/// Converts UTF-16 and UTF-32 packets to UTF-8, detected as the reference
+/// does from the `<?xpacket begin=` marker.
+fn decode(data: &[u8]) -> Vec<u8> {
+    const BEGIN: &[u8] = b"<?xpacket begin=";
+    if data.starts_with(BEGIN)
+        || [
+            &b"<x:xmpmeta"[..],
+            b"<x:xapmeta",
+            b"<xmp:xmpmeta",
+            b"<xmp:xapmeta",
+        ]
+        .iter()
+        .any(|tag| data.windows(tag.len()).skip(1).any(|w| w == *tag))
+    {
+        return data.to_vec();
+    }
+    let spread = |width: usize, big: bool| {
+        let mut pattern = Vec::new();
+        for byte in BEGIN {
+            if big {
+                pattern.extend(std::iter::repeat_n(0, width - 1));
+                pattern.push(*byte);
+            } else {
+                pattern.push(*byte);
+                pattern.extend(std::iter::repeat_n(0, width - 1));
+            }
+        }
+        data.starts_with(&pattern)
+    };
+    // shortcut: the byte-order mark is not checked for 'Invalid XMP encoding marker'
+    let (width, big) = if spread(2, true) {
+        (2, true)
+    } else if spread(2, false) {
+        (2, false)
+    } else if spread(4, true) {
+        (4, true)
+    } else if spread(4, false) {
+        (4, false)
+    } else {
+        return data.to_vec();
+    };
+    let text: String = data
+        .chunks_exact(width)
+        .map(|unit| {
+            let code = unit
+                .iter()
+                .fold(0u32, |value, byte| (value << 8) | u32::from(*byte));
+            let code = if big {
+                code
+            } else {
+                code.swap_bytes() >> (32 - 8 * width)
+            };
+            char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER)
+        })
+        .collect();
+    text.into_bytes()
+}
+
+/// One level of a property path: the field name and its list indices.
+type Level = (String, Vec<usize>);
+
+/// The reference's `GetXMPTagID`: the tag ID, the namespace of the first
+/// property that contributes to it, and the structure path.
+fn tag_id(props: &[String]) -> Option<(String, String, Vec<Level>)> {
+    let mut tag: Option<String> = None;
+    let mut namespace = None;
+    let mut levels: Vec<Level> = Vec::new();
+    for prop in props {
+        let (ns, name) = prop.split_once(':').unwrap_or(("", prop));
+        let ignored = matches!(ns, "x" | "rdf" | "xmlns" | "xml" | "svg" | "office")
+            || matches!(
+                prop.as_str(),
+                "et:desc"
+                    | "et:prt"
+                    | "et:val"
+                    | "et:id"
+                    | "et:tagid"
+                    | "et:toolkit"
+                    | "et:table"
+                    | "et:index"
+            );
+        if ignored {
+            // list indices carry their digit count first, so they sort as text
+            if let Some(index) = prop.strip_prefix("rdf:li ")
+                && let Some(last) = levels.last_mut()
+                && let Some(number) = index.get(1..).and_then(|n| n.parse().ok())
+            {
+                last.1.push(number);
+            }
+            // numbered RDF items still count
+            let Some(number) = prop.strip_prefix("rdf:").filter(|n| {
+                n.len() > 1 && n.starts_with('_') && n[1..].bytes().all(|b| b.is_ascii_digit())
+            }) else {
+                continue;
+            };
+            if let Some(tag) = &mut tag {
+                tag.push_str(number);
+            }
+        } else {
+            let mut name = name.split(' ').next().unwrap_or_default().to_owned();
+            if !name.bytes().any(|byte| byte.is_ascii_lowercase()) {
+                let table = SHORT_PREFIXES
+                    .iter()
+                    .find(|(long, _)| *long == ns)
+                    .map_or(ns, |(_, short)| short);
+                if !lookup().tags.contains_key(&(table, name.as_str())) {
+                    // all-uppercase names become camel case at underscores
+                    let lower = name.to_ascii_lowercase();
+                    let mut out = String::with_capacity(lower.len());
+                    let mut chars = lower.chars().peekable();
+                    while let Some(ch) = chars.next() {
+                        match chars.peek() {
+                            Some(next) if ch == '_' && next.is_ascii_lowercase() => {
+                                out.push(next.to_ascii_uppercase());
+                                chars.next();
+                            }
+                            _ => out.push(ch),
+                        }
+                    }
+                    name = out;
+                }
+            }
+            match &mut tag {
+                Some(tag) => tag.push_str(&ucfirst(&name)),
+                None => tag = Some(name.clone()),
+            }
+            levels.push((name, Vec::new()));
+        }
+        if namespace.is_none() {
+            namespace = Some(ns.to_owned());
+        }
+    }
+    Some((tag?, namespace.unwrap_or_default(), levels))
+}
+
+/// Places a value at a structure path, as the reference's `RestoreStruct`
+/// does; the error number matches its warning.
+fn place(fields: &mut Vec<(String, Value)>, levels: &[Level], leaf: Value) -> Result<(), u8> {
+    let ((name, indices), rest) = levels.split_first().expect("at least one level");
+    let at = match fields.binary_search_by(|(field, _)| field.as_str().cmp(name)) {
+        Ok(at) => at,
+        Err(at) => {
+            let empty = if indices.is_empty() {
+                Value::Struct(Vec::new())
+            } else {
+                Value::List(Vec::new())
+            };
+            if indices.is_empty() && rest.is_empty() {
+                fields.insert(at, (name.clone(), leaf));
+                return Ok(());
+            }
+            fields.insert(at, (name.clone(), empty));
+            at
+        }
+    };
+    let slot = &mut fields[at].1;
+    let Some((&first, deeper)) = indices.split_first() else {
+        return match slot {
+            Value::Struct(inner) if !rest.is_empty() => place(inner, rest, leaf),
+            Value::Struct(_) => Ok(()),
+            _ => Err(3),
+        };
+    };
+    if !matches!(slot, Value::List(_)) {
+        return Err(2);
+    }
+    let Value::List(mut items) = std::mem::replace(slot, Value::Text(String::new())) else {
+        unreachable!()
+    };
+    let mut list = &mut items;
+    let mut index = first;
+    // multi-dimensional lists
+    for &next in deeper {
+        if list.len() <= index {
+            list.resize(index + 1, Value::Text(String::new()));
+        }
+        if !matches!(list[index], Value::List(_)) {
+            list[index] = Value::List(Vec::new());
+        }
+        let Value::List(inner) = &mut list[index] else {
+            unreachable!()
+        };
+        list = inner;
+        index = next;
+    }
+    if list.len() <= index {
+        list.resize(index + 1, Value::Text(String::new()));
+    }
+    let result = if rest.is_empty() {
+        list[index] = leaf;
+        Ok(())
+    } else {
+        if !matches!(list[index], Value::Struct(_)) {
+            list[index] = Value::Struct(Vec::new());
+        }
+        let Value::Struct(inner) = &mut list[index] else {
+            unreachable!()
+        };
+        place(inner, rest, leaf)
+    };
+    fields[at].1 = Value::List(items);
+    result
+}
+
+fn ucfirst(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// Lowercases a language code and uppercases a two-letter region.
+fn standard_lang(lang: &str) -> String {
+    let lower = lang.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let alpha = |range: std::ops::Range<usize>| {
+        bytes
+            .get(range)
+            .is_some_and(|part| part.iter().all(u8::is_ascii_alphabetic))
+    };
+    // the first subtag is two or three letters, or a lone x or i
+    for first in [3, 2, 1] {
+        let valid = if first == 1 {
+            matches!(bytes.first(), Some(b'x' | b'i'))
+        } else {
+            alpha(0..first)
+        };
+        let boundary = bytes
+            .get(first + 3)
+            .is_none_or(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'));
+        if valid && bytes.get(first) == Some(&b'-') && alpha(first + 1..first + 3) && boundary {
+            let region = lower[first + 1..first + 3].to_ascii_uppercase();
+            return format!("{}-{region}{}", &lower[..first], &lower[first + 3..]);
+        }
+    }
+    lower
+}
+
+/// The reference's `ConvertXMPDate`, which turns ISO 8601 into EXIF form.
+fn convert_date(value: &str, unsure: bool) -> Option<String> {
+    let bytes = value.as_bytes();
+    let digits = |range: std::ops::Range<usize>| {
+        bytes
+            .get(range)
+            .is_some_and(|part| part.iter().all(u8::is_ascii_digit))
+    };
+    if digits(0..4)
+        && bytes.get(4) == Some(&b'-')
+        && digits(5..7)
+        && bytes.get(7) == Some(&b'-')
+        && digits(8..10)
+        && matches!(bytes.get(10), Some(b'T' | b' '))
+        && digits(11..13)
+        && bytes.get(13) == Some(&b':')
+        && digits(14..16)
+    {
+        let seconds = if bytes.get(16) == Some(&b':') && digits(17..19) {
+            &value[16..19]
+        } else {
+            ""
+        };
+        let zone = value[16 + seconds.len()..].trim_start();
+        if !zone.chars().any(char::is_whitespace) {
+            return Some(format!(
+                "{}:{}:{} {}{seconds}{zone}",
+                &value[..4],
+                &value[5..7],
+                &value[8..10],
+                &value[11..16]
+            ));
+        }
+    }
+    // otherwise any value that starts with a year has every hyphen replaced
+    (!unsure && digits(0..4)).then(|| value.replace('-', ":"))
+}
+
+/// The reference's `ConvertRational`.
+fn convert_rational(value: &str) -> Option<Value> {
+    let (numerator, denominator) = value.split_once('/')?;
+    let integer = |text: &str| {
+        let digits = text.strip_prefix('-').unwrap_or(text);
+        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse::<f64>().ok())
+            .flatten()
+    };
+    let (numerator, denominator) = (integer(numerator)?, integer(denominator)?);
+    Some(if denominator != 0.0 {
+        Value::Float(numerator / denominator)
+    } else if numerator != 0.0 {
+        Value::Text("inf".into())
+    } else {
+        Value::Text("undef".into())
+    })
+}
+
+/// Unescapes a value, leaving CDATA sections as written.
+fn text_value(value: &str) -> String {
+    let mut out = String::new();
+    let mut rest = value;
+    while let Some(start) = rest.find("<![CDATA[") {
+        let Some(len) = rest[start + 9..].find("]]>") else {
+            break;
+        };
+        out.push_str(&parse::unescape(&rest[..start]));
+        out.push_str(&rest[start + 9..start + 9 + len]);
+        rest = &rest[start + 9 + len + 3..];
+    }
+    out.push_str(&parse::unescape(rest));
+    out
+}
+
+struct Builder<'a> {
+    output: &'a mut Metadata,
+    /// Open lists: (namespace, tag ID, name) to the tag that collects them.
+    lists: HashMap<(String, String, String), usize>,
+    /// Structures by group and name, to the tag that holds them.
+    structs: HashMap<(String, String), usize>,
+    warnings: Vec<String>,
+}
+
+fn new_tag(location: &str, name: String, raw: Value) -> Tag {
+    let mut tag = Tag::new(Group::Xmp, name, raw);
+    tag.location = Some(location.into());
+    tag
+}
+
+impl Builder<'_> {
+    fn simple(&mut self, location: String, name: String, raw: Value, display: Option<String>) {
+        let mut tag = new_tag(&location, name, raw);
+        tag.display = display;
+        self.output.tags.push(tag);
+    }
+
+    fn list(&mut self, key: (String, String, String), location: &str, raw: Value, printed: Value) {
+        if let Some(&index) = self.lists.get(&key) {
+            let tag = &mut self.output.tags[index];
+            for (tree, item) in [(Some(&mut tag.raw), raw), (tag.printed.as_mut(), printed)] {
+                if let Some(Value::List(items)) = tree {
+                    items.push(item);
+                }
+            }
+            return;
+        }
+        self.lists.insert(key.clone(), self.output.tags.len());
+        let mut tag = new_tag(location, key.2, Value::List(vec![raw]));
+        tag.list = true;
+        tag.printed = Some(Value::List(vec![printed]));
+        self.output.tags.push(tag);
+    }
+
+    fn special(&mut self, table: &'static str, value: String) {
+        let (location, name) = match table {
+            "rdf" => ("XMP-rdf", "About"),
+            _ => ("XMP-x", "XMPToolkit"),
+        };
+        // the reference stores these once unless the value changes
+        let same = self
+            .output
+            .tags
+            .iter()
+            .find(|tag| tag.name == name && tag.location() == location)
+            .is_some_and(|tag| tag.raw == Value::Text(value.clone()));
+        if !same {
+            self.simple(location.into(), name.into(), Value::Text(value), None);
+        }
+    }
+
+    /// Adds a structure field, creating the structure tag on first use.
+    fn field(
+        &mut self,
+        location: String,
+        top: String,
+        mut levels: Vec<Level>,
+        raw: Value,
+        printed: Value,
+    ) -> Result<(), u8> {
+        levels[0].0.clone_from(&top);
+        let index = match self.structs.get(&(location.clone(), top.clone())) {
+            Some(index) => *index,
+            None => {
+                let empty = if levels[0].1.is_empty() {
+                    Value::Struct(Vec::new())
+                } else {
+                    Value::List(Vec::new())
+                };
+                let mut tag = new_tag(&location, top.clone(), empty.clone());
+                tag.list = !levels[0].1.is_empty();
+                tag.printed = Some(empty);
+                self.structs
+                    .insert((location, top.clone()), self.output.tags.len());
+                self.output.tags.push(tag);
+                self.output.tags.len() - 1
+            }
+        };
+        let tag = &mut self.output.tags[index];
+        for (tree, leaf) in [
+            (&mut tag.raw, raw),
+            (tag.printed.as_mut().expect("printed tree"), printed),
+        ] {
+            let mut root = vec![(
+                top.clone(),
+                std::mem::replace(tree, Value::Text(String::new())),
+            )];
+            let result = place(&mut root, &levels, leaf);
+            *tree = root.pop().expect("root field").1;
+            result?;
+        }
+        Ok(())
+    }
+
+    fn property(&mut self, property: Property) {
+        let Some((tag, ns, mut levels)) = tag_id(&property.props) else {
+            return;
+        };
+        let ns = SHORT_PREFIXES
+            .iter()
+            .find(|(long, _)| *long == ns)
+            .map_or(ns.as_str(), |(_, short)| short)
+            .to_owned();
+        let known = lookup().tables.contains_key(ns.as_str());
+        let entry = known
+            .then(|| lookup().tags.get(&(ns.as_str(), tag.as_str())))
+            .flatten()
+            .map(|index| catalog::TAGS[*index]);
+        let lang = property.attrs.get("xml:lang");
+        let (name, kind, conversion, value_code, print_code) = match entry {
+            Some((_, _, name, kind, _, conversion, value_code, print_code)) => (
+                name.to_owned(),
+                Some(kind),
+                conversion,
+                value_code,
+                print_code,
+            ),
+            None => {
+                // shortcut: unknown fields of known structures are named from
+                // the flattened path, not from the structure's FlatName
+                let props = &property.props;
+                let lang_alt = props.len() > 2
+                    && props[props.len() - 1].starts_with("rdf:li ")
+                    && props[props.len() - 2] == "rdf:Alt"
+                    && lang.is_some();
+                (
+                    ucfirst(&tag),
+                    lang_alt.then_some(Kind::LangAlt),
+                    0,
+                    Convert::Plain,
+                    Print::Same,
+                )
+            }
+        };
+        let lang = lang
+            .filter(|lang| !lang.eq_ignore_ascii_case("x-default") && kind == Some(Kind::LangAlt))
+            .map(|lang| standard_lang(&lang.replace('_', "-")));
+        // shortcut: rdf:datatype base64 values are kept as text
+        let value = text_value(&property.value);
+        // unknown tags get the reference's automatic conversion
+        let unknown = entry.is_none();
+        let raw = if unknown || kind == Some(Kind::Rational) {
+            convert_rational(&value)
+        } else {
+            None
+        }
+        .unwrap_or_else(|| {
+            let date = (unknown || kind == Some(Kind::Date))
+                .then(|| convert_date(&value, unknown))
+                .flatten();
+            Value::Text(date.unwrap_or(value))
+        });
+        let raw = match (value_code, raw) {
+            (Convert::Vocabulary, Value::Text(text)) => {
+                Value::Text(text.replacen("http://ns.useplus.org/ldf/vocab/", "", 1))
+            }
+            (Convert::Base64, raw) => Value::Bytes(decode_base64(&raw.to_string())),
+            (Convert::Binary, raw) => Value::Bytes(raw.to_string().into_bytes()),
+            (Convert::XmpDate, raw) => {
+                let text = raw.to_string();
+                Value::Text(convert_date(&text, false).unwrap_or(text))
+            }
+            (Convert::ExifTime, raw) => Value::Text(exif_time(&raw.to_string())),
+            (Convert::NoSlash, Value::Text(text)) => {
+                Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
+            }
+            (_, raw) => raw,
+        };
+        let display = (conversion > 0).then(|| {
+            let text = raw.to_string();
+            catalog::CONVERSIONS[usize::from(conversion) - 1]
+                .iter()
+                .find(|(key, _)| {
+                    *key == text || (kind == Some(Kind::Boolean) && key.eq_ignore_ascii_case(&text))
+                })
+                .map_or_else(
+                    || format!("Unknown ({text})"),
+                    |(_, shown)| (*shown).to_owned(),
+                )
+        });
+        let display = display
+            .or_else(|| print(print_code, &raw))
+            .or_else(|| match &raw {
+                Value::Float(number) => Some(crate::number::perl(*number)),
+                _ => None,
+            });
+        let location = format!("XMP-{ns}");
+        // lang-alt items are alternatives, not list items
+        if kind == Some(Kind::LangAlt)
+            && let Some(last) = levels.last_mut()
+        {
+            last.1.pop();
+        }
+        if levels.len() > 1 {
+            let structure = known
+                .then(|| {
+                    catalog::STRUCTS
+                        .iter()
+                        .find(|s| s.0 == ns && s.1 == levels[0].0)
+                })
+                .flatten();
+            let top = match structure {
+                Some(structure) => structure.2.to_owned(),
+                None if known
+                    && lookup()
+                        .tags
+                        .contains_key(&(ns.as_str(), levels[0].0.as_str())) =>
+                {
+                    let name = catalog::TAGS[lookup().tags[&(ns.as_str(), levels[0].0.as_str())]].2;
+                    self.warnings.push(format!("{name} is not a structure!"));
+                    return self.simple(location, name_with(name, lang.as_deref()), raw, display);
+                }
+                None => ucfirst(&levels[0].0),
+            };
+            for level in &mut levels[1..] {
+                level.0 = ucfirst(&level.0);
+            }
+            if let Some(lang) = &lang {
+                let last = levels.last_mut().expect("levels");
+                last.0 = format!("{}-{lang}", last.0);
+            }
+            let printed = Value::Text(display.unwrap_or_else(|| raw.to_string()));
+            if let Err(error) = self.field(location, top, levels, raw, printed) {
+                self.warnings.push(format!(
+                    "[minor] Error {error} placing {ns}:{tag} in structure or list"
+                ));
+            }
+            return;
+        }
+        let name = name_with(&name, lang.as_deref());
+        if levels.first().is_some_and(|level| !level.1.is_empty()) {
+            let printed = Value::Text(display.unwrap_or_else(|| raw.to_string()));
+            self.list((ns, tag, name), &location, raw, printed);
+        } else {
+            self.simple(location, name, raw, display);
+        }
+    }
+}
+
+fn name_with(name: &str, lang: Option<&str>) -> String {
+    lang.map_or_else(|| name.to_owned(), |lang| format!("{name}-{lang}"))
+}
+
+/// Reads one XMP packet into `output` and returns the reference's warnings.
+pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    let data = decode(data);
+    let lookup = lookup();
+    let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
+    let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
+    let found = parser.element(0, data.len(), &mut Vec::new());
+    let mut builder = Builder {
+        output,
+        lists: HashMap::new(),
+        structs: HashMap::new(),
+        warnings: Vec::new(),
+    };
+    let mut starts = parser.list_starts.iter().peekable();
+    for (index, event) in parser.events.into_iter().enumerate() {
+        while starts.next_if(|start| **start <= index).is_some() {
+            builder.lists.clear();
+        }
+        match event {
+            Event::Property(property) => builder.property(property),
+            Event::Special(table, value) => builder.special(table, value),
+        }
+    }
+    let mut warnings = parser.warnings;
+    warnings.append(&mut builder.warnings);
+    if found == 0 && warnings.is_empty() {
+        let blank = data.iter().all(|byte| matches!(byte, b' ' | 0));
+        warnings.push(if blank { "Invalid XMP" } else { "Empty XMP" }.to_owned());
+    }
+    warnings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_and_rationals_convert() {
+        assert_eq!(
+            convert_date("2004-02-26", false).as_deref(),
+            Some("2004:02:26")
+        );
+        assert_eq!(
+            convert_date("2008-10-20T19:54:15Z", false).as_deref(),
+            Some("2008:10:20 19:54:15Z")
+        );
+        assert_eq!(convert_rational("1/4"), Some(Value::Float(0.25)));
+        assert_eq!(convert_rational("1/0"), Some(Value::Text("inf".into())));
+        assert_eq!(standard_lang("EN-us"), "en-US");
+    }
+
+    #[test]
+    fn code_conversions() {
+        assert_eq!(decode_base64("aGk=\n!x"), b"hi");
+        assert_eq!(exif_time("062751-0500"), "06:27:51-05:00");
+        assert_eq!(
+            print(Print::Prefs, &Value::Text("0:0:0:-00001".into())).as_deref(),
+            Some("Tagged:0, ColorClass:0, Rating:0, FrameNum:-00001")
+        );
+    }
+
+    #[test]
+    fn names_follow_the_reference() {
+        let props = |items: &[&str]| items.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            tag_id(&props(&[
+                "x:xmpmeta",
+                "rdf:RDF",
+                "rdf:Description",
+                "xmpBJ:JobRef",
+                "rdf:Bag",
+                "rdf:li 10",
+                "stJob:name"
+            ])),
+            Some((
+                "JobRefName".into(),
+                "xmpBJ".into(),
+                vec![("JobRef".into(), vec![0]), ("name".into(), vec![])]
+            ))
+        );
+        assert_eq!(
+            tag_id(&props(&["rdf:Description", "foo:SOME_NAME"])),
+            Some((
+                "someName".into(),
+                "foo".into(),
+                vec![("someName".into(), vec![])]
+            ))
+        );
+    }
+}

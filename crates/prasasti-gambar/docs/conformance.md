@@ -96,6 +96,11 @@ trailers are read.
 The `jpeg-icc-*` cases read the ICC profiles of `XMP.jpg` and `ExifTool.jpg`
 in both modes.
 
+The `jpeg-xmp-*` cases read the XMP of six fixtures in both modes, including
+UTF-16 XMP, extended XMP and structures. The reference runs with `-struct`,
+so the adapter reports XMP lists as lists even with one item and structures
+as `fields`.
+
 The `icc-*` edits embed `ICC_Profile.icc` into files with and without other
 metadata, replace an existing profile, delete one and delete an absent one.
 They also compare the reference's deletion warning.

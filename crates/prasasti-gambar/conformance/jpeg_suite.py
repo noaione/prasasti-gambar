@@ -250,6 +250,17 @@ def scenarios() -> list[Scenario]:
         ),
         *(
             scenario_read(
+                f"jpeg-xmp-{stem.lower()}-{mode}",
+                f"{stem}.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("XMP:", "ExifTool:Warning"),
+                metadata="XMP",
+            )
+            for stem in ("XMP", "ExifTool", "ExtendedXMP", "MWG", "Google", "PhotoMechanic")
+            for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
                 f"jpeg-icc-{stem.lower()}-{mode}",
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
@@ -345,10 +356,23 @@ def scenarios() -> list[Scenario]:
 
 
 def comparison_value(value: Any) -> Any:
+    if isinstance(value, dict) and "list" in value:
+        return [structure_value(item) for item in value["list"]]
     if isinstance(value, dict):
-        return value["list"]
+        return structure_value(value)
     if isinstance(value, list):
         return " ".join(comparison_value(item) for item in value)
+    if isinstance(value, float):
+        return format(value, ".15g")
+    return value
+
+
+def structure_value(value: Any) -> Any:
+    # nested lists and structure fields keep their shape; scalars compare as text
+    if isinstance(value, dict) and "list" in value:
+        return [structure_value(item) for item in value["list"]]
+    if isinstance(value, dict):
+        return {"fields": [[name, structure_value(item)] for name, item in value["fields"]]}
     if isinstance(value, float):
         return format(value, ".15g")
     return value

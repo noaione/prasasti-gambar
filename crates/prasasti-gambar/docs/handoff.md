@@ -100,6 +100,30 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - The JPEG suite has 40 cases, all matching ExifTool 13.64: 11 APP13 reads on
   five fixtures and 9 IPTC edits that match full output bytes and readback.
 
+### done: JPEG ICC profiles
+
+- [icc/](../src/icc/mod.rs) decodes the header, the tag table and the
+  element types ExifTool reads (text, description, mluc, XYZ, signatures,
+  dates, numeric arrays, measurement and viewing conditions). JPEG reads join
+  APP2 chunks by sequence number. Writes embed, replace or delete the whole
+  `ICC_Profile` block after the reference's profile validation, create APP2
+  in the reference's segment chain, and report its deletion warning through
+  `WriteReport::warnings`.
+- [jpeg/](../src/jpeg/mod.rs) is now a folder: the reader in `mod.rs`, the
+  writer and the segment creation order in `write.rs`.
+
+### done: JPEG XMP reads
+
+- [xmp/](../src/xmp/mod.rs) ports the reference's RDF scanner rather than a
+  strict XML parser, so damaged packets fail the same way. It decodes UTF-16
+  and UTF-32 packets, translates namespace prefixes, names tags with
+  `GetXMPTagID` and the generated catalog of 79 namespaces and 4,279 tags
+  (structure fields flattened), applies date, rational, base64, binary and
+  table print conversions, and rebuilds lists and structures the way
+  `RestoreStruct` does for `-struct` output (`Value::Struct`).
+- JPEG reads standard XMP and the extended XMP that `HasExtendedXMP` names.
+- The suite reads six fixtures with XMP in both modes; all 61 cases match.
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -107,12 +131,23 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   updates on request, and inverse print conversions (`8 (least urgent)`).
 - ICC, XMP and EXIF resources inside the IRB, and Pascal-string resources.
 - A time without an offset is written as UTC; ExifTool uses the local zone.
+- ICC: `chrm`, `cicp`, `clrt` and `meta` elements, and writes of single ICC
+  tags (the reference only writes the whole block too).
+- XMP tag coverage: 43 tags with Perl value conversions and the code print
+  conversions other than units, fixed decimals and PhotoMechanic `Prefs`
+  keep their stored value (GPS coordinates, PLUS URIs aside, Unix times,
+  base64 doubles). Blank nodes (`rdf:nodeID`), `rdf:datatype` base64 values,
+  namespace URIs that differ only by version, unknown fields in known
+  structures (named from the path, not `FlatName`), variable-namespace
+  structure fields and the `Invalid XMP encoding marker` warning are not
+  handled yet.
+- XMP writes and creation, XMP sidecar files.
 
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. The JPEG marker handler is the entry point for
-XMP and ICC next; IPTC and Photoshop resources are in place. Add carrier-specific cases while
+when the maintainer resumes. XMP writes are next; IPTC, Photoshop
+resources, ICC and XMP reads are in place for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of
 each milestone and stop at the milestone boundary.

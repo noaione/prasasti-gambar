@@ -24,6 +24,8 @@ pub enum Group {
     IccHeader,
     IccView,
     IccMeas,
+    /// Every XMP namespace; `Tag::location` names the namespace group.
+    Xmp,
     Composite,
 }
 
@@ -44,6 +46,7 @@ impl Group {
             Self::IccHeader => "ICC-header",
             Self::IccView => "ICC-view",
             Self::IccMeas => "ICC-meas",
+            Self::Xmp => "XMP",
             Self::Composite => "Composite",
         }
     }
@@ -123,6 +126,8 @@ pub enum Value {
     Float(f64),
     Bytes(Vec<u8>),
     List(Vec<Value>),
+    /// An XMP structure: field names and values, sorted by name.
+    Struct(Vec<(String, Value)>),
 }
 
 impl Value {
@@ -197,6 +202,17 @@ impl fmt::Display for Value {
                 }
                 Ok(())
             }
+            // the reference's serialized form, without its escapes
+            Self::Struct(fields) => {
+                f.write_str("{")?;
+                for (index, (name, value)) in fields.iter().enumerate() {
+                    if index != 0 {
+                        f.write_str(",")?;
+                    }
+                    write!(f, "{name}={value}")?;
+                }
+                f.write_str("}")
+            }
         }
     }
 }
@@ -222,6 +238,10 @@ pub struct Tag {
     pub(crate) converted: Option<Value>,
     pub(crate) display: Option<String>,
     pub(crate) list: bool,
+    /// The family 1 group when it is not fixed by `group`, such as `XMP-dc`.
+    pub(crate) location: Option<Box<str>>,
+    /// The printed form of a list or structure, item by item.
+    pub(crate) printed: Option<Value>,
 }
 
 impl Tag {
@@ -235,6 +255,8 @@ impl Tag {
             converted: None,
             display: None,
             list: false,
+            location: None,
+            printed: None,
         }
     }
 
@@ -243,6 +265,10 @@ impl Tag {
     }
     pub fn group(&self) -> Group {
         self.group
+    }
+    /// The family 1 group name, such as `IFD0` or `XMP-dc`.
+    pub fn location(&self) -> &str {
+        self.location.as_deref().unwrap_or(self.group.name())
     }
     pub fn id(&self) -> &TagId {
         &self.id
@@ -272,6 +298,12 @@ impl Tag {
     }
     pub fn value(&self) -> &Value {
         self.converted.as_ref().unwrap_or(&self.raw)
+    }
+    /// The printed value, keeping the shape of lists and structures.
+    pub fn printed_value(&self) -> Value {
+        self.printed
+            .clone()
+            .unwrap_or_else(|| Value::Text(self.display_value()))
     }
     pub fn display_value(&self) -> String {
         self.display
@@ -320,6 +352,7 @@ impl Metadata {
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
+                Group::Xmp => 1,
                 // JFIF density has priority -1 and yields to every other location
                 Group::Jfif => 4,
             })

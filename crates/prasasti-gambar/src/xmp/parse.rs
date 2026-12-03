@@ -1,0 +1,567 @@
+//! The RDF walker. It follows the reference's scanner instead of a strict XML
+//! parser, so damaged packets yield the same properties and warnings.
+
+use std::collections::HashMap;
+
+/// A simple property value with its property path, as the reference reports
+/// it to its tag handler.
+pub(super) struct Property {
+    pub props: Vec<String>,
+    pub value: String,
+    pub attrs: HashMap<String, String>,
+}
+
+pub(super) enum Event {
+    Property(Property),
+    /// `rdf:about` and `x:xmptk`, stored under fixed tags.
+    Special(&'static str, String),
+}
+
+pub(super) struct Parser<'a> {
+    data: &'a [u8],
+    uri2ns: &'a HashMap<&'static str, &'static str>,
+    known_prefix: &'a dyn Fn(&str) -> bool,
+    xlat: HashMap<String, String>,
+    cur_ns: HashMap<String, String>,
+    cur_uri: HashMap<String, String>,
+    pub events: Vec<Event>,
+    pub warnings: Vec<String>,
+    /// Set at the start of each outermost list, so list items join only
+    /// within one list.
+    pub list_starts: Vec<usize>,
+}
+
+fn name_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.') || byte >= 0x80
+}
+
+fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+    data.get(from..)?
+        .windows(needle.len())
+        .position(|window| window == needle)
+        .map(|at| from + at + needle.len())
+}
+
+enum Token {
+    /// `<?...>` or `</...>`, which only stop the scan from running past them.
+    Skip,
+    Cdata,
+    Comment(usize),
+    Element(usize, usize, usize),
+}
+
+/// Finds `<([?/]?)([-\w:.\x80-\xff]+|!--)([^>]*)>|(<!\[CDATA\[)`, returning the
+/// token and the position after it.
+fn next_token(data: &[u8], mut pos: usize) -> Option<(Token, usize)> {
+    loop {
+        let at = pos + data.get(pos..)?.iter().position(|byte| *byte == b'<')?;
+        let mut cursor = at + 1;
+        let closing = matches!(data.get(cursor), Some(b'?' | b'/'));
+        if closing {
+            cursor += 1;
+        }
+        let name_start = cursor;
+        if !closing && data[cursor..].starts_with(b"!--") {
+            cursor += 3;
+        } else {
+            while data.get(cursor).copied().is_some_and(name_byte) {
+                cursor += 1;
+            }
+        }
+        if cursor > name_start
+            && let Some(gt) = data[cursor..].iter().position(|byte| *byte == b'>')
+        {
+            let end = cursor + gt + 1;
+            let token = if closing {
+                Token::Skip
+            } else if data[name_start..cursor] == *b"!--" {
+                Token::Comment(cursor)
+            } else {
+                Token::Element(name_start, cursor, cursor + gt)
+            };
+            return Some((token, end));
+        }
+        if !closing && data[at + 1..].starts_with(b"![CDATA[") {
+            return Some((Token::Cdata, at + 9));
+        }
+        pos = at + 1;
+    }
+}
+
+/// Splits element attributes the way the reference's loop does.
+fn attributes(text: &[u8]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while pos < text.len() {
+        // the leftmost `(\S+?)\s*=\s*(['"])`
+        let Some(found) = (pos..text.len()).find_map(|eq| {
+            if text[eq] != b'=' {
+                return None;
+            }
+            let mut after = eq + 1;
+            while text.get(after).is_some_and(u8::is_ascii_whitespace) {
+                after += 1;
+            }
+            let quote = *text.get(after).filter(|q| matches!(q, b'"' | b'\''))?;
+            let mut end = eq;
+            while end > pos && text[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
+            let mut start = end;
+            while start > pos && !text[start - 1].is_ascii_whitespace() {
+                start -= 1;
+            }
+            (start < end).then_some((start, end, after + 1, quote))
+        }) else {
+            break;
+        };
+        let (start, end, value_start, quote) = found;
+        let Some(close) = text[value_start..].iter().position(|byte| *byte == quote) else {
+            break;
+        };
+        out.push((
+            String::from_utf8_lossy(&text[start..end]).into_owned(),
+            String::from_utf8_lossy(&text[value_start..value_start + close]).into_owned(),
+        ));
+        pos = value_start + close + 1;
+    }
+    out
+}
+
+const IGNORED_NAMESPACES: &[&str] = &["x", "rdf", "xmlns", "xml", "svg", "office"];
+const IGNORED_ET: &[&str] = &[
+    "et:desc",
+    "et:prt",
+    "et:val",
+    "et:id",
+    "et:tagid",
+    "et:toolkit",
+    "et:table",
+    "et:index",
+];
+
+impl<'a> Parser<'a> {
+    pub fn new(
+        data: &'a [u8],
+        uri2ns: &'a HashMap<&'static str, &'static str>,
+        known_prefix: &'a dyn Fn(&str) -> bool,
+    ) -> Self {
+        Self {
+            data,
+            uri2ns,
+            known_prefix,
+            xlat: HashMap::new(),
+            cur_ns: HashMap::new(),
+            cur_uri: HashMap::new(),
+            events: Vec::new(),
+            warnings: Vec::new(),
+            list_starts: Vec::new(),
+        }
+    }
+
+    /// Translates a namespace declaration, returning the prefix to use in
+    /// this scope, `Some("")` to drop a translation, or `None` to keep it.
+    fn declare(&mut self, prefix: &str, uri: &str) -> Option<String> {
+        let mut standard = self.uri2ns.get(uri).copied();
+        if standard.is_none() {
+            // the reference also accepts the URI with its trailing slash toggled
+            let other = uri
+                .strip_suffix('/')
+                .map_or_else(|| format!("{uri}/"), str::to_owned);
+            standard = self.uri2ns.get(other.as_str()).copied();
+            // shortcut: URIs that differ only in a version number are not matched
+        }
+        if let Some(standard) = standard {
+            if standard != prefix {
+                return Some(standard.to_owned());
+            }
+            return self.xlat.contains_key(prefix).then(String::new);
+        }
+        if let Some(used) = self.cur_ns.get(uri) {
+            return (used != prefix).then(|| used.clone());
+        }
+        let mut used = prefix.to_owned();
+        let mut renamed = None;
+        if self.cur_uri.contains_key(prefix) || (self.known_prefix)(prefix) {
+            let index = (0..)
+                .find(|i| !self.cur_uri.contains_key(&format!("tmp{i}")))
+                .expect("free prefix");
+            used = format!("tmp{index}");
+            renamed = Some(used.clone());
+        }
+        self.cur_ns.insert(uri.to_owned(), used.clone());
+        self.cur_uri.insert(used, uri.to_owned());
+        renamed
+    }
+
+    /// Parses the elements between `start` and `end`; returns how many it found.
+    pub fn element(&mut self, mut start: usize, end: usize, props: &mut Vec<String>) -> isize {
+        let data = self.data;
+        let mut count: isize = 0;
+        let mut items = 0usize;
+        let saved = self.xlat.clone();
+        let mut error = None;
+        let mut pos = start;
+        loop {
+            if pos + 4 > end {
+                break;
+            }
+            let Some((token, after)) = next_token(data, pos).filter(|(_, at)| *at <= end) else {
+                break;
+            };
+            pos = after;
+            let (name_start, name_end, attrs_end) = match token {
+                Token::Skip => continue,
+                Token::Cdata => match find(data, pos, b"]]>").filter(|at| *at <= end) {
+                    Some(at) => {
+                        pos = at;
+                        continue;
+                    }
+                    None => {
+                        error = Some("Missing CDATA terminator".to_owned());
+                        break;
+                    }
+                },
+                Token::Comment(text_start) => {
+                    if data[text_start..after - 1].ends_with(b"--") {
+                        continue;
+                    }
+                    match find(data, pos, b"-->") {
+                        Some(at) => {
+                            pos = at;
+                            continue;
+                        }
+                        None => break,
+                    }
+                }
+                Token::Element(a, b, c) => (a, b, c),
+            };
+            let raw_name = String::from_utf8_lossy(&data[name_start..name_end]).into_owned();
+            let mut attr_text = &data[name_end..attrs_end];
+            let value_start = after;
+            let mut value_end = value_start;
+            let mut was_comment = false;
+            if let Some(trimmed) = attr_text.strip_suffix(b"/") {
+                attr_text = trimmed;
+            } else {
+                let mut nesting = 1;
+                let mut cursor = after;
+                loop {
+                    let Some(lt) = data[cursor..end.max(cursor)]
+                        .iter()
+                        .position(|byte| *byte == b'<')
+                        .map(|at| cursor + at)
+                    else {
+                        error = Some(format!("XMP format error (no closing tag for {raw_name})"));
+                        break;
+                    };
+                    let mut at = lt + 1;
+                    let close = data.get(at) == Some(&b'/');
+                    if close {
+                        at += 1;
+                    }
+                    if data[at..].starts_with(raw_name.as_bytes()) {
+                        let mut tail = at + raw_name.len();
+                        let extra = tail;
+                        while data.get(tail).copied().is_some_and(name_byte) {
+                            tail += 1;
+                        }
+                        if let Some(gt) = data[tail..].iter().position(|byte| *byte == b'>') {
+                            let gt = tail + gt;
+                            cursor = gt + 1;
+                            if cursor > end {
+                                error = Some(format!(
+                                    "XMP format error (no closing tag for {raw_name})"
+                                ));
+                                break;
+                            }
+                            if tail > extra {
+                                continue;
+                            }
+                            if close {
+                                nesting -= 1;
+                                if nesting == 0 {
+                                    value_end = lt;
+                                    break;
+                                }
+                                continue;
+                            }
+                            if data[gt - 1] != b'/' || gt - 1 < tail {
+                                nesting += 1;
+                            }
+                            continue;
+                        }
+                    }
+                    if !close && data[lt + 1..].starts_with(b"![CDATA[") {
+                        match find(data, lt, b"]]>").filter(|at| *at <= end) {
+                            Some(at) => cursor = at,
+                            None => {
+                                error = Some("Missing CDATA terminator".to_owned());
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+                    if !close && data[lt + 1..].starts_with(b"!--") {
+                        match find(data, lt, b"-->").filter(|at| *at <= end) {
+                            Some(at) => {
+                                cursor = at;
+                                was_comment = true;
+                            }
+                            None => {
+                                error = Some("Missing comment terminator".to_owned());
+                                break;
+                            }
+                        }
+                        continue;
+                    }
+                    cursor = lt + 1;
+                }
+                if error.is_some() {
+                    break;
+                }
+            }
+            let next = if value_end > value_start {
+                // after the closing tag
+                find(data, value_end, b">").unwrap_or(end)
+            } else {
+                after
+            };
+
+            let mut attrs: Vec<(String, String)> = Vec::new();
+            let mut values: HashMap<String, String> = HashMap::new();
+            for (mut attr, value) in attributes(attr_text) {
+                if let Some((prefix, _)) = attr.split_once(':') {
+                    if prefix == "xmlns" {
+                        let declared = attr[6..].to_owned();
+                        if let Some(new) = self.declare(&declared, &value) {
+                            if new.is_empty() {
+                                self.xlat.remove(&declared);
+                            } else {
+                                self.xlat.insert(declared.clone(), new.clone());
+                                attr = format!("xmlns:{new}");
+                                for (old, _) in &mut attrs {
+                                    if let Some(rest) = old.strip_prefix(&format!("{declared}:"))
+                                        && declared != new
+                                    {
+                                        let renamed = format!("{new}:{rest}");
+                                        if let Some(v) = values.remove(old) {
+                                            values.insert(renamed.clone(), v);
+                                        }
+                                        *old = renamed;
+                                    }
+                                }
+                            }
+                        }
+                    } else if let Some(new) = self.xlat.get(prefix) {
+                        attr = format!("{new}{}", &attr[prefix.len()..]);
+                    }
+                }
+                values.insert(attr.clone(), value.clone());
+                attrs.push((attr, value));
+            }
+            let mut prop = raw_name.clone();
+            if let Some((prefix, _)) = prop.split_once(':')
+                && let Some(new) = self.xlat.get(prefix)
+            {
+                prop = format!("{new}{}", &prop[prefix.len()..]);
+            }
+            let mut parse_resource = false;
+            if prop == "rdf:li" {
+                if items == 0 && !props.iter().any(|p| p.starts_with("rdf:li ")) {
+                    self.list_starts.push(self.events.len());
+                }
+                prop = format!("rdf:li {}{items}", items.to_string().len());
+                items += 1;
+            } else if prop == "rdf:Description" {
+                if props.iter().any(|p| p == "rdf:Description") {
+                    parse_resource = true;
+                    values.insert("rdf:parseType".into(), "Resource".into());
+                }
+            } else if prop == "xmp:xmpmeta" {
+                prop = "x:xmpmeta".into();
+            }
+            // shortcut: rdf:nodeID blank nodes are read in place rather than
+            // resolved by reference, add ProcessBlankInfo if a fixture needs it
+            values.remove("rdf:nodeID");
+            if !parse_resource {
+                props.push(prop.clone());
+            }
+
+            let mut shorthand = false;
+            for (short, _) in &attrs {
+                let Some(short_value) = values.get(short).cloned() else {
+                    continue;
+                };
+                let (ns, full) = match short.split_once(':') {
+                    Some((ns, _)) => (ns.to_owned(), short.clone()),
+                    None => match prop.split_once(':') {
+                        Some((ns, _)) => (ns.to_owned(), format!("{ns}:{short}")),
+                        None => (String::new(), short.clone()),
+                    },
+                };
+                if IGNORED_NAMESPACES.contains(&ns.as_str()) || IGNORED_ET.contains(&full.as_str())
+                {
+                    let special = match full.as_str() {
+                        "rdf:about" => Some("rdf"),
+                        "x:xmptk" | "x:xaptk" => Some("x"),
+                        _ => None,
+                    };
+                    if let Some(table) = special
+                        && !short_value.is_empty()
+                    {
+                        self.events
+                            .push(Event::Special(table, unescape(&short_value)));
+                    }
+                    continue;
+                }
+                values.remove(short);
+                props.push(full);
+                self.events.push(Event::Property(Property {
+                    props: props.clone(),
+                    value: short_value,
+                    attrs: HashMap::new(),
+                }));
+                props.pop();
+                shorthand = true;
+            }
+
+            let nested = value_start != value_end && {
+                let mut inner = props.clone();
+                self.element(value_start, value_end, &mut inner) != 0
+            };
+            if !nested {
+                let mut value = String::from_utf8_lossy(&data[value_start..value_end]).into_owned();
+                let mut was_empty = false;
+                if prop == "rdf:Description" && !value.is_empty() {
+                    value = strip_comments(&value).trim().to_owned();
+                } else if was_comment && !value.is_empty() {
+                    value = strip_comments(&value);
+                }
+                if value.is_empty() {
+                    let from = |key: &str| {
+                        attributes(attr_text)
+                            .into_iter()
+                            .find(|(name, _)| name == key)
+                            .map(|(_, v)| v)
+                    };
+                    if let Some(v) = from("rdf:value")
+                        .or_else(|| from("rdf:resource"))
+                        .or_else(|| from("rdf:about"))
+                    {
+                        value = v;
+                        was_empty = true;
+                    }
+                }
+                if !value.is_empty() || !shorthand {
+                    let last = props.last().map_or("", String::as_str);
+                    if last == "rdf:type" && was_empty {
+                    } else if matches!(last, "et:desc" | "et:prt" | "et:val")
+                        && (count > 0 || last == "et:desc")
+                    {
+                        count -= 1;
+                    } else {
+                        self.events.push(Event::Property(Property {
+                            props: props.clone(),
+                            value,
+                            attrs: values,
+                        }));
+                    }
+                }
+            }
+            if !parse_resource {
+                props.pop();
+            }
+            count += 1;
+            start = next;
+            if start >= end {
+                break;
+            }
+            pos = start;
+            while pos < end && data[pos].is_ascii_whitespace() {
+                pos += 1;
+            }
+        }
+        if let Some(error) = error {
+            self.warnings.push(error);
+        }
+        self.xlat = saved;
+        count
+    }
+}
+
+fn strip_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("<!--") {
+        out.push_str(&rest[..at]);
+        match rest[at..].find("-->") {
+            Some(close) => rest = &rest[at + close + 3..],
+            None => {
+                rest = &rest[at..];
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Replaces XML character references; unknown entities stay as written.
+pub(super) fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let body_len = rest[1..]
+            .bytes()
+            .take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'#')
+            .count();
+        let body = &rest[1..1 + body_len];
+        let decoded = (rest.as_bytes().get(1 + body_len) == Some(&b';') && body_len > 0)
+            .then(|| match body {
+                "quot" => Some('"'),
+                "amp" => Some('&'),
+                "apos" => Some('\''),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                _ => body
+                    .strip_prefix("#x")
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| body.strip_prefix('#').and_then(|d| d.parse().ok()))
+                    .and_then(char::from_u32),
+            })
+            .flatten();
+        match decoded {
+            Some(ch) => {
+                out.push(ch);
+                rest = &rest[body_len + 2..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attributes_follow_the_reference_split() {
+        assert_eq!(
+            attributes(br#" a:b="1" c = '2' d"#),
+            [("a:b".into(), "1".into()), ("c".into(), "2".into())]
+        );
+    }
+
+    #[test]
+    fn entities_unescape() {
+        assert_eq!(unescape("a&amp;b&#65;&#x42;&bad;"), "a&bAB&bad;");
+    }
+}

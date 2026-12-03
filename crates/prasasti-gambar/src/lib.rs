@@ -7,6 +7,7 @@ mod jpeg;
 mod metadata;
 mod number;
 mod photoshop;
+mod xmp;
 
 use std::fmt;
 use std::fs::File;

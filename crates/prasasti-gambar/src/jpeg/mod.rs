@@ -1,16 +1,19 @@
+use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 mod write;
 
-use crate::{exif, icc, iptc, photoshop};
+use crate::{exif, icc, iptc, photoshop, xmp};
 
 pub(crate) use write::rewrite;
 
 pub(super) const EXIF_ID: &[u8] = b"Exif\0\0";
 pub(super) const ICC_ID: &[u8] = b"ICC_PROFILE\0";
 pub(super) const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
+pub(super) const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+pub(super) const XMP_EXTENSION_ID: &[u8] = b"http://ns.adobe.com/xmp/extension/\0";
 pub(super) const PHOTOSHOP_OLD_ID: &[u8] = b"Adobe_Photoshop2.5:";
 // the old header is followed by eight bytes the reference skips
 const PHOTOSHOP_OLD_HEADER: usize = 27;
@@ -282,6 +285,10 @@ pub(crate) fn read(
     let mut irb: Option<(u64, Vec<u8>)> = None;
     // ICC chunks by sequence number, with the declared chunk count
     let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
+    let mut extended: Extended = BTreeMap::new();
+    let warn = |output: &mut Metadata, offset: u64, message: String| {
+        output.diagnostics.push(Diagnostic { offset, message });
+    };
     for (index, part) in segments.iter().enumerate() {
         if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xed | 0xfe) {
             budget = budget
@@ -291,7 +298,43 @@ pub(crate) fn read(
         match part.marker {
             0xe1 => {
                 let bytes = part.bytes(input)?;
-                if let Some(bytes) = bytes.strip_prefix(EXIF_ID)
+                if let Some(packet) = bytes.strip_prefix(XMP_ID) {
+                    for message in xmp::extract(packet, &mut output) {
+                        warn(&mut output, part.start, message);
+                    }
+                } else if let Some(chunk) = bytes.strip_prefix(XMP_EXTENSION_ID) {
+                    // GUID, total size and offset, then the data
+                    match chunk {
+                        _ if chunk.len() <= 40 => {
+                            warn(
+                                &mut output,
+                                part.start,
+                                "Invalid extended XMP segment".into(),
+                            );
+                        }
+                        _ if !chunk[..32].iter().all(u8::is_ascii_alphanumeric) => {
+                            warn(&mut output, part.start, "Invalid extended XMP GUID".into());
+                        }
+                        _ => {
+                            let number = |at: usize| {
+                                u32::from_be_bytes(chunk[at..at + 4].try_into().expect("4 bytes"))
+                            };
+                            let (size, offset) = (number(32), number(36));
+                            let entry = extended
+                                .entry(chunk[..32].to_vec())
+                                .or_insert_with(|| (size, BTreeMap::new()));
+                            if entry.0 != size {
+                                warn(
+                                    &mut output,
+                                    part.start,
+                                    "Inconsistent extended XMP size".into(),
+                                );
+                            }
+                            entry.0 = size;
+                            entry.1.insert(offset, chunk[40..].to_vec());
+                        }
+                    }
+                } else if let Some(bytes) = bytes.strip_prefix(EXIF_ID)
                     && let Err(error) = exif::extract(
                         bytes,
                         part.data.start + EXIF_ID.len() as u64,
@@ -372,10 +415,50 @@ pub(crate) fn read(
             _ => {}
         }
     }
+    let start = segments.last().map_or(0, |part| part.start);
+    extended_xmp(extended, &mut output, start);
     icc_profile(icc_chunks, &mut output);
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
+}
+
+/// Extended XMP by GUID: the total size and the chunks by offset.
+type Extended = BTreeMap<Vec<u8>, (u32, BTreeMap<u32, Vec<u8>>)>;
+
+/// Reads the extended XMP that the standard packet names, as the reference
+/// does by default, and reports the others.
+fn extended_xmp(extended: Extended, output: &mut Metadata, offset: u64) {
+    let good = output
+        .get(&crate::TagSelector::named("HasExtendedXMP"))
+        .map(|tag| tag.value().to_string())
+        .unwrap_or_default();
+    for (guid, (size, chunks)) in extended {
+        let guid = String::from_utf8_lossy(&guid).into_owned();
+        let mut data = Vec::new();
+        let mut at = 0u32;
+        while at < size {
+            let Some(chunk) = chunks.get(&at) else {
+                break;
+            };
+            data.extend_from_slice(chunk);
+            at = at.saturating_add(u32::try_from(chunk.len()).unwrap_or(u32::MAX));
+            if chunk.is_empty() {
+                break;
+            }
+        }
+        let mut messages = Vec::new();
+        if at != size {
+            messages.push(format!("Incomplete extended XMP (GUID {guid})"));
+        } else if guid == good {
+            messages = xmp::extract(&data, output);
+        } else {
+            messages.push(format!("Ignored non-standard extended XMP (GUID {guid})"));
+        }
+        for message in messages {
+            output.diagnostics.push(Diagnostic { offset, message });
+        }
+    }
 }
 
 /// Joins ICC chunks in sequence order and decodes the profile.

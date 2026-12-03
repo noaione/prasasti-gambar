@@ -4,7 +4,8 @@
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::{
-    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, PHOTOSHOP_OLD_ID, Segment, header, verify_scan,
+    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, PHOTOSHOP_OLD_ID, Segment, XMP_EXTENSION_ID, XMP_ID,
+    header, verify_scan,
 };
 use crate::{
     Edit, EditOutcome, Error, TagSelector, Value, WriteOptions, WriteReport, exif, icc, iptc,
@@ -12,8 +13,6 @@ use crate::{
 };
 
 const MAX_SEGMENT_DATA: usize = 0xfffd;
-const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
-const XMP_EXTENSION_ID: &[u8] = b"http://ns.adobe.com/xmp/extension/\0";
 
 /// Segment kinds in the order the reference creates them after JFIF.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

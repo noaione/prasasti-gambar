@@ -80,6 +80,23 @@ fn numeric(value: &Value) -> Json {
     }
 }
 
+/// Encodes lists and structures the way the harness stores the reference's.
+fn structured(value: &Value, numeric_mode: bool) -> Json {
+    match value {
+        Value::List(items) => {
+            json!({"list": items.iter().map(|item| structured(item, numeric_mode)).collect::<Vec<_>>()})
+        }
+        Value::Struct(fields) => json!({
+            "fields": fields
+                .iter()
+                .map(|(name, item)| json!([name, structured(item, numeric_mode)]))
+                .collect::<Vec<_>>()
+        }),
+        value if numeric_mode => numeric(value),
+        value => json!(value.to_string()),
+    }
+}
+
 fn inspect(image: &Metadata, profile: &str) -> Json {
     let grouped = matches!(profile, "jpeg-grouped-display" | "jpeg-grouped-numeric");
     let mut groups = Vec::new();
@@ -87,19 +104,22 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     let mut occurrences: Vec<_> = image.tags().iter().collect();
     if grouped {
         for tag in &occurrences {
-            let group = tag.group();
-            if !groups.contains(&group) {
-                groups.push(group);
+            let location = tag.location();
+            if !groups.contains(&location) {
+                groups.push(location);
             }
-            if !families.contains(&group.family()) {
-                families.push(group.family());
+            let family = tag.group().family();
+            if !families.contains(&family) {
+                families.push(family);
             }
         }
         occurrences.sort_by_key(|tag| {
             let group = tag.group();
             (
                 families.iter().position(|family| *family == group.family()),
-                groups.iter().position(|location| *location == group),
+                groups
+                    .iter()
+                    .position(|location| *location == tag.location()),
             )
         });
     }
@@ -113,25 +133,31 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
             continue;
         }
         let key = if grouped {
-            if tag.group().family() == tag.group().name() {
-                format!("{}:{}", tag.group().name(), tag.name())
+            if tag.group().family() == tag.location() {
+                format!("{}:{}", tag.location(), tag.name())
             } else {
-                format!(
-                    "{}:{}:{}",
-                    tag.group().family(),
-                    tag.group().name(),
-                    tag.name()
-                )
+                format!("{}:{}:{}", tag.group().family(), tag.location(), tag.name())
             }
         } else {
             tag.name().to_owned()
         };
+        let numeric_mode = profile == "jpeg-grouped-numeric";
         let value = match tag.value() {
-            // the reference writes multi-item list tags as arrays and one item as a scalar
+            // XMP keeps lists and structures, the reference's -struct output
+            _ if tag.group() == Group::Xmp
+                && (tag.is_list() || tag.printed_value() != Value::Text(tag.display_value())) =>
+            {
+                if numeric_mode {
+                    structured(tag.value(), true)
+                } else {
+                    structured(&tag.printed_value(), false)
+                }
+            }
+            // other multi-item list tags are arrays and one item is a scalar
             Value::List(items) if tag.is_list() && items.len() != 1 => {
                 json!({"list": items.iter().map(ToString::to_string).collect::<Vec<_>>()})
             }
-            value if profile == "jpeg-grouped-numeric" => numeric(value),
+            value if numeric_mode => numeric(value),
             _ => json!(tag.display_value()),
         };
         tags.push(json!([key, value]));
