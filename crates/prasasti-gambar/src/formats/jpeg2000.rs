@@ -380,7 +380,17 @@ pub(crate) fn read(
                 }
             }
             b"jxlc" | b"jxlp" if jxl && !codestream => {
-                let start = item.data.start + if &item.id == b"jxlp" { 4 } else { 0 };
+                let start = if &item.id == b"jxlp" {
+                    let start = item.data.start + 4;
+                    if start > item.data.end
+                        || blocks::bytes(input, item.data.start..start, &mut 4)? != [0; 4]
+                    {
+                        continue;
+                    }
+                    start
+                } else {
+                    item.data.start
+                };
                 if start <= item.data.end {
                     let data = blocks::bytes(input, start..item.data.end.min(start + 64), &mut 64)?;
                     codestream = parse_jxl(&data, &mut output).is_some();

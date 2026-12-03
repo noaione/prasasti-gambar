@@ -325,3 +325,25 @@ fn reads_jpeg_2000_capture_and_display_resolution_boxes() {
         assert_eq!(info.get(&selector).unwrap().display_value(), value);
     }
 }
+
+#[test]
+fn edits_jpeg_xl_without_changing_codestream_fragments() {
+    let source = include_bytes!("data/split.jxl");
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let edits = EditPlan::from([Edit::set(artist, "Frames"), Edit::set(title, "Frames")]);
+    let mut output = Vec::new();
+    let original = read_bytes(source, &Default::default()).unwrap();
+    assert!(original.get(&TagSelector::named("ImageWidth")).is_some());
+    rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+    assert_eq!(
+        Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "4ddc0ead10e7195ed37166e19130d303"
+    );
+    assert_eq!(&output[..source.len()], source.as_slice());
+}
