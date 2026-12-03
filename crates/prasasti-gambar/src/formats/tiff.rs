@@ -1,7 +1,7 @@
 //! TIFF files: the EXIF structure is the file, and IFD0 can hold XMP, IPTC,
 //! Photoshop resources and an ICC profile.
 
-use std::io::{Read, Seek, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
@@ -15,29 +15,13 @@ pub(crate) fn detect(head: &[u8]) -> bool {
         .any(|signature| head.starts_with(signature))
 }
 
-/// The whole file.
-// shortcut: a TIFF larger than the metadata budget is refused; read IFDs
-// from the stream when large files matter
-fn contents(input: &mut (impl Read + Seek), limit: u64) -> Result<Vec<u8>, Error> {
-    input.rewind()?;
-    let mut data = Vec::new();
-    input.take(limit.saturating_add(1)).read_to_end(&mut data)?;
-    if data.len() as u64 > limit {
-        return Err(Error::LimitExceeded("TIFF file bytes"));
-    }
-    if !detect(&data) {
-        return Err(Error::UnsupportedFormat);
-    }
-    Ok(data)
-}
-
 pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
 ) -> Result<Metadata, Error> {
-    let data = contents(input, options.max_metadata_bytes)?;
+    let (tiff, _) = exif::open_tiff(input, options.max_metadata_bytes)?;
     let mut output = Metadata::default();
-    let (kind, mime) = if data[2] == 0x2b || data[3] == 0x2b {
+    let (kind, mime) = if tiff.big {
         ("BTF", "image/x-tiff-big")
     } else {
         ("TIFF", "image/tiff")
@@ -49,7 +33,7 @@ pub(crate) fn read(
         Tag::new(Group::File, "MIMEType", mime.into()),
     ]);
     output.tags[1].display = Some(extension.to_ascii_lowercase());
-    let embedded = exif::extract(&data, 0, &mut output, options)?;
+    let embedded = tiff.tags(0, &mut output, options);
     let mut warnings = Vec::new();
     // each block's tags go where its IFD0 entry is, as the reference reads
     // them; the last block first, so earlier positions stay valid
@@ -94,7 +78,7 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    let data = contents(input, ReadOptions::default().max_metadata_bytes)?;
+    let (tiff, len) = exif::open_tiff(input, ReadOptions::default().max_metadata_bytes)?;
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
     let mut iptc_edits = Vec::new();
@@ -127,9 +111,9 @@ pub(crate) fn rewrite(
     let mut raw = Vec::new();
     let mut warnings = Vec::new();
     if !xmp_edits.is_empty() {
-        let existing = exif::ifd0_entry(&data, 0x02bc);
+        let existing = tiff.ifd0_entry(0x02bc);
         let (packet, applied) = xmp::apply(
-            existing.as_deref(),
+            existing,
             &values(&xmp_edits),
             &xmp::toolkit(options),
             xmp::Carrier::Embedded,
@@ -141,9 +125,9 @@ pub(crate) fn rewrite(
         save_outcomes(&mut outcomes, &xmp_edits, applied);
     }
     if !iptc_edits.is_empty() {
-        let existing = exif::ifd0_entry(&data, 0x83bb);
+        let existing = tiff.ifd0_entry(0x83bb);
         let selected = values(&iptc_edits);
-        let (block, mut applied) = iptc::apply(existing.as_deref(), &selected)?;
+        let (block, mut applied) = iptc::apply(existing, &selected)?;
         if let Some(mut block) = block {
             // Photoshop and Nikon expect the field type to be LONG.
             block.resize(block.len().next_multiple_of(4), 0);
@@ -153,12 +137,12 @@ pub(crate) fn rewrite(
                 Some(block).filter(|b| !b.is_empty()),
             ));
         }
-        if let Some(irb) = exif::ifd0_entry(&data, 0x8649)
-            && let Some(block) = photoshop::iptc_block(&irb)?
+        if let Some(irb) = tiff.ifd0_entry(0x8649)
+            && let Some(block) = photoshop::iptc_block(irb)?
         {
             let (replacement, nested) = iptc::apply(Some(block), &selected)?;
             if let Some(block) = replacement {
-                let irb = photoshop::with_iptc(&irb, &block)?;
+                let irb = photoshop::with_iptc(irb, &block)?;
                 raw.push((
                     0x8649,
                     exif::Kind::Undefined,
@@ -172,7 +156,7 @@ pub(crate) fn rewrite(
         save_outcomes(&mut outcomes, &iptc_edits, applied);
     }
     if !icc_edits.is_empty() {
-        let present = exif::ifd0_entry(&data, 0x8773).is_some();
+        let present = tiff.ifd0_entry(0x8773).is_some();
         let (replacement, applied) = icc::apply(present, values(&icc_edits))?;
         if applied.contains(&true)
             && let Some(replacement) = replacement
@@ -188,27 +172,27 @@ pub(crate) fn rewrite(
         }
         save_outcomes(&mut outcomes, &icc_edits, applied);
     }
-    let (file, exif_report) = exif::apply_file(&data, &exif_edits, &raw, options)?;
+    let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         outcomes[index] = *outcome;
     }
     let report = WriteReport { outcomes, warnings };
     let Some(file) = file else {
-        output.write_all(&data)?;
+        copy(input, output, 0, len)?;
         return Ok(report);
     };
     let mut bytes = file.bytes;
+    let mut offset = bytes.len() as u64;
+    let mut pieces = Vec::new();
     for (at, kind, starts, sizes) in &file.image {
-        for (index, (start, size)) in starts.iter().zip(sizes).enumerate() {
-            let piece = usize::try_from(*start)
-                .ok()
-                .zip(usize::try_from(*size).ok())
-                .and_then(|(start, size)| data.get(start..start.checked_add(size)?))
-                .ok_or(Error::InvalidExif("image data outside the file"))?;
-            if bytes.len() % 2 == 1 {
-                bytes.push(0);
+        for (index, (&start, &size)) in starts.iter().zip(sizes).enumerate() {
+            if start.checked_add(size).is_none_or(|end| end > len) {
+                return Err(Error::InvalidExif("image data outside the file"));
             }
-            let offset = bytes.len();
+            let pad = !offset.is_multiple_of(2);
+            offset = offset
+                .checked_add(u64::from(pad))
+                .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
             let field = match kind {
                 exif::Kind::Short => u16::try_from(offset)
                     .map(|offset| file.order.put16(offset).to_vec())
@@ -219,11 +203,33 @@ pub(crate) fn rewrite(
             };
             let position = at + index * field.len();
             bytes[position..position + field.len()].copy_from_slice(&field);
-            bytes.extend_from_slice(piece);
+            offset = offset
+                .checked_add(size)
+                .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
+            pieces.push((start, size, pad));
         }
     }
     output.write_all(&bytes)?;
+    for (start, size, pad) in pieces {
+        if pad {
+            output.write_all(&[0])?;
+        }
+        copy(input, output, start, size)?;
+    }
     Ok(report)
+}
+
+fn copy(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    start: u64,
+    size: u64,
+) -> Result<(), Error> {
+    input.seek(SeekFrom::Start(start))?;
+    if io::copy(&mut input.take(size), output)? != size {
+        return Err(Error::InvalidExif("truncated TIFF input"));
+    }
+    Ok(())
 }
 
 type IndexedEdit<'a> = (usize, (&'a TagSelector, Option<&'a Value>));

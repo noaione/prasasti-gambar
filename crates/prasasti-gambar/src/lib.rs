@@ -76,7 +76,6 @@ pub struct ReadOptions {
     /// Expose unrecognized TIFF tag IDs alongside known tags.
     pub unknown_tags: bool,
     /// Maximum metadata bytes read, including decoded compressed metadata.
-    /// The TIFF reader currently applies this limit to the entire file.
     pub max_metadata_bytes: u64,
 }
 

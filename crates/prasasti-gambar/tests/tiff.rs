@@ -122,6 +122,46 @@ fn preserves_strips_from_later_pages() {
 }
 
 #[test]
+fn streams_tiff_with_a_strip_larger_than_the_metadata_budget() {
+    use metagambar::{Edit, EditPlan, rewrite};
+    use std::io::Cursor;
+
+    let size = ReadOptions::default().max_metadata_bytes as u32 + 1;
+    let mut data = b"II\x2a\0\x08\0\0\0\x02\0".to_vec();
+    for (tag, value) in [(0x0111u16, 38), (0x0117, size)] {
+        data.extend(tag.to_le_bytes());
+        data.extend([4, 0, 1, 0, 0, 0]);
+        data.extend(value.to_le_bytes());
+    }
+    data.extend([0; 4]);
+    data.resize(38 + size as usize, 0x5a);
+    let mut options = ReadOptions::default();
+    options.max_metadata_bytes = 128;
+    assert!(read_bytes(&data, &options).is_ok());
+    let mut out = Vec::new();
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
+    rewrite(
+        &mut Cursor::new(&data),
+        &mut out,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    let info = read_bytes(&out, &options).unwrap();
+    assert_eq!(
+        info.get(&TagSelector::named("Artist")).unwrap().value(),
+        &Value::from("A")
+    );
+    let offset = info
+        .get(&TagSelector::named("StripOffsets"))
+        .unwrap()
+        .value()
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(&out[offset..], &data[38..]);
+}
+
+#[test]
 fn preserves_strips_in_an_array_of_subifds() {
     use metagambar::{Edit, EditPlan, Group, rewrite};
     use std::io::Cursor;

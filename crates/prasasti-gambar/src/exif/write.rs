@@ -80,12 +80,12 @@ pub(crate) struct TiffFile {
 pub(crate) type RawEntry = (u16, Kind, Option<Vec<u8>>);
 
 pub(crate) fn apply_file(
-    data: &[u8],
+    tiff: Exif<'static>,
     edits: &[Edit],
     raw: &[RawEntry],
     options: &WriteOptions,
 ) -> Result<(Option<TiffFile>, WriteReport), Error> {
-    let mut tiff = Some(Exif::parse(data)?);
+    let mut tiff = Some(tiff);
     if edits.iter().any(|edit| matches!(edit, Edit::ClearExif)) {
         // shortcut: a TIFF file's IFD0 is its image, so clearing is refused
         return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
@@ -523,7 +523,10 @@ fn write_directory(
     if let Some(pointer) = thumbnail_pointer {
         let offset = append(
             bytes,
-            directory.thumbnail.expect("validated thumbnail range"),
+            directory
+                .thumbnail
+                .as_deref()
+                .expect("validated thumbnail range"),
             layout.limit,
         )?;
         bytes[pointer..pointer + 4].copy_from_slice(&order.put32(offset));

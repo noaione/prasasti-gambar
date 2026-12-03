@@ -5,6 +5,7 @@ mod write;
 
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::io::{Read, Seek, SeekFrom};
 
 use crate::{ByteOrder, Error, Group, Metadata, ReadOptions, Tag, TagId, Value};
 
@@ -22,7 +23,7 @@ struct Directory<'a> {
     location: Option<Box<str>>,
     entries: Vec<Entry<'a>>,
     next: Option<Box<Directory<'a>>>,
-    thumbnail: Option<&'a [u8]>,
+    thumbnail: Option<Cow<'a, [u8]>>,
 }
 
 impl<'a> Directory<'a> {
@@ -41,19 +42,20 @@ impl<'a> Directory<'a> {
     }
 }
 
-struct Exif<'a> {
+pub(crate) struct Exif<'a> {
     order: ByteOrder,
     /// BigTIFF, with 64-bit counts and offsets.
-    big: bool,
+    pub(crate) big: bool,
     root: Directory<'a>,
 }
 
-struct Parser<'a> {
+struct Parser<F> {
     order: ByteOrder,
     big: bool,
-    bytes: &'a [u8],
-    visited: HashSet<u32>,
+    bytes: F,
+    visited: HashSet<u64>,
     field_bytes: usize,
+    field_limit: usize,
     sub_ifd_count: usize,
 }
 
@@ -66,7 +68,7 @@ fn subdirectory(group: Group, id: u16) -> Option<Group> {
     }
 }
 
-fn byte_range(bytes: &[u8], offset: u32, size: usize) -> Result<&[u8], Error> {
+fn byte_range(bytes: &[u8], offset: u64, size: usize) -> Result<&[u8], Error> {
     let offset = usize::try_from(offset).map_err(|_| Error::InvalidExif("offset is too large"))?;
     let end = offset
         .checked_add(size)
@@ -76,18 +78,17 @@ fn byte_range(bytes: &[u8], offset: u32, size: usize) -> Result<&[u8], Error> {
         .ok_or(Error::InvalidExif("offset outside the TIFF block"))
 }
 
-impl<'a> Parser<'a> {
+impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
     /// An offset field: four bytes, or eight in BigTIFF.
-    fn link(&self, bytes: &[u8]) -> Result<u32, Error> {
+    fn link(&self, bytes: &[u8]) -> u64 {
         if self.big {
-            u32::try_from(self.order.u64(bytes))
-                .map_err(|_| Error::InvalidExif("offset is too large"))
+            self.order.u64(bytes)
         } else {
-            Ok(self.order.u32(bytes))
+            self.order.u32(bytes).into()
         }
     }
 
-    fn directory(&mut self, group: Group, offset: u32) -> Result<Directory<'a>, Error> {
+    fn directory(&mut self, group: Group, offset: u64) -> Result<Directory<'a>, Error> {
         if offset < 8 || self.visited.len() >= MAX_IFDS || !self.visited.insert(offset) {
             return Err(Error::InvalidExif("invalid or repeated directory offset"));
         }
@@ -95,16 +96,19 @@ impl<'a> Parser<'a> {
         // BigTIFF: 8, 20 and 8 bytes
         let (head, width, link) = if self.big { (8, 20, 8) } else { (2, 12, 4) };
         let count = if self.big {
-            usize::try_from(self.order.u64(byte_range(self.bytes, offset, 8)?))
+            usize::try_from(self.order.u64(&(self.bytes)(offset, 8)?))
                 .ok()
                 .filter(|count| *count <= usize::from(u16::MAX))
                 .ok_or(Error::InvalidExif("too many directory entries"))?
         } else {
-            usize::from(self.order.u16(byte_range(self.bytes, offset, 2)?))
+            usize::from(self.order.u16(&(self.bytes)(offset, 2)?))
         };
-        let fields = byte_range(self.bytes, offset, head + width * count + link)?;
+        let fields = (self.bytes)(offset, head + width * count + link)?;
         let mut directory = Directory::new(group);
-        for raw in fields[head..head + width * count].chunks_exact(width) {
+        for (index, raw) in fields[head..head + width * count]
+            .chunks_exact(width)
+            .enumerate()
+        {
             let id = self.order.u16(raw);
             let kind = Kind::from_id(self.order.u16(&raw[2..]))
                 .ok_or(Error::InvalidExif("unsupported TIFF field type"))?;
@@ -122,18 +126,23 @@ impl<'a> Parser<'a> {
             self.field_bytes = self
                 .field_bytes
                 .checked_add(size)
-                .filter(|size| *size <= MAX_FIELD_BYTES)
+                .filter(|size| *size <= self.field_limit)
                 .ok_or(Error::InvalidExif("too much referenced field data"))?;
             let data = if size <= link {
-                &value[..size]
+                let start = head + width * (index + 1) - link;
+                match &fields {
+                    Cow::Borrowed(fields) => Cow::Borrowed(&fields[start..start + size]),
+                    Cow::Owned(_) => Cow::Owned(value[..size].to_vec()),
+                }
             } else {
-                byte_range(self.bytes, self.link(value)?, size)?
+                let at = self.link(value);
+                (self.bytes)(at, size)?
             };
             let mut entry = Entry {
                 id,
                 kind,
                 count,
-                data: Cow::Borrowed(data),
+                data,
                 child: None,
                 sub_ifds: Vec::new(),
             };
@@ -151,12 +160,11 @@ impl<'a> Parser<'a> {
                     Kind::Long8 | Kind::Ifd8 => 8,
                     _ => return Err(Error::InvalidExif("invalid SubIFD offset type")),
                 };
-                for (index, value) in data.chunks_exact(width).enumerate() {
+                for (index, value) in entry.data.chunks_exact(width).enumerate() {
                     let offset = if width == 4 {
-                        self.order.u32(value)
+                        self.order.u32(value).into()
                     } else {
-                        u32::try_from(self.order.u64(value))
-                            .map_err(|_| Error::InvalidExif("SubIFD offset is too large"))?
+                        self.order.u64(value)
                     };
                     if offset != 0 {
                         let number = self.sub_ifd_count;
@@ -184,10 +192,10 @@ impl<'a> Parser<'a> {
         {
             let size =
                 usize::try_from(size).map_err(|_| Error::InvalidExif("thumbnail is too large"))?;
-            directory.thumbnail = Some(byte_range(self.bytes, offset, size)?);
+            directory.thumbnail = Some((self.bytes)(offset, size)?);
         }
 
-        let next = self.link(&fields[head + width * count..])?;
+        let next = self.link(&fields[head + width * count..]);
         if next != 0 {
             if !matches!(group, Group::Ifd0 | Group::Ifd1) {
                 return Err(Error::InvalidExif(
@@ -202,9 +210,20 @@ impl<'a> Parser<'a> {
 
 impl<'a> Exif<'a> {
     fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
-        let header = bytes
-            .get(..8)
-            .ok_or(Error::InvalidExif("truncated TIFF header"))?;
+        if bytes.len() < 8 {
+            return Err(Error::InvalidExif("truncated TIFF header"));
+        }
+        Self::parse_source(
+            |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
+            MAX_FIELD_BYTES,
+        )
+    }
+
+    fn parse_source(
+        mut bytes: impl FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>,
+        field_limit: usize,
+    ) -> Result<Self, Error> {
+        let header = bytes(0, 8)?;
         let (order, big) = match &header[..4] {
             b"II\x2a\0" => (ByteOrder::Little, false),
             b"MM\0\x2a" => (ByteOrder::Big, false),
@@ -218,6 +237,7 @@ impl<'a> Exif<'a> {
             bytes,
             visited: HashSet::new(),
             field_bytes: 0,
+            field_limit,
             sub_ifd_count: 0,
         };
         let root_offset = if big {
@@ -225,13 +245,35 @@ impl<'a> Exif<'a> {
             if order.u16(&header[4..]) != 8 || order.u16(&header[6..]) != 0 {
                 return Err(Error::InvalidExif("invalid BigTIFF header"));
             }
-            parser.link(byte_range(bytes, 8, 8)?)?
+            order.u64(&(parser.bytes)(8, 8)?)
         } else {
-            order.u32(&header[4..])
+            order.u32(&header[4..]).into()
         };
         let root = parser.directory(Group::Ifd0, root_offset)?;
         Ok(Self { order, big, root })
     }
+}
+
+/// Opens a TIFF directory tree using bounded random reads.
+pub(crate) fn open_tiff(
+    input: &mut (impl Read + Seek),
+    mut budget: u64,
+) -> Result<(Exif<'static>, u64), Error> {
+    let len = input.seek(SeekFrom::End(0))?;
+    let field_limit = usize::try_from(budget).unwrap_or(usize::MAX);
+    let source = |offset: u64, size: usize| {
+        if offset.checked_add(size as u64).is_none_or(|end| end > len) {
+            return Err(Error::InvalidExif("offset outside the TIFF file"));
+        }
+        budget = budget
+            .checked_sub(size as u64)
+            .ok_or(Error::LimitExceeded("TIFF metadata bytes"))?;
+        input.seek(SeekFrom::Start(offset))?;
+        let mut bytes = vec![0; size];
+        input.read_exact(&mut bytes)?;
+        Ok(Cow::Owned(bytes))
+    };
+    Ok((Exif::parse_source(source, field_limit)?, len))
 }
 
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
@@ -247,25 +289,35 @@ pub(crate) fn extract(
     options: &ReadOptions,
 ) -> Result<Vec<Embedded>, Error> {
     let exif = Exif::parse(bytes)?;
-    let (code, description) = match exif.order {
-        ByteOrder::Little => ("II", "Little-endian (Intel, II)"),
-        ByteOrder::Big => ("MM", "Big-endian (Motorola, MM)"),
-    };
-    // the reference reports no byte order for BigTIFF
-    if !exif.big {
-        let mut order = Tag::new(Group::File, "ExifByteOrder", code.into());
-        order.display = Some(description.into());
-        output.tags.push(order);
-    }
-    let mut embedded = Vec::new();
-    collect_tags(&exif.root, exif.order, base, output, options, &mut embedded);
-    Ok(embedded)
+    Ok(exif.tags(base, output, options))
 }
 
-/// The data of an IFD0 entry.
-pub(crate) fn ifd0_entry(bytes: &[u8], id: u16) -> Option<Vec<u8>> {
-    let exif = Exif::parse(bytes).ok()?;
-    exif.root.entry(id).map(|entry| entry.data.to_vec())
+impl Exif<'_> {
+    /// The data of an IFD0 entry.
+    pub(crate) fn ifd0_entry(&self, id: u16) -> Option<&[u8]> {
+        self.root.entry(id).map(|entry| entry.data.as_ref())
+    }
+
+    pub(crate) fn tags(
+        &self,
+        base: u64,
+        output: &mut Metadata,
+        options: &ReadOptions,
+    ) -> Vec<Embedded> {
+        let (code, description) = match self.order {
+            ByteOrder::Little => ("II", "Little-endian (Intel, II)"),
+            ByteOrder::Big => ("MM", "Big-endian (Motorola, MM)"),
+        };
+        // the reference reports no byte order for BigTIFF
+        if !self.big {
+            let mut order = Tag::new(Group::File, "ExifByteOrder", code.into());
+            order.display = Some(description.into());
+            output.tags.push(order);
+        }
+        let mut embedded = Vec::new();
+        collect_tags(&self.root, self.order, base, output, options, &mut embedded);
+        embedded
+    }
 }
 
 /// Whether the EXIF block has a maker note, whose own offsets may point
@@ -325,7 +377,11 @@ fn collect_tags(
         interpret::convert(&mut tag, order);
         output.tags.push(tag);
     }
-    if let Some(image) = directory.thumbnail.filter(|data| !data.is_empty()) {
+    if let Some(image) = directory
+        .thumbnail
+        .as_deref()
+        .filter(|data| !data.is_empty())
+    {
         output.tags.push(Tag::new(
             Group::Ifd1,
             "ThumbnailImage",

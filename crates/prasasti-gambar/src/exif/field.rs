@@ -225,14 +225,14 @@ impl Entry<'_> {
         }
     }
 
-    pub fn integer(&self, order: ByteOrder) -> Option<u32> {
+    pub fn integer(&self, order: ByteOrder) -> Option<u64> {
         if self.count != 1 {
             return None;
         }
         match self.kind {
             Kind::Short => Some(order.u16(&self.data).into()),
-            Kind::Long | Kind::Ifd => Some(order.u32(&self.data)),
-            Kind::Long8 | Kind::Ifd8 => u32::try_from(order.u64(&self.data)).ok(),
+            Kind::Long | Kind::Ifd => Some(order.u32(&self.data).into()),
+            Kind::Long8 | Kind::Ifd8 => Some(order.u64(&self.data)),
             _ => None,
         }
     }

@@ -185,6 +185,8 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   order. A second fixture verifies a two-entry SubIFD array.
 - BigTIFF reads handle 64-bit fields. ExifTool 13.64 rejects BigTIFF writes,
   and the native writer also rejects changes before producing output.
+- Classic TIFF reads charge the metadata budget for directories and referenced
+  fields. Rewrites stream image strips and tiles with validated offsets.
 
 ### still-image carrier coverage
 
@@ -195,7 +197,7 @@ marking the milestone 2 gate complete.
 | Carrier | Verified operations | Remaining carrier coverage |
 | --- | --- | --- |
 | JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Valid Google payload fixtures and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
-| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays. BigTIFF read and write refusal. | Chained SubIFD variants and larger files. |
+| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays, including image data larger than the metadata budget. BigTIFF read and write refusal. | Chained SubIFD variants. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Legacy raw-profile write variants, remaining native PNG edit tags and more APNG frame layouts. |
 | GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format and restoration of the original bytes after metadata removal. Animated VP8X EXIF and XMP creation. | Broader animation and ICC cases. |
