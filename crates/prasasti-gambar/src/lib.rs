@@ -1,9 +1,11 @@
 //! Native JPEG metadata reading with EXIF and IPTC editing.
 
 mod exif;
+mod icc;
 mod iptc;
 mod jpeg;
 mod metadata;
+mod number;
 mod photoshop;
 
 use std::fmt;
@@ -69,7 +71,7 @@ impl From<io::Error> for Error {
 pub struct ReadOptions {
     /// Expose unrecognized TIFF tag IDs alongside known tags.
     pub unknown_tags: bool,
-    /// Maximum combined payload size of JPEG APP0, APP1, APP13, and comment segments.
+    /// Maximum combined payload size of JPEG APP0, APP1, APP2, APP13, and comment segments.
     pub max_metadata_bytes: u64,
 }
 

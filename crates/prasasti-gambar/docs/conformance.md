@@ -93,6 +93,9 @@ read warnings as `ExifTool:Warning` tags. IPTC from JPEG trailers
 (`IPTC2`/`IPTC3`) and `ExifTool.jpg`'s trailer comment are excluded until
 trailers are read.
 
+The `jpeg-icc-*` cases read the ICC profiles of `XMP.jpg` and `ExifTool.jpg`
+in both modes.
+
 The `iptc-*` edits cover replacement in place, list replacement, appended
 datasets, creation of APP13 with and without existing EXIF, removal, an
 absent removal, date, time and digit conversions, and a combined EXIF and

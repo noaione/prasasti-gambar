@@ -20,6 +20,10 @@ pub enum Group {
     InteropIfd,
     Iptc,
     Photoshop,
+    IccProfile,
+    IccHeader,
+    IccView,
+    IccMeas,
     Composite,
 }
 
@@ -36,6 +40,10 @@ impl Group {
             Self::InteropIfd => "InteropIFD",
             Self::Iptc => "IPTC",
             Self::Photoshop => "Photoshop",
+            Self::IccProfile => "ICC_Profile",
+            Self::IccHeader => "ICC-header",
+            Self::IccView => "ICC-view",
+            Self::IccMeas => "ICC-meas",
             Self::Composite => "Composite",
         }
     }
@@ -44,6 +52,7 @@ impl Group {
         match self {
             Self::Ifd0 | Self::Ifd1 | Self::ExifIfd | Self::Gps | Self::InteropIfd => "EXIF",
             Self::Jfxx | Self::Jfif => "JFIF",
+            Self::IccProfile | Self::IccHeader | Self::IccView | Self::IccMeas => "ICC_Profile",
             _ => self.name(),
         }
     }
@@ -310,6 +319,7 @@ impl Metadata {
                 Group::Jfxx | Group::Composite => 2,
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::Photoshop => 3,
+                Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
                 // JFIF density has priority -1 and yields to every other location
                 Group::Jfif => 4,
             })

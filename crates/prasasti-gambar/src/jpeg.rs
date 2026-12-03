@@ -5,9 +5,10 @@ use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport,
 };
-use crate::{exif, iptc, photoshop};
+use crate::{exif, icc, iptc, photoshop};
 
 const EXIF_ID: &[u8] = b"Exif\0\0";
+const ICC_ID: &[u8] = b"ICC_PROFILE\0";
 pub(crate) const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
 const PHOTOSHOP_OLD_ID: &[u8] = b"Adobe_Photoshop2.5:";
 // the old header is followed by eight bytes the reference skips
@@ -278,8 +279,10 @@ pub(crate) fn read(
     output.tags[1].display = Some("jpg".into());
     let mut budget = options.max_metadata_bytes;
     let mut irb: Option<(u64, Vec<u8>)> = None;
+    // ICC chunks by sequence number, with the declared chunk count
+    let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
     for (index, part) in segments.iter().enumerate() {
-        if matches!(part.marker, 0xe0 | 0xe1 | 0xed | 0xfe) {
+        if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xed | 0xfe) {
             budget = budget
                 .checked_sub(part.data.end - part.data.start)
                 .ok_or(Error::LimitExceeded("JPEG metadata bytes"))?;
@@ -314,6 +317,12 @@ pub(crate) fn read(
                         "ThumbnailImage",
                         Value::Bytes(image.to_vec()),
                     ));
+                }
+            }
+            0xe2 => {
+                let bytes = part.bytes(input)?;
+                if let Some([sequence, count, rest @ ..]) = bytes.strip_prefix(ICC_ID) {
+                    icc_chunks.push((*sequence, *count, part.start, rest.to_vec()));
                 }
             }
             0xed => {
@@ -362,9 +371,38 @@ pub(crate) fn read(
             _ => {}
         }
     }
+    icc_profile(icc_chunks, &mut output);
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
+}
+
+/// Joins ICC chunks in sequence order and decodes the profile.
+fn icc_profile(mut chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata) {
+    let Some(&(_, count, start, _)) = chunks.first() else {
+        return;
+    };
+    chunks.sort_by_key(|chunk| chunk.0);
+    let ordered = chunks.len() == usize::from(count)
+        && chunks
+            .iter()
+            .enumerate()
+            .all(|(index, chunk)| usize::from(chunk.0) == index + 1);
+    if !ordered {
+        // shortcut: the reference also reads partly valid chunk sets
+        output.diagnostics.push(Diagnostic {
+            offset: start,
+            message: "Invalid or extraneous ICC_Profile chunk(s)".into(),
+        });
+        return;
+    }
+    let data: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.3).collect();
+    for message in icc::extract(&data, output) {
+        output.diagnostics.push(Diagnostic {
+            offset: start,
+            message,
+        });
+    }
 }
 
 pub(crate) fn rewrite(

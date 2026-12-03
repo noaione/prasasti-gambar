@@ -233,6 +233,17 @@ def scenarios() -> list[Scenario]:
             for stem in ("IPTC", "GPS", "ExifTool", "MWG", "PhotoMechanic")
             for mode in ("numeric", "display")
         ),
+        *(
+            scenario_read(
+                f"jpeg-icc-{stem.lower()}-{mode}",
+                f"{stem}.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("ICC_Profile:", "ExifTool:Warning"),
+                metadata="ICC_Profile",
+            )
+            for stem in ("XMP", "ExifTool")
+            for mode in ("numeric", "display")
+        ),
         scenario_read(
             "jpeg-irb-default-selected", "IPTC.jpg", "default", include=IRB_DEFAULT, metadata="Photoshop/IPTC"
         ),
