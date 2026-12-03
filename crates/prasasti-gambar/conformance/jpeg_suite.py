@@ -136,6 +136,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "png": ("PNG", "PNG"),
         "gif": ("GIF", "GIF"),
         "ppm": ("PPM", "PPM"),
+        "flif": ("FLIF", "FLIF"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -258,6 +259,9 @@ GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:War
 
 
 NETPBM_READ = ("File:", "Composite:", "ExifTool:Warning")
+
+
+FLIF_READ = ("File:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
 
 
 JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
@@ -572,6 +576,20 @@ def scenarios() -> list[Scenario]:
                 ("replace", ["-File:Comment=One\nTwo"], [set_tag("Comment", "One\nTwo", "File")], "updated"),
                 ("remove", ["-Comment="], [remove_tag("Comment")], "updated"),
                 ("noop", ["-EXIF:All="], [{"edit": "clear"}], "unchanged"),
+            )
+        ],
+        *[
+            scenario_read(f"flif-{mode}", "FLIF.flif", f"jpeg-grouped-{mode}", include=FLIF_READ, metadata="FLIF")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(f"flif-{action}", "FLIF.flif", args, edits, include=FLIF_READ, metadata="FLIF")
+            for action, args, edits in (
+                ("exif-replace", ["-IFD0:Artist=Updated"], [set_tag("Artist", "Updated", "IFD0")]),
+                ("exif-clear", ["-EXIF:All="], [{"edit": "clear"}]),
+                ("xmp-replace", ["-XMP:Creator=Updated"], [set_tag("Creator", ["Updated"], "XMP")]),
+                ("xmp-remove", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
+                ("icc-remove", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
             )
         ],
         *[
@@ -911,6 +929,26 @@ def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
     return tuple(body for kind, body in bmff_boxes(data) if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"))
 
 
+def flif_payload(data: bytes) -> bytes:
+    def integer(at: int) -> tuple[int, int]:
+        value = 0
+        while True:
+            byte = data[at]
+            value = value * 128 + (byte & 127)
+            at += 1
+            if byte < 128:
+                return value, at
+
+    at = 6
+    for _ in range(3 if data[4] > ord("H") else 2):
+        _, at = integer(at)
+    header = data[:at]
+    while data[at] >= 32:
+        size, at = integer(at + 4)
+        at += size
+    return header + data[at:]
+
+
 def gif_payload(data: bytes) -> tuple[bytes, ...]:
     def table(flags: int) -> int:
         return 6 << (flags & 7) if flags & 128 else 0
@@ -1014,6 +1052,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a GIF image or control block")
     if case["extension"] == "PPM" and original[-192:] != result[-192:]:
         raise ValueError("native writer changed the upstream PPM fixture's raster")
+    if case["extension"] == "FLIF" and flif_payload(original) != flif_payload(result):
+        raise ValueError("native writer changed the FLIF image stream")
     if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
     if case["extension"] == "HEIC":

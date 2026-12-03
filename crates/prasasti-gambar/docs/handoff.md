@@ -215,7 +215,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | Image formats | Reference policy and milestone 2 coverage |
 | --- | --- |
 | PBM, PGM, PPM | Writable Netpbm comments. PPM reads, replacement, deletion and no-op match the reference. |
-| FLIF | Writable EXIF, XMP and ICC in raw-deflate metadata chunks. Open. |
+| FLIF | Raw-deflate EXIF, XMP and ICC reads and edits. EXIF and XMP creation matches complete reference output. The coded image stream is independently compared. Animated and duplicate metadata variants remain open. |
 | JNG, MNG | Writable PNG-family chunks, with separate signatures and ordering rules. Open. |
 | JXR, HDP, WDP | Writable TIFF-derived JPEG XR metadata, with coded-data offsets. Open. |
 | JP2 aliases and variants | J2K, JPF, JPH, JPM and JPX advertise writes. J2C and JPC are read-only codestreams. Test the actual container or codestream for each representative layout. |

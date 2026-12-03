@@ -38,6 +38,11 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             "WEBP (lossless)",
             "834d2dd1d480f7b0076ebee4b4d64a8a",
         ),
+        (
+            include_bytes!("data/simple.flif").as_slice(),
+            "FLIF",
+            "dc05605126d0f6dbaa7b5e02b2005b4d",
+        ),
     ] {
         let original = read_bytes(data, &Default::default()).unwrap();
         let file_type = TagSelector::named("FileType");
