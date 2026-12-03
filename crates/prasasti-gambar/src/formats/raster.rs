@@ -6,7 +6,7 @@ use super::{
     blocks::{self, Family},
     openexr, png, xcf,
 };
-use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
+use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
 #[derive(Copy, Clone)]
 pub(crate) enum Format {
@@ -19,9 +19,13 @@ pub(crate) enum Format {
     Radiance,
     OpenExr,
     Xcf,
+    Dpx,
 }
 
 pub(crate) fn detect(head: &[u8]) -> Option<Format> {
+    if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
+        return Some(Format::Dpx);
+    }
     if xcf::detect(head) {
         return Some(Format::Xcf);
     }
@@ -78,6 +82,7 @@ pub(crate) fn read(
         Format::Radiance => radiance(input, budget)?,
         Format::OpenExr => openexr::read(input, options)?,
         Format::Xcf => xcf::read(input, options)?,
+        Format::Dpx => dpx(input, options, &mut budget)?,
     };
     exif::composites(&mut output);
     Ok(output)
@@ -730,5 +735,236 @@ fn radiance(input: &mut (impl Read + Seek), budget: u64) -> Result<Metadata, Err
         tag(&mut output, "ImageHeight", Value::Unsigned(height), None);
         tag(&mut output, "ImageWidth", Value::Unsigned(width), None);
     }
+    Ok(output)
+}
+
+fn dpx(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<Metadata, Error> {
+    let header = blocks::bytes(input, 0..2080, budget)?;
+    let (order, marker, label) = if header.starts_with(b"SDPX") {
+        (ByteOrder::Big, "SDPX", "Big-endian")
+    } else {
+        (ByteOrder::Little, "XPDS", "Little-endian")
+    };
+    let mut output = blocks::file("DPX", "DPX", "image/x-dpx");
+    let uint = |index| order.u32(&header[index..]);
+    let short = |index| u32::from(order.u16(&header[index..]));
+    let text = |index, length| {
+        let bytes: &[u8] = &header[index..index + length];
+        let end = bytes
+            .iter()
+            .position(|&byte| byte == 0)
+            .unwrap_or(bytes.len());
+        String::from_utf8_lossy(&bytes[..end]).into_owned()
+    };
+    let header_len = u64::from(uint(24)) + u64::from(uint(28));
+    if header_len != 2048 {
+        warn(
+            &mut output,
+            24,
+            format!("Unexpected DPX header length ({header_len})"),
+        );
+    }
+    tag(&mut output, "ByteOrder", marker, Some(label));
+    tag(&mut output, "HeaderVersion", text(8, 8), None);
+    tag(&mut output, "DPXFileSize", uint(16), None);
+    let ditto = uint(20);
+    tag(
+        &mut output,
+        "DittoKey",
+        ditto,
+        ["Same", "New"].get(ditto as usize).copied(),
+    );
+    for (name, index, length) in [
+        ("ImageFileName", 36, 100),
+        ("CreateDate", 136, 24),
+        ("Creator", 160, 100),
+        ("Project", 260, 200),
+        ("Copyright", 460, 200),
+    ] {
+        let mut value = text(index, length);
+        if name == "CreateDate" && value.as_bytes().get(10) == Some(&b':') {
+            value.replace_range(10..11, " ");
+        }
+        tag(&mut output, name, value, None);
+    }
+    let key = uint(660);
+    tag(
+        &mut output,
+        "EncryptionKey",
+        key,
+        Some(&format!("{key:08x}")),
+    );
+    let orientation = short(768);
+    let orientation_labels = [
+        "Horizontal (normal)",
+        "Mirror vertical",
+        "Mirror horizontal",
+        "Rotate 180",
+        "Mirror horizontal and rotate 270 CW",
+        "Rotate 90 CW",
+        "Rotate 270 CW",
+        "Mirror horizontal and rotate 90 CW",
+    ];
+    tag(
+        &mut output,
+        "Orientation",
+        orientation,
+        orientation_labels.get(orientation as usize).copied(),
+    );
+    tag(&mut output, "ImageElements", short(770), None);
+    tag(&mut output, "ImageWidth", uint(772), None);
+    tag(&mut output, "ImageHeight", uint(776), None);
+    let sign = uint(780);
+    tag(
+        &mut output,
+        "DataSign",
+        sign,
+        ["Unsigned", "Signed"].get(sign as usize).copied(),
+    );
+    let components = header[800];
+    let description = match components {
+        0 => Some("User-defined single component"),
+        1 => Some("Red (R)"),
+        2 => Some("Green (G)"),
+        3 => Some("Blue (B)"),
+        4 => Some("Alpha (matte)"),
+        6 => Some("Luminance (Y)"),
+        7 => Some("Chrominance (Cb, Cr, subsampled by two)"),
+        8 => Some("Depth (Z)"),
+        9 => Some("Composite video"),
+        50 => Some("R, G, B"),
+        51 => Some("R, G, B, Alpha"),
+        52 => Some("Alpha, B, G, R"),
+        100 => Some("Cb, Y, Cr, Y (4:2:2)"),
+        101 => Some("Cb, Y, A, Cr, Y, A (4:2:2:4)"),
+        102 => Some("Cb, Y, Cr (4:4:4)"),
+        103 => Some("Cb, Y, Cr, A (4:4:4:4)"),
+        _ => None,
+    };
+    let custom = (150..=156)
+        .contains(&components)
+        .then(|| format!("User-defined {} component element", components - 148));
+    tag(
+        &mut output,
+        "ComponentsConfiguration",
+        u32::from(components),
+        description.or(custom.as_deref()),
+    );
+    let transfer = [
+        "User-defined",
+        "Printing density",
+        "Linear",
+        "Logarithmic",
+        "Unspecified video",
+        "SMPTE 274M",
+        "ITU-R 709-4",
+        "ITU-R 601-5 system B or G (625)",
+        "ITU-R 601-5 system M (525)",
+        "Composite video (NTSC)",
+        "Composite video (PAL)",
+        "Z (depth) - linear",
+        "Z (depth) - homogeneous",
+        "SMPTE ADX",
+        "ITU-R 2020 NCL",
+        "ITU-R 2020 CL",
+        "IEC 61966-2-4 xvYCC",
+        "ITU-R 2100 NCL/PQ",
+        "ITU-R 2100 ICtCp/PQ",
+        "ITU-R 2100 NCL/HLG",
+        "ITU-R 2100 ICtCp/HLG",
+        "RP 431-2:2011 Gama 2.6",
+        "IEC 61966-2-1 sRGB",
+    ];
+    let color = [
+        "User-defined",
+        "Printing density",
+        "",
+        "",
+        "Unspecified video",
+        "SMPTE 274M",
+        "ITU-R 709-4",
+        "ITU-R 601-5 system B or G (625)",
+        "ITU-R 601-5 system M (525)",
+        "Composite video (NTSC)",
+        "Composite video (PAL)",
+        "",
+        "",
+        "SMPTE ADX",
+        "ITU-R 2020",
+        "P3D65",
+        "P3DCI",
+        "P3D60",
+        "ACES",
+    ];
+    for (name, number, labels) in [
+        ("TransferCharacteristic", header[801], transfer.as_slice()),
+        ("ColorimetricSpecification", header[802], color.as_slice()),
+    ] {
+        let label = labels
+            .get(usize::from(number))
+            .copied()
+            .filter(|label| !label.is_empty());
+        tag(&mut output, name, u32::from(number), label);
+    }
+    tag(&mut output, "BitDepth", u32::from(header[803]), None);
+    tag(&mut output, "ImageDescription", text(820, 32), None);
+    for index in 1..8 {
+        let at = 820 + 72 * index;
+        if header[at..at + 32].iter().any(|&byte| byte != 255) {
+            tag(
+                &mut output,
+                &format!("Image{}Description", index + 1),
+                text(at, 32),
+                None,
+            );
+        }
+    }
+    for (name, index, length) in [
+        ("SourceFileName", 1432, 100),
+        ("SourceCreateDate", 1532, 24),
+        ("InputDeviceName", 1556, 32),
+        ("InputDeviceSerialNumber", 1588, 32),
+    ] {
+        tag(&mut output, name, text(index, length), None);
+    }
+    let (x, y) = (uint(1628), uint(1632));
+    if x != u32::MAX && y != u32::MAX {
+        let label = match (x, y) {
+            (0, 0) => "undef".into(),
+            (_, 0) => "inf".into(),
+            (x, y) => {
+                let (mut a, mut b) = (x, y);
+                while b != 0 {
+                    (a, b) = (b, a % b);
+                }
+                format!("{}:{}", x / a, y / a)
+            }
+        };
+        tag(&mut output, "AspectRatio", format!("{x} {y}"), Some(&label));
+    }
+    let float = |index| f64::from(f32::from_bits(uint(index)));
+    tag(
+        &mut output,
+        "OriginalFrameRate",
+        Value::Float(float(1724)),
+        None,
+    );
+    if float(1728).is_finite() {
+        tag(&mut output, "ShutterAngle", Value::Float(float(1728)), None);
+    }
+    tag(&mut output, "FrameID", text(1732, 32), None);
+    tag(&mut output, "SlateInformation", text(1764, 100), None);
+    tag(&mut output, "TimeCode", uint(1920), None);
+    if float(1940).is_finite() {
+        tag(&mut output, "FrameRate", Value::Float(float(1940)), None);
+    }
+    if options.unknown_tags {
+        tag(&mut output, "Reserved5", text(1972, 76), None);
+    }
+    tag(&mut output, "UserID", text(2048, 32), None);
     Ok(output)
 }

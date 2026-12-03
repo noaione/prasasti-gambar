@@ -145,6 +145,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "hdr": ("HDR", "HDR"),
         "exr": ("EXR", "EXR"),
         "xcf": ("XCF", "XCF"),
+        "dpx": ("DPX", "DPX"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -286,7 +287,17 @@ RASTER_READ = (
     "Composite:",
     "ExifTool:Warning",
 )
-RASTER_FIXTURES = ("BMP.bmp", "ICO.ico", "PCX.pcx", "BPG.bpg", "PGF.pgf", "Radiance.hdr", "OpenEXR.exr", "GIMP.xcf")
+RASTER_FIXTURES = (
+    "BMP.bmp",
+    "ICO.ico",
+    "PCX.pcx",
+    "BPG.bpg",
+    "PGF.pgf",
+    "Radiance.hdr",
+    "OpenEXR.exr",
+    "GIMP.xcf",
+    "DPX.dpx",
+)
 RASTER_EXCLUDE = (
     *DEFERRED,
     "Composite:CircleOfConfusion",
