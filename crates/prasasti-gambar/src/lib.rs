@@ -89,9 +89,9 @@ impl Default for ReadOptions {
 }
 
 /// The first bytes of the input, to tell the formats apart.
-fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 16], Error> {
+fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 40], Error> {
     input.rewind()?;
-    let mut head = [0; 16];
+    let mut head = [0; 40];
     let mut read = 0;
     while read < head.len() {
         let count = input.read(&mut head[read..])?;
@@ -107,8 +107,12 @@ fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 16], Error> {
 /// Reads JPEG, TIFF or XMP-file metadata from the start of a seekable input.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
     let head = head(input)?;
-    if head.starts_with(&[0xff, 0xd8]) {
+    if jpeg::detect(&head) {
         jpeg::read(input, options)
+    } else if sidecar::detect_exif(&head) {
+        sidecar::read_exif(input, options)
+    } else if sidecar::detect_icc(&head) {
+        sidecar::read_icc(input, options)
     } else if tiff::detect(&head) {
         tiff::read(input, options)
     } else if heif::detect(&head) {
@@ -229,8 +233,12 @@ pub fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let head = head(input)?;
-    if head.starts_with(&[0xff, 0xd8]) {
+    if jpeg::detect(&head) {
         jpeg::rewrite(input, output, &plan.0, options)
+    } else if sidecar::detect_exif(&head) {
+        sidecar::rewrite_exif(Some(input), output, &plan.0, options)
+    } else if sidecar::detect_icc(&head) {
+        sidecar::rewrite_icc(Some(input), output, &plan.0)
     } else if tiff::detect(&head) {
         tiff::rewrite(input, output, &plan.0, options)
     } else if heif::detect(&head) {
@@ -248,6 +256,36 @@ pub fn rewrite(
     }
 }
 
+/// A metadata-only output format.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SidecarFormat {
+    Xmp,
+    Exif,
+    Exv,
+    Icc,
+}
+
+/// Creates a metadata-only file. The edit plan must contain tags writable
+/// by the chosen format. If nothing applies, the destination is left empty.
+pub fn create_sidecar_as(
+    format: SidecarFormat,
+    output: &mut impl Write,
+    plan: &EditPlan,
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    match format {
+        SidecarFormat::Xmp => {
+            sidecar::rewrite(None::<&mut Cursor<&[u8]>>, output, &plan.0, options)
+        }
+        SidecarFormat::Exif => {
+            sidecar::rewrite_exif(None::<&mut Cursor<&[u8]>>, output, &plan.0, options)
+        }
+        SidecarFormat::Exv => jpeg::create_sidecar(output, &plan.0, options),
+        SidecarFormat::Icc => sidecar::rewrite_icc(None::<&mut Cursor<&[u8]>>, output, &plan.0),
+    }
+}
+
 /// Creates an XMP sidecar file holding the plan's tags. Every edit writes
 /// XMP; an empty plan writes nothing.
 pub fn create_sidecar(
@@ -255,5 +293,5 @@ pub fn create_sidecar(
     plan: &EditPlan,
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    sidecar::rewrite(None::<&mut Cursor<&[u8]>>, output, &plan.0, options)
+    create_sidecar_as(SidecarFormat::Xmp, output, plan, options)
 }

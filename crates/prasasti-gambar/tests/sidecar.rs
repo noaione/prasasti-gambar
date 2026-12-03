@@ -1,8 +1,8 @@
 use std::io::Cursor;
 
 use metagambar::{
-    Edit, EditOutcome, EditPlan, Error, Group, ReadOptions, TagSelector, Value, WriteOptions,
-    create_sidecar, read_bytes, rewrite,
+    Edit, EditOutcome, EditPlan, Error, Group, ReadOptions, SidecarFormat, TagSelector, Value,
+    WriteOptions, create_sidecar, create_sidecar_as, read_bytes, rewrite,
 };
 
 // written by the reference: `-XMP:Title=x -Subject=a -Make=Canon new.xmp`
@@ -61,6 +61,70 @@ fn reads_and_rewrites_a_sidecar() {
 
 #[test]
 fn rejects_other_files() {
-    let result = read_bytes(b"GIF89a", &ReadOptions::default());
+    let result = read_bytes(b"plain text", &ReadOptions::default());
     assert!(matches!(result, Err(Error::UnsupportedFormat)));
+}
+
+#[test]
+fn creates_and_edits_exif_and_exv_sidecars() {
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let plan = EditPlan::from([Edit::set(artist.clone(), "A")]);
+    for (format, file_type, fixture) in [
+        (
+            SidecarFormat::Exif,
+            "EXIF",
+            include_bytes!("data/created.exif").as_slice(),
+        ),
+        (
+            SidecarFormat::Exv,
+            "EXV",
+            include_bytes!("data/created.exv").as_slice(),
+        ),
+    ] {
+        let mut created = Vec::new();
+        let report = create_sidecar_as(format, &mut created, &plan, &options()).unwrap();
+        assert_eq!(report.outcomes(), &[EditOutcome::Applied]);
+        assert_eq!(created, fixture);
+        let info = read_bytes(&created, &ReadOptions::default()).unwrap();
+        assert_eq!(
+            info.get(&TagSelector::named("FileType")).unwrap().value(),
+            &Value::from(file_type)
+        );
+        let mut updated = Vec::new();
+        let plan = EditPlan::from([Edit::set(artist.clone(), "Alison")]);
+        rewrite(&mut Cursor::new(created), &mut updated, &plan, &options()).unwrap();
+        let image = read_bytes(&updated, &ReadOptions::default()).unwrap();
+        assert_eq!(image.get(&artist).unwrap().value(), &Value::from("Alison"));
+    }
+}
+
+#[test]
+fn creates_and_reads_an_icc_sidecar() {
+    let mut profile = vec![0; 132];
+    profile[..4].copy_from_slice(&132u32.to_be_bytes());
+    profile[12..24].copy_from_slice(b"mntrRGB XYZ ");
+    profile[36..40].copy_from_slice(b"acsp");
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::named("ICC_Profile"),
+        Value::Bytes(profile.clone()),
+    )]);
+    let mut created = Vec::new();
+    let report = create_sidecar_as(SidecarFormat::Icc, &mut created, &plan, &options()).unwrap();
+    assert!(report.changed());
+    assert_eq!(created, profile);
+    let image = read_bytes(&created, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        image.get(&TagSelector::named("FileType")).unwrap().value(),
+        &Value::from("ICC")
+    );
+    let deletion = EditPlan::from([Edit::remove(TagSelector::named("ICC_Profile"))]);
+    let mut output = Vec::new();
+    let result = rewrite(
+        &mut Cursor::new(created),
+        &mut output,
+        &deletion,
+        &options(),
+    );
+    assert!(matches!(result, Err(Error::UnsafeRewrite(_))));
+    assert!(output.is_empty());
 }

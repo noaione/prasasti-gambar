@@ -111,7 +111,7 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    let (segments, file_len) = header(input)?;
+    let (segments, file_len, _) = header(input)?;
     let mut classes = Vec::with_capacity(segments.len());
     let mut existing = None;
     let mut density = None;

@@ -30,7 +30,7 @@ pub(crate) fn detect(head: &[u8]) -> bool {
 fn contents(input: &mut (impl Read + Seek), limit: u64) -> Result<Vec<u8>, Error> {
     input.rewind()?;
     let mut data = Vec::new();
-    input.take(limit + 1).read_to_end(&mut data)?;
+    input.take(limit.saturating_add(1)).read_to_end(&mut data)?;
     if data.len() as u64 > limit {
         return Err(Error::LimitExceeded("XMP file bytes"));
     }
@@ -107,6 +107,115 @@ pub(crate) fn rewrite(
         (None, Some(data)) => output.write_all(&data)?,
         // nothing to create
         (None, None) => {}
+    }
+    Ok(WriteReport {
+        outcomes,
+        warnings: Vec::new(),
+    })
+}
+
+pub(crate) fn detect_exif(head: &[u8]) -> bool {
+    super::tiff::detect(head) && head.get(8..16) == Some(b"ExifMeta")
+}
+
+pub(crate) fn detect_icc(head: &[u8]) -> bool {
+    head.get(36..40) == Some(b"acsp") && crate::icc::validate(head).is_ok()
+}
+
+pub(crate) fn read_exif(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+) -> Result<Metadata, Error> {
+    let data = contents(input, options.max_metadata_bytes)?;
+    let mut output = super::blocks::file("EXIF", "EXIF", "application/unknown");
+    super::blocks::Family::Exif.extract(&data, 0, &mut output, options);
+    crate::exif::composites(&mut output);
+    Ok(output)
+}
+
+pub(crate) fn read_icc(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+) -> Result<Metadata, Error> {
+    input.rewind()?;
+    let mut size = [0; 4];
+    input.read_exact(&mut size)?;
+    let size = u32::from_be_bytes(size);
+    if !(128..=i32::MAX as u32).contains(&size) {
+        return Err(Error::InvalidContainer("invalid ICC profile length"));
+    }
+    let mut budget = options.max_metadata_bytes;
+    let data = super::blocks::bytes(input, 0..u64::from(size), &mut budget)?;
+    let mut output = super::blocks::file("ICC", "ICC", "application/vnd.iccprofile");
+    super::blocks::Family::Icc.extract(&data, 0, &mut output, options);
+    Ok(output)
+}
+
+pub(crate) fn rewrite_exif(
+    input: Option<&mut (impl Read + Seek)>,
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    let existing = input
+        .map(|input| contents(input, ReadOptions::default().max_metadata_bytes))
+        .transpose()?;
+    let (replacement, report) =
+        crate::exif::apply_embedded(existing.as_deref(), edits, options, true)?;
+    if let Some(bytes) = replacement {
+        output.write_all(&bytes)?;
+    } else if let Some(bytes) = existing {
+        if report.changed() {
+            return Err(Error::UnsafeRewrite(
+                "deleting all metadata from an EXIF sidecar",
+            ));
+        }
+        output.write_all(&bytes)?;
+    }
+    Ok(report)
+}
+
+pub(crate) fn rewrite_icc(
+    input: Option<&mut (impl Read + Seek)>,
+    output: &mut impl Write,
+    edits: &[Edit],
+) -> Result<WriteReport, Error> {
+    let existing = input
+        .map(|input| contents(input, ReadOptions::default().max_metadata_bytes))
+        .transpose()?;
+    let mut selected = Vec::new();
+    let mut positions = Vec::new();
+    for (index, edit) in edits.iter().enumerate() {
+        let (selector, value) = match edit {
+            Edit::Set(selector, value) => (selector, Some(value)),
+            Edit::Remove(selector) => (selector, None),
+            Edit::ClearExif => continue,
+        };
+        if !crate::icc::writes(selector) {
+            return Err(Error::UnsupportedTag(selector.clone()));
+        }
+        positions.push(index);
+        selected.push((selector, value));
+    }
+    let (replacement, applied) = crate::icc::apply(existing.is_some(), selected)?;
+    let mut outcomes = vec![EditOutcome::Absent; edits.len()];
+    for (index, applied) in positions.into_iter().zip(applied) {
+        if applied {
+            outcomes[index] = EditOutcome::Applied;
+        }
+    }
+    if let Some(bytes) = replacement.flatten() {
+        if existing.as_deref() == Some(bytes) {
+            outcomes.fill(EditOutcome::Absent);
+        }
+        output.write_all(bytes)?;
+    } else if let Some(bytes) = existing {
+        if replacement.is_some() {
+            return Err(Error::UnsafeRewrite(
+                "deleting the profile from an ICC sidecar",
+            ));
+        }
+        output.write_all(&bytes)?;
     }
     Ok(WriteReport {
         outcomes,

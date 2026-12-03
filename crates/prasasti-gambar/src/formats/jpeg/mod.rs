@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
@@ -89,12 +89,44 @@ fn segment(
     })
 }
 
-pub(super) fn header(input: &mut (impl Read + Seek)) -> Result<(Vec<Segment>, u64), Error> {
+pub(super) const EXV_HEADER: &[u8] = b"\xff\x01Exiv2";
+
+pub(crate) fn detect(head: &[u8]) -> bool {
+    head.starts_with(b"\xff\xd8") || head.starts_with(EXV_HEADER)
+}
+
+pub(crate) fn create_sidecar(
+    output: &mut impl Write,
+    edits: &[crate::Edit],
+    options: &crate::WriteOptions,
+) -> Result<crate::WriteReport, Error> {
+    let mut input = std::io::Cursor::new(b"\xff\x01Exiv2\xff\xd9");
+    let mut data = Vec::new();
+    let report = rewrite(&mut input, &mut data, edits, options)?;
+    if report.changed() {
+        output.write_all(&data)?;
+    }
+    Ok(report)
+}
+
+pub(super) fn header(input: &mut (impl Read + Seek)) -> Result<(Vec<Segment>, u64, bool), Error> {
     let file_len = input.seek(SeekFrom::End(0))?;
     input.rewind()?;
-    if file_len < 2 || [byte(input)?, byte(input)?] != [0xff, 0xd8] {
+    if file_len < 2 {
         return Err(Error::UnsupportedFormat);
     }
+    let exv = match [byte(input)?, byte(input)?] {
+        [0xff, 0xd8] => false,
+        [0xff, 1] if file_len >= EXV_HEADER.len() as u64 => {
+            let mut rest = [0; 5];
+            input.read_exact(&mut rest)?;
+            if rest != EXV_HEADER[2..] {
+                return Err(Error::UnsupportedFormat);
+            }
+            true
+        }
+        _ => return Err(Error::UnsupportedFormat),
+    };
 
     let mut segments = Vec::new();
     loop {
@@ -107,7 +139,7 @@ pub(super) fn header(input: &mut (impl Read + Seek)) -> Result<(Vec<Segment>, u6
         input.seek(SeekFrom::Start(part.data.end))?;
         segments.push(part);
         if matches!(code, 0xda | 0xd9) {
-            return Ok((segments, file_len));
+            return Ok((segments, file_len, exv));
         }
     }
 }
@@ -273,14 +305,12 @@ pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
 ) -> Result<Metadata, Error> {
-    let (segments, file_len) = header(input)?;
-    let mut output = Metadata::default();
-    output.tags.extend([
-        Tag::new(Group::File, "FileType", "JPEG".into()),
-        Tag::new(Group::File, "FileTypeExtension", "JPG".into()),
-        Tag::new(Group::File, "MIMEType", "image/jpeg".into()),
-    ]);
-    output.tags[1].display = Some("jpg".into());
+    let (segments, file_len, exv) = header(input)?;
+    let mut output = if exv {
+        crate::formats::blocks::file("EXV", "EXV", "image/x-exv")
+    } else {
+        crate::formats::blocks::file("JPEG", "JPG", "image/jpeg")
+    };
     let mut budget = options.max_metadata_bytes;
     let mut irb: Option<(u64, Vec<u8>)> = None;
     // ICC chunks by sequence number, with the declared chunk count
