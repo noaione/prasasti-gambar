@@ -72,6 +72,26 @@ fn resolution(out: &mut Out<'_>, data: &[u8]) {
 pub(super) fn resource(out: &mut Out<'_>, data: &[u8]) -> Option<()> {
     match out.1 {
         0x03ed => resolution(out, data),
+        0x03ee | 0x0bb7 => {
+            let mut names = Vec::new();
+            let mut input = data;
+            while let Some((&len, tail)) = input.split_first() {
+                let Some((name, remaining)) = tail.split_at_checked(usize::from(len)) else {
+                    break;
+                };
+                names.push(name.iter().copied().map(char::from).collect::<String>());
+                if out.1 == 0x0bb7 {
+                    break;
+                }
+                input = remaining;
+            }
+            let name = if out.1 == 0x0bb7 {
+                "ClippingPathName"
+            } else {
+                "AlphaChannelsNames"
+            };
+            out.push(name, names.join(", ").into(), None);
+        }
         0x0406 => {
             let quality = u16_at(data, 0)? as i16;
             out.push(

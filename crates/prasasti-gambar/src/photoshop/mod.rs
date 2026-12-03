@@ -5,7 +5,7 @@ use md5::{Digest, Md5};
 mod resource;
 mod write;
 
-use crate::{Group, Metadata, Tag, Value, iptc};
+use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 
 use self::resource::{Out, resource};
 
@@ -107,8 +107,19 @@ pub(crate) fn extract(bytes: &[u8], standard: bool, output: &mut Metadata) -> Ve
         if item.id == DIGEST_RESOURCE {
             digests.0 = Some(hex(item.data));
         }
-        // a short block keeps the tags decoded before it ran out
-        resource(&mut Out(output, item.id), item.data);
+        match item.id {
+            0x040f => warnings.extend(icc::extract(item.data, output)),
+            0x0422 => {
+                if let Err(error) = exif::extract(item.data, 0, output, &ReadOptions::default()) {
+                    warnings.push(error.to_string());
+                }
+            }
+            0x0424 => warnings.extend(xmp::extract(item.data, output)),
+            _ => {
+                // Keep tags from the start of a short resource.
+                resource(&mut Out(output, item.id), item.data);
+            }
+        }
     }
     warnings.extend(warning);
     if let (Some(stored), Some(current)) = digests
@@ -157,6 +168,44 @@ mod tests {
                 "GlobalAngle"
             ]
         );
+    }
+
+    #[test]
+    fn reads_nested_metadata_and_pascal_names() {
+        let mut profile = [0; 156];
+        profile[..4].copy_from_slice(&156u32.to_be_bytes());
+        profile[12..24].copy_from_slice(b"mntrRGB XYZ ");
+        profile[36..40].copy_from_slice(b"acsp");
+        profile[128..132].copy_from_slice(&1u32.to_be_bytes());
+        profile[132..136].copy_from_slice(b"cprt");
+        profile[136..140].copy_from_slice(&144u32.to_be_bytes());
+        profile[140..144].copy_from_slice(&12u32.to_be_bytes());
+        profile[144..].copy_from_slice(b"text\0\0\0\0abc\0");
+        let mut bytes = block(0x040f, &profile);
+        bytes.extend(block(
+            0x0422,
+            include_bytes!("../../tests/data/created.exif"),
+        ));
+        bytes.extend(block(
+            0x0424,
+            include_bytes!("../../tests/data/created.xmp"),
+        ));
+        bytes.extend(block(0x03ee, b"\x02AB\x02C\xe9"));
+        bytes.extend(block(0x0bb7, b"\x03xyz\0\0\0\0\0\0"));
+        let mut metadata = Metadata::default();
+        assert!(extract(&bytes, true, &mut metadata).is_empty());
+        let tag = |name| {
+            metadata
+                .get(&crate::TagSelector::named(name))
+                .unwrap()
+                .value()
+                .clone()
+        };
+        assert_eq!(tag("ProfileFileSignature"), "acsp".into());
+        assert_eq!(tag("Artist"), "A".into());
+        assert_eq!(tag("Title"), "x".into());
+        assert_eq!(tag("AlphaChannelsNames"), "AB, Cé".into());
+        assert_eq!(tag("ClippingPathName"), "xyz".into());
     }
 
     #[test]
