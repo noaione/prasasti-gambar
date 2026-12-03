@@ -463,6 +463,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     // a TIFF file has no File dimensions; the reference then uses IFD0's
     let dimension = |name| {
         get(Group::File, name)
+            .or_else(|| get(Group::Riff, name))
             .or_else(|| get(Group::Ifd0, name))
             .and_then(|tag| tag.value().as_u64())
     };

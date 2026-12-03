@@ -16,6 +16,26 @@ pub(crate) fn apply(
     options: &WriteOptions,
     density: Option<Density>,
 ) -> Result<EditResult, Error> {
+    apply_block(existing, edits, options, density, MAX_TIFF_LENGTH, false)
+}
+
+pub(crate) fn apply_embedded(
+    existing: Option<&[u8]>,
+    edits: &[Edit],
+    options: &WriteOptions,
+    webp: bool,
+) -> Result<EditResult, Error> {
+    apply_block(existing, edits, options, None, u32::MAX as usize, webp)
+}
+
+fn apply_block(
+    existing: Option<&[u8]>,
+    edits: &[Edit],
+    options: &WriteOptions,
+    density: Option<Density>,
+    limit: usize,
+    webp: bool,
+) -> Result<EditResult, Error> {
     if edits.is_empty() {
         let report = WriteReport {
             outcomes: Vec::new(),
@@ -24,12 +44,14 @@ pub(crate) fn apply(
         return Ok((None, report));
     }
     let mut tiff = existing.map(Exif::parse).transpose()?;
-    let report = edit(&mut tiff, edits, options, density, MAX_TIFF_LENGTH)?;
+    let report = edit(&mut tiff, edits, options, density, limit)?;
     let replacement = if report.changed()
         && let Some(mut tiff) = tiff
         && !prune_empty(&mut tiff.root)
     {
         let mut layout = Layout::segment(tiff.order);
+        layout.limit = limit;
+        layout.webp = webp;
         Some(serialize(tiff, &mut layout)?)
     } else {
         None
@@ -90,6 +112,7 @@ pub(crate) fn apply_file(
         order,
         limit: u32::MAX as usize,
         image: Some(Vec::new()),
+        webp: false,
     };
     let bytes = serialize(tiff, &mut layout)?;
     Ok((
@@ -332,6 +355,7 @@ struct Layout {
     order: ByteOrder,
     limit: usize,
     image: Option<Vec<ImageData>>,
+    webp: bool,
 }
 
 impl Layout {
@@ -340,6 +364,7 @@ impl Layout {
             order,
             limit: MAX_TIFF_LENGTH,
             image: None,
+            webp: false,
         }
     }
 }
@@ -360,6 +385,10 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
         ByteOrder::Little => b"II\x2a\0\x08\0\0\0".to_vec(),
         ByteOrder::Big => b"MM\0\x2a\0\0\0\x08".to_vec(),
     };
+    if layout.webp {
+        bytes[4..8].copy_from_slice(&tiff.order.put32(16));
+        bytes.extend(b"ExifMeta");
+    }
     write_directory(&mut tiff.root, layout, &mut bytes)?;
     Ok(bytes)
 }

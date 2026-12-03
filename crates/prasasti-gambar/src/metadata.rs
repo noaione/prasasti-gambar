@@ -28,6 +28,7 @@ pub enum Group {
     Xmp,
     /// Multi-picture format; `Tag::location` names `MPF0` or `MPImage1`.
     Mpf,
+    Riff,
     /// JPEG trailers.
     Afcp,
     FotoStation,
@@ -54,6 +55,7 @@ impl Group {
             Self::IccMeas => "ICC-meas",
             Self::Xmp => "XMP",
             Self::Mpf => "MPF",
+            Self::Riff => "RIFF",
             Self::Afcp => "AFCP",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
@@ -357,7 +359,7 @@ impl Metadata {
                 {
                     0
                 }
-                Group::File => 0,
+                Group::File | Group::Riff => 0,
                 // IPTC outside APP13 has the reference's low priority
                 Group::Iptc if tag.location.is_some() => 3,
                 Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,

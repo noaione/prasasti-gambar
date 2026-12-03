@@ -1,0 +1,200 @@
+//! Shared metadata blocks used by chunk and box carriers.
+
+use std::io::{Read, Seek, SeekFrom};
+use std::ops::Range;
+
+use crate::{
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions,
+    WriteReport, exif, icc, iptc, photoshop, xmp,
+};
+
+pub(super) fn file(kind: &str, extension: &str, mime: &str) -> Metadata {
+    let mut output = Metadata::default();
+    output.tags.extend([
+        Tag::new(Group::File, "FileType", kind.into()),
+        Tag::new(Group::File, "FileTypeExtension", extension.into()),
+        Tag::new(Group::File, "MIMEType", mime.into()),
+    ]);
+    output.tags[1].display = Some(extension.to_ascii_lowercase());
+    output
+}
+
+pub(super) fn bytes(
+    input: &mut (impl Read + Seek),
+    range: Range<u64>,
+    budget: &mut u64,
+) -> Result<Vec<u8>, Error> {
+    let size = range.end - range.start;
+    *budget = budget
+        .checked_sub(size)
+        .ok_or(Error::LimitExceeded("metadata bytes"))?;
+    let mut bytes =
+        vec![0; usize::try_from(size).map_err(|_| Error::LimitExceeded("metadata bytes"))?];
+    input.seek(SeekFrom::Start(range.start))?;
+    input.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Family {
+    Exif,
+    Iptc,
+    Icc,
+    Xmp,
+    Irb,
+}
+
+impl Family {
+    pub(super) fn extract(
+        self,
+        data: &[u8],
+        at: u64,
+        output: &mut Metadata,
+        options: &ReadOptions,
+    ) {
+        let messages = match self {
+            Self::Exif => match exif::extract(data, at, output, options) {
+                Ok(embedded) => {
+                    for (id, position, block) in embedded.into_iter().rev() {
+                        let mut found = Metadata::default();
+                        match id {
+                            0x02bc => Self::Xmp,
+                            0x83bb => Self::Iptc,
+                            0x8649 => Self::Irb,
+                            _ => Self::Icc,
+                        }
+                        .extract(&block, at, &mut found, options);
+                        output.tags.splice(position..position, found.tags);
+                        output.diagnostics.extend(found.diagnostics);
+                    }
+                    Vec::new()
+                }
+                Err(error) => vec![error.to_string()],
+            },
+            Self::Iptc => {
+                let digest = photoshop::hex(&photoshop::md5(data));
+                output
+                    .tags
+                    .push(Tag::new(Group::File, "CurrentIPTCDigest", digest.into()));
+                iptc::extract(data, output).into_iter().collect()
+            }
+            Self::Icc => icc::extract(data, output),
+            Self::Xmp => xmp::extract(data, output),
+            Self::Irb => photoshop::extract(data, true, output),
+        };
+        output
+            .diagnostics
+            .extend(messages.into_iter().map(|message| Diagnostic {
+                offset: at,
+                message,
+            }));
+    }
+
+    fn writes(self, edit: &Edit) -> bool {
+        let selector = match edit {
+            Edit::ClearExif => return self == Self::Exif,
+            Edit::Set(selector, _) | Edit::Remove(selector) => selector,
+        };
+        match self {
+            Self::Exif => exif::writes(selector),
+            Self::Iptc => iptc::writes(selector),
+            Self::Icc => icc::writes(selector),
+            Self::Xmp => xmp::writes(selector),
+            Self::Irb => false,
+        }
+    }
+}
+
+pub(super) type Changes = Vec<(Family, Vec<u8>)>;
+
+pub(super) fn rewrite(
+    edits: &[Edit],
+    families: &[Family],
+    options: &WriteOptions,
+    webp_exif: bool,
+    mut existing: impl FnMut(Family) -> Result<Option<Vec<u8>>, Error>,
+) -> Result<(Changes, WriteReport), Error> {
+    let mut report = WriteReport {
+        outcomes: vec![EditOutcome::Absent; edits.len()],
+        warnings: Vec::new(),
+    };
+    let routes = edits
+        .iter()
+        .map(|edit| {
+            if let Some(family) = families.iter().find(|family| family.writes(edit)) {
+                Ok(Some(*family))
+            } else {
+                match edit {
+                    Edit::ClearExif => Ok(None),
+                    Edit::Set(selector, _) | Edit::Remove(selector) => {
+                        Err(Error::UnsupportedTag(selector.clone()))
+                    }
+                }
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut changes = Vec::new();
+    for &family in families {
+        let selected: Vec<_> = routes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, route)| (*route == Some(family)).then_some(index))
+            .collect();
+        if selected.is_empty() {
+            continue;
+        }
+        let before = existing(family)?;
+        let values = selected.iter().map(|&index| match &edits[index] {
+            Edit::Set(selector, value) => (selector, Some(value)),
+            Edit::Remove(selector) => (selector, None),
+            Edit::ClearExif => unreachable!("routed to EXIF"),
+        });
+        let (replacement, applied) = match family {
+            Family::Exif => {
+                let edits: Vec<_> = selected.iter().map(|&index| edits[index].clone()).collect();
+                let (replacement, report) =
+                    exif::apply_embedded(before.as_deref(), &edits, options, webp_exif)?;
+                let applied = report
+                    .outcomes()
+                    .iter()
+                    .map(|outcome| *outcome == EditOutcome::Applied)
+                    .collect();
+                (replacement.unwrap_or_default(), applied)
+            }
+            Family::Iptc => {
+                let (data, applied) = iptc::apply(before.as_deref(), &values.collect::<Vec<_>>())?;
+                (data.unwrap_or_default(), applied)
+            }
+            Family::Icc => {
+                let (data, applied) = icc::apply(before.is_some(), values)?;
+                let data = data.flatten().unwrap_or_default();
+                if data.is_empty() && applied.contains(&true) {
+                    report.warnings.push(icc::DELETED_WARNING.to_owned());
+                }
+                (data.to_vec(), applied)
+            }
+            Family::Xmp => {
+                let (packet, applied) = xmp::apply(
+                    before.as_deref(),
+                    &values.collect::<Vec<_>>(),
+                    &xmp::toolkit(options),
+                    xmp::Carrier::Embedded,
+                )?;
+                (
+                    packet.map(|packet| packet.packet).unwrap_or_default(),
+                    applied,
+                )
+            }
+            Family::Irb => unreachable!("no standalone IRB edits"),
+        };
+        if applied.contains(&true) {
+            changes.push((family, replacement));
+        }
+        for (index, applied) in selected.into_iter().zip(applied) {
+            if applied {
+                report.outcomes[index] = EditOutcome::Applied;
+            }
+        }
+    }
+    Ok((changes, report))
+}

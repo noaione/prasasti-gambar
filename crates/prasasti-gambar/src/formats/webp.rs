@@ -1,0 +1,400 @@
+//! WebP RIFF chunks. Pixel chunks are skipped on reads and copied on writes.
+
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::ops::Range;
+
+use super::blocks::{self, Family};
+use crate::{
+    Diagnostic, Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
+    exif,
+};
+
+struct Chunk {
+    id: [u8; 4],
+    data: Range<u64>,
+}
+
+impl Chunk {
+    fn span(&self) -> Range<u64> {
+        self.data.start - 8..self.data.end + (self.data.end - self.data.start) % 2
+    }
+
+    fn family(&self) -> Option<Family> {
+        match &self.id {
+            b"EXIF" => Some(Family::Exif),
+            b"ICCP" => Some(Family::Icc),
+            b"XMP " | b"XMP\0" => Some(Family::Xmp),
+            _ => None,
+        }
+    }
+}
+
+pub(crate) fn detect(head: &[u8]) -> bool {
+    head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP")
+}
+
+fn le32(data: &[u8]) -> u32 {
+    u32::from_le_bytes(data[..4].try_into().expect("four bytes"))
+}
+
+fn le16(data: &[u8]) -> u16 {
+    u16::from_le_bytes(data[..2].try_into().expect("two bytes"))
+}
+
+fn scan(input: &mut (impl Read + Seek)) -> Result<(Vec<Chunk>, u64), Error> {
+    let len = input.seek(SeekFrom::End(0))?;
+    input.rewind()?;
+    let mut header = [0; 12];
+    input.read_exact(&mut header)?;
+    let end = 8 + u64::from(le32(&header[4..]));
+    if end < 12 || end > len {
+        return Err(Error::InvalidContainer("invalid WebP RIFF size"));
+    }
+    let mut chunks = Vec::new();
+    let mut at = 12;
+    while at < end {
+        if end - at < 8 {
+            return Err(Error::InvalidContainer("truncated WebP chunk header"));
+        }
+        input.seek(SeekFrom::Start(at))?;
+        let mut header = [0; 8];
+        input.read_exact(&mut header)?;
+        let size = u64::from(le32(&header[4..]));
+        let data = at + 8..at + 8 + size;
+        let chunk = Chunk {
+            id: header[..4].try_into().expect("chunk ID"),
+            data,
+        };
+        at = chunk.span().end;
+        if at > end {
+            return Err(Error::InvalidContainer("truncated WebP chunk"));
+        }
+        chunks.push(chunk);
+    }
+    Ok((chunks, len))
+}
+
+fn prefix(
+    input: &mut (impl Read + Seek),
+    chunk: &Chunk,
+    mut length: u64,
+) -> Result<Vec<u8>, Error> {
+    blocks::bytes(
+        input,
+        chunk.data.start..chunk.data.end.min(chunk.data.start + length),
+        &mut length,
+    )
+}
+
+fn dimensions(id: &[u8; 4], data: &[u8]) -> Option<(u32, u32)> {
+    match id {
+        b"VP8X" if data.len() >= 10 => Some((
+            (le32(&data[4..]) & 0xffffff) + 1,
+            (le32(&data[6..]) >> 8) + 1,
+        )),
+        b"VP8L" if data.len() >= 5 && data[0] == 0x2f => {
+            let bits = le32(&data[1..]);
+            Some(((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1))
+        }
+        b"VP8 " if data.len() >= 10 && data[3..6] == [0x9d, 1, 0x2a] => Some((
+            u32::from(le16(&data[6..]) & 0x3fff),
+            u32::from(le16(&data[8..]) & 0x3fff),
+        )),
+        _ => None,
+    }
+}
+
+pub(crate) fn read(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+) -> Result<Metadata, Error> {
+    let (chunks, _) = scan(input)?;
+    let extended = chunks.iter().any(|chunk| &chunk.id == b"VP8X");
+    let lossless = chunks.iter().any(|chunk| &chunk.id == b"VP8L");
+    let kind = match (extended, lossless) {
+        (true, true) => "Extended WEBP (lossless)",
+        (true, false) => "Extended WEBP",
+        (false, true) => "WEBP (lossless)",
+        (false, false) => "WEBP",
+    };
+    let mut output = blocks::file(kind, "WEBP", "image/webp");
+    let mut budget = options.max_metadata_bytes;
+    for chunk in &chunks {
+        if let Some(family) = chunk.family() {
+            let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+            let mut at = chunk.data.start;
+            let mut data = data.as_slice();
+            let warning = if family == Family::Exif && data.starts_with(b"Exif\0\0") {
+                data = &data[6..];
+                at += 6;
+                Some("Improper EXIF header")
+            } else if &chunk.id == b"XMP\0" {
+                Some("Incorrect XMP tag ID")
+            } else {
+                None
+            };
+            if let Some(warning) = warning {
+                output.diagnostics.push(Diagnostic {
+                    offset: chunk.data.start,
+                    message: warning.into(),
+                });
+            }
+            family.extract(data, at, &mut output, options);
+            continue;
+        }
+        let mut tag = |name, value: u32, display: Option<String>| {
+            let mut tag = Tag::new(Group::Riff, name, Value::Unsigned(u64::from(value)));
+            tag.display = display;
+            output.tags.push(tag);
+        };
+        match &chunk.id {
+            b"VP8X" | b"VP8 " | b"VP8L" => {
+                let data = prefix(input, chunk, 10)?;
+                if let Some((width, height)) = dimensions(&chunk.id, &data) {
+                    if &chunk.id == b"VP8X" {
+                        let flags = le32(&data);
+                        let labels = ["Animation", "XMP", "EXIF", "Alpha", "ICC Profile"];
+                        let display = labels
+                            .into_iter()
+                            .enumerate()
+                            .filter_map(|(index, label)| {
+                                (flags & (2 << index) != 0).then_some(label)
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        tag(
+                            "WebP_Flags",
+                            flags,
+                            Some(if display.is_empty() {
+                                "(none)".into()
+                            } else {
+                                display
+                            }),
+                        );
+                    } else if &chunk.id == b"VP8 " {
+                        let versions = [
+                            "0 (bicubic reconstruction, normal loop)",
+                            "1 (bilinear reconstruction, simple loop)",
+                            "2 (bilinear reconstruction, no loop)",
+                            "3 (no reconstruction, no loop)",
+                        ];
+                        let version = (data[0] >> 1) & 7;
+                        tag(
+                            "VP8Version",
+                            u32::from(version),
+                            versions.get(usize::from(version)).map(|s| (*s).into()),
+                        );
+                    }
+                    tag("ImageWidth", width, None);
+                    let lossy = &chunk.id == b"VP8 ";
+                    if lossy {
+                        tag("HorizontalScale", u32::from(le16(&data[6..]) >> 14), None);
+                    }
+                    tag("ImageHeight", height, None);
+                    if lossy {
+                        tag("VerticalScale", u32::from(le16(&data[8..]) >> 14), None);
+                    } else if &chunk.id == b"VP8L" {
+                        let alpha = u32::from((data[4] >> 4) & 1);
+                        tag(
+                            "AlphaIsUsed",
+                            alpha,
+                            Some(if alpha == 0 { "No" } else { "Yes" }.into()),
+                        );
+                    }
+                }
+            }
+            b"ALPH" => {
+                if let Some(&bits) = prefix(input, chunk, 1)?.first() {
+                    for (name, value, labels) in [
+                        (
+                            "AlphaPreprocessing",
+                            (bits >> 4) & 3,
+                            &["none", "Level Reduction"][..],
+                        ),
+                        (
+                            "AlphaFiltering",
+                            bits & 3,
+                            &["none", "Horizontal", "Vertical", "Gradient"],
+                        ),
+                        ("AlphaCompression", bits & 3, &["none", "Lossless"]),
+                    ] {
+                        tag(
+                            name,
+                            u32::from(value),
+                            labels.get(usize::from(value)).map(|s| (*s).into()),
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    exif::composites(&mut output);
+    Ok(output)
+}
+
+enum Piece {
+    Copy(Range<u64>),
+    Chunk([u8; 4], Vec<u8>),
+}
+
+impl Piece {
+    fn len(&self) -> u64 {
+        match self {
+            Self::Copy(range) => range.end - range.start,
+            Self::Chunk(_, bytes) => 8 + (bytes.len() + bytes.len() % 2) as u64,
+        }
+    }
+
+    fn write(&self, input: &mut (impl Read + Seek), output: &mut impl Write) -> Result<(), Error> {
+        match self {
+            Self::Copy(range) => {
+                input.seek(SeekFrom::Start(range.start))?;
+                if io::copy(&mut input.take(range.end - range.start), output)? != self.len() {
+                    return Err(Error::InvalidContainer("truncated WebP input"));
+                }
+            }
+            Self::Chunk(id, data) => {
+                output.write_all(id)?;
+                output.write_all(&(data.len() as u32).to_le_bytes())?;
+                output.write_all(data)?;
+                if data.len() % 2 != 0 {
+                    output.write_all(&[0])?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn rewrite(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    let (chunks, len) = scan(input)?;
+    let mut budget = ReadOptions::default().max_metadata_bytes;
+    let mut exif_prefix = false;
+    let (mut changes, report) = blocks::rewrite(
+        edits,
+        &[Family::Exif, Family::Icc, Family::Xmp],
+        options,
+        true,
+        |family| {
+            let mut found = chunks.iter().filter(|chunk| chunk.family() == Some(family));
+            let Some(chunk) = found.next() else {
+                return Ok(None);
+            };
+            if found.next().is_some() {
+                return Err(Error::UnsafeRewrite("duplicate WebP metadata chunks"));
+            }
+            let mut data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+            if family == Family::Exif && data.starts_with(b"Exif\0\0") {
+                exif_prefix = true;
+                data.drain(..6);
+            }
+            Ok(Some(data))
+        },
+    )?;
+    if !report.changed() {
+        Piece::Copy(0..len).write(input, output)?;
+        return Ok(report);
+    }
+    let take = |changes: &mut Vec<(Family, Vec<u8>)>, family| {
+        let index = changes.iter().position(|(kind, _)| *kind == family)?;
+        Some(changes.remove(index).1)
+    };
+    let mut new_exif = take(&mut changes, Family::Exif);
+    if exif_prefix
+        && let Some(data) = &mut new_exif
+        && !data.is_empty()
+    {
+        data.splice(..0, *b"Exif\0\0");
+    }
+    let mut new_xmp = take(&mut changes, Family::Xmp);
+    let mut new_icc = take(&mut changes, Family::Icc);
+    let has = |family, new: &Option<Vec<u8>>| {
+        new.as_ref().map_or_else(
+            || chunks.iter().any(|chunk| chunk.family() == Some(family)),
+            |data| !data.is_empty(),
+        )
+    };
+    let mut flags = u8::from(has(Family::Xmp, &new_xmp)) << 2
+        | u8::from(has(Family::Exif, &new_exif)) << 3
+        | u8::from(has(Family::Icc, &new_icc)) << 5;
+    flags |= u8::from(chunks.iter().any(|chunk| &chunk.id == b"ALPH")) << 4;
+    flags |= u8::from(chunks.iter().any(|chunk| &chunk.id == b"ANIM")) << 1;
+
+    let mut pieces = Vec::new();
+    let vp8x = chunks.iter().find(|chunk| &chunk.id == b"VP8X");
+    let mut extended = vp8x.map(|chunk| prefix(input, chunk, 10)).transpose()?;
+    if vp8x.is_none() && flags != 0 {
+        let chunk = chunks
+            .iter()
+            .find(|chunk| matches!(&chunk.id, b"VP8 " | b"VP8L"))
+            .ok_or(Error::InvalidContainer("missing WebP image chunk"))?;
+        let data = prefix(input, chunk, 10)?;
+        let (width, height) = dimensions(&chunk.id, &data)
+            .filter(|&(width, height)| width != 0 && height != 0)
+            .ok_or(Error::InvalidContainer("invalid WebP image dimensions"))?;
+        if &chunk.id == b"VP8L" && data[4] & 0x10 != 0 {
+            flags |= 0x10;
+        }
+        let mut data = vec![flags, 0, 0, 0];
+        data.extend_from_slice(&(width - 1).to_le_bytes()[..3]);
+        data.extend_from_slice(&(height - 1).to_le_bytes()[..3]);
+        extended = Some(data);
+    }
+    if let Some(mut extended) = extended.filter(|_| flags != 0) {
+        if extended.len() != 10 {
+            return Err(Error::InvalidContainer("truncated VP8X chunk"));
+        }
+        extended[0] = extended[0] & !0x2c | flags;
+        pieces.push(Piece::Chunk(*b"VP8X", extended));
+    }
+    fn add(pieces: &mut Vec<Piece>, id: [u8; 4], data: Option<Vec<u8>>) {
+        if let Some(data) = data.filter(|data| !data.is_empty()) {
+            pieces.push(Piece::Chunk(id, data));
+        }
+    }
+    let icc_changed = new_icc.is_some();
+    add(&mut pieces, *b"ICCP", new_icc.take());
+    let has_exif = chunks
+        .iter()
+        .any(|chunk| chunk.family() == Some(Family::Exif));
+    for chunk in &chunks {
+        match &chunk.id {
+            b"VP8X" => continue,
+            b"ICCP" if icc_changed => continue,
+            b"EXIF" if new_exif.is_some() => {
+                add(&mut pieces, *b"EXIF", new_exif.take());
+                continue;
+            }
+            b"XMP " | b"XMP\0" => {
+                if !has_exif {
+                    add(&mut pieces, *b"EXIF", new_exif.take());
+                }
+                if new_xmp.is_some() {
+                    add(&mut pieces, *b"XMP ", new_xmp.take());
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        pieces.push(Piece::Copy(chunk.span()));
+    }
+    add(&mut pieces, *b"EXIF", new_exif);
+    add(&mut pieces, *b"XMP ", new_xmp);
+    let size = u32::try_from(4 + pieces.iter().map(Piece::len).sum::<u64>())
+        .map_err(|_| Error::LimitExceeded("WebP RIFF bytes"))?;
+    output.write_all(b"RIFF")?;
+    output.write_all(&size.to_le_bytes())?;
+    output.write_all(b"WEBP")?;
+    for piece in pieces {
+        piece.write(input, output)?;
+    }
+    let end = chunks.last().map_or(12, |chunk| chunk.span().end);
+    Piece::Copy(end..len).write(input, output)?;
+    Ok(report)
+}

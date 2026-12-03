@@ -9,7 +9,7 @@ mod number;
 mod photoshop;
 mod xmp;
 
-use formats::{jpeg, sidecar, tiff};
+use formats::{jpeg, sidecar, tiff, webp};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -25,6 +25,7 @@ pub use metadata::{
 pub enum Error {
     Io(io::Error),
     UnsupportedFormat,
+    InvalidContainer(&'static str),
     InvalidJpeg(&'static str),
     InvalidExif(&'static str),
     UnsupportedTag(TagSelector),
@@ -42,6 +43,7 @@ impl fmt::Display for Error {
         match self {
             Self::Io(error) => error.fmt(f),
             Self::UnsupportedFormat => f.write_str("unsupported file format"),
+            Self::InvalidContainer(reason) => write!(f, "invalid container: {reason}"),
             Self::InvalidJpeg(reason) => write!(f, "invalid JPEG: {reason}"),
             Self::InvalidExif(reason) => write!(f, "invalid EXIF: {reason}"),
             Self::UnsupportedTag(tag) => write!(f, "unsupported metadata edit for {tag}"),
@@ -87,11 +89,17 @@ impl Default for ReadOptions {
 }
 
 /// The first bytes of the input, to tell the formats apart.
-fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 4], Error> {
+fn head(input: &mut (impl Read + Seek)) -> Result<[u8; 16], Error> {
     input.rewind()?;
-    let mut head = [0; 4];
-    let read = input.read(&mut head)?;
-    head[read..].fill(0);
+    let mut head = [0; 16];
+    let mut read = 0;
+    while read < head.len() {
+        let count = input.read(&mut head[read..])?;
+        if count == 0 {
+            break;
+        }
+        read += count;
+    }
     input.rewind()?;
     Ok(head)
 }
@@ -103,6 +111,8 @@ pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Met
         jpeg::read(input, options)
     } else if tiff::detect(&head) {
         tiff::read(input, options)
+    } else if webp::detect(&head) {
+        webp::read(input, options)
     } else {
         sidecar::read(input, options)
     }
@@ -213,6 +223,8 @@ pub fn rewrite(
         jpeg::rewrite(input, output, &plan.0, options)
     } else if tiff::detect(&head) {
         tiff::rewrite(input, output, &plan.0, options)
+    } else if webp::detect(&head) {
+        webp::rewrite(input, output, &plan.0, options)
     } else {
         sidecar::rewrite(Some(input), output, &plan.0, options)
     }
