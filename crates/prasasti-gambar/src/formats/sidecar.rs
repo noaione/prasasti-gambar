@@ -87,8 +87,12 @@ pub(crate) fn rewrite(
             Edit::ClearExif => {}
         }
     }
-    let (rewritten, applied) =
-        xmp::apply(existing.as_deref(), &selected, &xmp::toolkit(options), None)?;
+    let (rewritten, applied) = xmp::apply(
+        existing.as_deref(),
+        &selected,
+        &xmp::toolkit(options),
+        xmp::Carrier::File,
+    )?;
     let mut applied = applied.into_iter();
     let outcomes = edits
         .iter()

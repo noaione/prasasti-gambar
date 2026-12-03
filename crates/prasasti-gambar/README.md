@@ -7,7 +7,7 @@ a Rust library for reading and editing metadata with behavior matched against
 ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources,
 IPTC, ICC profiles and XMP, and edits standard EXIF fields, IPTC datasets,
 the embedded ICC profile and XMP properties in JPEGs. It also reads TIFF and BigTIFF
-metadata, edits EXIF tags in TIFF files, and reads, edits and creates XMP sidecar files (`.xmp`).
+metadata, edits EXIF and XMP tags in TIFF files, and reads, edits and creates XMP sidecar files (`.xmp`).
 
 ## usage as a library
 

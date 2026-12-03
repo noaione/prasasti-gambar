@@ -53,9 +53,14 @@ pub(crate) struct TiffFile {
 
 /// Applies EXIF edits to a whole TIFF file's directories. `None` when
 /// nothing changed.
+/// An IFD0 entry another codec rewrote whole: its id, field type and new
+/// data, or `None` to remove it.
+pub(crate) type RawEntry = (u16, Kind, Option<Vec<u8>>);
+
 pub(crate) fn apply_file(
     data: &[u8],
     edits: &[Edit],
+    raw: &[RawEntry],
     options: &WriteOptions,
 ) -> Result<(Option<TiffFile>, WriteReport), Error> {
     let mut tiff = Some(Exif::parse(data)?);
@@ -64,10 +69,18 @@ pub(crate) fn apply_file(
         return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
     }
     let report = edit(&mut tiff, edits, options, None, usize::MAX)?;
-    if !report.changed() {
+    if !report.changed() && raw.is_empty() {
         return Ok((None, report));
     }
     let mut tiff = tiff.expect("TIFF stays parsed");
+    for (id, kind, data) in raw {
+        tiff.root.entries.retain(|entry| entry.id != *id);
+        if let Some(data) = data {
+            tiff.root
+                .entries
+                .push(Entry::owned(*id, *kind, data.clone()));
+        }
+    }
     if tiff.big {
         return Err(Error::UnsafeRewrite("BigTIFF writes"));
     }

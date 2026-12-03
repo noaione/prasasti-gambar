@@ -450,6 +450,14 @@ def scenarios() -> list[Scenario]:
             ],
         ),
         tiff_edit("tiff-remove-software", "ExifTool.tif", ["-EXIF:Software="], [remove_tag("Software", "IFD0")]),
+        tiff_edit("tiff-xmp-replace", "ExifTool.tif", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        tiff_edit("tiff-xmp-create", "GeoTiff.tif", ["-XMP:Title=Map"], [set_tag("Title", "Map", "XMP")]),
+        tiff_edit(
+            "tiff-xmp-and-exif",
+            "ExifTool.tif",
+            ["-XMP:Rating=3", "-EXIF:Artist=Both"],
+            [set_tag("Rating", 3, "XMP"), set_tag("Artist", "Both", "IFD0")],
+        ),
         tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
         tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
         # the header grows, so the AFCP trailer moves and its offsets change

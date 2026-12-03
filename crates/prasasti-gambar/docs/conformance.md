@@ -116,7 +116,7 @@ The `tiff-*` cases read `ExifTool.tif`, `GeoTiff.tif` and `BigTIFF.btf`
 in both modes: IFD0 tags, the IPTC, ICC and XMP blocks it carries, and the
 image size composites.
 
-The `tiff-*` edits set, create and remove EXIF tags in `ExifTool.tif` and
+The `tiff-*` edits set, create and remove EXIF and XMP tags in `ExifTool.tif` and
 `GeoTiff.tif`; the rewritten file must match the reference byte for byte.
 The adapter lists File tags first and then each family 1 group in the order
 the reader first found it, which is the reference's order.

@@ -850,6 +850,19 @@ pub(crate) struct Rewritten {
     pub extended: Option<(String, Vec<u8>)>,
 }
 
+/// Where a packet is written, which decides its layout as in the
+/// reference's `WriteXMP`.
+#[derive(Clone, Copy)]
+pub(crate) enum Carrier {
+    /// A size-limited segment such as JPEG APP1: large properties go last
+    /// and may move to extended XMP.
+    Segment(usize),
+    /// A block inside another file, such as a TIFF tag: padded, no limit.
+    Embedded,
+    /// An XMP file: never padded, and kept when it is empty.
+    File,
+}
+
 /// Applies XMP edits to an existing packet, or creates one. Returns the new
 /// packet (empty to remove the segment) when anything changed, and which
 /// edits applied.
@@ -857,8 +870,12 @@ pub(crate) fn apply(
     existing: Option<&[u8]>,
     edits: &[(&TagSelector, Option<&Value>)],
     toolkit: &str,
-    max_len: Option<usize>,
+    carrier: Carrier,
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
+    let max_len = match carrier {
+        Carrier::Segment(max) => Some(max),
+        Carrier::Embedded | Carrier::File => None,
+    };
     let mut packet = match existing.filter(|data| !data.is_empty()) {
         Some(data) => capture(data)
             .map_err(|_| Error::UnsafeRewrite("XMP that the reference cannot rewrite"))?,
@@ -946,7 +963,7 @@ pub(crate) fn apply(
         return Ok((None, applied));
     }
     // an XMP file keeps its packet even when it is empty
-    if packet.capture.is_empty() && max_len.is_some() {
+    if packet.capture.is_empty() && !matches!(carrier, Carrier::File) {
         let empty = Rewritten {
             packet: Vec::new(),
             extended: None,
@@ -960,7 +977,10 @@ pub(crate) fn apply(
     let extended = room.and_then(|room| limit(&mut serialized, room, &packet.about, toolkit));
     let mut out = serialized.text;
     // an XMP file is never padded
-    let no_padding = room.is_none_or(|room| out.len() + 101 * PADDING_LINES > room);
+    let no_padding = match room {
+        Some(room) => out.len() + 101 * PADDING_LINES > room,
+        None => matches!(carrier, Carrier::File),
+    };
     out.push_str(RDF_CLOSE);
     if !packet.no_xmpmeta {
         out.push_str(XMP_CLOSE);
@@ -1288,7 +1308,7 @@ mod tests {
             None,
             &[(&title, Some(&value)), (&subject, Some(&list))],
             "tk",
-            Some(65504),
+            Carrier::Segment(65504),
         )
         .unwrap();
         let text = String::from_utf8(packet.unwrap().packet).unwrap();

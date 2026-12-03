@@ -4,8 +4,8 @@
 use std::io::{Read, Seek, Write};
 
 use crate::{
-    Diagnostic, Edit, Error, Group, Metadata, ReadOptions, Tag, WriteOptions, WriteReport, exif,
-    icc, iptc, photoshop, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions,
+    WriteReport, exif, icc, iptc, photoshop, xmp,
 };
 
 /// Whether `head` starts with a TIFF or BigTIFF header.
@@ -89,15 +89,67 @@ pub(crate) fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let data = contents(input, ReadOptions::default().max_metadata_bytes)?;
+    // each edit goes to EXIF when it names an EXIF tag, then to XMP
+    let mut exif_edits = Vec::new();
+    let mut xmp_edits = Vec::new();
+    let mut routes = Vec::new();
     for edit in edits {
-        if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
-            && !exif::writes(selector)
-        {
-            // shortcut: XMP, IPTC and ICC edits in TIFF are not written yet
-            return Err(Error::UnsupportedTag(selector.clone()));
+        match edit {
+            Edit::Set(selector, _) | Edit::Remove(selector) if !exif::writes(selector) => {
+                if !xmp::writes(selector) {
+                    // shortcut: IPTC and ICC edits in TIFF are not written yet
+                    return Err(Error::UnsupportedTag(selector.clone()));
+                }
+                let value = match edit {
+                    Edit::Set(_, value) => Some(value),
+                    _ => None,
+                };
+                xmp_edits.push((selector, value));
+                routes.push(false);
+            }
+            edit => {
+                exif_edits.push(edit.clone());
+                routes.push(true);
+            }
         }
     }
-    let (file, report) = exif::apply_file(&data, edits, options)?;
+    let mut raw = Vec::new();
+    let mut xmp_applied = Vec::new();
+    if !xmp_edits.is_empty() {
+        let existing = exif::ifd0_entry(&data, 0x02bc);
+        let (packet, applied) = xmp::apply(
+            existing.as_deref(),
+            &xmp_edits,
+            &xmp::toolkit(options),
+            xmp::Carrier::Embedded,
+        )?;
+        if let Some(packet) = packet {
+            let packet = Some(packet.packet).filter(|packet| !packet.is_empty());
+            raw.push((0x02bc, exif::Kind::Byte, packet));
+        }
+        xmp_applied = applied;
+    }
+    let (file, exif_report) = exif::apply_file(&data, &exif_edits, &raw, options)?;
+    let (mut exif_outcomes, mut xmp_outcomes) = (
+        exif_report.outcomes().iter().copied(),
+        xmp_applied.into_iter(),
+    );
+    let outcomes = routes
+        .into_iter()
+        .map(|exif| {
+            if exif {
+                exif_outcomes.next().expect("one outcome per EXIF edit")
+            } else if xmp_outcomes.next() == Some(true) {
+                EditOutcome::Applied
+            } else {
+                EditOutcome::Absent
+            }
+        })
+        .collect();
+    let report = WriteReport {
+        outcomes,
+        warnings: Vec::new(),
+    };
     let Some(file) = file else {
         output.write_all(&data)?;
         return Ok(report);

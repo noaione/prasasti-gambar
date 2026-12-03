@@ -244,7 +244,7 @@ pub(crate) fn rewrite(
             existing.as_deref(),
             &xmp_edits,
             &toolkit,
-            Some(MAX_SEGMENT_DATA - XMP_ID.len()),
+            xmp::Carrier::Segment(MAX_SEGMENT_DATA - XMP_ID.len()),
         )?;
         new_xmp = packet;
         xmp_applied = applied;

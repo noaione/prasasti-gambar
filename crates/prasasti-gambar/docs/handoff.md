@@ -182,6 +182,8 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   limit, IFD0 strip and tile offsets left for the caller), then append the
   image data in order and patch the offsets; five edits match the
   reference byte for byte. A block's tags are read where its IFD0 entry is.
+- TIFF XMP goes in IFD0 tag 0x02bc as a padded BYTE packet with no size
+  limit (`xmp::Carrier::Embedded`); three edits match byte for byte.
 
 ### open in this area
 
@@ -211,7 +213,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   and `PrVw` images, IPTC edits inside trailers, trailer and MPF deletion
   (`Trailer:All`), and an MPF preview outside the file (the reference still
   lists it).
-- TIFF: XMP, IPTC and ICC writes, BigTIFF writes, image data in IFD1 or
+- TIFF: IPTC and ICC writes, BigTIFF writes, image data in IFD1 or
   later pages, SubIFDs, files larger than the
   metadata budget (the file is read whole), GeoTIFF keys, SubIFDs and later
   pages, DNG, and the `SubfileType` bitmask fallback.
@@ -228,7 +230,7 @@ stay at the top of `src/`.
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. TIFF XMP/IPTC/ICC writes are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+when the maintainer resumes. TIFF IPTC/ICC writes are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
 for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of

@@ -233,6 +233,12 @@ pub(crate) fn extract(
     Ok(embedded)
 }
 
+/// The data of an IFD0 entry.
+pub(crate) fn ifd0_entry(bytes: &[u8], id: u16) -> Option<Vec<u8>> {
+    let exif = Exif::parse(bytes).ok()?;
+    exif.root.entry(id).map(|entry| entry.data.to_vec())
+}
+
 /// Whether the EXIF block has a maker note, whose own offsets may point
 /// anywhere in the file.
 pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
