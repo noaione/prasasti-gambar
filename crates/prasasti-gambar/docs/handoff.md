@@ -141,6 +141,17 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - The suite has 14 XMP edits, all byte-identical to ExifTool, including list,
   lang-alt, extended-XMP rewrite and extended-XMP creation cases.
 
+### done: XMP sidecar files
+
+- [sidecar.rs](../src/sidecar.rs) reads and rewrites UTF-8 XMP files:
+  `read` and `rewrite` choose JPEG by its SOI marker and try anything else as
+  XMP; `create_sidecar` starts from an empty packet.
+- `xmp::apply` without a size limit is the reference's XMP-file mode: no
+  padding, no reordering, no extended XMP, and an empty packet stays.
+- The suite reads eight sidecar fixtures and edits two, byte-identical;
+  `tests/sidecar.rs` compares a created sidecar with the reference's.
+- XMP-exif APEX conversions and `PrintExposureTime` are ported.
+
 ### open in this area
 
 - IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
@@ -163,13 +174,16 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   BOM on packets without the xpacket wrapper, and print-conversion input
   (`8 (least urgent)`). A name that EXIF or IPTC also writes is not edited
   in XMP as well.
-- XMP sidecar files.
+- XMP sidecars: UTF-16/32 files, leading comments, `.xml`/`.svg`/`.inx`
+  carriers and the BOM kept on packets without an xpacket wrapper.
+  `XMP2.xmp` (`rdf:nodeID`), `XMP3.xmp` (unknown structure fields and
+  custom namespaces), `XMP5.xmp`, `XMP9.xmp` (empty lang-alt list items)
+  and the PLUS `MediaSummaryCode` print do not match yet.
 
 ## resume at milestone 2
 
 Continue the shared metadata and remaining still-image work in [the plan](README.md)
-when the maintainer resumes. XMP sidecars, JPEG trailers and MPF are
-next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
+when the maintainer resumes. JPEG trailers and MPF are next; IPTC, Photoshop resources, ICC and XMP reads and writes are in place
 for JPEG. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of

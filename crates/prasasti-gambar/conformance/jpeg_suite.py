@@ -117,6 +117,11 @@ class Scenario:
     backup: bool = False
 
 
+def file_kind(filename: str) -> tuple[str, str]:
+    """The extension and detected file type of a fixture."""
+    return ("XMP", "XMP") if filename.lower().endswith(".xmp") else ("JPG", "JPEG")
+
+
 def scenario_read(
     case_id: str,
     filename: str,
@@ -138,8 +143,8 @@ def scenario_read(
     return Scenario(
         {
             "id": case_id,
-            "extension": "JPG",
-            "format": "JPEG",
+            "extension": file_kind(filename)[0],
+            "format": file_kind(filename)[1],
             "metadata": metadata,
             "operation": "read",
             "profile": profile,
@@ -174,8 +179,8 @@ def scenario_edit(
     return Scenario(
         {
             "id": case_id,
-            "extension": "JPG",
-            "format": "JPEG",
+            "extension": file_kind(filename)[0],
+            "format": file_kind(filename)[1],
             "metadata": metadata,
             "operation": "write",
             "profile": case_id,
@@ -210,6 +215,12 @@ def xmp_edit(
     readback = ("File:", "XMP:", "ExifTool:Warning")
     return scenario_edit(case_id, filename, reference_args, edits, metadata="XMP", include=readback, **kwargs)
 
+
+# XMP2, XMP3, XMP5, XMP9 and the PLUS print conversions need reader
+# coverage that is still open (see the handoff)
+SIDECARS = (("XMP", "numeric"), ("XMP", "display"), ("XMP4", "numeric"), ("XMP4", "display"))
+SIDECARS += tuple((stem, mode) for stem in ("XMP6", "XMP7", "XMP8") for mode in ("numeric", "display"))
+SIDECARS += (("PLUS", "numeric"),)
 
 # longer than one JPEG segment, so the reference moves it to extended XMP
 LONG_TEXT = "extended " * 8000
@@ -268,6 +279,16 @@ def scenarios() -> list[Scenario]:
             )
             for stem in ("XMP", "ExifTool", "ExtendedXMP", "MWG", "Google", "PhotoMechanic")
             for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
+                f"xmp-sidecar-{stem.lower()}-{mode}",
+                f"{stem}.xmp",
+                f"jpeg-grouped-{mode}",
+                include=("File:", "XMP:", "ExifTool:Warning"),
+                metadata="XMP",
+            )
+            for stem, mode in SIDECARS
         ),
         *(
             scenario_read(
@@ -368,6 +389,22 @@ def scenarios() -> list[Scenario]:
             ["-XMP:Title=t", f"-XMP:Instructions={LONG_TEXT}"],
             [set_tag("Title", "t", "XMP"), set_tag("Instructions", LONG_TEXT, "XMP")],
         ),
+        xmp_edit("xmp-sidecar-replace", "XMP.xmp", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        xmp_edit(
+            "xmp-sidecar-mixed",
+            "XMP.xmp",
+            ["-Title=Retitled", "-Subject=only", "-Make=Canon", "-XMP:Rating=2"],
+            [
+                set_tag("Title", "Retitled"),
+                set_tag("Subject", "only"),
+                set_tag("Make", "Canon"),
+                set_tag("Rating", "2", "XMP"),
+            ],
+        ),
+        xmp_edit("xmp-sidecar-remove", "XMP4.xmp", ["-XMP:Contributor="], [remove_tag("Contributor", "XMP")]),
+        xmp_edit(
+            "xmp-sidecar-noop", "XMP.xmp", ["-XMP:Headline="], [remove_tag("Headline", "XMP")], expected="unchanged"
+        ),
         icc_edit("icc-embed", BARE, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-embed-after-app13", GPS, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-replace", "XMP.jpg", *EMBED_ICC, extra=[ICC_FILE]),
@@ -437,6 +474,9 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
 def without_exif(data: bytes) -> bytes:
     # Compare every marker except the rewritten EXIF APP1, Photoshop APP13,
     # ICC APP2 and XMP APP1, and all bytes from the first scan onwards.
+    if not data.startswith(b"\xff\xd8"):
+        # a sidecar is compared whole through the output digests
+        return b""
     position = 2
     output = bytearray(data[:position])
     while position + 4 <= len(data) and data[position] == 0xFF:

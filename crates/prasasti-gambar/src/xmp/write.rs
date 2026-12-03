@@ -568,7 +568,7 @@ struct Serialized {
 
 /// Serializes the captured properties in the reference's default (not
 /// compact) layout.
-fn serialize(packet: &Packet, toolkit: &str) -> Result<Serialized, String> {
+fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized, String> {
     let mut out = String::new();
     if !packet.no_xpacket {
         // shortcut: a packet without the xpacket wrapper is written without
@@ -604,9 +604,11 @@ fn serialize(packet: &Packet, toolkit: &str) -> Result<Serialized, String> {
         if let Some(path) = path.filter(|_| prop == group_prop) {
             group.push(path);
         } else {
-            if EXTENDED_FIRST.contains(&group_prop)
-                || EXTENDED_FIRST.contains(&group_ns)
-                || size > NEW_DESCRIPTION_SIZE
+            // only a size-limited packet moves properties
+            if reorder
+                && (EXTENDED_FIRST.contains(&group_prop)
+                    || EXTENDED_FIRST.contains(&group_ns)
+                    || size > NEW_DESCRIPTION_SIZE)
             {
                 last.append(&mut group);
             } else {
@@ -855,7 +857,7 @@ pub(crate) fn apply(
     existing: Option<&[u8]>,
     edits: &[(&TagSelector, Option<&Value>)],
     toolkit: &str,
-    max_len: usize,
+    max_len: Option<usize>,
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let mut packet = match existing.filter(|data| !data.is_empty()) {
         Some(data) => capture(data)
@@ -943,20 +945,22 @@ pub(crate) fn apply(
     if !changed {
         return Ok((None, applied));
     }
-    if packet.capture.is_empty() {
+    // an XMP file keeps its packet even when it is empty
+    if packet.capture.is_empty() && max_len.is_some() {
         let empty = Rewritten {
             packet: Vec::new(),
             extended: None,
         };
         return Ok((Some(empty), applied));
     }
-    let mut serialized = serialize(&packet, toolkit)
+    let mut serialized = serialize(&packet, toolkit, max_len.is_some())
         .map_err(|_| Error::UnsafeRewrite("XMP with an undefined namespace"))?;
     // room for the closing elements
-    let room = max_len - (RDF_CLOSE.len() + XMP_CLOSE.len() + PACKET_CLOSE.len());
-    let extended = limit(&mut serialized, room, &packet.about, toolkit);
+    let room = max_len.map(|max| max - (RDF_CLOSE.len() + XMP_CLOSE.len() + PACKET_CLOSE.len()));
+    let extended = room.and_then(|room| limit(&mut serialized, room, &packet.about, toolkit));
     let mut out = serialized.text;
-    let no_padding = out.len() + 101 * PADDING_LINES > room;
+    // an XMP file is never padded
+    let no_padding = room.is_none_or(|room| out.len() + 101 * PADDING_LINES > room);
     out.push_str(RDF_CLOSE);
     if !packet.no_xmpmeta {
         out.push_str(XMP_CLOSE);
@@ -970,7 +974,7 @@ pub(crate) fn apply(
         }
         out.push_str(PACKET_CLOSE);
     }
-    if out.len() > max_len {
+    if max_len.is_some_and(|max| out.len() > max) {
         return Err(Error::UnsafeRewrite("XMP larger than one segment"));
     }
     Ok((
@@ -1284,7 +1288,7 @@ mod tests {
             None,
             &[(&title, Some(&value)), (&subject, Some(&list))],
             "tk",
-            65504,
+            Some(65504),
         )
         .unwrap();
         let text = String::from_utf8(packet.unwrap().packet).unwrap();

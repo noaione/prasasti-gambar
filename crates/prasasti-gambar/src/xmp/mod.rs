@@ -14,6 +14,14 @@ use self::parse::{Event, Parser, Property};
 
 pub(crate) use write::{apply, writes};
 
+/// The `x:xmptk` value a rewrite writes.
+pub(crate) fn toolkit(options: &crate::WriteOptions) -> String {
+    options
+        .xmp_toolkit
+        .clone()
+        .unwrap_or_else(|| format!("metagambar {}", env!("CARGO_PKG_VERSION")))
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
     Str,
@@ -44,6 +52,10 @@ enum Convert {
     XmpDate,
     ExifTime,
     NoSlash,
+    /// APEX shutter speed to seconds.
+    Shutter,
+    /// APEX aperture to an f-number.
+    Aperture,
     /// shortcut: Perl code conversions without a port yet keep the value,
     /// add them when a fixture needs one
     Unported,
@@ -60,6 +72,7 @@ enum Print {
     Millimeters,
     Fixed1Mm,
     Prefs,
+    ExposureTime,
     NotPorted,
 }
 
@@ -142,6 +155,17 @@ fn print(code: Print, value: &Value) -> Option<String> {
         Print::Fixed2 => fixed(value, 2),
         Print::Millimeters => format!("{text} mm"),
         Print::Fixed1Mm => format!("{} mm", fixed(value, 1)),
+        // the reference's `PrintExposureTime`
+        Print::ExposureTime => match text.parse::<f64>() {
+            Ok(secs) if secs > 0.0 && secs < 0.25001 => format!("1/{}", (0.5 + 1.0 / secs).trunc()),
+            Ok(secs) => {
+                let shown = format!("{secs:.1}");
+                shown
+                    .strip_suffix(".0")
+                    .map_or(shown.clone(), str::to_owned)
+            }
+            Err(_) => return None,
+        },
         Print::Prefs => {
             // `s[\s*(\d+):\s*(\d+):\s*(\d+):\s*(\S*)][Tagged:$1, ...]`
             let parts: Vec<&str> = text.splitn(4, ':').collect();
@@ -701,6 +725,12 @@ impl Builder<'_> {
                 Value::Text(convert_date(&text, false).unwrap_or(text))
             }
             (Convert::ExifTime, raw) => Value::Text(exif_time(&raw.to_string())),
+            (Convert::Shutter | Convert::Aperture, raw) => match raw.to_string().parse::<f64>() {
+                Ok(apex) if value_code == Convert::Aperture => Value::Float(2f64.sqrt().powf(apex)),
+                Ok(apex) if apex.abs() < 100.0 => Value::Float(1.0 / 2f64.powf(apex)),
+                Ok(_) => Value::Float(0.0),
+                Err(_) => raw,
+            },
             (Convert::NoSlash, Value::Text(text)) => {
                 Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
             }

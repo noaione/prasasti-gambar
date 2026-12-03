@@ -236,15 +236,12 @@ pub(crate) fn rewrite(
     let mut xmp_applied = Vec::new();
     if !xmp_edits.is_empty() {
         let existing = super_segment(&xmp_segments, &extended_xmp, &mut warnings)?;
-        let toolkit = options
-            .xmp_toolkit
-            .clone()
-            .unwrap_or_else(|| format!("metagambar {}", env!("CARGO_PKG_VERSION")));
+        let toolkit = xmp::toolkit(options);
         let (packet, applied) = xmp::apply(
             existing.as_deref(),
             &xmp_edits,
             &toolkit,
-            MAX_SEGMENT_DATA - XMP_ID.len(),
+            Some(MAX_SEGMENT_DATA - XMP_ID.len()),
         )?;
         new_xmp = packet;
         xmp_applied = applied;

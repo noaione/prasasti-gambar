@@ -107,6 +107,11 @@ extended XMP and create it for a packet larger than one segment. Each output
 must match the reference byte for byte; the adapter writes the reference's
 toolkit name for that.
 
+The `xmp-sidecar-*` cases read eight `.xmp` fixtures and edit two: replace a
+value, edit several namespaces at once, remove a list and remove an absent
+tag. Sidecar outputs are compared whole. Creating a sidecar from nothing is
+checked by `tests/sidecar.rs` against a file the reference wrote.
+
 The `icc-*` edits embed `ICC_Profile.icc` into files with and without other
 metadata, replace an existing profile, delete one and delete an absent one.
 They also compare the reference's deletion warning.

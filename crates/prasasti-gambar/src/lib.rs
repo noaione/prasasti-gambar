@@ -7,6 +7,7 @@ mod jpeg;
 mod metadata;
 mod number;
 mod photoshop;
+mod sidecar;
 mod xmp;
 
 use std::fmt;
@@ -85,9 +86,23 @@ impl Default for ReadOptions {
     }
 }
 
-/// Reads JPEG metadata from the start of a seekable input.
+/// Whether the input starts as a JPEG; anything else is tried as an XMP
+/// file.
+fn is_jpeg(input: &mut (impl Read + Seek)) -> Result<bool, Error> {
+    input.rewind()?;
+    let mut head = [0; 2];
+    let jpeg = input.read_exact(&mut head).is_ok() && head == [0xff, 0xd8];
+    input.rewind()?;
+    Ok(jpeg)
+}
+
+/// Reads JPEG or XMP-file metadata from the start of a seekable input.
 pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Metadata, Error> {
-    jpeg::read(input, options)
+    if is_jpeg(input)? {
+        jpeg::read(input, options)
+    } else {
+        sidecar::read(input, options)
+    }
 }
 
 pub fn read_bytes(bytes: &[u8], options: &ReadOptions) -> Result<Metadata, Error> {
@@ -180,14 +195,29 @@ impl WriteReport {
     }
 }
 
-/// Writes a new JPEG stream from the start of `input`. An unchanged JPEG is
-/// copied verbatim. Each edit goes to the first family that writes its tag,
-/// in the reference's order: EXIF, IPTC, the `ICC_Profile` block, then XMP. The destination can contain partial data if output I/O fails.
+/// Writes a new JPEG or XMP file from the start of `input`. An unchanged
+/// file is copied verbatim. In a JPEG each edit goes to the first family
+/// that writes its tag, in the reference's order: EXIF, IPTC, the
+/// `ICC_Profile` block, then XMP; in an XMP file every edit writes XMP. The destination can contain partial data if output I/O fails.
 pub fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,
     plan: &EditPlan,
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    jpeg::rewrite(input, output, &plan.0, options)
+    if is_jpeg(input)? {
+        jpeg::rewrite(input, output, &plan.0, options)
+    } else {
+        sidecar::rewrite(Some(input), output, &plan.0, options)
+    }
+}
+
+/// Creates an XMP sidecar file holding the plan's tags. Every edit writes
+/// XMP; an empty plan writes nothing.
+pub fn create_sidecar(
+    output: &mut impl Write,
+    plan: &EditPlan,
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    sidecar::rewrite(None::<&mut Cursor<&[u8]>>, output, &plan.0, options)
 }
