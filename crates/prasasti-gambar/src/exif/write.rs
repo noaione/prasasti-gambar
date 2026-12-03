@@ -63,7 +63,7 @@ fn apply_block(
 /// original offsets and byte counts of the image data it points at.
 pub(crate) type ImageData = (usize, Kind, Vec<u64>, Vec<u64>);
 
-/// A rewritten TIFF file: the directories and values, and where each IFD0
+/// A rewritten TIFF file: the directories and values, and where each page's
 /// strip or tile offset goes, for the caller that appends the image data.
 pub(crate) struct TiffFile {
     pub bytes: Vec<u8>,
@@ -399,13 +399,13 @@ fn write_directory(
     bytes: &mut Vec<u8>,
 ) -> Result<u32, Error> {
     let order = layout.order;
-    // in a TIFF file, IFD0's strips or tiles are the image: their offsets are
-    // filled in by the caller, with the byte counts beside them
-    let image_ids: &[(u16, u16)] = if layout.image.is_some() && directory.group == Group::Ifd0 {
-        &[(0x0111, 0x0117), (0x0144, 0x0145)]
-    } else {
-        &[]
-    };
+    // The caller appends strips and tiles after writing the TIFF directories.
+    let image_ids: &[(u16, u16)] =
+        if layout.image.is_some() && matches!(directory.group, Group::Ifd0 | Group::Ifd1) {
+            &[(0x0111, 0x0117), (0x0144, 0x0145)]
+        } else {
+            &[]
+        };
     for entry in &directory.entries {
         if image_ids.iter().any(|(offsets, _)| *offsets == entry.id) {
             continue;
@@ -437,6 +437,7 @@ fn write_directory(
     bytes[start..start + 2].copy_from_slice(&order.put16(count as u16));
 
     let mut thumbnail_pointer = None;
+    let mut image = Vec::new();
     for (index, entry) in directory.entries.iter().enumerate() {
         let position = start + 2 + 12 * index;
         bytes[position..position + 2].copy_from_slice(&order.put16(entry.id));
@@ -468,11 +469,7 @@ fn write_directory(
             if starts.len() != sizes.len() || !matches!(entry.kind, Kind::Short | Kind::Long) {
                 return Err(Error::UnsafeRewrite("invalid image data offsets"));
             }
-            layout
-                .image
-                .as_mut()
-                .expect("file layout")
-                .push((at, entry.kind, starts, sizes));
+            image.push((at, entry.kind, starts, sizes));
         }
         if directory.group == Group::Ifd1 && entry.id == 0x0201 {
             if directory.thumbnail.is_none()
@@ -503,6 +500,10 @@ fn write_directory(
     if let Some(next) = &mut directory.next {
         let offset = write_directory(next, layout, bytes)?;
         bytes[header_end - 4..header_end].copy_from_slice(&order.put32(offset));
+    }
+    // ExifTool queues image data as it finishes each page, innermost first.
+    if let Some(blocks) = &mut layout.image {
+        blocks.extend(image);
     }
     Ok(start as u32)
 }

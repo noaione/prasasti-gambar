@@ -21,6 +21,21 @@ fn reads_bigtiff_directories() {
     assert_eq!(get("ImageHeight"), Value::Unsigned(4));
     assert_eq!(get("ImageSize"), Value::from("8 4"));
     assert!(info.get(&TagSelector::named("ExifByteOrder")).is_none());
+    let plan =
+        metagambar::EditPlan::from([metagambar::Edit::set(TagSelector::named("Artist"), "Me")]);
+    let mut output = Vec::new();
+    let error = metagambar::rewrite(
+        &mut std::io::Cursor::new(data),
+        &mut output,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        metagambar::Error::UnsafeRewrite("BigTIFF writes")
+    ));
+    assert!(output.is_empty());
 }
 
 #[test]
@@ -74,4 +89,34 @@ fn edits_move_every_strip() {
     let at = |index: usize| offsets[index].as_u64().unwrap() as usize;
     assert_eq!(&out[at(0)..at(0) + 3], b"abc");
     assert_eq!(&out[at(1)..at(1) + 2], b"de");
+}
+
+#[test]
+fn preserves_strips_from_later_pages() {
+    use metagambar::{Edit, EditPlan, Group, rewrite};
+    use std::io::Cursor;
+
+    let original = include_bytes!("data/pages.tif");
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(original),
+        &mut out,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    // ExifTool 13.64 -Artist=A on pages.tif.
+    assert_eq!(out, include_bytes!("data/pages-artist.tif"));
+    let image = read_bytes(&out, &Default::default()).unwrap();
+    let strip = |group| {
+        image
+            .get(&TagSelector::qualified(group, "StripOffsets"))
+            .unwrap()
+            .value()
+            .as_u64()
+            .unwrap() as usize
+    };
+    assert_eq!(&out[strip(Group::Ifd0)..][..4], &[10; 4]);
+    assert_eq!(&out[strip(Group::Ifd1)..][..3], &[20, 65, 75]);
 }

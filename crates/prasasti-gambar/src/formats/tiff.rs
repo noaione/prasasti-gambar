@@ -81,7 +81,7 @@ pub(crate) fn read(
 }
 
 /// Rewrites a TIFF file the way the reference does: the directories and
-/// their values first, then IFD0's image data, each strip or tile in order.
+/// their values first, then each page's image strips or tiles in order.
 pub(crate) fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,
