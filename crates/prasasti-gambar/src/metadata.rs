@@ -30,6 +30,7 @@ pub enum Group {
     Mpf,
     Riff,
     Png,
+    Gif,
     /// JPEG trailers.
     Afcp,
     FotoStation,
@@ -58,6 +59,7 @@ impl Group {
             Self::Mpf => "MPF",
             Self::Riff => "RIFF",
             Self::Png => "PNG",
+            Self::Gif => "GIF",
             Self::Afcp => "AFCP",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
@@ -361,7 +363,7 @@ impl Metadata {
                 {
                     0
                 }
-                Group::File | Group::Riff | Group::Png => 0,
+                Group::File | Group::Riff | Group::Png | Group::Gif => 0,
                 // IPTC outside APP13 has the reference's low priority
                 Group::Iptc if tag.location.is_some() => 3,
                 Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,

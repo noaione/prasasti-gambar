@@ -465,6 +465,7 @@ pub(crate) fn composites(output: &mut Metadata) {
         get(Group::File, name)
             .or_else(|| get(Group::Riff, name))
             .or_else(|| get(Group::Png, name))
+            .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Ifd0, name))
             .and_then(|tag| tag.value().as_u64())
     };

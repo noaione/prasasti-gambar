@@ -121,7 +121,7 @@ class Scenario:
 def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
     suffix = filename.rsplit(".", 1)[-1].lower()
-    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG")}.get(suffix, ("JPG", "JPEG"))
+    return {"xmp": ("XMP", "XMP"), "tif": ("TIF", "TIFF"), "btf": ("BTF", "BTF"), "webp": ("WEBP", "Extended WEBP"), "png": ("PNG", "PNG"), "gif": ("GIF", "GIF")}.get(suffix, ("JPG", "JPEG"))
 
 
 def scenario_read(
@@ -232,6 +232,15 @@ WEBP_EXCLUDE = (*DEFERRED, "RIFF:ImageWidth", "RIFF:ImageHeight")
 
 
 PNG_READ = ("File:", "PNG:", "EXIF:", "XMP:", "IPTC:", "ICC_Profile:", "Photoshop:", "Composite:", "ExifTool:Warning")
+
+
+GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
+
+def gif_edit(
+    case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+) -> Scenario:
+    return scenario_edit(case_id, "GIF.gif", reference_args, edits, metadata="GIF", include=GIF_READ, **kwargs)
 
 
 def png_edit(
@@ -468,6 +477,16 @@ def scenarios() -> list[Scenario]:
             scenario_read(f"png-{mode}", "PNG.png", f"jpeg-grouped-{mode}", include=PNG_READ, metadata="PNG")
             for mode in ("numeric", "display")
         ],
+        *[
+            scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
+            for mode in ("numeric", "display")
+        ],
+        gif_edit("gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]),
+        gif_edit("gif-comment-delete", ["-Comment="], [remove_tag("Comment")]),
+        gif_edit("gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
+        gif_edit("gif-xmp-delete", ["-XMP:Title="], [remove_tag("Title", "XMP")]),
+        gif_edit("gif-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
+        gif_edit("gif-icc-delete", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
         png_edit("png-comment-edit", ["-PNG:Comment=Updated"], [set_tag("Comment", "Updated", "PNG")]),
         png_edit("png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
         png_edit("png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
@@ -692,6 +711,30 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     )
 
 
+def gif_payload(data: bytes) -> tuple[bytes, ...]:
+    def table(flags: int) -> int:
+        return 6 << (flags & 7) if flags & 128 else 0
+
+    position = 13 + table(data[10])
+    payload = [data[:position]]
+    while data[position] != 0x3B:
+        start = position
+        marker = data[position]
+        if marker == 0x2C:
+            position += 11 + table(data[position + 9])
+        elif marker == 0x21:
+            position += 2
+        else:
+            raise ValueError("invalid GIF fixture block")
+        while data[position]:
+            position += 1 + data[position]
+        position += 1
+        app_id = data[start + 3 : start + 14]
+        if marker == 0x2C or (data[start + 1] != 0xFE and app_id not in (b"XMP DataXMP", b"ICCRGBG1012")):
+            payload.append(data[start:position])
+    return (*payload, data[position:])
+
+
 def png_payload(data: bytes) -> tuple[bytes, ...]:
     chunks = []
     position = 8
@@ -771,6 +814,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed an unrelated WebP chunk")
     if case["extension"] == "PNG" and png_payload(original) != png_payload(result):
         raise ValueError("native writer changed a PNG image or frame chunk")
+    if case["extension"] == "GIF" and gif_payload(original) != gif_payload(result):
+        raise ValueError("native writer changed a GIF image or control block")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
