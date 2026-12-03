@@ -20,7 +20,22 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
-DEFERRED = ("File:CurrentIPTCDigest", "Composite:FocalLength35efl")
+DEFERRED = ("Composite:FocalLength35efl",)
+IRB = ("File:", "IPTC:", "Photoshop:", "ExifTool:Warning")
+# IPTC2/IPTC3 come from JPEG trailers, which are not read yet, and so does
+# ExifTool.jpg's second comment
+TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:", "File:Comment")
+IRB_DEFAULT = (
+    "Keywords",
+    "Urgency",
+    "DateCreated",
+    "XResolution",
+    "ResolutionUnit",
+    "IPTCDigest",
+    "CurrentIPTCDigest",
+    "PhotoshopQuality",
+    "Warning",
+)
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"
 COMBINED = "ExifTool.jpg"
@@ -100,6 +115,7 @@ def scenario_read(
     exclude: tuple[str, ...] = DEFERRED,
     selector: dict[str, str] | None = None,
     deferred_diagnostics: tuple[str, ...] = (),
+    metadata: str = "JPEG/EXIF",
 ) -> Scenario:
     args = [filename]
     if selector is not None:
@@ -113,7 +129,7 @@ def scenario_read(
             "id": case_id,
             "extension": "JPG",
             "format": "JPEG",
-            "metadata": "JPEG/EXIF",
+            "metadata": metadata,
             "operation": "read",
             "profile": profile,
             "expected": "read",
@@ -186,6 +202,21 @@ def scenarios() -> list[Scenario]:
             selector={"name": "ThumbnailImage", "group": "JFXX"},
             deferred_diagnostics=("Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",),
         ),
+        *(
+            scenario_read(
+                f"jpeg-irb-{stem.lower()}-{mode}",
+                f"{stem}.jpg",
+                f"jpeg-grouped-{mode}",
+                include=IRB,
+                exclude=TRAILER_IPTC,
+                metadata="Photoshop/IPTC",
+            )
+            for stem in ("IPTC", "GPS", "ExifTool", "MWG", "PhotoMechanic")
+            for mode in ("numeric", "display")
+        ),
+        scenario_read(
+            "jpeg-irb-default-selected", "IPTC.jpg", "default", include=IRB_DEFAULT, metadata="Photoshop/IPTC"
+        ),
         scenario_read("jpeg-ifd1-thumbnail", GPS, "binary", selector={"name": "ThumbnailImage", "group": "IFD1"}),
         scenario_edit("jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]),
         scenario_edit("jpeg-explicit-artist", GPS, ["-IFD0:Artist=Ada"], [set_tag("Artist", "Ada", "IFD0")]),
@@ -233,12 +264,19 @@ def scenarios() -> list[Scenario]:
     ]
 
 
-def comparison_value(value: Any) -> str:
+def comparison_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return value["list"]
     if isinstance(value, list):
         return " ".join(comparison_value(item) for item in value)
     if isinstance(value, float):
         return format(value, ".15g")
     return value
+
+
+def selected(key: str, selectors: tuple[str, ...]) -> bool:
+    # a selector ending with ":" matches a whole group prefix
+    return key in selectors or any(key.startswith(item) for item in selectors if item.endswith(":"))
 
 
 def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = False) -> None:
@@ -252,12 +290,7 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
         observation["tags"] = [
             [key, comparison_value(value) if native else value]
             for key, value in observation["tags"]
-            if key not in scenario.exclude
-            and (
-                not scenario.include
-                or key in scenario.include
-                or any(key.startswith(selector) for selector in scenario.include if selector.endswith(":"))
-            )
+            if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
         ]
 
 

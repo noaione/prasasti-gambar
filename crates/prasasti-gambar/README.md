@@ -4,8 +4,8 @@ portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
 
 a Rust library for reading and editing metadata with behavior matched against
-ExifTool. The first implementation reads JPEG and EXIF metadata and edits
-standard EXIF fields in JPEGs.
+ExifTool. It reads JPEG metadata from JFIF, EXIF, Photoshop resources and
+IPTC, and edits standard EXIF fields in JPEGs.
 
 ## usage as a library
 

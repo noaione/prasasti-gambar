@@ -1,12 +1,16 @@
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use crate::exif;
 use crate::{
     Diagnostic, Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
 };
+use crate::{exif, photoshop};
 
 const EXIF_ID: &[u8] = b"Exif\0\0";
+pub(crate) const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
+const PHOTOSHOP_OLD_ID: &[u8] = b"Adobe_Photoshop2.5:";
+// the old header is followed by eight bytes the reference skips
+const PHOTOSHOP_OLD_HEADER: usize = 27;
 const MAX_HEADER_SEGMENTS: usize = 4096;
 
 struct Segment {
@@ -272,8 +276,9 @@ pub(crate) fn read(
     ]);
     output.tags[1].display = Some("jpg".into());
     let mut budget = options.max_metadata_bytes;
-    for part in segments {
-        if matches!(part.marker, 0xe0 | 0xe1 | 0xfe) {
+    let mut irb: Option<(u64, Vec<u8>)> = None;
+    for (index, part) in segments.iter().enumerate() {
+        if matches!(part.marker, 0xe0 | 0xe1 | 0xed | 0xfe) {
             budget = budget
                 .checked_sub(part.data.end - part.data.start)
                 .ok_or(Error::LimitExceeded("JPEG metadata bytes"))?;
@@ -308,6 +313,34 @@ pub(crate) fn read(
                         "ThumbnailImage",
                         Value::Bytes(image.to_vec()),
                     ));
+                }
+            }
+            0xed => {
+                let bytes = part.bytes(input)?;
+                if let Some((_, combined)) = &mut irb {
+                    // a continuation segment, checked below before it was queued
+                    combined.extend_from_slice(&bytes[PHOTOSHOP_ID.len()..]);
+                } else if let Some(rest) = bytes.strip_prefix(PHOTOSHOP_ID) {
+                    irb = Some((part.start, rest.to_vec()));
+                } else if bytes.starts_with(PHOTOSHOP_OLD_ID) {
+                    irb = bytes
+                        .get(PHOTOSHOP_OLD_HEADER..)
+                        .map(|rest| (part.start, rest.to_vec()));
+                }
+                // consecutive APP13 segments continue one resource stream
+                let continues = match segments.get(index + 1) {
+                    Some(next) if next.marker == 0xed && irb.is_some() => {
+                        next.bytes(input)?.starts_with(PHOTOSHOP_ID)
+                    }
+                    _ => false,
+                };
+                if !continues && let Some((start, data)) = irb.take() {
+                    for message in photoshop::extract(&data, true, &mut output) {
+                        output.diagnostics.push(Diagnostic {
+                            offset: start,
+                            message,
+                        });
+                    }
                 }
             }
             0xc0..=0xcf if !matches!(part.marker, 0xc4 | 0xc8 | 0xcc) => {

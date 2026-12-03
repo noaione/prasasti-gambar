@@ -86,6 +86,13 @@ the declared JPEG fields and composites. One JFXX extraction excludes
 the unrelated IPTC/XMP synchronization warning. The invalid IFD1 thumbnail
 case compares the actual binary-extraction warning and empty result.
 
+The `jpeg-irb-*` cases read APP13 Photoshop resources and IPTC in both
+numeric and display modes on five fixtures, plus a default read that checks
+duplicate-tag precedence between JFIF and Photoshop resolution. They compare
+read warnings as `ExifTool:Warning` tags. IPTC from JPEG trailers
+(`IPTC2`/`IPTC3`) and `ExifTool.jpg`'s trailer comment are excluded until
+trailers are read.
+
 Each edit compares the full output digest and the grouped numeric readback.
 The suite also compares every non-EXIF header segment and all bytes from the
 first scan onwards against the input. The copy case stages the backup in the

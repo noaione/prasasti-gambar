@@ -18,6 +18,8 @@ pub enum Group {
     ExifIfd,
     Gps,
     InteropIfd,
+    Iptc,
+    Photoshop,
     Composite,
 }
 
@@ -32,6 +34,8 @@ impl Group {
             Self::ExifIfd => "ExifIFD",
             Self::Gps => "GPS",
             Self::InteropIfd => "InteropIFD",
+            Self::Iptc => "IPTC",
+            Self::Photoshop => "Photoshop",
             Self::Composite => "Composite",
         }
     }
@@ -192,6 +196,10 @@ impl fmt::Display for Value {
 #[non_exhaustive]
 pub enum TagId {
     Tiff(u16),
+    /// IPTC record and dataset numbers.
+    Iptc(u8, u8),
+    /// Photoshop image resource ID.
+    Photoshop(u16),
     Named,
 }
 
@@ -204,6 +212,7 @@ pub struct Tag {
     pub(crate) stored: Option<Vec<u8>>,
     pub(crate) converted: Option<Value>,
     pub(crate) display: Option<String>,
+    pub(crate) list: bool,
 }
 
 impl Tag {
@@ -216,6 +225,7 @@ impl Tag {
             stored: None,
             converted: None,
             display: None,
+            list: false,
         }
     }
 
@@ -230,6 +240,10 @@ impl Tag {
     }
     pub fn raw_value(&self) -> &Value {
         &self.raw
+    }
+    /// Reports a list-type tag whose repeated occurrences form one value.
+    pub fn is_list(&self) -> bool {
+        self.list
     }
     pub fn stored_bytes(&self) -> Option<&[u8]> {
         self.stored.as_deref()
@@ -292,9 +306,12 @@ impl Metadata {
                     0
                 }
                 Group::File => 0,
-                Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd => 1,
-                Group::Jfif | Group::Jfxx | Group::Composite => 2,
-                Group::Ifd1 => 3,
+                Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,
+                Group::Jfxx | Group::Composite => 2,
+                // the reference reads these at priority zero, so the first one found wins
+                Group::Ifd1 | Group::Photoshop => 3,
+                // JFIF density has priority -1 and yields to every other location
+                Group::Jfif => 4,
             })
     }
 }

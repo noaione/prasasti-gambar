@@ -24,6 +24,8 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("ExifIFD") => Group::ExifIfd,
         Some("GPS") => Group::Gps,
         Some("JFXX") => Group::Jfxx,
+        Some("IPTC") => Group::Iptc,
+        Some("Photoshop") => Group::Photoshop,
         Some(other) => return Err(format!("unsupported group {other}").into()),
     };
     Ok(TagSelector::qualified(group, name))
@@ -121,14 +123,33 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         } else {
             tag.name().to_owned()
         };
-        let value = if profile == "jpeg-grouped-numeric" {
-            numeric(tag.value())
-        } else {
-            json!(tag.display_value())
+        let value = match tag.value() {
+            // the reference writes multi-item list tags as arrays and one item as a scalar
+            Value::List(items) if tag.is_list() && items.len() != 1 => {
+                json!({"list": items.iter().map(ToString::to_string).collect::<Vec<_>>()})
+            }
+            value if profile == "jpeg-grouped-numeric" => numeric(value),
+            _ => json!(tag.display_value()),
         };
         tags.push(json!([key, value]));
     }
-    json!({"outcome": "read", "diagnostics": image.diagnostics().iter().map(|item| &item.message).collect::<Vec<_>>(), "tags": tags})
+    // the reference reports read warnings as tags of its own group, which
+    // comes first in grouped output
+    let warning = if grouped {
+        "ExifTool:Warning"
+    } else {
+        "Warning"
+    };
+    let warnings = image
+        .diagnostics()
+        .iter()
+        .map(|item| json!([warning, item.message]));
+    if grouped {
+        tags.splice(0..0, warnings);
+    } else {
+        tags.extend(warnings);
+    }
+    json!({"outcome": "read", "diagnostics": [], "tags": tags})
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
