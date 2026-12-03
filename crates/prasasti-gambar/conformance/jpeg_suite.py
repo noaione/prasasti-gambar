@@ -458,6 +458,32 @@ def scenarios() -> list[Scenario]:
             ["-XMP:Rating=3", "-EXIF:Artist=Both"],
             [set_tag("Rating", 3, "XMP"), set_tag("Artist", "Both", "IFD0")],
         ),
+        tiff_edit(
+            "tiff-iptc-replace",
+            "ExifTool.tif",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
+        tiff_edit(
+            "tiff-iptc-create",
+            "GeoTiff.tif",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
+        tiff_edit(
+            "tiff-iptc-delete",
+            "ExifTool.tif",
+            ["-IPTC:City="],
+            [remove_tag("City", "IPTC")],
+        ),
+        tiff_edit("tiff-icc-embed", "GeoTiff.tif", *EMBED_ICC, extra=[ICC_FILE]),
+        tiff_edit("tiff-icc-replace", "ExifTool.tif", *EMBED_ICC, extra=[ICC_FILE]),
+        tiff_edit(
+            "tiff-icc-delete",
+            "ExifTool.tif",
+            ["-ICC_Profile="],
+            [remove_tag("ICC_Profile")],
+        ),
         tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
         tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
         # the header grows, so the AFCP trailer moves and its offsets change
@@ -599,6 +625,31 @@ def without_exif(data: bytes) -> bytes:
     return bytes(output)
 
 
+def tiff_payload(data: bytes) -> tuple[bytes, ...]:
+    """Extract IFD0 image strips or tiles independently of the Rust writer."""
+    order = "little" if data.startswith(b"II") else "big"
+
+    def integer(at: int, size: int) -> int:
+        return int.from_bytes(data[at : at + size], order)
+
+    directory = integer(4, 4)
+    values: dict[int, list[int]] = {}
+    for index in range(integer(directory, 2)):
+        entry = directory + 2 + 12 * index
+        tag = integer(entry, 2)
+        if tag not in (0x111, 0x117, 0x144, 0x145):
+            continue
+        size = {3: 2, 4: 4}[integer(entry + 2, 2)]
+        count = integer(entry + 4, 4)
+        start = entry + 8 if size * count <= 4 else integer(entry + 8, 4)
+        values[tag] = [integer(start + index * size, size) for index in range(count)]
+    return tuple(
+        data[start : start + size]
+        for offset_tag, size_tag in ((0x111, 0x117), (0x144, 0x145))
+        for start, size in zip(values.get(offset_tag, ()), values.get(size_tag, ()), strict=True)
+    )
+
+
 def invoke(adapter: Path, scratch: Path, **request: Any) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.run(
         [adapter],
@@ -644,6 +695,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     result = staged.read_bytes()
     if without_exif(original) != without_exif(result):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
+    if case["format"] == "TIFF" and tiff_payload(original) != tiff_payload(result):
+        raise ValueError("native writer changed a TIFF image strip or tile")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:

@@ -4,8 +4,8 @@
 use std::io::{Read, Seek, Write};
 
 use crate::{
-    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions,
-    WriteReport, exif, icc, iptc, photoshop, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
+    WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
 };
 
 /// Whether `head` starts with a TIFF or BigTIFF header.
@@ -21,7 +21,7 @@ pub(crate) fn detect(head: &[u8]) -> bool {
 fn contents(input: &mut (impl Read + Seek), limit: u64) -> Result<Vec<u8>, Error> {
     input.rewind()?;
     let mut data = Vec::new();
-    input.take(limit + 1).read_to_end(&mut data)?;
+    input.take(limit.saturating_add(1)).read_to_end(&mut data)?;
     if data.len() as u64 > limit {
         return Err(Error::LimitExceeded("TIFF file bytes"));
     }
@@ -89,37 +89,42 @@ pub(crate) fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let data = contents(input, ReadOptions::default().max_metadata_bytes)?;
-    // each edit goes to EXIF when it names an EXIF tag, then to XMP
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
-    let mut routes = Vec::new();
-    for edit in edits {
-        match edit {
-            Edit::Set(selector, _) | Edit::Remove(selector) if !exif::writes(selector) => {
-                if !xmp::writes(selector) {
-                    // shortcut: IPTC and ICC edits in TIFF are not written yet
-                    return Err(Error::UnsupportedTag(selector.clone()));
-                }
-                let value = match edit {
-                    Edit::Set(_, value) => Some(value),
-                    _ => None,
-                };
-                xmp_edits.push((selector, value));
-                routes.push(false);
-            }
-            edit => {
+    let mut iptc_edits = Vec::new();
+    let mut icc_edits = Vec::new();
+    let mut outcomes = vec![EditOutcome::Absent; edits.len()];
+    let mut exif_positions = Vec::new();
+    for (index, edit) in edits.iter().enumerate() {
+        let (selector, value) = match edit {
+            Edit::Set(selector, value) => (selector, Some(value)),
+            Edit::Remove(selector) => (selector, None),
+            Edit::ClearExif => {
+                exif_positions.push(index);
                 exif_edits.push(edit.clone());
-                routes.push(true);
+                continue;
             }
+        };
+        if exif::writes(selector) {
+            exif_positions.push(index);
+            exif_edits.push(edit.clone());
+        } else if iptc::writes(selector) {
+            iptc_edits.push((index, (selector, value)));
+        } else if icc::writes(selector) {
+            icc_edits.push((index, (selector, value)));
+        } else if xmp::writes(selector) {
+            xmp_edits.push((index, (selector, value)));
+        } else {
+            return Err(Error::UnsupportedTag(selector.clone()));
         }
     }
     let mut raw = Vec::new();
-    let mut xmp_applied = Vec::new();
+    let mut warnings = Vec::new();
     if !xmp_edits.is_empty() {
         let existing = exif::ifd0_entry(&data, 0x02bc);
         let (packet, applied) = xmp::apply(
             existing.as_deref(),
-            &xmp_edits,
+            &values(&xmp_edits),
             &xmp::toolkit(options),
             xmp::Carrier::Embedded,
         )?;
@@ -127,29 +132,44 @@ pub(crate) fn rewrite(
             let packet = Some(packet.packet).filter(|packet| !packet.is_empty());
             raw.push((0x02bc, exif::Kind::Byte, packet));
         }
-        xmp_applied = applied;
+        save_outcomes(&mut outcomes, &xmp_edits, applied);
+    }
+    if !iptc_edits.is_empty() {
+        let existing = exif::ifd0_entry(&data, 0x83bb);
+        let (block, applied) = iptc::apply(existing.as_deref(), &values(&iptc_edits))?;
+        if let Some(mut block) = block {
+            // Photoshop and Nikon expect the field type to be LONG.
+            block.resize(block.len().next_multiple_of(4), 0);
+            raw.push((
+                0x83bb,
+                exif::Kind::Long,
+                Some(block).filter(|b| !b.is_empty()),
+            ));
+        }
+        save_outcomes(&mut outcomes, &iptc_edits, applied);
+    }
+    if !icc_edits.is_empty() {
+        let present = exif::ifd0_entry(&data, 0x8773).is_some();
+        let (replacement, applied) = icc::apply(present, values(&icc_edits))?;
+        if applied.contains(&true)
+            && let Some(replacement) = replacement
+        {
+            if replacement.is_none() {
+                warnings.push(icc::DELETED_WARNING.to_owned());
+            }
+            raw.push((
+                0x8773,
+                exif::Kind::Undefined,
+                replacement.map(<[u8]>::to_vec),
+            ));
+        }
+        save_outcomes(&mut outcomes, &icc_edits, applied);
     }
     let (file, exif_report) = exif::apply_file(&data, &exif_edits, &raw, options)?;
-    let (mut exif_outcomes, mut xmp_outcomes) = (
-        exif_report.outcomes().iter().copied(),
-        xmp_applied.into_iter(),
-    );
-    let outcomes = routes
-        .into_iter()
-        .map(|exif| {
-            if exif {
-                exif_outcomes.next().expect("one outcome per EXIF edit")
-            } else if xmp_outcomes.next() == Some(true) {
-                EditOutcome::Applied
-            } else {
-                EditOutcome::Absent
-            }
-        })
-        .collect();
-    let report = WriteReport {
-        outcomes,
-        warnings: Vec::new(),
-    };
+    for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
+        outcomes[index] = *outcome;
+    }
+    let report = WriteReport { outcomes, warnings };
     let Some(file) = file else {
         output.write_all(&data)?;
         return Ok(report);
@@ -181,4 +201,18 @@ pub(crate) fn rewrite(
     }
     output.write_all(&bytes)?;
     Ok(report)
+}
+
+type IndexedEdit<'a> = (usize, (&'a TagSelector, Option<&'a Value>));
+
+fn values<'a>(edits: &[IndexedEdit<'a>]) -> Vec<(&'a TagSelector, Option<&'a Value>)> {
+    edits.iter().map(|(_, edit)| *edit).collect()
+}
+
+fn save_outcomes(outcomes: &mut [EditOutcome], edits: &[IndexedEdit<'_>], applied: Vec<bool>) {
+    for ((index, _), applied) in edits.iter().zip(applied) {
+        if applied {
+            outcomes[*index] = EditOutcome::Applied;
+        }
+    }
 }

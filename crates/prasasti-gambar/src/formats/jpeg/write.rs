@@ -207,32 +207,10 @@ pub(crate) fn rewrite(
             .transpose()?;
     }
 
-    // the last ICC edit wins; `Some(None)` removes the profile
-    let mut new_icc: Option<Option<&[u8]>> = None;
-    let mut icc_applied = Vec::new();
-    for (selector, value) in select(Family::Icc).map(selector_and_value) {
-        match value {
-            Some(Value::Bytes(bytes)) => {
-                icc::validate(bytes).map_err(|reason| Error::InvalidValue {
-                    tag: selector.clone(),
-                    reason,
-                })?;
-                new_icc = Some(Some(bytes));
-                icc_applied.push(true);
-            }
-            Some(_) => {
-                return Err(Error::InvalidValue {
-                    tag: selector.clone(),
-                    reason: "an ICC profile is binary data",
-                });
-            }
-            None => {
-                let present = !icc_segments.is_empty() && new_icc != Some(None);
-                new_icc = Some(None);
-                icc_applied.push(present);
-            }
-        }
-    }
+    let (new_icc, icc_applied) = icc::apply(
+        !icc_segments.is_empty(),
+        select(Family::Icc).map(selector_and_value),
+    )?;
     let xmp_edits: Vec<(&TagSelector, Option<&Value>)> =
         select(Family::Xmp).map(selector_and_value).collect();
     let mut new_xmp = None;
@@ -250,7 +228,7 @@ pub(crate) fn rewrite(
         xmp_applied = applied;
     }
     if new_icc == Some(None) && icc_applied.contains(&true) {
-        warnings.push("ICC_Profile deleted. Image colors may be affected".to_owned());
+        warnings.push(icc::DELETED_WARNING.to_owned());
     }
 
     let (mut exif_outcomes, mut iptc_outcomes, mut icc_outcomes, mut xmp_outcomes) = (

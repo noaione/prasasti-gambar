@@ -2,7 +2,7 @@
 
 mod catalog;
 
-use crate::{Group, Metadata, Tag, Value};
+use crate::{Error, Group, Metadata, Tag, TagSelector, Value};
 
 use self::catalog::{CLASSES, MANUFACTURERS, TAGS, TECHNOLOGY};
 
@@ -50,6 +50,39 @@ pub(crate) fn validate(data: &[u8]) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+pub(crate) type Replacement<'a> = Option<Option<&'a [u8]>>;
+
+pub(crate) fn apply<'a>(
+    mut present: bool,
+    edits: impl IntoIterator<Item = (&'a TagSelector, Option<&'a Value>)>,
+) -> Result<(Replacement<'a>, Vec<bool>), Error> {
+    let mut replacement = None;
+    let mut outcomes = Vec::new();
+    for (tag, value) in edits {
+        let invalid = |reason| Error::InvalidValue {
+            tag: tag.clone(),
+            reason,
+        };
+        match value {
+            Some(Value::Bytes(bytes)) => {
+                validate(bytes).map_err(invalid)?;
+                replacement = Some(Some(bytes.as_slice()));
+                present = true;
+                outcomes.push(true);
+            }
+            Some(_) => return Err(invalid("an ICC profile is binary data")),
+            None => {
+                replacement = Some(None);
+                outcomes.push(present);
+                present = false;
+            }
+        }
+    }
+    Ok((replacement, outcomes))
+}
+
+pub(crate) const DELETED_WARNING: &str = "ICC_Profile deleted. Image colors may be affected";
 
 fn u16_at(data: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes(data.get(at..at + 2)?.try_into().ok()?))
