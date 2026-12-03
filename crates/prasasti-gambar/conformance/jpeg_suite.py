@@ -170,6 +170,8 @@ def scenario_read(
         if group == "IFD1":
             tag = f"{group}:{tag}"
         args.insert(0, f"-{tag}")
+        if tag == "XML":
+            args.insert(0, "-a")
     return Scenario(
         {
             "id": case_id,
@@ -654,6 +656,25 @@ def scenarios() -> list[Scenario]:
             scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
             for mode in ("numeric", "display")
         ],
+        scenario_read(
+            "jp2-xml-blocks",
+            "Jpeg2000.jp2",
+            "binary",
+            selector={"name": "XML", "group": "Jpeg2000"},
+            metadata="JP2 XML",
+        ),
+        *[
+            scenario_read(
+                f"jp2-xml-{mode}", "Jpeg2000.jp2", f"jpeg-duplicates-{mode}", include=("XML:",), metadata="JP2 XML"
+            )
+            for mode in ("numeric", "display")
+        ],
+        jp2_edit(
+            "jp2-xml-replace",
+            ["-Jpeg2000:XML=<test>Yippee</test>"],
+            [set_tag("XML", "<test>Yippee</test>", "Jpeg2000")],
+        ),
+        jp2_edit("jp2-xml-remove", ["-Jpeg2000:XML="], [remove_tag("XML", "Jpeg2000")]),
         *[
             scenario_read(
                 f"{Path(name).stem.lower()}-{Path(name).suffix[1:]}-{mode}",
@@ -872,6 +893,9 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
             for key in (duplicate_key(stored),)
             if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
         ]
+        if scenario.case["id"] in ("jp2-xml-numeric", "jp2-xml-display"):
+            # The JSON reference serializes the extra copies after the main groups.
+            observation["tags"].sort(key=lambda entry: entry[0])
 
 
 def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:

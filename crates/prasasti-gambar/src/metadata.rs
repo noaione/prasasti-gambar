@@ -27,6 +27,7 @@ pub enum Group {
     IccMeas,
     /// Every XMP namespace; `Tag::location` names the namespace group.
     Xmp,
+    Xml,
     /// Multi-picture format; `Tag::location` names `MPF0` or `MPImage1`.
     Mpf,
     Riff,
@@ -67,6 +68,7 @@ impl Group {
             Self::IccView => "ICC-view",
             Self::IccMeas => "ICC-meas",
             Self::Xmp => "XMP",
+            Self::Xml => "XML",
             Self::Mpf => "MPF",
             Self::Riff => "RIFF",
             Self::Png => "PNG",
@@ -411,7 +413,7 @@ impl Metadata {
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
-                Group::Xmp | Group::Mpf | Group::Jumbf => 1,
+                Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf => 1,
                 // JFIF density has priority -1 and yields to every other location
                 Group::Jfif => 4,
             })

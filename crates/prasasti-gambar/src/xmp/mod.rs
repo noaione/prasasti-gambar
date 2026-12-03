@@ -809,6 +809,38 @@ pub(crate) fn extract_svg(data: &[u8], output: &mut Metadata) -> Vec<String> {
     extract_document(data, output, true)
 }
 
+pub(crate) fn extract_xml(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    let data = decode(data);
+    let lookup = lookup();
+    let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
+    let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
+    parser.element(0, data.len(), &mut Vec::new());
+    for event in parser.events {
+        let Event::Property(property) = event else {
+            continue;
+        };
+        let Some((name, _, _)) = tag_id(&property.props) else {
+            continue;
+        };
+        let value = parse::unescape(&property.value);
+        if value.trim().is_empty() {
+            continue;
+        }
+        let value = convert_date(&value, true).unwrap_or(value);
+        let mut tag = Tag::new(Group::Xml, ucfirst(&name), value.into());
+        if let Some(namespace) = property
+            .props
+            .iter()
+            .filter_map(|part| part.split_once(':').map(|(ns, _)| ns))
+            .find(|ns| !matches!(*ns, "x" | "rdf" | "xmlns" | "xml" | "svg" | "office"))
+        {
+            tag.location = Some(format!("XML-{namespace}").into());
+        }
+        output.tags.push(tag);
+    }
+    parser.warnings
+}
+
 fn svg_property(mut property: Property, output: &mut Metadata) {
     if property
         .props

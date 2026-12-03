@@ -75,6 +75,8 @@ impl From<io::Error> for Error {
 pub struct ReadOptions {
     /// Expose unrecognized TIFF tag IDs alongside known tags.
     pub unknown_tags: bool,
+    /// Return complete XML boxes in JPEG 2000 metadata.
+    pub extract_xml_blocks: bool,
     /// Maximum metadata bytes read, including decoded compressed metadata.
     pub max_metadata_bytes: u64,
 }
@@ -83,6 +85,7 @@ impl Default for ReadOptions {
     fn default() -> Self {
         Self {
             unknown_tags: false,
+            extract_xml_blocks: false,
             max_metadata_bytes: 16 * 1024 * 1024,
         }
     }

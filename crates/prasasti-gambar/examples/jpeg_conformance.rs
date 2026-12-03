@@ -28,6 +28,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("IPTC") => Group::Iptc,
         Some("Photoshop") => Group::Photoshop,
         Some("PNG") => Group::Png,
+        Some("Jpeg2000") => Group::Jpeg2000,
         Some("Trailer") => Group::Trailer,
         Some("XMP") => Group::Xmp,
         Some(other) => return Err(format!("unsupported group {other}").into()),
@@ -199,11 +200,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let path = text(&request, "path")?;
     match text(&request, "operation")? {
         "read" => {
-            let image = read_path(path, &Default::default())?;
             let profile = text(&request, "profile")?;
             if profile == "binary" {
                 let selected = selector(&request["selector"])?;
-                if let Some(tag) = image.get(&selected) {
+                let xml = request["selector"]["name"].as_str() == Some("XML");
+                let mut options = metagambar::ReadOptions::default();
+                options.extract_xml_blocks = xml;
+                let image = read_path(path, &options)?;
+                let tags: Vec<_> = if xml {
+                    image.select(&selected).collect()
+                } else {
+                    image.get(&selected).into_iter().collect()
+                };
+                for tag in tags {
                     match tag.binary_value() {
                         Ok(Some(bytes)) => io::stdout().lock().write_all(bytes)?,
                         Ok(None) => {}
@@ -214,6 +223,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }
                 }
             } else {
+                let image = read_path(path, &Default::default())?;
                 serde_json::to_writer(io::stdout().lock(), &inspect(&image, profile))?;
             }
         }

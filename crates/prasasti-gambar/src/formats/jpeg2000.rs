@@ -363,6 +363,22 @@ pub(crate) fn read(
                 }
             }
             b"jp2h" => read_header(input, item, &mut output, options, &mut budget)?,
+            b"xml " | b"jp2i" if !jxl => {
+                let data = blocks::bytes(input, item.data.clone(), &mut budget)?;
+                if &item.id == b"jp2i" {
+                    Family::Xmp.extract(&data, item.data.start, &mut output, options);
+                } else if options.extract_xml_blocks {
+                    tag(&mut output, "XML", Value::Bytes(data), None);
+                } else {
+                    let warnings = xmp::extract_xml(&data, &mut output);
+                    output
+                        .diagnostics
+                        .extend(warnings.into_iter().map(|message| crate::Diagnostic {
+                            offset: item.data.start,
+                            message,
+                        }));
+                }
+            }
             b"jxlc" | b"jxlp" if jxl && !codestream => {
                 let start = item.data.start + if &item.id == b"jxlp" { 4 } else { 0 };
                 if start <= item.data.end {
@@ -425,6 +441,52 @@ fn read_header(
                     u32::from(data[11]),
                     (data[11] == 7).then_some("JPEG 2000"),
                 );
+            }
+            b"res " => {
+                for child in boxes::scan(input, item.data)? {
+                    let names = match &child.id {
+                        b"resc" => [
+                            "CaptureYResolution",
+                            "CaptureXResolution",
+                            "CaptureYResolutionUnit",
+                            "CaptureXResolutionUnit",
+                        ],
+                        b"resd" => [
+                            "DisplayYResolution",
+                            "DisplayXResolution",
+                            "DisplayYResolutionUnit",
+                            "DisplayXResolutionUnit",
+                        ],
+                        _ => continue,
+                    };
+                    let data = blocks::bytes(input, child.data, budget)?;
+                    if data.len() != 10 {
+                        return Err(Error::InvalidContainer("invalid JPEG 2000 resolution box"));
+                    }
+                    let wide = |index| u16::from_be_bytes([data[index], data[index + 1]]);
+                    for (name, index) in [(names[0], 0), (names[1], 4)] {
+                        let (numerator, denominator) = (wide(index), wide(index + 2));
+                        let value = if denominator == 0 {
+                            Value::Text(if numerator == 0 { "undef" } else { "inf" }.into())
+                        } else {
+                            Value::Float(f64::from(numerator) / f64::from(denominator))
+                        };
+                        tag(output, name, value, None);
+                    }
+                    let units = [
+                        "km", "100 m", "10 m", "m", "10 cm", "cm", "mm", "0.1 mm", "0.01 mm", "um",
+                    ];
+                    for (name, value) in names[2..].iter().zip(&data[8..]) {
+                        let exponent = i32::from(*value as i8);
+                        let index = usize::try_from(exponent + 3).ok();
+                        tag(
+                            output,
+                            name,
+                            exponent,
+                            index.and_then(|index| units.get(index).copied()),
+                        );
+                    }
+                }
             }
             b"colr" => {
                 let data = blocks::bytes(input, item.data.clone(), budget)?;
@@ -603,8 +665,39 @@ pub(crate) fn rewrite(
     } else {
         &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp]
     };
+    let mut xml = None;
+    let mut shared = Vec::new();
+    let mut positions = Vec::new();
+    let mut outcomes = vec![EditOutcome::Absent; edits.len()];
+    let have_xml = list.iter().any(|item| &item.id == b"xml ");
+    for (index, edit) in edits.iter().enumerate() {
+        if !jxl
+            && let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+            && selector.group.is_none_or(|group| group == Group::Jpeg2000)
+            && selector.name.eq_ignore_ascii_case("XML")
+        {
+            let body = match edit {
+                Edit::Set(_, Value::Bytes(bytes)) => bytes.as_slice(),
+                Edit::Set(_, Value::Text(text)) => text.as_bytes(),
+                Edit::Set(..) => {
+                    return Err(Error::InvalidValue {
+                        tag: selector.clone(),
+                        reason: "JPEG 2000 XML takes a document as text or bytes",
+                    });
+                }
+                _ => &[],
+            };
+            if have_xml || !body.is_empty() || xml.is_some() {
+                outcomes[index] = EditOutcome::Applied;
+                xml = Some(body);
+            }
+        } else {
+            shared.push(edit.clone());
+            positions.push(index);
+        }
+    }
     let (changes, mut report) = blocks::rewrite(
-        edits,
+        &shared,
         families,
         options,
         false,
@@ -641,7 +734,7 @@ pub(crate) fn rewrite(
         .any(|(family, data)| *family == Family::Icc && data.is_empty())
     {
         changes.retain(|(family, _)| *family != Family::Icc);
-        for (edit, outcome) in edits.iter().zip(&mut report.outcomes) {
+        for (edit, outcome) in shared.iter().zip(&mut report.outcomes) {
             if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
                 && crate::icc::writes(selector)
             {
@@ -649,6 +742,10 @@ pub(crate) fn rewrite(
             }
         }
     }
+    for (index, outcome) in positions.into_iter().zip(report.outcomes) {
+        outcomes[index] = outcome;
+    }
+    report.outcomes = outcomes;
     if !report.changed() {
         boxes::copy(input, output, 0..len)?;
         return Ok(report);
@@ -681,6 +778,19 @@ pub(crate) fn rewrite(
             )?);
         } else {
             additions.extend(encode(family, data, jxl, false, false)?);
+        }
+    }
+    if let Some(xml) = xml {
+        for (item, replacement) in list.iter().zip(&mut replacements) {
+            if &item.id == b"xml " {
+                *replacement = Some(Vec::new());
+            }
+        }
+        if !xml.is_empty() {
+            let mut first = Vec::new();
+            boxes::append(&mut first, b"xml ", xml)?;
+            first.extend(additions);
+            additions = first;
         }
     }
     if let Some((_, data)) = changes.iter().find(|(family, _)| *family == Family::Icc) {

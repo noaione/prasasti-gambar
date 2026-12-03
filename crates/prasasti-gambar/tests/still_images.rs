@@ -307,3 +307,21 @@ fn writes_native_png_density_color_and_timestamp() {
         "70402898f6bbdc57bc6f72c21cb458a9"
     );
 }
+
+#[test]
+fn reads_jpeg_2000_capture_and_display_resolution_boxes() {
+    let info = read_bytes(include_bytes!("data/resolution.jp2"), &Default::default()).unwrap();
+    for (name, value) in [
+        ("CaptureYResolution", "150"),
+        ("CaptureXResolution", "300"),
+        ("CaptureYResolutionUnit", "mm"),
+        ("CaptureXResolutionUnit", "100 m"),
+        ("DisplayYResolution", "72"),
+        ("DisplayXResolution", "96"),
+        ("DisplayYResolutionUnit", "m"),
+        ("DisplayXResolutionUnit", "um"),
+    ] {
+        let selector = TagSelector::qualified(Group::Jpeg2000, name);
+        assert_eq!(info.get(&selector).unwrap().display_value(), value);
+    }
+}
