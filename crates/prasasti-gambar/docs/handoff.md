@@ -77,11 +77,42 @@ data relocation, and raw-value oracle comparisons are still incomplete.
 Thumbnail editing and path-level backup or timestamp policy also remain
 open. Keep the JPEG cases' recorded scopes when reporting parity.
 
+## milestone 2 in progress
+
+### done: JPEG APP13 Photoshop resources and IPTC
+
+- [photoshop/](../src/photoshop/mod.rs) splits IRB streams, decodes the
+  documented non-unknown resources (resolution, print scale, slices, version,
+  JPEG quality, URLs, digest, thumbnails) and rewrites the IPTC resource
+  while re-emitting the others with their names and padding.
+- [iptc/](../src/iptc/mod.rs) reads records 1 and 2 with ExifTool's names,
+  list merging, date/time conversions and print conversions, and writes them
+  with a port of the reference merge: a replaced dataset keeps the position of
+  its first occurrence, new datasets go to the end of their record, and
+  records gain or lose the mandatory version dataset as the reference does.
+  `IPTCDigest` is left alone, as ExifTool does unless asked for `new`.
+- JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
+  the stale-digest warning. Writes route each edit to EXIF first and IPTC
+  second, create APP13 after JFIF APP0 and EXIF APP1, and split it into
+  segments when it outgrows one.
+- `Metadata::get` ranks Photoshop resolution below EXIF and above JFIF, which
+  matches ExifTool's priority 0 and -1 for those tags.
+- The JPEG suite has 40 cases, all matching ExifTool 13.64: 11 APP13 reads on
+  five fixtures and 9 IPTC edits that match full output bytes and readback.
+
+### open in this area
+
+- IPTC in JPEG trailers (`IPTC2`/`IPTC3`), CodedCharacterSet decoding,
+  unknown datasets with `unknown_tags`, list add/remove edits, `IPTCDigest`
+  updates on request, and inverse print conversions (`8 (least urgent)`).
+- ICC, XMP and EXIF resources inside the IRB, and Pascal-string resources.
+- A time without an offset is written as UTC; ExifTool uses the local zone.
+
 ## resume at milestone 2
 
-Start the shared metadata and remaining still-image work in [the plan](README.md)
+Continue the shared metadata and remaining still-image work in [the plan](README.md)
 when the maintainer resumes. The JPEG marker handler is the entry point for
-XMP, IPTC, Photoshop resources, and ICC. Add carrier-specific cases while
+XMP and ICC next; IPTC and Photoshop resources are in place. Add carrier-specific cases while
 keeping the existing full-output EXIF comparisons passing, then extend the
 shared codecs to the other containers. Update this handoff at the end of
 each milestone and stop at the milestone boundary.
