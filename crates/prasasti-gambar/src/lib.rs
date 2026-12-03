@@ -9,7 +9,7 @@ mod number;
 mod photoshop;
 mod xmp;
 
-use formats::{gif, heif, jpeg, jpeg2000, png, sidecar, tiff, webp};
+use formats::{gif, heif, jpeg, jpeg2000, netpbm, png, sidecar, tiff, webp};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -125,6 +125,8 @@ pub fn read(input: &mut (impl Read + Seek), options: &ReadOptions) -> Result<Met
         png::read(input, options)
     } else if webp::detect(&head) {
         webp::read(input, options)
+    } else if netpbm::detect(&head) {
+        netpbm::read(input, options)
     } else {
         sidecar::read(input, options)
     }
@@ -251,6 +253,8 @@ pub fn rewrite(
         png::rewrite(input, output, &plan.0, options)
     } else if webp::detect(&head) {
         webp::rewrite(input, output, &plan.0, options)
+    } else if netpbm::detect(&head) {
+        netpbm::rewrite(input, output, &plan.0)
     } else {
         sidecar::rewrite(Some(input), output, &plan.0, options)
     }

@@ -182,7 +182,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   and ICC embedding, replacement and deletion compare byte for byte. An
   independent check compares IFD0 strips and tiles. A two-page fixture
   verifies that later-page strips keep their bytes and move in reference
-  order. A second fixture verifies a two-entry SubIFD array.
+  order. Separate fixtures verify an array and a chain of two SubIFDs.
 - BigTIFF reads handle 64-bit fields. ExifTool 13.64 rejects BigTIFF writes,
   and the native writer also rejects changes before producing output.
 - Classic TIFF reads charge the metadata budget for directories and referenced
@@ -197,7 +197,7 @@ marking the milestone 2 gate complete.
 | Carrier | Verified operations | Remaining carrier coverage |
 | --- | --- | --- |
 | JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. AFCP and FotoStation IPTC edits, trailer removal and compound trailer reads. | Valid Google payload fixtures and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
-| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays, including image data larger than the metadata budget. BigTIFF read and write refusal. | Chained SubIFD variants. |
+| TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. BigTIFF read and write refusal. | More IFD layouts and relocations. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Legacy raw-profile write variants, remaining native PNG edit tags and more APNG frame layouts. |
 | GIF | Comments, XMP and ICC replace or delete cases, with unchanged image and control blocks. | Animated and mixed application-extension creation cases. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format and restoration of the original bytes after metadata removal. Animated VP8X EXIF and XMP creation. | Broader animation and ICC cases. |
@@ -205,6 +205,27 @@ marking the milestone 2 gate complete.
 | JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits when wrapping a bare codestream by opt-in. | Brotli reads, edits and deletion match the optional reference cases. Additional boxed layouts and split-codestream cases remain. |
 | HEIF and AVIF | HEIF item creation and relocation. Conventional AVIF creation, existing EXIF edits and XMP deletion. SlimHEIF EXIF, XMP and ICC edits, with independent coded-image and configuration preservation checks. | Derived and multipart metadata edits, multiple primary relationships, and more compressed and HDR fixture variants. |
 | Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. SVG and INX reads and write refusal. Standalone RDF/XML reads and rewrites. | Broader sidecar copy cases, ExifTool-exported XML tag mappings, and SVG JUMBF subdirectories. |
+
+### additional still-image formats from the reference inventory
+
+The [ExifTool 13.64 inventory](exiftool-13.64-formats.tsv) groups aliases by
+detection candidate. These entries need explicit coverage because an existing
+candidate handler can still reject their signatures or miss their variant rules.
+
+| Image formats | Reference policy and milestone 2 coverage |
+| --- | --- |
+| PBM, PGM, PPM | Writable Netpbm comments. PPM reads, replacement, deletion and no-op match the reference. |
+| FLIF | Writable EXIF, XMP and ICC in raw-deflate metadata chunks. Open. |
+| JNG, MNG | Writable PNG-family chunks, with separate signatures and ordering rules. Open. |
+| JXR, HDP, WDP | Writable TIFF-derived JPEG XR metadata, with coded-data offsets. Open. |
+| JP2 aliases and variants | J2K, JPF, JPH, JPM and JPX advertise writes. J2C and JPC are read-only codestreams. Test the actual container or codestream for each representative layout. |
+| JPEG and HEIF aliases | JPE, JPS, THM, MPO and INSP use the JPEG candidate. HEIC, HEIF, HIF and AVIF use the ISO BMFF candidate. Test distinct payload and metadata layouts. |
+| Read-only raster families | BMP/DIB, BPG, ICO/CUR, OpenEXR, Radiance HDR, PCX, PGF, XCF, DPX, FPX, MIFF, PCD, PCT/PICT, PMP, PaintShop Pro aliases, QIF/QTI/QTIF, WPG and XISF require read and write-refusal checks. Open. |
+
+Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
+project files and MIE stay in the milestone 4 work already assigned to them.
+DICOM and FITS remain with medical and scientific formats. Test the ExifTool
+executable where the extension inventory and format-specific behavior differ.
 
 ### shared tag coverage still open
 

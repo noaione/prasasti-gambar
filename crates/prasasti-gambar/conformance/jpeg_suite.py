@@ -135,6 +135,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "webp": ("WEBP", "Extended WEBP"),
         "png": ("PNG", "PNG"),
         "gif": ("GIF", "GIF"),
+        "ppm": ("PPM", "PPM"),
         "jp2": ("JP2", "JP2"),
         "j2c": ("J2C", "J2C"),
         "jxl": ("JXL", "JXL"),
@@ -254,6 +255,9 @@ PNG_READ = ("File:", "PNG:", "EXIF:", "XMP:", "IPTC:", "ICC_Profile:", "Photosho
 
 
 GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+
+
+NETPBM_READ = ("File:", "Composite:", "ExifTool:Warning")
 
 
 JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
@@ -549,6 +553,26 @@ def scenarios() -> list[Scenario]:
         *[
             scenario_read(f"png-{mode}", "PNG.png", f"jpeg-grouped-{mode}", include=PNG_READ, metadata="PNG")
             for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(f"netpbm-{mode}", "PPM.ppm", f"jpeg-grouped-{mode}", include=NETPBM_READ, metadata="Netpbm")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(
+                f"netpbm-comment-{action}",
+                "PPM.ppm",
+                args,
+                edits,
+                include=NETPBM_READ,
+                metadata="Netpbm",
+                expected=expected,
+            )
+            for action, args, edits, expected in (
+                ("replace", ["-File:Comment=One\nTwo"], [set_tag("Comment", "One\nTwo", "File")], "updated"),
+                ("remove", ["-Comment="], [remove_tag("Comment")], "updated"),
+                ("noop", ["-EXIF:All="], [{"edit": "clear"}], "unchanged"),
+            )
         ],
         *[
             scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
@@ -988,6 +1012,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a PNG image or frame chunk")
     if case["extension"] == "GIF" and gif_payload(original) != gif_payload(result):
         raise ValueError("native writer changed a GIF image or control block")
+    if case["extension"] == "PPM" and original[-192:] != result[-192:]:
+        raise ValueError("native writer changed the upstream PPM fixture's raster")
     if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
     if case["extension"] == "HEIC":
