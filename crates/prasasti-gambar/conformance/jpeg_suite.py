@@ -344,6 +344,7 @@ SIDECARS += (("PLUS", "numeric"),)
 TIFF_READ = (
     "File:",
     "EXIF:",
+    "GeoTiff:",
     "IPTC:",
     "ICC_Profile:",
     "XMP:",
@@ -656,6 +657,27 @@ def scenarios() -> list[Scenario]:
             scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
             for mode in ("numeric", "display")
         ],
+        *[
+            scenario_read(
+                f"geotiff-{extension}-{mode}",
+                filename,
+                f"jpeg-grouped-{mode}",
+                include=("GeoTiff:",),
+                metadata="GeoTIFF",
+            )
+            for filename, extension in (("GeoTiff.tif", "tif"), ("Jpeg2000.jp2", "jp2"))
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
+                f"geotiff-{name.lower()}-block",
+                "GeoTiff.tif",
+                "binary",
+                selector={"name": name, "group": "IFD0"},
+                metadata="GeoTIFF",
+            )
+            for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")
+        ],
         scenario_read(
             "jp2-xml-blocks",
             "Jpeg2000.jp2",
@@ -791,6 +813,16 @@ def scenarios() -> list[Scenario]:
         tiff_edit("tiff-icc-embed", "GeoTiff.tif", *EMBED_ICC, extra=[ICC_FILE]),
         tiff_edit("tiff-icc-replace", "ExifTool.tif", *EMBED_ICC, extra=[ICC_FILE]),
         tiff_edit("tiff-icc-delete", "ExifTool.tif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+        tiff_edit(
+            "tiff-geotiff-copy",
+            "ExifTool.tif",
+            [f"-{name}" for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")],
+            [
+                set_tag(name, {"source_tag": {"path": "GeoTiff.tif", "name": name}}, "IFD0")
+                for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")
+            ],
+            source="GeoTiff.tif",
+        ),
         tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
         tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
         # the header grows, so the AFCP trailer moves and its offsets change

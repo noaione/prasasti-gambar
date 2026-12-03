@@ -183,6 +183,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   independent check compares IFD0 strips and tiles. A two-page fixture
   verifies that later-page strips keep their bytes and move in reference
   order. Separate fixtures verify an array and a chain of two SubIFDs.
+- GeoTIFF keys and raw blocks read from TIFF and GeoJP2. TIFF block copying preserves byte order and the image payload.
 - BigTIFF reads handle 64-bit fields. ExifTool 13.64 rejects BigTIFF writes,
   and the native writer also rejects changes before producing output.
 - Classic TIFF reads charge the metadata budget for directories and referenced
@@ -201,7 +202,7 @@ marking the milestone 2 gate complete.
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. Native density, timestamp, gamma, sRGB intent and ICC profile-name creation matches on APNG. Raw Photoshop resources and more APNG frame layouts remain open. |
 | GIF | Comments, XMP and ICC replacement and deletion. Creation and removal on a two-frame GIF with looping and an unrelated application extension. | More animation layouts and duplicate application extensions. |
 | WebP | EXIF and XMP rewrites and ICC embedding. Standard lossless WebP promotion to extended format and restoration of the original bytes after metadata removal. Animated VP8X EXIF and XMP creation. | Broader animation and ICC cases. |
-| JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC, XMP and XML edits. XML tag reads and binary extraction, native color specification edits, and capture and display resolution reads. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoTIFF and more JP2-family variants remain open. |
+| JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC, XMP and XML edits. XML tag reads and binary extraction, native color specification edits, and capture and display resolution reads. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoJP2 keys are readable, and more JP2-family variants remain open. |
 | JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits on split codestreams and when wrapping a bare codestream by opt-in. | Brotli reads, edits and deletion match the optional reference cases. More boxed layouts remain open. |
 | HEIF and AVIF | HEIF item creation and relocation. Conventional AVIF creation, existing EXIF edits and XMP deletion. SlimHEIF EXIF, XMP and ICC edits, with independent coded-image and configuration preservation checks. | Derived and multipart metadata edits, multiple primary relationships, and more compressed and HDR fixture variants. |
 | Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. SVG and INX reads and write refusal. Standalone RDF/XML reads and rewrites. | Broader sidecar copy cases, ExifTool-exported XML tag mappings, and SVG JUMBF subdirectories. |
@@ -240,7 +241,7 @@ executable where the extension inventory and format-specific behavior differ.
 - XMP structure edits, blank nodes, namespace/version variations and the
   unported value and print conversions. `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`,
   `XMP9.xmp` and PLUS `MediaSummaryCode` remain comparison gaps.
-- GeoTIFF keys, later TIFF page group numbering, additional IPTC and XMP
+- Later TIFF page group numbering, additional IPTC and XMP
   precedence combinations, and the reference's handling of offset-bearing
   MakerNotes.
 

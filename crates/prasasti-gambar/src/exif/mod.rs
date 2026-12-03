@@ -1,5 +1,7 @@
 mod catalog;
 mod field;
+mod geotiff;
+mod geotiff_catalog;
 mod interpret;
 mod write;
 
@@ -372,6 +374,9 @@ fn collect_tags(
             embedded.push((entry.id, output.tags.len(), entry.data.to_vec()));
             continue;
         }
+        if matches!(entry.id, 0x87af..=0x87b1) {
+            continue;
+        }
         let name = match catalog::by_id(directory.group, entry.id) {
             Some("MakerNote") if !options.unknown_tags => continue,
             Some(name) => name.to_owned(),
@@ -391,6 +396,13 @@ fn collect_tags(
         interpret::convert(&mut tag, order);
         output.tags.push(tag);
     }
+    geotiff::extract(
+        directory,
+        order,
+        base,
+        output,
+        options.extract_geo_tiff_blocks,
+    );
     if let Some(image) = directory
         .thumbnail
         .as_deref()

@@ -149,9 +149,29 @@ fn edit(
             Edit::Set(selector, value) => {
                 let (group, id, kind) = resolve(selector)?;
                 let tiff = tiff.get_or_insert_with(|| fresh(options.new_exif_byte_order, density));
-                let bytes = kind.encode(value, tiff.order).ok_or_else(|| {
-                    invalid_value(selector, "value does not fit the TIFF field type")
-                })?;
+                let bytes = if matches!(id, 0x87af..=0x87b1)
+                    && let Value::Bytes(bytes) = value
+                {
+                    let (data, source) = match (id, bytes.as_slice()) {
+                        (0x87af | 0x87b0, [data @ .., b'I', b'I']) => (data, ByteOrder::Little),
+                        (0x87af | 0x87b0, [data @ .., b'M', b'M']) => (data, ByteOrder::Big),
+                        _ => (bytes.as_slice(), tiff.order),
+                    };
+                    if !data.len().is_multiple_of(kind.width()) {
+                        return Err(invalid_value(selector, "invalid GeoTIFF field width"));
+                    }
+                    let mut data = data.to_vec();
+                    if source != tiff.order {
+                        for item in data.chunks_exact_mut(kind.width()) {
+                            item.reverse();
+                        }
+                    }
+                    data
+                } else {
+                    kind.encode(value, tiff.order).ok_or_else(|| {
+                        invalid_value(selector, "value does not fit the TIFF field type")
+                    })?
+                };
                 if bytes.len() > limit {
                     return Err(Error::ExifTooLarge);
                 }

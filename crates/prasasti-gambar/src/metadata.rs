@@ -14,6 +14,7 @@ pub enum Group {
     Jfif,
     Jfxx,
     Ifd0,
+    GeoTiff,
     Ifd1,
     SubIfd,
     ExifIfd,
@@ -56,6 +57,7 @@ impl Group {
             Self::Jfif => "JFIF",
             Self::Jfxx => "JFXX",
             Self::Ifd0 => "IFD0",
+            Self::GeoTiff => "GeoTiff",
             Self::Ifd1 => "IFD1",
             Self::SubIfd => "SubIFD",
             Self::ExifIfd => "ExifIFD",
@@ -413,7 +415,7 @@ impl Metadata {
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
-                Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf => 1,
+                Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
                 // JFIF density has priority -1 and yields to every other location
                 Group::Jfif => 4,
             })

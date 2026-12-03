@@ -77,6 +77,8 @@ pub struct ReadOptions {
     pub unknown_tags: bool,
     /// Return complete XML boxes in JPEG 2000 metadata.
     pub extract_xml_blocks: bool,
+    /// Include the original GeoTIFF directory and parameter blocks.
+    pub extract_geo_tiff_blocks: bool,
     /// Maximum metadata bytes read, including decoded compressed metadata.
     pub max_metadata_bytes: u64,
 }
@@ -86,6 +88,7 @@ impl Default for ReadOptions {
         Self {
             unknown_tags: false,
             extract_xml_blocks: false,
+            extract_geo_tiff_blocks: false,
             max_metadata_bytes: 16 * 1024 * 1024,
         }
     }

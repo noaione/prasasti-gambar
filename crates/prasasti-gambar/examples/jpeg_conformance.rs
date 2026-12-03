@@ -40,6 +40,17 @@ fn parse_value(input: &Json) -> Result<Value, Box<dyn Error>> {
     if let Some(path) = input["file"].as_str() {
         return Ok(Value::Bytes(fs::read(path)?));
     }
+    if let Some(source) = input["source_tag"].as_object() {
+        let path = source["path"].as_str().ok_or("expected source tag path")?;
+        let name = source["name"].as_str().ok_or("expected source tag name")?;
+        let mut options = metagambar::ReadOptions::default();
+        options.extract_geo_tiff_blocks = true;
+        let metadata = read_path(path, &options)?;
+        return metadata
+            .get(&TagSelector::named(name))
+            .map(|tag| tag.value().clone())
+            .ok_or_else(|| format!("missing source tag {name}").into());
+    }
     if let Some(text) = input.as_str() {
         return Ok(text.into());
     }
@@ -206,6 +217,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let xml = request["selector"]["name"].as_str() == Some("XML");
                 let mut options = metagambar::ReadOptions::default();
                 options.extract_xml_blocks = xml;
+                options.extract_geo_tiff_blocks = request["selector"]["name"]
+                    .as_str()
+                    .is_some_and(|name| name.starts_with("GeoTiff"));
                 let image = read_path(path, &options)?;
                 let tags: Vec<_> = if xml {
                     image.select(&selected).collect()
