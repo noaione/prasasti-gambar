@@ -46,6 +46,7 @@ pub(crate) struct Exif<'a> {
     order: ByteOrder,
     /// BigTIFF, with 64-bit counts and offsets.
     pub(crate) big: bool,
+    pub(crate) hdp_version: Option<u8>,
     root: Directory<'a>,
 }
 
@@ -231,11 +232,12 @@ impl<'a> Exif<'a> {
         field_limit: usize,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
-        let (order, big) = match &header[..4] {
-            b"II\x2a\0" => (ByteOrder::Little, false),
-            b"MM\0\x2a" => (ByteOrder::Big, false),
-            b"II\x2b\0" => (ByteOrder::Little, true),
-            b"MM\0\x2b" => (ByteOrder::Big, true),
+        let (order, big, hdp_version) = match &header[..4] {
+            b"II\x2a\0" => (ByteOrder::Little, false, None),
+            b"MM\0\x2a" => (ByteOrder::Big, false, None),
+            b"II\x2b\0" => (ByteOrder::Little, true, None),
+            b"MM\0\x2b" => (ByteOrder::Big, true, None),
+            [b'I', b'I', 0xbc, version @ (0 | 1)] => (ByteOrder::Little, false, Some(*version)),
             _ => return Err(Error::InvalidExif("invalid TIFF signature")),
         };
         let mut parser = Parser {
@@ -257,7 +259,12 @@ impl<'a> Exif<'a> {
             order.u32(&header[4..]).into()
         };
         let root = parser.directory(Group::Ifd0, root_offset)?;
-        Ok(Self { order, big, root })
+        Ok(Self {
+            order,
+            big,
+            hdp_version,
+            root,
+        })
     }
 }
 

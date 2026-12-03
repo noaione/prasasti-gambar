@@ -10,6 +10,114 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
                 tag.raw = Value::Bytes(stored.clone());
             }
         }
+        (Group::Ifd0 | Group::Ifd1, 0xbc01) => {
+            if let Some([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]) = tag.stored.as_deref() {
+                let guid = format!(
+                    "{d:02X}{c:02X}{b:02X}{a:02X}-{f:02X}{e:02X}-{h:02X}{g:02X}-{i:02X}{j:02X}-{k:02X}{l:02X}{m:02X}{n:02X}{o:02X}{p:02X}"
+                );
+                if guid.starts_with("6FDDC324-4E03-4BFE-B185-3D77768DC9") {
+                    tag.converted = Some(Value::Unsigned((*p).into()));
+                    tag.display = Some(match p {
+                        0x0d => "24-bit RGB".into(),
+                        0x0c => "24-bit BGR".into(),
+                        0x0e => "32-bit BGR".into(),
+                        0x15 => "48-bit RGB".into(),
+                        0x12 => "48-bit RGB Fixed Point".into(),
+                        0x3b => "48-bit RGB Half".into(),
+                        0x18 => "96-bit RGB Fixed Point".into(),
+                        0x1b => "128-bit RGB Float".into(),
+                        0x0f => "32-bit BGRA".into(),
+                        0x16 => "64-bit RGBA".into(),
+                        0x1d => "64-bit RGBA Fixed Point".into(),
+                        0x3a => "64-bit RGBA Half".into(),
+                        0x1e => "128-bit RGBA Fixed Point".into(),
+                        0x19 => "128-bit RGBA Float".into(),
+                        0x10 => "32-bit PBGRA".into(),
+                        0x17 => "64-bit PRGBA".into(),
+                        0x1a => "128-bit PRGBA Float".into(),
+                        0x1c => "32-bit CMYK".into(),
+                        0x2c => "40-bit CMYK Alpha".into(),
+                        0x1f => "64-bit CMYK".into(),
+                        0x2d => "80-bit CMYK Alpha".into(),
+                        0x20 => "24-bit 3 Channels".into(),
+                        0x21 => "32-bit 4 Channels".into(),
+                        0x22 => "40-bit 5 Channels".into(),
+                        0x23 => "48-bit 6 Channels".into(),
+                        0x24 => "56-bit 7 Channels".into(),
+                        0x25 => "64-bit 8 Channels".into(),
+                        0x2e => "32-bit 3 Channels Alpha".into(),
+                        0x2f => "40-bit 4 Channels Alpha".into(),
+                        0x30 => "48-bit 5 Channels Alpha".into(),
+                        0x31 => "56-bit 6 Channels Alpha".into(),
+                        0x32 => "64-bit 7 Channels Alpha".into(),
+                        0x33 => "72-bit 8 Channels Alpha".into(),
+                        0x26 => "48-bit 3 Channels".into(),
+                        0x27 => "64-bit 4 Channels".into(),
+                        0x28 => "80-bit 5 Channels".into(),
+                        0x29 => "96-bit 6 Channels".into(),
+                        0x2a => "112-bit 7 Channels".into(),
+                        0x2b => "128-bit 8 Channels".into(),
+                        0x34 => "64-bit 3 Channels Alpha".into(),
+                        0x35 => "80-bit 4 Channels Alpha".into(),
+                        0x36 => "96-bit 5 Channels Alpha".into(),
+                        0x37 => "112-bit 6 Channels Alpha".into(),
+                        0x38 => "128-bit 7 Channels Alpha".into(),
+                        0x39 => "144-bit 8 Channels Alpha".into(),
+                        0x08 => "8-bit Gray".into(),
+                        0x0b => "16-bit Gray".into(),
+                        0x13 => "32-bit BGR101010".into(),
+                        0x3e => "16-bit Gray Half".into(),
+                        0x3f => "32-bit Gray Fixed Point".into(),
+                        0x11 => "32-bit Gray Float".into(),
+                        0x05 => "Black & White".into(),
+                        0x09 => "16-bit BGR555".into(),
+                        0x0a => "16-bit BGR565".into(),
+                        0x3d => "32-bit RGBE".into(),
+                        _ => format!("Unknown (0x{p:x})"),
+                    });
+                } else {
+                    tag.converted = Some(guid.into());
+                }
+            }
+        }
+        (Group::Ifd0 | Group::Ifd1, 0xbc02) => {
+            tag.display = tag
+                .raw
+                .as_u64()
+                .and_then(|value| {
+                    [
+                        "Horizontal (normal)",
+                        "Mirror vertical",
+                        "Mirror horizontal",
+                        "Rotate 180",
+                        "Rotate 90 CW",
+                        "Mirror horizontal and rotate 90 CW",
+                        "Mirror horizontal and rotate 270 CW",
+                        "Rotate 270 CW",
+                    ]
+                    .get(value as usize)
+                })
+                .map(|label| (*label).into());
+        }
+        (Group::Ifd0 | Group::Ifd1, 0xbc03) => {
+            tag.display = tag.raw.as_u64().and_then(|value| {
+                ["No", "Yes"]
+                    .get(value as usize)
+                    .map(|label| (*label).into())
+            });
+        }
+        (Group::Ifd0 | Group::Ifd1, 0xbcc4 | 0xbcc5) => {
+            tag.display = tag.raw.as_u64().and_then(|value| {
+                [
+                    "Full Resolution",
+                    "Flexbits Discarded",
+                    "HighPass Frequency Data Discarded",
+                    "Highpass and LowPass Frequency Data Discarded",
+                ]
+                .get(value as usize)
+                .map(|label| (*label).into())
+            });
+        }
         (Group::Gps, 0) => {
             if let Value::List(items) = &tag.raw {
                 tag.display = Some(
@@ -465,6 +573,7 @@ pub(crate) fn composites(output: &mut Metadata) {
         get(Group::File, name)
             .or_else(|| get(Group::Riff, name))
             .or_else(|| get(Group::Png, name))
+            .or_else(|| get(Group::Mng, name))
             .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))

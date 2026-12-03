@@ -238,3 +238,88 @@ fn edits_iptc_in_existing_tiff_photoshop_resources() {
     assert!(matches!(error, Error::UnsafeRewrite(_)));
     assert!(out.is_empty());
 }
+
+#[test]
+fn rewrites_jpeg_xr_image_and_alpha_offsets() {
+    use metagambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
+    use std::io::Cursor;
+
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let edits = EditPlan::from([Edit::set(artist, "Frames"), Edit::set(title, "Frames")]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (name, input, expected) in [
+        (
+            "simple.jxr",
+            include_bytes!("data/simple.jxr").as_slice(),
+            include_bytes!("data/simple-edited.jxr").as_slice(),
+        ),
+        (
+            "alpha.jxr",
+            include_bytes!("data/alpha.jxr").as_slice(),
+            include_bytes!("data/alpha-edited.jxr").as_slice(),
+        ),
+    ] {
+        let file_type = TagSelector::named("FileType");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data")
+            .join(name);
+        let named = metagambar::read_path(path, &Default::default()).unwrap();
+        assert_eq!(named.get(&file_type).unwrap().display_value(), "JXR");
+        let original = read_bytes(input, &Default::default()).unwrap();
+        assert_eq!(original.get(&file_type).unwrap().display_value(), "HDP");
+        let mut out = Vec::new();
+        rewrite(&mut Cursor::new(input), &mut out, &edits, &options).unwrap();
+        assert_eq!(out, expected, "{name}");
+        let edited = read_bytes(&out, &Default::default()).unwrap();
+        let payload = |bytes: &[u8], info: &metagambar::Metadata, start, count| {
+            let at = info.get(&TagSelector::named(start))?.value().as_u64()? as usize;
+            let size = info.get(&TagSelector::named(count))?.value().as_u64()? as usize;
+            Some(bytes[at..at + size].to_vec())
+        };
+        for (start, count) in [
+            ("ImageOffset", "ImageByteCount"),
+            ("AlphaOffset", "AlphaByteCount"),
+        ] {
+            assert_eq!(
+                payload(input, &original, start, count),
+                payload(&out, &edited, start, count)
+            );
+        }
+    }
+}
+
+#[test]
+fn rejects_jpeg_xr_with_an_out_of_bounds_alpha_plane() {
+    use metagambar::{Edit, EditPlan, Error, rewrite};
+    use std::io::Cursor;
+
+    let mut input = include_bytes!("data/alpha.jxr").to_vec();
+    let meta = read_bytes(&input, &Default::default()).unwrap();
+    assert_eq!(
+        meta.get(&TagSelector::named("AlphaByteCount"))
+            .unwrap()
+            .value(),
+        &Value::Unsigned(82)
+    );
+    let count = input
+        .windows(12)
+        .position(|entry| entry == b"\xc3\xbc\x04\0\x01\0\0\0\x52\0\0\0")
+        .unwrap();
+    input[count + 8..count + 12].copy_from_slice(&348u32.to_le_bytes());
+    let edits = EditPlan::from([Edit::set(TagSelector::named("Artist"), "Frames")]);
+    let mut output = Vec::new();
+    let error = rewrite(
+        &mut Cursor::new(input),
+        &mut output,
+        &edits,
+        &Default::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        Error::InvalidExif("image data outside the file")
+    ));
+    assert!(output.is_empty());
+}

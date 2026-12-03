@@ -294,6 +294,7 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
     Exif {
         order,
         big: false,
+        hdp_version: None,
         root,
     }
 }
@@ -392,6 +393,9 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
         ByteOrder::Little => b"II\x2a\0\x08\0\0\0".to_vec(),
         ByteOrder::Big => b"MM\0\x2a\0\0\0\x08".to_vec(),
     };
+    if let Some(version) = tiff.hdp_version {
+        bytes[2..4].copy_from_slice(&[0xbc, version]);
+    }
     if layout.webp {
         bytes[4..8].copy_from_slice(&tiff.order.put32(16));
         bytes.extend(b"ExifMeta");
@@ -410,7 +414,12 @@ fn write_directory(
     let image_ids: &[(u16, u16)] = if layout.image.is_some()
         && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
     {
-        &[(0x0111, 0x0117), (0x0144, 0x0145)]
+        &[
+            (0x0111, 0x0117),
+            (0x0144, 0x0145),
+            (0xbcc0, 0xbcc1),
+            (0xbcc2, 0xbcc3),
+        ]
     } else {
         &[]
     };
@@ -431,7 +440,7 @@ fn write_directory(
                 | (Group::Ifd0 | Group::SubIfd, 0x0201)
                 | (
                     Group::Ifd0 | Group::Ifd1 | Group::SubIfd,
-                    0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209
+                    0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209 | 0xbcc0 | 0xbcc2
                 )
         ) || (matches!(entry.kind, Kind::Ifd) && entry.child.is_none())
         {
@@ -535,9 +544,9 @@ fn write_directory(
         let offset = write_directory(next, layout, bytes)?;
         bytes[header_end - 4..header_end].copy_from_slice(&order.put32(offset));
     }
-    // ExifTool queues image data as it finishes each page, innermost first.
+    // ExifTool queues pages innermost first and each page's offsets in reverse tag order.
     if let Some(blocks) = &mut layout.image {
-        blocks.extend(image);
+        blocks.extend(image.into_iter().rev());
     }
     Ok(start as u32)
 }

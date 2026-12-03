@@ -139,7 +139,12 @@ pub fn read_bytes(bytes: &[u8], options: &ReadOptions) -> Result<Metadata, Error
 }
 
 pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metadata, Error> {
-    read(&mut File::open(path)?, options)
+    let path = path.as_ref();
+    let mut metadata = read(&mut File::open(path)?, options)?;
+    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+        tiff::photo_alias(&mut metadata, extension);
+    }
+    Ok(metadata)
 }
 
 #[derive(Clone, Debug, PartialEq)]

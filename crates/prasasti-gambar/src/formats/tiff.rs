@@ -8,11 +8,18 @@ use crate::{
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
 };
 
-/// Whether `head` starts with a TIFF or BigTIFF header.
+/// Whether `head` starts with a TIFF, BigTIFF or HD Photo header.
 pub(crate) fn detect(head: &[u8]) -> bool {
-    [&b"II\x2a\0"[..], b"MM\0\x2a", b"II\x2b\0", b"MM\0\x2b"]
-        .iter()
-        .any(|signature| head.starts_with(signature))
+    [
+        &b"II\x2a\0"[..],
+        b"MM\0\x2a",
+        b"II\x2b\0",
+        b"MM\0\x2b",
+        b"II\xbc\0",
+        b"II\xbc\x01",
+    ]
+    .iter()
+    .any(|signature| head.starts_with(signature))
 }
 
 pub(crate) fn read(
@@ -23,6 +30,8 @@ pub(crate) fn read(
     let mut output = Metadata::default();
     let (kind, mime) = if tiff.big {
         ("BTF", "image/x-tiff-big")
+    } else if tiff.hdp_version.is_some() {
+        ("HDP", "image/vnd.ms-photo")
     } else {
         ("TIFF", "image/tiff")
     };
@@ -72,6 +81,25 @@ pub(crate) fn read(
 
 /// Rewrites a TIFF file the way the reference does: the directories and
 /// their values first, then each page's image strips or tiles in order.
+/// The reference uses the filename to distinguish aliases of the HD Photo signature.
+pub(crate) fn photo_alias(output: &mut Metadata, extension: &str) {
+    let (kind, mime) = if extension.eq_ignore_ascii_case("jxr") {
+        ("JXR", "image/jxr")
+    } else if extension.eq_ignore_ascii_case("wdp") {
+        ("WDP", "image/vnd.ms-photo")
+    } else {
+        return;
+    };
+    if output.tags.first().is_some_and(|tag| {
+        tag.group == Group::File && tag.name() == "FileType" && tag.value() == &Value::from("HDP")
+    }) {
+        output.tags[0] = Tag::new(Group::File, "FileType", kind.into());
+        output.tags[1] = Tag::new(Group::File, "FileTypeExtension", kind.into());
+        output.tags[1].display = Some(kind.to_ascii_lowercase());
+        output.tags[2] = Tag::new(Group::File, "MIMEType", mime.into());
+    }
+}
+
 pub(crate) fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,

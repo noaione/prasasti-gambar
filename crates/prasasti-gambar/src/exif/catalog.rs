@@ -43,6 +43,20 @@ const IMAGE: &[Definition] = &[
     (0x830e, "PixelScale", Double),
     (0x8482, "ModelTiePoint", Double),
     (0x85d8, "ModelTransform", Double),
+    (0xbc01, "PixelFormat", Byte),
+    (0xbc02, "Transformation", Long),
+    (0xbc03, "Uncompressed", Byte),
+    (0xbc04, "ImageType", Long),
+    (0xbc80, "ImageWidth", Long),
+    (0xbc81, "ImageHeight", Long),
+    (0xbc82, "WidthResolution", Kind::Float),
+    (0xbc83, "HeightResolution", Kind::Float),
+    (0xbcc0, "ImageOffset", Long),
+    (0xbcc1, "ImageByteCount", Long),
+    (0xbcc2, "AlphaOffset", Long),
+    (0xbcc3, "AlphaByteCount", Long),
+    (0xbcc4, "ImageDataDiscard", Byte),
+    (0xbcc5, "AlphaDataDiscard", Byte),
 ];
 
 const EXIF: &[Definition] = &[
@@ -192,7 +206,16 @@ pub(super) fn for_edit(group: Group, name: &str) -> Option<(u16, Kind)> {
         // image structure tags only change with the image data
         (
             Group::Ifd0 | Group::Ifd1,
-            0x0111 | 0x0117 | 0x0201 | 0x0202 | 0x013d | 0x0140 | 0x85d8,
+            0x0111
+            | 0x0117
+            | 0x0201
+            | 0x0202
+            | 0x013d
+            | 0x0140
+            | 0x85d8
+            | 0xbc01..=0xbc04
+            | 0xbc80..=0xbc83
+            | 0xbcc0..=0xbcc5,
         )
         | (Group::ExifIfd, 0x927c)
         | (Group::SubIfd, _) => None,
