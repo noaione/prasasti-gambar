@@ -133,10 +133,11 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                 groups.push(location);
             }
         }
-        // the reference lists File tags first, then each family 1 group in
-        // the order it first found one
+        // the reference lists its own tags first, then File tags, then each
+        // family 1 group in the order it first found one
         occurrences.sort_by_key(|tag| {
             (
+                tag.group() != Group::ExifTool,
                 tag.group() != Group::File,
                 groups
                     .iter()

@@ -155,17 +155,7 @@ fn print(code: Print, value: &Value) -> Option<String> {
         Print::Fixed2 => fixed(value, 2),
         Print::Millimeters => format!("{text} mm"),
         Print::Fixed1Mm => format!("{} mm", fixed(value, 1)),
-        // the reference's `PrintExposureTime`
-        Print::ExposureTime => match text.parse::<f64>() {
-            Ok(secs) if secs > 0.0 && secs < 0.25001 => format!("1/{}", (0.5 + 1.0 / secs).trunc()),
-            Ok(secs) => {
-                let shown = format!("{secs:.1}");
-                shown
-                    .strip_suffix(".0")
-                    .map_or(shown.clone(), str::to_owned)
-            }
-            Err(_) => return None,
-        },
+        Print::ExposureTime => print_exposure_time(text.parse().ok()?),
         Print::Prefs => {
             // `s[\s*(\d+):\s*(\d+):\s*(\d+):\s*(\S*)][Tagged:$1, ...]`
             let parts: Vec<&str> = text.splitn(4, ':').collect();
@@ -997,6 +987,17 @@ fn extract_document(data: &[u8], output: &mut Metadata, svg: bool) -> Vec<String
         warnings.push(if blank { "Invalid XMP" } else { "Empty XMP" }.to_owned());
     }
     warnings
+}
+
+/// The reference's `PrintExposureTime`.
+pub(crate) fn print_exposure_time(secs: f64) -> String {
+    if secs > 0.0 && secs < 0.25001 {
+        return format!("1/{}", (0.5 + 1.0 / secs).trunc());
+    }
+    let shown = format!("{secs:.1}");
+    shown
+        .strip_suffix(".0")
+        .map_or(shown.clone(), str::to_owned)
 }
 
 #[cfg(test)]

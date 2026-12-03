@@ -40,6 +40,10 @@ pub enum Group {
     Miff,
     Psp,
     PhotoCd,
+    /// Sony DSC-F1 PMP header.
+    Sony,
+    /// Tags the reference reports as its own, such as a PMP file's make.
+    ExifTool,
     Svg,
     Jumbf,
     Gif,
@@ -85,6 +89,8 @@ impl Group {
             Self::Miff => "MIFF",
             Self::Psp => "PSP",
             Self::PhotoCd => "PhotoCD",
+            Self::Sony => "Sony",
+            Self::ExifTool => "ExifTool",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
             Self::Gif => "GIF",
@@ -109,7 +115,7 @@ impl Group {
             | Self::InteropIfd => "EXIF",
             Self::Jfxx | Self::Jfif => "JFIF",
             Self::IccProfile | Self::IccHeader | Self::IccView | Self::IccMeas => "ICC_Profile",
-            Self::Samsung => "MakerNotes",
+            Self::Samsung | Self::Sony => "MakerNotes",
             _ => self.name(),
         }
     }
@@ -412,6 +418,8 @@ impl Metadata {
                 | Group::Miff
                 | Group::Gif
                 | Group::Jpeg2000
+                | Group::Sony
+                | Group::ExifTool
                 | Group::QuickTime => 0,
                 // IPTC outside APP13 has the reference's low priority
                 Group::Iptc if tag.location.is_some() => 3,

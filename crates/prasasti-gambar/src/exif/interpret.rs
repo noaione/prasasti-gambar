@@ -585,8 +585,9 @@ pub(crate) fn composites(output: &mut Metadata) {
             .and_then(|tag| tag.value().as_u64())
     };
     let dimensions = dimension("ImageWidth").zip(dimension("ImageHeight"));
-    let shutter =
-        get(Group::ExifIfd, "ExposureTime").or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"));
+    let shutter = get(Group::ExifIfd, "ExposureTime")
+        .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
+        .or_else(|| get(Group::Sony, "ExposureTime"));
     let coord = |name, reference, negative| {
         let value = as_number(Group::Gps, name)?;
         let text = get(Group::Gps, reference)?;

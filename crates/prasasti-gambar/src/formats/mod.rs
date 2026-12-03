@@ -14,6 +14,7 @@ mod miff;
 pub(crate) mod netpbm;
 mod openexr;
 mod photocd;
+mod pmp;
 pub(crate) mod png;
 mod psp;
 pub(crate) mod raster;
