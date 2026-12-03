@@ -168,3 +168,58 @@ fn retains_the_bom_in_wrapperless_xmp() {
     assert!(updated.starts_with(b"\xef\xbb\xbf<x:xmpmeta"));
     assert!(updated.ends_with(b"</x:xmpmeta>\n"));
 }
+
+#[test]
+fn rewrites_rdf_xml_without_adding_an_xmp_wrapper() {
+    let original = br#"<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+ <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Old</rdf:li></rdf:Alt></dc:title>
+ </rdf:Description>
+</rdf:RDF>"#;
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let info = read_bytes(original, &ReadOptions::default()).unwrap();
+    assert_eq!(info.get(&title).unwrap().value(), &Value::from("Old"));
+    let edit = EditPlan::from([Edit::set(title, "New")]);
+    let mut out = Vec::new();
+    rewrite(&mut Cursor::new(original), &mut out, &edit, &options()).unwrap();
+    // ExifTool 13.64 -XMP:Title=New.
+    assert_eq!(out, include_bytes!("data/updated.rdf.xml"));
+}
+
+#[test]
+fn svg_and_inx_refuse_metadata_writes_before_producing_output() {
+    let edit = EditPlan::from([Edit::set(TagSelector::named("Title"), "Changed")]);
+    for (bytes, file_type) in [
+        (
+            b"<svg width='6in'><desc>Illustration</desc></svg>".as_slice(),
+            "SVG",
+        ),
+        (
+            br#"<?xml version="1.0"?>
+<?aid type="document" ?>
+<docu/>"#
+                .as_slice(),
+            "INX",
+        ),
+    ] {
+        let info = read_bytes(bytes, &ReadOptions::default()).unwrap();
+        assert_eq!(
+            info.get(&TagSelector::named("FileType")).unwrap().value(),
+            &Value::from(file_type)
+        );
+        let mut out = Vec::new();
+        let result = rewrite(&mut Cursor::new(bytes), &mut out, &edit, &options());
+        assert!(matches!(result, Err(Error::UnsafeRewrite(_))));
+        assert!(out.is_empty());
+    }
+}
+
+#[test]
+fn inx_reports_an_incomplete_xmp_packet() {
+    let bytes = br#"<?xml version="1.0"?>
+<?aid type="document" ?>
+<docu><![CDATA[<?xpacket begin=""?><rdf:RDF>"#;
+    let info = read_bytes(bytes, &ReadOptions::default()).unwrap();
+    assert_eq!(info.diagnostics()[0].message, "Missing xpacket end");
+}

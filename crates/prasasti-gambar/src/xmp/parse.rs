@@ -43,6 +43,7 @@ pub(super) struct Parser<'a> {
     pub warnings: Vec<String>,
     /// Capture properties for rewriting instead of reading them.
     capture: bool,
+    pub svg: bool,
     /// Prefixes the packet declares and their URIs, first declaration first.
     pub ns_used: Vec<(String, String)>,
     /// The first `rdf:about`, as written.
@@ -179,6 +180,7 @@ impl<'a> Parser<'a> {
             events: Vec::new(),
             warnings: Vec::new(),
             capture: false,
+            svg: false,
             ns_used: Vec::new(),
             about: None,
             error: None,
@@ -229,6 +231,17 @@ impl<'a> Parser<'a> {
 
     /// Parses the elements between `start` and `end`; returns how many it found.
     pub fn element(&mut self, mut start: usize, end: usize, props: &mut Vec<String>) -> isize {
+        if props.len() >= 128 {
+            let message = "XMP property nesting exceeds the limit";
+            if self
+                .warnings
+                .last()
+                .is_none_or(|previous| previous != message)
+            {
+                self.warnings.push(message.into());
+            }
+            return -1;
+        }
         let data = self.data;
         let mut count: isize = 0;
         let mut items = 0usize;
@@ -421,6 +434,20 @@ impl<'a> Parser<'a> {
                 props.push(prop.clone());
             }
 
+            if self.svg
+                && let Some(section) = props.get(1)
+            {
+                let section = section.rsplit(':').next().unwrap_or(section);
+                if !matches!(section, "metadata" | "desc" | "title") {
+                    props.pop();
+                    start = next;
+                    if start >= end {
+                        break;
+                    }
+                    pos = start;
+                    continue;
+                }
+            }
             let mut shorthand = false;
             let mut ignored = None;
             for (short, _) in &attrs {

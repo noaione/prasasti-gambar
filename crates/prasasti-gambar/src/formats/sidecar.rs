@@ -3,36 +3,88 @@
 use std::io::{Read, Seek, Write};
 
 use crate::{
-    Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions, WriteReport, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Metadata, ReadOptions, WriteOptions, WriteReport, xmp,
 };
 
-/// Whether `head` starts like an XMP file the reference recognizes.
-pub(crate) fn detect(head: &[u8]) -> bool {
-    let data = xmp::decode(head);
-    let mut head = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Document {
+    Xmp,
+    Svg,
+    Inx,
+    Xml,
+}
+
+fn find(data: &[u8], needle: &[u8]) -> Option<usize> {
+    data.windows(needle.len()).position(|part| part == needle)
+}
+
+fn name_is(markup: &[u8], name: &[u8]) -> bool {
+    markup.strip_prefix(name).is_some_and(|tail| {
+        tail.first()
+            .is_some_and(|byte| byte.is_ascii_whitespace() || matches!(byte, b'/' | b'>'))
+    })
+}
+
+/// Identifies the carrier by its opening markup. A declaration may precede
+/// SVG, RDF or an ordinary XML document.
+fn detect(data: &[u8]) -> Option<Document> {
+    let mut head = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
+    let mut xml = false;
     loop {
-        let start = head
-            .iter()
-            .position(|b| !b.is_ascii_whitespace())
-            .unwrap_or(head.len());
-        head = &head[start..];
-        let Some(comment) = head.strip_prefix(b"<!--") else {
+        head = &head[head.iter().position(|byte| !byte.is_ascii_whitespace())?..];
+        if let Some(comment) = head.strip_prefix(b"<!--") {
+            head = &comment[find(comment, b"-->")? + 3..];
+        } else if head.starts_with(b"<?xpacket begin=") {
+            return Some(Document::Xmp);
+        } else if let Some(instruction) = head.strip_prefix(b"<?") {
+            let end = find(instruction, b"?>")?;
+            if xml && instruction.starts_with(b"aid ") {
+                return Some(Document::Inx);
+            }
+            xml |= instruction.starts_with(b"xml ");
+            head = &instruction[end + 2..];
+        } else if let Some(doctype) = head.strip_prefix(b"<!DOCTYPE") {
+            let doctype = &doctype[doctype.iter().position(|b| !b.is_ascii_whitespace())?..];
+            return name_is(doctype, b"svg").then_some(Document::Svg);
+        } else {
             break;
-        };
-        let Some(end) = comment.windows(3).position(|bytes| bytes == b"-->") else {
-            return false;
-        };
-        head = &comment[end + 3..];
+        }
     }
-    [
-        &b"<?xpacket begin="[..],
-        b"<x:xmpmeta",
+    if name_is(head, b"<svg") {
+        Some(Document::Svg)
+    } else if [
+        &b"<x:xmpmeta"[..],
         b"<x:xapmeta",
         b"<xmp:xmpmeta",
         b"<xmp:xapmeta",
+        b"<rdf:RDF",
     ]
     .iter()
-    .any(|signature| head.starts_with(signature))
+    .any(|signature| name_is(head, signature))
+    {
+        Some(Document::Xmp)
+    } else if xml && head.starts_with(b"<") {
+        Some(Document::Xml)
+    } else {
+        None
+    }
+}
+
+fn inx_packet(data: &[u8]) -> Result<Option<&[u8]>, &'static str> {
+    let start = b"<![CDATA[<?xpacket begin";
+    let Some(at) = find(data, start) else {
+        return Ok(None);
+    };
+    let packet = &data[at + b"<![CDATA[".len()..];
+    let end = [
+        b"<?xpacket end=\"r\"?>]]>".as_slice(),
+        b"<?xpacket end=\"w\"?>]]>",
+    ]
+    .into_iter()
+    .filter_map(|suffix| find(packet, suffix).map(|at| at + suffix.len() - 3))
+    .min()
+    .ok_or("Missing xpacket end")?;
+    Ok(Some(&packet[..end]))
 }
 
 fn contents(input: &mut (impl Read + Seek), limit: u64) -> Result<Vec<u8>, Error> {
@@ -49,22 +101,29 @@ pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
 ) -> Result<Metadata, Error> {
-    let data = contents(input, options.max_metadata_bytes)?;
-    if !detect(&data) {
-        return Err(Error::UnsupportedFormat);
-    }
-    let mut output = Metadata::default();
-    output.tags.extend([
-        Tag::new(Group::File, "FileType", "XMP".into()),
-        Tag::new(Group::File, "FileTypeExtension", "XMP".into()),
-        Tag::new(Group::File, "MIMEType", "application/rdf+xml".into()),
-    ]);
-    output.tags[1].display = Some("xmp".into());
-    for message in xmp::extract(&data, &mut output) {
-        output
-            .diagnostics
-            .push(crate::Diagnostic { offset: 0, message });
-    }
+    let data = xmp::decode(&contents(input, options.max_metadata_bytes)?);
+    let document = detect(&data).ok_or(Error::UnsupportedFormat)?;
+    let (kind, mime) = match document {
+        Document::Xmp => ("XMP", "application/rdf+xml"),
+        Document::Svg => ("SVG", "image/svg+xml"),
+        Document::Inx => ("INX", "application/x-indesign-interchange"),
+        Document::Xml => ("XML", "application/xml"),
+    };
+    let mut output = super::blocks::file(kind, kind, mime);
+    let messages = match document {
+        Document::Svg => xmp::extract_svg(&data, &mut output),
+        Document::Inx => match inx_packet(&data) {
+            Ok(Some(packet)) => xmp::extract(packet, &mut output),
+            Ok(None) => Vec::new(),
+            Err(message) => vec![message.to_owned()],
+        },
+        _ => xmp::extract(&data, &mut output),
+    };
+    output.diagnostics.extend(
+        messages
+            .into_iter()
+            .map(|message| Diagnostic { offset: 0, message }),
+    );
     Ok(output)
 }
 
@@ -79,8 +138,14 @@ pub(crate) fn rewrite(
     let existing = match input {
         Some(input) => {
             let data = contents(input, ReadOptions::default().max_metadata_bytes)?;
-            if !detect(&data) {
-                return Err(Error::UnsupportedFormat);
+            match detect(&xmp::decode(&data)) {
+                Some(Document::Xmp) => {}
+                Some(Document::Svg) => return Err(Error::UnsafeRewrite("writing SVG metadata")),
+                Some(Document::Inx) => return Err(Error::UnsafeRewrite("writing INX metadata")),
+                Some(Document::Xml) => {
+                    return Err(Error::UnsafeRewrite("writing non-RDF XML metadata"));
+                }
+                None => return Err(Error::UnsupportedFormat),
             }
             Some(data)
         }
@@ -237,9 +302,9 @@ mod tests {
 
     #[test]
     fn detects_packets() {
-        assert!(detect(b"\xef\xbb\xbf <?xpacket begin='x'"));
-        assert!(detect(b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>"));
-        assert!(!detect(b"\xff\xd8\xff"));
-        assert!(!detect(b""));
+        assert!(detect(b"\xef\xbb\xbf <?xpacket begin='x'") == Some(Document::Xmp));
+        assert!(detect(b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>") == Some(Document::Xmp));
+        assert!(detect(b"\xff\xd8\xff").is_none());
+        assert!(detect(b"").is_none());
     }
 }

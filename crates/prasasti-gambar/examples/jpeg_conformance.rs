@@ -146,6 +146,7 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         let numeric_mode = matches!(profile, "jpeg-grouped-numeric" | "jpeg-flat-numeric");
         let value = match tag.value() {
             // XMP keeps lists and structures, the reference's -struct output
+            Value::Struct(_) if tag.group() == Group::Svg => structured(tag.value(), numeric_mode),
             _ if tag.group() == Group::Xmp
                 && (tag.is_list() || tag.printed_value() != Value::Text(tag.display_value())) =>
             {

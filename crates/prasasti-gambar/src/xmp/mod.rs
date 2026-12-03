@@ -739,7 +739,11 @@ impl Builder<'_> {
                 Value::Float(number) => Some(crate::number::perl(*number)),
                 _ => None,
             });
-        let location = format!("XMP-{ns}");
+        let location = if ns.is_empty() {
+            "XMP".into()
+        } else {
+            format!("XMP-{ns}")
+        };
         // lang-alt items are alternatives, not list items
         if kind == Some(Kind::LangAlt)
             && let Some(last) = levels.last_mut()
@@ -798,10 +802,95 @@ fn name_with(name: &str, lang: Option<&str>) -> String {
 
 /// Reads one XMP packet into `output` and returns the reference's warnings.
 pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    extract_document(data, output, false)
+}
+
+pub(crate) fn extract_svg(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    extract_document(data, output, true)
+}
+
+fn svg_property(mut property: Property, output: &mut Metadata) {
+    if property
+        .props
+        .first()
+        .is_some_and(|name| name == "svg" || name == "svg:svg")
+    {
+        property.props.remove(0);
+    }
+    if property
+        .props
+        .first()
+        .is_some_and(|name| name == "metadata" || name == "svg:metadata")
+    {
+        property.props[0] = if property.props.len() == 2 && property.props[1] == "id" {
+            "metadata".into()
+        } else {
+            "svg:metadata".into()
+        };
+    }
+    let Some((tag, _, mut levels)) = tag_id(&property.props) else {
+        return;
+    };
+    let value = text_value(&property.value);
+    if property
+        .props
+        .last()
+        .is_some_and(|name| name == "c2pa:manifest")
+    {
+        let mut tag = Tag::new(Group::Jumbf, "JUMBF", Value::Bytes(decode_base64(&value)));
+        tag.location = Some("SVG-c2pa".into());
+        output.tags.push(tag);
+        return;
+    }
+    let prefix = property.props.iter().find_map(|name| {
+        name.split_once(':')
+            .map(|(prefix, _)| prefix)
+            .filter(|prefix| *prefix != "svg" && *prefix != "xmlns")
+    });
+    let location = prefix.map(|prefix| format!("SVG-{prefix}").into());
+    if levels.len() > 1 {
+        let name = ucfirst(&levels[0].0);
+        let at = output
+            .tags
+            .iter()
+            .rposition(|tag| {
+                tag.group == Group::Svg
+                    && tag.name() == name
+                    && tag.location == location
+                    && matches!(tag.raw, Value::Struct(_))
+            })
+            .unwrap_or_else(|| {
+                let mut tag = Tag::new(Group::Svg, name, Value::Struct(Vec::new()));
+                tag.location = location.clone();
+                output.tags.push(tag);
+                output.tags.len() - 1
+            });
+        for level in &mut levels[1..] {
+            level.0 = ucfirst(&level.0);
+        }
+        if let Value::Struct(fields) = &mut output.tags[at].raw {
+            let _ = place(fields, &levels[1..], value.into());
+        }
+        return;
+    }
+    let name = match tag.as_str() {
+        "width" => "ImageWidth".into(),
+        "height" => "ImageHeight".into(),
+        "version" => "SVGVersion".into(),
+        "metadataId" => "MetadataID".into(),
+        _ => ucfirst(&tag),
+    };
+    let mut tag = Tag::new(Group::Svg, name, value.into());
+    tag.location = location;
+    output.tags.push(tag);
+}
+
+fn extract_document(data: &[u8], output: &mut Metadata, svg: bool) -> Vec<String> {
     let data = decode(data);
     let lookup = lookup();
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
+    parser.svg = svg;
     let found = parser.element(0, data.len(), &mut Vec::new());
     let mut builder = Builder {
         output,
@@ -815,6 +904,14 @@ pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
             builder.lists.clear();
         }
         match event {
+            Event::Property(mut property) if svg => {
+                if let Some(rdf) = property.props.iter().position(|name| name == "rdf:RDF") {
+                    property.props.drain(..rdf);
+                    builder.property(property);
+                } else {
+                    svg_property(property, builder.output);
+                }
+            }
             Event::Property(property) => builder.property(property),
             Event::Special(table, value) => builder.special(table, value),
             Event::Capture(..) => {}

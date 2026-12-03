@@ -202,7 +202,7 @@ marking the milestone 2 gate complete.
 | JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC and XMP edits. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoTIFF and XML coverage and JP2-family fixture variants remain open. |
 | JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits when wrapping a bare codestream by opt-in. | Brotli reads, edits and deletion match the optional reference cases. Additional boxed layouts and split-codestream cases remain. |
 | HEIF and AVIF | HEIF item creation and relocation. Conventional AVIF creation, existing EXIF edits and XMP deletion. SlimHEIF EXIF, XMP and ICC edits, with independent coded-image and configuration preservation checks. | Derived and multipart metadata edits, multiple primary relationships, and more compressed and HDR fixture variants. |
-| Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. | Broader sidecar copy cases and the XML, SVG and INX carriers. |
+| Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. SVG and INX reads and write refusal. Standalone RDF/XML reads and rewrites. | Broader sidecar copy cases, ExifTool-exported XML tag mappings, and SVG JUMBF subdirectories. |
 
 ### shared tag coverage still open
 

@@ -31,6 +31,8 @@ pub enum Group {
     Mpf,
     Riff,
     Png,
+    Svg,
+    Jumbf,
     Gif,
     Jpeg2000,
     QuickTime,
@@ -65,6 +67,8 @@ impl Group {
             Self::Mpf => "MPF",
             Self::Riff => "RIFF",
             Self::Png => "PNG",
+            Self::Svg => "SVG",
+            Self::Jumbf => "JUMBF",
             Self::Gif => "GIF",
             Self::Jpeg2000 => "Jpeg2000",
             Self::QuickTime => "QuickTime",
@@ -381,6 +385,7 @@ impl Metadata {
                 }
                 Group::File
                 | Group::Riff
+                | Group::Svg
                 | Group::Png
                 | Group::Gif
                 | Group::Jpeg2000
@@ -397,7 +402,7 @@ impl Metadata {
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
-                Group::Xmp | Group::Mpf => 1,
+                Group::Xmp | Group::Mpf | Group::Jumbf => 1,
                 // JFIF density has priority -1 and yields to every other location
                 Group::Jfif => 4,
             })

@@ -122,9 +122,14 @@ def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
     if filename == "JXL.jxl":
         return ("JXL", "JXL Codestream")
+    if filename == "XMP.xml":
+        return ("XML", "XMP")
     suffix = filename.rsplit(".", 1)[-1].lower()
     return {
         "xmp": ("XMP", "XMP"),
+        "svg": ("SVG", "SVG"),
+        "inx": ("INX", "INX"),
+        "xml": ("XML", "XML"),
         "tif": ("TIF", "TIFF"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
@@ -341,6 +346,21 @@ def scenarios() -> list[Scenario]:
             selector={"name": "ThumbnailImage", "group": "JFXX"},
             deferred_diagnostics=("Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",),
         ),
+        *[
+            scenario_read(
+                f"sidecar-{name.lower()}-{mode}",
+                f"XMP.{name}",
+                f"jpeg-grouped-{mode}",
+                include=include,
+                metadata=f"{name.upper()} carrier",
+            )
+            for name, include in (
+                ("svg", ("File:", "SVG:", "XMP:", "JUMBF:SVG-c2pa:JUMBF", "ExifTool:Warning")),
+                ("inx", ("File:", "XMP:", "ExifTool:Warning")),
+                ("xml", ("File:", "XMP:XMP-rdf:", "ExifTool:Warning")),
+            )
+            for mode in ("numeric", "display")
+        ],
         *(
             scenario_read(
                 f"jpeg-irb-{stem.lower()}-{mode}",

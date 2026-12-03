@@ -49,7 +49,7 @@ impl fmt::Display for Error {
             Self::UnsupportedTag(tag) => write!(f, "unsupported metadata edit for {tag}"),
             Self::InvalidValue { tag, reason } => write!(f, "invalid value for {tag}: {reason}"),
             Self::LimitExceeded(resource) => write!(f, "limit exceeded for {resource}"),
-            Self::UnsafeRewrite(reason) => write!(f, "cannot safely rewrite JPEG: {reason}"),
+            Self::UnsafeRewrite(reason) => write!(f, "cannot safely rewrite file: {reason}"),
             Self::ExifTooLarge => f.write_str("EXIF exceeds the JPEG APP1 size limit"),
         }
     }

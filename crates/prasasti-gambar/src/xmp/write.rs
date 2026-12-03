@@ -427,21 +427,26 @@ struct Packet {
     about: String,
     no_xpacket: bool,
     bom: bool,
+    xml: bool,
     no_xmpmeta: bool,
 }
 
 fn capture(data: &[u8]) -> Result<Packet, String> {
     let data = decode(data);
     let without_bom = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data);
-    let no_xpacket = !without_bom.starts_with(b"<?xpacket begin=")
-        && [
-            &b"<x:xmpmeta"[..],
-            b"<x:xapmeta",
-            b"<xmp:xmpmeta",
-            b"<xmp:xapmeta",
-        ]
-        .iter()
-        .any(|tag| without_bom.windows(tag.len()).any(|w| w == *tag));
+    let xml = without_bom.starts_with(b"<?xml ");
+    let bare_rdf = without_bom.starts_with(b"<rdf:RDF");
+    let no_xpacket = xml
+        || bare_rdf
+        || !without_bom.starts_with(b"<?xpacket begin=")
+            && [
+                &b"<x:xmpmeta"[..],
+                b"<x:xapmeta",
+                b"<xmp:xmpmeta",
+                b"<xmp:xapmeta",
+            ]
+            .iter()
+            .any(|tag| without_bom.windows(tag.len()).any(|w| w == *tag));
     let lookup = lookup();
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known).capturing();
@@ -455,6 +460,7 @@ fn capture(data: &[u8]) -> Result<Packet, String> {
         about: parser.about.unwrap_or_default(),
         no_xpacket,
         bom: data.starts_with(b"\xef\xbb\xbf"),
+        xml,
         no_xmpmeta: false,
     };
     let mut error = parser.error;
@@ -577,6 +583,9 @@ fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized
         out.push_str(PACKET_OPEN);
     } else if packet.bom {
         out.push('\u{feff}');
+    }
+    if packet.xml {
+        out.push_str("<?xml version='1.0' encoding='UTF-8'?>\n");
     }
     if !packet.no_xmpmeta {
         out.push_str(&xmp_open(toolkit));
@@ -890,6 +899,7 @@ pub(crate) fn apply(
             about: String::new(),
             no_xpacket: false,
             bom: false,
+            xml: false,
             no_xmpmeta: false,
         },
     };
