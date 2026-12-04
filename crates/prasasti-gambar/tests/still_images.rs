@@ -1071,3 +1071,59 @@ fn reads_compound_document_titles_in_the_declared_code_page() {
         );
     }
 }
+
+#[test]
+fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
+    // The 512-byte file header precedes the upstream PICT resource's clip
+    // and packed bitmap opcodes, a comment, a QuickTime JPEG opcode, and OpEndPic.
+    let data = include_bytes!("data/quicktime-preview.pict");
+    let preview = TagSelector::qualified(Group::File, "PreviewImage");
+    let mut options = metagambar::ReadOptions::default();
+    assert!(read_bytes(data, &options).unwrap().get(&preview).is_none());
+
+    options.unknown_tags = true;
+    for bytes in [data.as_slice(), &data[512..]] {
+        let info = read_bytes(bytes, &options).unwrap();
+        assert!(info.diagnostics().is_empty());
+        let jpeg = info.get(&preview).unwrap().binary_value().unwrap().unwrap();
+        // ExifTool 13.64 -u -b -PreviewImage returns these exact bytes.
+        assert_eq!(
+            Md5::digest(jpeg)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            "abf327dbac2d5f1c6ccbef27b930d140"
+        );
+    }
+
+    let opcode = 512 + 158;
+    let info = read_bytes(&data[..opcode + 6], &options).unwrap();
+    assert!(info.get(&preview).is_none());
+    assert_eq!(
+        info.diagnostics()
+            .iter()
+            .map(|item| item.message.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Error reading CompressedQuickTime information",
+            "End of picture not found"
+        ]
+    );
+
+    let jpeg = opcode + 6 + 68 + 86;
+    let mut malformed = data.to_vec();
+    malformed[jpeg..jpeg + 3].fill(0);
+    let info = read_bytes(&malformed, &options).unwrap();
+    assert!(matches!(
+        info.get(&preview).unwrap().binary_value(),
+        Err(metagambar::Error::InvalidJpeg(
+            "PreviewImage is not a valid JPEG image"
+        ))
+    ));
+
+    options.max_metadata_bytes = 256;
+    assert!(matches!(
+        read_bytes(data, &options),
+        Err(metagambar::Error::LimitExceeded("metadata bytes"))
+    ));
+}

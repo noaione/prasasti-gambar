@@ -45,7 +45,7 @@ pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Opti
     // PICT files may start after a 512-byte header
     let mut probe = Vec::new();
     input.rewind()?;
-    input.take(534).read_to_end(&mut probe)?;
+    input.take(552).read_to_end(&mut probe)?;
     if probe.first_chunk().is_some_and(pmp::detect) {
         return Ok(Some(Format::Pmp));
     }
@@ -172,7 +172,7 @@ pub(crate) fn read(
         Format::Cr3 => cr3::read(input, options)?,
         Format::Kyocera => kyocera::read(input, options)?,
         Format::X3f => x3f::read(input, options)?,
-        Format::Pict(header) => pict::read(header),
+        Format::Pict(header) => pict::read(input, header, options)?,
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,
     };

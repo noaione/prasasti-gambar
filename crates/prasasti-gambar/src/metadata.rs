@@ -412,7 +412,9 @@ impl Tag {
         };
         let diagnostic = match (self.name.as_str(), self.group) {
             ("ThumbnailImage", _) => Some("ThumbnailImage is not a valid JPEG image"),
-            ("PreviewImage", Group::MakerNotes) => Some("PreviewImage is not a valid JPEG image"),
+            ("PreviewImage", Group::MakerNotes | Group::File) => {
+                Some("PreviewImage is not a valid JPEG image")
+            }
             _ => None,
         };
         if let Some(message) = diagnostic

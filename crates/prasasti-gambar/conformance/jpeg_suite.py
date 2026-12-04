@@ -345,8 +345,11 @@ def scenario_read(
     selector: dict[str, str] | None = None,
     deferred_diagnostics: tuple[str, ...] = (),
     metadata: str = "JPEG/EXIF",
+    unknown_tags: bool = False,
 ) -> Scenario:
     args = [filename]
+    if unknown_tags:
+        args.insert(0, "-u")
     if selector is not None:
         tag = selector["name"]
         group = selector.get("group")
@@ -366,6 +369,7 @@ def scenario_read(
             "expected": "read",
             "fixtures": [f"t/images/{filename}"],
             "args": args,
+            **({"unknown_tags": True} if unknown_tags else {}),
         },
         include,
         exclude,
@@ -1679,6 +1683,14 @@ def scenarios() -> list[Scenario]:
                 ("noop", ["-EXIF:All="], [{"edit": "clear"}], "unchanged"),
             )
         ],
+        scenario_read(
+            "pict-opcodes",
+            "PICT.pict",
+            "jpeg-grouped-display",
+            include=RASTER_READ,
+            metadata="PICT opcodes",
+            unknown_tags=True,
+        ),
         *[
             scenario_read(
                 f"xisf-structured-{mode}",
@@ -2793,6 +2805,7 @@ def candidate_observation(
             path=filename,
             profile=case["profile"],
             selector=scenario.binary,
+            unknown_tags=case.get("unknown_tags", False),
         )
         if scenario.binary is None:
             return json.loads(process.stdout)

@@ -74,7 +74,7 @@ impl From<io::Error> for Error {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct ReadOptions {
-    /// Expose unrecognized TIFF tag IDs alongside known tags.
+    /// Expose unrecognized tags and extract previews from PICT opcodes.
     pub unknown_tags: bool,
     /// Return complete XML boxes in JPEG 2000 metadata.
     pub extract_xml_blocks: bool,
