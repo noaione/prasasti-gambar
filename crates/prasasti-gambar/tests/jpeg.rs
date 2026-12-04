@@ -453,3 +453,50 @@ fn extracts_and_preserves_a_google_gain_map_trailer() {
         "3d4068fa4cf99f69cc8a65c68bc5a727"
     );
 }
+
+#[test]
+fn strips_and_adds_metadata_around_an_adobe_app14_segment() {
+    // APP14 carries the colour transform; the reference protects it from
+    // deletion, so every metadata change must copy it byte for byte
+    let tiff = [
+        b'M', b'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x3b, 0, 2, 0, 0, 0, 4, b'A', b'd', b'a', 0, 0,
+        0, 0, 0,
+    ];
+    let adobe = [
+        0xff, 0xee, 0, 14, b'A', b'd', b'o', b'b', b'e', 0, 100, 0, 0, 0, 0, 1,
+    ];
+    let mut image = with_exif(&tiff);
+    let at = 4 + usize::from(u16::from_be_bytes([image[4], image[5]]));
+    image.splice(at..at, adobe);
+    let count = |bytes: &[u8]| bytes.windows(adobe.len()).filter(|w| *w == adobe).count();
+    assert_eq!(count(&image), 1);
+
+    let mut stage = image;
+    for plan in [
+        EditPlan::from([Edit::ClearExif]),
+        EditPlan::from([
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Kept"),
+            Edit::set(TagSelector::qualified(Group::Iptc, "City"), "Kept"),
+        ]),
+        EditPlan::from([
+            Edit::remove(TagSelector::qualified(Group::Xmp, "Title")),
+            Edit::remove(TagSelector::qualified(Group::Iptc, "City")),
+        ]),
+    ] {
+        let mut output = Vec::new();
+        rewrite(
+            &mut Cursor::new(&stage),
+            &mut output,
+            &plan,
+            &WriteOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(count(&output), 1, "APP14 lost or duplicated");
+        stage = output;
+    }
+    // with everything else stripped, only the JFIF header, APP14 and the image remain
+    let mut expected = JPEG[..2].to_vec();
+    expected.extend(adobe);
+    expected.extend(&JPEG[2..]);
+    assert_eq!(stage, expected);
+}
