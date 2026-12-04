@@ -107,7 +107,7 @@ pub(crate) fn read(
                 }
                 messages
             }
-            _ => icc::extract(&block, &mut found),
+            _ => icc::extract(&block, &mut found, options.unknown_tags),
         };
         warnings.splice(0..0, messages);
         output.tags.splice(at..at, found.tags);

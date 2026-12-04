@@ -247,10 +247,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     match text(&request, "operation")? {
         "read" => {
             let profile = text(&request, "profile")?;
+            let mut options = metagambar::ReadOptions::default();
+            options.unknown_tags = request["unknown_tags"].as_bool().unwrap_or_default();
             if profile == "binary" {
                 let selected = selector(&request["selector"])?;
                 let xml = request["selector"]["name"].as_str() == Some("XML");
-                let mut options = metagambar::ReadOptions::default();
                 options.extract_xml_blocks = xml;
                 options.extract_geo_tiff_blocks = request["selector"]["name"]
                     .as_str()
@@ -272,7 +273,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }
                 }
             } else {
-                let image = read_path(path, &Default::default())?;
+                let image = read_path(path, &options)?;
                 serde_json::to_writer(io::stdout().lock(), &inspect(&image, profile))?;
             }
         }

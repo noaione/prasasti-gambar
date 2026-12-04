@@ -115,7 +115,7 @@ pub(crate) fn extract(
             digests.0 = Some(hex(item.data));
         }
         match item.id {
-            0x040f => warnings.extend(icc::extract(item.data, output)),
+            0x040f => warnings.extend(icc::extract(item.data, output, options.unknown_tags)),
             0x0422 => {
                 if let Err(error) = exif::extract(item.data, 0, output, &ReadOptions::default()) {
                     warnings.push(error.to_string());

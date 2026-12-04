@@ -454,7 +454,7 @@ pub(crate) fn read(
     }
     let start = segments.last().map_or(0, |part| part.start);
     extended_xmp(extended, &mut output, start);
-    icc_profile(icc_chunks, &mut output);
+    icc_profile(icc_chunks, &mut output, options.unknown_tags);
     if let Some((start, length, location)) = preview {
         let file_len = input.seek(SeekFrom::End(0))?;
         // shortcut: an image outside the file or over the metadata budget is
@@ -534,7 +534,7 @@ fn extended_xmp(extended: Extended, output: &mut Metadata, offset: u64) {
 }
 
 /// Joins ICC chunks in sequence order and decodes the profile.
-fn icc_profile(mut chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata) {
+fn icc_profile(mut chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata, unknown_tags: bool) {
     let Some(&(_, count, start, _)) = chunks.first() else {
         return;
     };
@@ -553,7 +553,7 @@ fn icc_profile(mut chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata) {
         return;
     }
     let data: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.3).collect();
-    for message in icc::extract(&data, output) {
+    for message in icc::extract(&data, output, unknown_tags) {
         output.diagnostics.push(Diagnostic {
             offset: start,
             message,

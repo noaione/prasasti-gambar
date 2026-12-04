@@ -26,6 +26,10 @@ pub enum Group {
     IccHeader,
     IccView,
     IccMeas,
+    IccChrm,
+    IccCicp,
+    IccClrt,
+    IccMeta,
     /// Every XMP namespace; `Tag::location` names the namespace group.
     Xmp,
     Xml,
@@ -86,6 +90,10 @@ impl Group {
             Self::IccHeader => "ICC-header",
             Self::IccView => "ICC-view",
             Self::IccMeas => "ICC-meas",
+            Self::IccChrm => "ICC-chrm",
+            Self::IccCicp => "ICC-cicp",
+            Self::IccClrt => "ICC-clrt",
+            Self::IccMeta => "ICC-meta",
             Self::Xmp => "XMP",
             Self::Xml => "XML",
             Self::Mpf => "MPF",
@@ -128,7 +136,14 @@ impl Group {
             | Self::Gps
             | Self::InteropIfd => "EXIF",
             Self::Jfxx | Self::Jfif => "JFIF",
-            Self::IccProfile | Self::IccHeader | Self::IccView | Self::IccMeas => "ICC_Profile",
+            Self::IccProfile
+            | Self::IccHeader
+            | Self::IccView
+            | Self::IccMeas
+            | Self::IccChrm
+            | Self::IccCicp
+            | Self::IccClrt
+            | Self::IccMeta => "ICC_Profile",
             Self::Samsung | Self::Sony => "MakerNotes",
             _ => self.name(),
         }
@@ -490,7 +505,14 @@ impl Metadata {
                         Group::MakerNotes => 2,
                         // the reference reads these at priority zero, so the first one found wins
                         Group::Ifd1 | Group::SubIfd | Group::Photoshop | Group::SigmaRaw => 3,
-                        Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
+                        Group::IccProfile
+                        | Group::IccHeader
+                        | Group::IccView
+                        | Group::IccMeas
+                        | Group::IccChrm
+                        | Group::IccCicp
+                        | Group::IccClrt
+                        | Group::IccMeta => 1,
                         Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
                         // JFIF density has priority -1 and yields to every other location
                         Group::Jfif => 4,

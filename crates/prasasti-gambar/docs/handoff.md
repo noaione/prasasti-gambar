@@ -111,7 +111,10 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 
 - [icc/](../src/icc/mod.rs) decodes the header, the tag table and the
   element types ExifTool reads (text, description, mluc, XYZ, signatures,
-  dates, numeric arrays, measurement and viewing conditions). JPEG reads join
+  dates, numeric arrays, measurement and viewing conditions). It also reads
+  chromaticity, coding-independent color points, colorant tables and metadata
+  dictionaries. Unknown elements can be included with
+  `ReadOptions::unknown_tags`. JPEG reads join
   APP2 chunks by sequence number. Writes embed, replace or delete the whole
   `ICC_Profile` block after the reference's profile validation, create APP2
   in the reference's segment chain, and report its deletion warning through

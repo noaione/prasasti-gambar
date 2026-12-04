@@ -45,10 +45,6 @@ Recorded separately from the milestone 2 gate.
 
 - **IPTC**
   - Add or remove individual list items on write.
-- **ICC**
-  - Structured `chrm`, `cicp`, `clrt` and `meta` elements and unknown tags
-    are not decoded (`src/icc/mod.rs:542`).
-  - Writers replace whole profiles only.
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).

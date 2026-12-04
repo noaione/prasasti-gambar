@@ -87,7 +87,7 @@ impl Family {
                     .push(Tag::new(Group::File, "CurrentIPTCDigest", digest.into()));
                 iptc::extract(data, output, options.unknown_tags)
             }
-            Self::Icc => icc::extract(data, output),
+            Self::Icc => icc::extract(data, output, options.unknown_tags),
             Self::Xmp => xmp::extract(data, output),
             Self::Irb => photoshop::extract(data, true, output, options),
         };

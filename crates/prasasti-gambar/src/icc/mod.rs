@@ -1,6 +1,7 @@
 //! ICC profiles (ICC.1), independent of the carrier.
 
 mod catalog;
+mod structured;
 
 use crate::{Error, Group, Metadata, Tag, TagSelector, Value};
 
@@ -512,7 +513,7 @@ fn viewing(output: &mut Metadata, data: &[u8]) -> Option<()> {
 }
 
 /// Extracts an ICC profile. Returns the reference's warnings.
-pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
+pub(crate) fn extract(data: &[u8], output: &mut Metadata, unknown_tags: bool) -> Vec<String> {
     let mut warnings = Vec::new();
     let Some(length) = u32_at(data, 0) else {
         return warnings;
@@ -537,10 +538,15 @@ pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
         let offset = u32_at(data, at + 4).unwrap_or(0) as usize;
         let size = u32_at(data, at + 8).unwrap_or(0) as usize;
         let known = TAGS.iter().find(|(sig, _, _)| sig == id);
-        let structured = matches!(id, b"meas" | b"view");
-        if known.is_none() && !structured {
-            // shortcut: unknown tags and the chrm, cicp, clrt and meta
-            // structures are skipped; add them with their fixtures
+        let expected = match id {
+            b"meas" => Some((&b"meas"[..], "Measurement")),
+            b"view" => Some((&b"view"[..], "ViewingConditions")),
+            b"chrm" => Some((&b"chrm"[..], "Chromaticity")),
+            b"clrt" => Some((&b"clrt"[..], "ColorantTable")),
+            b"meta" => Some((&b"dict"[..], "Metadata")),
+            _ => None,
+        };
+        if known.is_none() && expected.is_none() && id != b"cicp" && !unknown_tags {
             continue;
         }
         let Some(value) = offset
@@ -551,50 +557,93 @@ pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
             warnings.push("Bad ICC_Profile table (truncated)".into());
             break;
         };
-        if structured {
-            if id == b"meas" {
+        if let Some((format, name)) = expected
+            && (size <= 4 || !value.starts_with(format))
+        {
+            warnings.push(format!("Invalid ICC {name} data"));
+            continue;
+        }
+        match id {
+            b"meas" => {
                 measurement(output, value);
-            } else {
+            }
+            b"view" => {
                 viewing(output, value);
             }
-            continue;
-        }
-        let &(sig, name, binary) = known.expect("checked above");
-        let mut out = Out {
-            output,
-            group: Group::IccProfile,
-        };
-        if size > 4 && value.starts_with(b"mluc") {
-            if size >= 28 && !localized(&mut out, name, value) {
-                warnings.push(format!("Corrupted {name} data"));
+            b"chrm" => structured::chromaticity(output, value),
+            b"cicp" => structured::cicp(output, value),
+            b"clrt" => structured::colorants(output, value),
+            b"meta" => {
+                if let Err(warning) = structured::metadata(output, value) {
+                    warnings.push(warning.into());
+                }
             }
-            continue;
-        }
-        let decoded = if binary || size <= 4 {
-            None
-        } else {
-            element(value)
-        };
-        let tag = match decoded {
-            Some(raw) => {
-                let display = match (&sig, &raw) {
-                    (b"tech", Value::Text(code)) => {
-                        Some(lookup(TECHNOLOGY, code.as_bytes()).unwrap_or_else(|| code.clone()))
+            _ => {
+                let unknown;
+                let (name, binary) = if let Some(&(_, name, binary)) = known {
+                    (name, binary)
+                } else {
+                    let mut name: String = id
+                        .iter()
+                        .copied()
+                        .filter(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                        .map(char::from)
+                        .collect();
+                    if let Some(first) = name.get_mut(..1) {
+                        first.make_ascii_uppercase();
                     }
-                    (b"rig0" | b"rig2", Value::Text(code)) if code == "prmg" => {
-                        Some("Perceptual Reference Medium Gamut".into())
-                    }
-                    _ => None,
+                    unknown = format!("ICC_Profile_{name}");
+                    (unknown.as_str(), false)
                 };
-                let mut tag = Tag::new(Group::IccProfile, name, raw);
-                tag.display = display;
-                tag
+                profile_element(output, id, name, binary, value, &mut warnings);
             }
-            None => Tag::new(Group::IccProfile, name, Value::Bytes(value.to_vec())),
-        };
-        output.tags.push(tag);
+        }
     }
     warnings
+}
+
+fn profile_element(
+    output: &mut Metadata,
+    id: &[u8],
+    name: &str,
+    binary: bool,
+    value: &[u8],
+    warnings: &mut Vec<String>,
+) {
+    let size = value.len();
+    let mut out = Out {
+        output,
+        group: Group::IccProfile,
+    };
+    if size > 4 && value.starts_with(b"mluc") {
+        if size >= 28 && !localized(&mut out, name, value) {
+            warnings.push(format!("Corrupted {name} data"));
+        }
+        return;
+    }
+    let decoded = if binary || size <= 4 {
+        None
+    } else {
+        element(value)
+    };
+    let tag = match decoded {
+        Some(raw) => {
+            let display = match (id, &raw) {
+                (b"tech", Value::Text(code)) => {
+                    Some(lookup(TECHNOLOGY, code.as_bytes()).unwrap_or_else(|| code.clone()))
+                }
+                (b"rig0" | b"rig2", Value::Text(code)) if code == "prmg" => {
+                    Some("Perceptual Reference Medium Gamut".into())
+                }
+                _ => None,
+            };
+            let mut tag = Tag::new(Group::IccProfile, name, raw);
+            tag.display = display;
+            tag
+        }
+        None => Tag::new(Group::IccProfile, name, Value::Bytes(value.to_vec())),
+    };
+    output.tags.push(tag);
 }
 
 #[cfg(test)]
@@ -613,7 +662,7 @@ mod tests {
         let mut data = vec![0; 132];
         data[..4].copy_from_slice(&200u32.to_be_bytes());
         assert_eq!(
-            extract(&data, &mut metadata),
+            extract(&data, &mut metadata, false),
             ["Bad length ICC_Profile (length 200)"]
         );
     }
