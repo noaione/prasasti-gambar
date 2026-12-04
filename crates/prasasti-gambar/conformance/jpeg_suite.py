@@ -1899,6 +1899,13 @@ def scenarios() -> list[Scenario]:
             [set_tag("Artist", "new"), set_tag("Title", "new")],
             setup=["-EXIF:Copyright=c", "-XMP-tiff:Artist=old"],
         ),
+        # clearing EXIF also stops the text name's EXIF copy
+        png_edit(
+            "png-text-name-after-exif-clear",
+            ["-EXIF:All=", "-Artist=x"],
+            [{"edit": "clear"}, set_tag("Artist", "x")],
+            setup=["-EXIF:Artist=a"],
+        ),
         png_edit(
             "png-text-name-deletes-copies",
             ["-Copyright="],

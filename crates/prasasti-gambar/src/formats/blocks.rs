@@ -200,8 +200,12 @@ pub(super) fn rewrite_secondary(
             continue;
         }
         let before = existing(family)?;
-        if before.is_none() {
-            selected.retain(|&index| !secondary(index));
+        // a secondary edit does not bring back EXIF that the edits clear
+        let cleared = selected
+            .iter()
+            .any(|&index| matches!(edits[index], Edit::ClearExif));
+        if before.is_none() || cleared {
+            selected.retain(|&index| !secondary(index) || matches!(edits[index], Edit::ClearExif));
             if selected.is_empty() {
                 continue;
             }
