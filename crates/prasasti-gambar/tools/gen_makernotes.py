@@ -40,6 +40,8 @@ VENDORS = {
     "olympus": ["Olympus::Main"],
     "panasonic": ["Panasonic::Main"],
     "sigma": ["Sigma::Main"],
+    "kodak": ["Kodak::Main"],
+    "minolta": ["Minolta::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -50,6 +52,32 @@ DETECT = "Image::ExifTool::MakerNotes::Main"
 # Output kinds beyond the value kinds: `filter` keeps the tag when true and
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
+    'sprintf("%.2d:%.2d",split(" ", $val))': ("month_day(&$V)", "text"),
+    'sprintf("%.2d:%.2d:%.2d.%.2d",split(" ", $val))': ("time_created(&$V)", "text"),
+    '$val ? "Mode $val" : "Off"': ("stamp_mode($I)", "text"),
+    "Image::ExifTool::Minolta::ConvertWhiteBalance($val)": (
+        "minolta_white_balance($I)",
+        "text",
+    ),
+    "2 ** (($val-48)/8) * 100": ("2.0_f64.powf(($N - 48.0) / 8.0) * 100.0", "num"),
+    "int($val + 0.5)": ("($N + 0.5) as i64", "int"),
+    "2 ** ((48-$val)/8)": ("2.0_f64.powf((48.0 - $N) / 8.0)", "num"),
+    "2 ** (($val-8)/16)": ("2.0_f64.powf(($N - 8.0) / 16.0)", "num"),
+    'sprintf("%.1f mm",$val)': ('format!("{:.1} mm", $N)', "text"),
+    'sprintf("%4d:%.2d:%.2d",$val>>16,($val&0xff00)>>8,$val&0xff)': (
+        "packed_date($I, 4)",
+        "text",
+    ),
+    'sprintf("%.2d:%.2d:%.2d",$val>>16,($val&0xff00)>>8,$val&0xff)': (
+        "packed_date($I, 2)",
+        "text",
+    ),
+    "$val - ($self->{Model}=~/DiMAGE A2/ ? 5 : 3)": (
+        '$I - if cx.model.contains("DiMAGE A2") { 5 } else { 3 }',
+        "int",
+    ),
+    "($val - 6) / 3": ("($N - 6.0) / 3.0", "num"),
+    "Image::ExifTool::Exif::PrintFraction($val)": ("print_fraction($N)", "text"),
     "$val =~ /^\\0{4}/ ? 'Off' : 'On, ' . (unpack('x44C',$val) & 0x01 ? 'Mode 1' : 'Mode 2')": (
         "stabilization(e.block.data())",
         "text",
@@ -242,7 +270,7 @@ WRITABLE = {
     "rational64s": "rat",
 }
 NEGATE = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
-NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))"
+NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?))"
 STORE = re.compile(
     r"\(?\$\$self\{(\w+)\} = \$val\)?(?:; \$val)?(?P<undef> \|\| undef)?"
 )
@@ -1167,11 +1195,10 @@ class Generator:
     def binary(self, name: str, table: dict[str, Any]) -> str:
         default = table.get("format", "int8u")
         step = FORMATS[default][0]
-        first = int(table.get("first_entry", 0))
         referenced = set(re.findall(r"\$val\{(\d+)\}", json.dumps(table["tags"])))
         lines = []
         for tag_id in sorted(table["tags"], key=float):
-            if not re.fullmatch(r"\d+", tag_id) or int(tag_id) < first:
+            if not re.fullmatch(r"\d+", tag_id):
                 continue
             offset = int(tag_id) * step
             infos = table["tags"][tag_id]
@@ -1349,6 +1376,8 @@ class Generator:
             keyword = "if" if index == 0 else "} else if"
             reads += [f"{keyword} table == Table::{Detector.variant(root)} {{", *body]
         reads.append("}")
+        uses_entries = any(process(self.tables[root]) == "ifd" for root in self.roots)
+        at = "at" if uses_entries else "_at"
         model = "model" if context else "_model"
         lifetime = "<'a>" if context else ""
         return "\n".join(
@@ -1359,7 +1388,9 @@ class Generator:
                 "use crate::makernotes::{" + ", ".join(self.imports(functions)) + "};",
                 f"use crate::number::{{{', '.join(numbers)}}};\n" if numbers else "",
                 "use crate::makernotes::detect::Table;",
-                "use crate::makernotes::{Layout, entries};\n",
+                "use crate::makernotes::{Layout, entries};\n"
+                if uses_entries
+                else "use crate::makernotes::Layout;\n",
                 "/// What the readers see while reading one maker note.",
                 f"pub(super) struct Context{lifetime} {{",
                 *context,
@@ -1375,7 +1406,7 @@ class Generator:
                     else []
                 ),
                 f"/// Reads a {self.group} maker note with its root `table`.",
-                f"pub(in crate::makernotes) fn read(table: Table, data: &[u8], at: u64, layout: &Layout, {model}: &str, out: &mut Tags) {{",
+                f"pub(in crate::makernotes) fn read(table: Table, data: &[u8], {at}: u64, layout: &Layout, {model}: &str, out: &mut Tags) {{",
                 "let mut cx = Context {"
                 + ("model," if context else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")

@@ -2,11 +2,95 @@
 
 use crate::Value;
 
+pub(super) fn packed_date(value: i64, width: usize) -> String {
+    let high = value >> 16;
+    let middle = (value >> 8) & 0xff;
+    let low = value & 0xff;
+    if width == 4 {
+        return format!("{high:4}:{middle:02}:{low:02}");
+    }
+    format!("{high:02}:{middle:02}:{low:02}")
+}
+
+pub(super) fn minolta_white_balance(value: i64) -> String {
+    if value & 0xffff0000 == 0 {
+        let name = match value {
+            0 => Some("Auto"),
+            1 => Some("Daylight"),
+            2 => Some("Cloudy"),
+            3 => Some("Tungsten"),
+            5 => Some("Custom"),
+            7 => Some("Fluorescent"),
+            8 => Some("Fluorescent 2"),
+            11 => Some("Custom 2"),
+            12 => Some("Custom 3"),
+            _ => None,
+        };
+        return super::label(name, value);
+    }
+    let names = [
+        "Auto",
+        "Daylight",
+        "Cloudy",
+        "Tungsten",
+        "Flash",
+        "Fluorescent",
+        "Shade",
+        "Custom1",
+        "Custom2",
+        "Custom3",
+    ];
+    let camera_code = value & 0xff000000;
+    let Some(name) = names.get((camera_code >> 24) as usize) else {
+        return super::label_hex(None, value);
+    };
+    let offset = (value - camera_code - 0x800000) as f64 / 65536.0;
+    if offset == 0.0 {
+        return (*name).into();
+    }
+    let adjustment = crate::number::general(offset, 8);
+    if offset.is_sign_positive() {
+        return format!("{name}+{adjustment}");
+    }
+    format!("{name}{adjustment}")
+}
+
 pub(super) fn integers(value: &Value) -> Vec<i64> {
     match value {
         Value::List(items) => items.iter().filter_map(super::int).collect(),
         item => super::int(item).into_iter().collect(),
     }
+}
+
+pub(super) fn distance_display(distance: f64) -> String {
+    if distance == 0.0 {
+        "inf".into()
+    } else {
+        format!("{} m", crate::number::perl(distance))
+    }
+}
+
+pub(super) fn print_fraction(value: f64) -> String {
+    let value = value * 1.00001;
+    if value == 0.0 {
+        return "0".into();
+    }
+    for denominator in 1..=3 {
+        let scaled = value * f64::from(denominator);
+        let whole = scaled.trunc();
+        if whole / scaled > 0.999 {
+            return if denominator == 1 {
+                format!("{whole:+.0}")
+            } else {
+                format!("{whole:+.0}/{denominator}")
+            };
+        }
+    }
+    let printed = crate::number::general(value, 3);
+    if value.is_sign_positive() {
+        return format!("+{printed}");
+    }
+    printed
 }
 use crate::number::perl;
 

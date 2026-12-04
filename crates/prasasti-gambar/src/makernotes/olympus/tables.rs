@@ -3,12 +3,15 @@
 use std::sync::LazyLock;
 
 use super::{
-    af_areas, aperture, balance, distance_display, drive_display, firmware_version,
-    focus_distance_metres, gradation, lens_id, manometer, manometer_display, panorama_mode,
-    sensor_temperature, setting_range, special_mode, stabilization, text_info, zoom_display,
+    af_areas, aperture, balance, drive_display, firmware_version, focus_distance_metres, gradation,
+    lens_id, manometer, manometer_display, panorama_mode, sensor_temperature, setting_range,
+    special_mode, stabilization, text_info, zoom_display,
 };
 use crate::Value;
-use crate::makernotes::convert::{exposure_time, integers, print_parameter};
+use crate::makernotes::convert::{
+    distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
+    print_parameter,
+};
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
 
@@ -62,7 +65,8 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // WhiteBalance
     if let Some(v) = r.u32(12) {
-        out.add("WhiteBalance", v);
+        let printed = minolta_white_balance(v);
+        out.add("WhiteBalance", v).set_print(printed);
     }
     // MinoltaImageSize
     if let Some(v) = r.u32(16) {
@@ -86,17 +90,25 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // ISO
     if let Some(v) = r.u32(32) {
-        out.add("ISO", v);
+        let value = 2.0_f64.powf((v as f64 - 48.0) / 8.0) * 100.0;
+        let printed = (value + 0.5) as i64;
+        out.add("ISO", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ExposureTime
     if let Some(v) = r.u32(36) {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = 2.0_f64.powf((48.0 - v as f64) / 8.0);
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.u32(40) {
-        let printed = format!("{:.1}", v as f64);
-        out.add("FNumber", v).set_print(printed);
+        let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
+        let printed = format!("{:.1}", value);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // MacroMode
     if let Some(v) = r.u32(44) {
@@ -111,7 +123,10 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     // ExposureCompensation
     if let Some(v) = r.u32(52) {
         let value = v as f64 / 3.0 - 2.0;
-        out.add("ExposureCompensation", v).set_value(value);
+        let printed = print_fraction(value);
+        out.add("ExposureCompensation", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BracketStep
     if let Some(v) = r.u32(56) {
@@ -129,7 +144,10 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     // FocalLength
     if let Some(v) = r.u32(72) {
         let value = v as f64 / 256.0;
-        out.add("FocalLength", v).set_value(value);
+        let printed = format!("{:.1} mm", value);
+        out.add("FocalLength", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocusDistance
     if let Some(v) = r.u32(76) {
@@ -146,16 +164,21 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // MinoltaDate
     if let Some(v) = r.u32(84) {
-        out.add("MinoltaDate", v);
+        let value = packed_date(v, 4);
+        out.add("MinoltaDate", v).set_value(value);
     }
     // MinoltaTime
     if let Some(v) = r.u32(88) {
-        out.add("MinoltaTime", v);
+        let value = packed_date(v, 2);
+        out.add("MinoltaTime", v).set_value(value);
     }
     // MaxAperture
     if let Some(v) = r.u32(92) {
-        let printed = format!("{:.1}", v as f64);
-        out.add("MaxAperture", v).set_print(printed);
+        let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
+        let printed = format!("{:.1}", value);
+        out.add("MaxAperture", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FileNumberMemory
     if let Some(v) = r.u32(104) {
@@ -183,13 +206,15 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // Saturation
     if let Some(v) = r.u32(124) {
-        let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Saturation", v).set_print(printed);
+        let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
+        let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
+        out.add("Saturation", v).set_value(value).set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u32(128) {
-        let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Contrast", v).set_print(printed);
+        let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
+        let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
+        out.add("Contrast", v).set_value(value).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u32(132) {
@@ -203,7 +228,11 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // FlashExposureComp
     if let Some(v) = r.u32(140) {
-        out.add("FlashExposureComp", v);
+        let value = (v as f64 - 6.0) / 3.0;
+        let printed = print_fraction(value);
+        out.add("FlashExposureComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u32(144) {
@@ -232,7 +261,8 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     }
     // ColorFilter
     if let Some(v) = r.u32(164) {
-        out.add("ColorFilter", v);
+        let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
+        out.add("ColorFilter", v).set_value(value);
     }
     // BWFilter
     if let Some(v) = r.u32(168) {

@@ -7,7 +7,8 @@ use super::{
 };
 use crate::Value;
 use crate::makernotes::convert::{
-    decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_parameter,
+    decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_fraction,
+    print_parameter,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, label, label_hex, whole};
 use crate::number::{general, perl};
@@ -2115,7 +2116,8 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureComp
     if let Some(v) = r.u8(103) {
-        out.add("FlashExposureComp", v);
+        let printed = print_fraction(v as f64);
+        out.add("FlashExposureComp", v).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
@@ -10420,7 +10422,8 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ExposureCompensation
     if let Some(v) = r.i16(12) {
-        out.add("ExposureCompensation", v);
+        let printed = print_fraction(v as f64);
+        out.add("ExposureCompensation", v).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.i16(14) {
@@ -10469,7 +10472,8 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureComp
     if let Some(v) = r.i16(30) {
-        out.add("FlashExposureComp", v);
+        let printed = print_fraction(v as f64);
+        out.add("FlashExposureComp", v).set_print(printed);
     }
     // AutoExposureBracketing
     if let Some(v) = r.i16(32) {
@@ -10478,7 +10482,8 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AEBBracketValue
     if let Some(v) = r.i16(34) {
-        out.add("AEBBracketValue", v);
+        let printed = print_fraction(v as f64);
+        out.add("AEBBracketValue", v).set_print(printed);
     }
     // ControlMode
     if let Some(v) = r.i16(36) {

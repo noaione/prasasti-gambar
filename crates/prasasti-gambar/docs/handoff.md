@@ -363,7 +363,7 @@ conformance diff needs, so milestone 3 is built in three layers:
   `FixOffsets`, `Validate`, the OlympusCAMER and MakerNoteSigmaVer flags, and
   the `MakerNoteByteOrder` tag.
 - Read vendors: Canon, Casio (both types), JVC, FujiFilm, Sanyo, Ricoh,
-  Motorola, GE, FLIR, Apple, Panasonic, Olympus and Sigma, each with
+  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak and Minolta, each with
   `makernotes-<sample>` cases. Olympus cases cover the text directory,
   embedded IFDs, and offset-based SubIFDs.
   `vendors.rs` is generated and dispatches the detected table to them.
@@ -373,10 +373,10 @@ conformance diff needs, so milestone 3 is built in three layers:
   [makernotes/plist.rs](../src/makernotes/plist.rs), scalars only.
 - A maker note's `PreviewImageStart` and `PreviewImageLength` give the
   reference's Composite `PreviewImage` after the note's tags.
-- Next: Pentax, Sony, Nikon (needs a `fixed32u`
-  reader), Minolta and Kodak, each a `VENDORS` entry with its own
-  folder and a conformance case on its `t/images` sample; then RAW
-  containers.
+- Next: Pentax, Sony and Nikon (needs a `fixed32u` reader), each a
+  `VENDORS` entry with its own folder and a conformance case on its
+  `t/images` sample. The broader MakerNote corpus, additional Kodak
+  layouts and RAW containers follow.
 
 ## resume at milestone 3
 

@@ -370,7 +370,10 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x001d => {
-            out.add("FocalLength", e.value());
+            if let Some(v) = e.rational() {
+                let printed = format!("{:.1} mm", v.as_f64());
+                out.add("FocalLength", e.value()).set_print(printed);
+            }
         }
         0x001f => {
             if let Some(v) = e.int() {

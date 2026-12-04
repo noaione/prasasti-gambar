@@ -329,14 +329,6 @@ fn focus_distance_metres(words: &[i64]) -> f64 {
     }
 }
 
-fn distance_display(distance: f64) -> String {
-    if distance == 0.0 {
-        "inf".into()
-    } else {
-        format!("{} m", perl(distance))
-    }
-}
-
 fn sensor_temperature(value: &str) -> String {
     format!("{} C", value.strip_suffix(" 0 0").unwrap_or(value))
 }
