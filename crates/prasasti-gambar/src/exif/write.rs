@@ -317,6 +317,7 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
         big: false,
         hdp_version: None,
         root,
+        block: None,
     }
 }
 

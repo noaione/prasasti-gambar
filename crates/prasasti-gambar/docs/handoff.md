@@ -345,8 +345,9 @@ conformance diff needs, so milestone 3 is built in three layers:
 - [makernotes/mod.rs](../src/makernotes/mod.rs) holds the hand-written
   runtime: `Block` typed reads, IFD `Entry`, the `Tags` builder and the label
   helpers.
-- Byte order is the EXIF one and only Canon is detected (`shortcut:` in
-  `makernotes/mod.rs`). Values stored outside the maker note are skipped.
+- Values stored outside the maker note are read from the whole TIFF block;
+  a streamed TIFF file has none and skips them (`shortcut:` in
+  `makernotes/mod.rs`).
 - A Canon note moves when an EXIF edit shifts it: `makernotes::relocate`
   shifts its out-of-line offsets and writes the reference's TIFF-style
   footer, as `makernotes-canon-relocate` checks. Other vendors' notes and
@@ -356,11 +357,24 @@ conformance diff needs, so milestone 3 is built in three layers:
   its IFD starts, what its offsets count from and its byte order. The
   reference's guess for an `Unknown` byte order is in `Note::locate`.
   Code-block conditions are written out in `DETECT_CONDITIONS`.
-- Not applied yet (`shortcut:` in `makernotes/mod.rs`): `FixBase`,
-  `FixOffsets`, `EntryBased`, `Validate`, the OlympusCAMER and
-  MakerNoteSigmaVer flags, and the `MakerNoteByteOrder` tag.
-- Next: the other vendors, each a `VENDORS` entry with its own folder and a
-  conformance case on its `t/images` sample.
+- [makernotes/layout.rs](../src/makernotes/layout.rs) ports `FixBase`
+  (value-block gaps, entry-based offsets, the Canon footer) and
+  `GetMakerNoteOffset`. Not applied yet (`shortcut:` in `makernotes/mod.rs`):
+  `FixOffsets`, `Validate`, the OlympusCAMER and MakerNoteSigmaVer flags, and
+  the `MakerNoteByteOrder` tag.
+- Read vendors: Canon, Casio (both types), JVC, FujiFilm, Sanyo, Ricoh,
+  Motorola, GE, FLIR and Apple, each with `makernotes-<sample>` cases.
+  `vendors.rs` is generated and dispatches the detected table to them.
+- An IFD inside an entry (`Entry::ifd`) takes the subdirectory's `Start`,
+  `Base` and `ByteOrder` and a byte-pattern `Validate`; other forms are
+  noted `SubIFD` by `--report`. Binary plist tables use
+  [makernotes/plist.rs](../src/makernotes/plist.rs), scalars only.
+- A maker note's `PreviewImageStart` and `PreviewImageLength` give the
+  reference's Composite `PreviewImage` after the note's tags.
+- Next: Olympus, Panasonic, Pentax, Sony, Nikon (needs a `fixed32u`
+  reader), Minolta, Kodak and Sigma, each a `VENDORS` entry with its own
+  folder and a conformance case on its `t/images` sample; then RAW
+  containers.
 
 ## resume at milestone 3
 

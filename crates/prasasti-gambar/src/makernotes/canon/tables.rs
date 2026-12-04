@@ -2,15 +2,30 @@
 
 use std::sync::LazyLock;
 
-use super::*;
-use crate::makernotes::convert::*;
+use super::{
+    aperture, camera_iso, exposure, firmware, iso, optical_zoom, self_timer, target_exposure_known,
+};
+use crate::Value;
+use crate::makernotes::convert::{
+    decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_parameter,
+};
 use crate::makernotes::{Block, Entry, Tags, bits, label, label_hex, whole};
 use crate::number::{general, perl};
+
+use crate::makernotes::detect::Table;
+use crate::makernotes::{Layout, entries};
+
+/// What the readers see while reading one maker note.
+pub(super) struct Context<'a> {
+    model: &'a str,
+    state: State,
+}
 
 /// Values earlier tags keep for later conditions.
 #[derive(Default)]
 pub(super) struct State {
     pub af_info_count: f64,
+    pub camera_info_count: f64,
     pub color_data_version: f64,
     pub focus_distance_upper: f64,
     pub focus_distance_upper2: f64,
@@ -18,6 +33,26 @@ pub(super) struct State {
     pub lens_info_serial: f64,
     pub lens_type: f64,
     pub rf_lens_type: f64,
+}
+
+/// Reads a Canon maker note with its root `table`.
+pub(in crate::makernotes) fn read(
+    table: Table,
+    data: &[u8],
+    at: u64,
+    layout: &Layout,
+    model: &str,
+    out: &mut Tags,
+) {
+    let mut cx = Context {
+        model,
+        state: State::default(),
+    };
+    if table == Table::CanonMain {
+        for entry in entries(data, at, *layout) {
+            main(&entry, &mut cx, out);
+        }
+    }
 }
 
 pub(super) fn af_config(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -541,7 +576,10 @@ pub(super) fn camera_info1_d(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -936,7 +974,10 @@ pub(super) fn camera_info1_dmk_iin(r: Block, _cx: &mut Context, out: &mut Tags) 
 pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1428,7 +1469,10 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1972,7 +2016,10 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2267,7 +2314,10 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2355,7 +2405,10 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // LensSerialNumber
     if let Some(v) = r.bytes(356, 5) {
-        out.add("LensSerialNumber", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensSerialNumber",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FirmwareVersion
     if let Some(v) = r.text(572, 6) {
@@ -3083,7 +3136,10 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // FirmwareInfo
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0)) {
-        out.add("FirmwareInfo", Value::Bytes(v.to_vec()));
+        out.add(
+            "FirmwareInfo",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -3319,6 +3375,99 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn camera_info_g5_xii(_r: Block, _cx: &mut Context, _out: &mut Tags) {}
 
+pub(super) fn camera_info_power_shot(r: Block, cx: &mut Context, out: &mut Tags) {
+    // ISO
+    if let Some(v) = r.i32(0) {
+        let printed = format!("{:.0}", v as f64);
+        out.add("ISO", v).set_print(printed);
+    }
+    // FNumber
+    if let Some(v) = r.i32(20) {
+        let printed = general(v as f64, 2);
+        out.add("FNumber", v).set_print(printed);
+    }
+    // ExposureTime
+    if let Some(v) = r.i32(24) {
+        let printed = exposure_time(v as f64);
+        out.add("ExposureTime", v).set_print(printed);
+    }
+    // Rotation
+    if let Some(v) = r.i32(92) {
+        out.add("Rotation", v);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 138.0
+        && let Some(v) = r.i32(540)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 148.0
+        && let Some(v) = r.i32(580)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+}
+
+pub(super) fn camera_info_power_shot2(r: Block, cx: &mut Context, out: &mut Tags) {
+    // ISO
+    if let Some(v) = r.i32(4) {
+        let printed = format!("{:.0}", v as f64);
+        out.add("ISO", v).set_print(printed);
+    }
+    // FNumber
+    if let Some(v) = r.i32(24) {
+        let printed = general(v as f64, 2);
+        out.add("FNumber", v).set_print(printed);
+    }
+    // ExposureTime
+    if let Some(v) = r.i32(28) {
+        let printed = exposure_time(v as f64);
+        out.add("ExposureTime", v).set_print(printed);
+    }
+    // Rotation
+    if let Some(v) = r.i32(96) {
+        out.add("Rotation", v);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 156.0
+        && let Some(v) = r.i32(612)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 162.0
+        && let Some(v) = r.i32(636)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 167.0
+        && let Some(v) = r.i32(656)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 171.0
+        && let Some(v) = r.i32(672)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 264.0
+        && let Some(v) = r.i32(1044)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+}
+
 pub(super) fn camera_info_r100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ShutterCount
     if let Some(v) = r.u32(2767) {
@@ -3331,7 +3480,10 @@ pub(super) fn camera_info_r3(r: Block, _cx: &mut Context, out: &mut Tags) {
     if BYTES_11.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
-        out.add("AFTrackingHistory", Value::Bytes(v.to_vec()));
+        out.add(
+            "AFTrackingHistory",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // ShutterCount
     if let Some(v) = r.u32(4009) {
@@ -3379,7 +3531,10 @@ pub(super) fn camera_info_r5m2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // BurstShotNumber
     if let Some(v) = r.bytes(3952, 4) {
-        out.add("BurstShotNumber", Value::Bytes(v.to_vec()));
+        out.add(
+            "BurstShotNumber",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // ImageStabilizationMode
     if let Some(v) = r.i8(4386) {
@@ -3391,7 +3546,10 @@ pub(super) fn camera_info_r5m2(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info_r6(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AFTrackingHistory
     if let Some(v) = r.bytes(36, 2048) {
-        out.add("AFTrackingHistory", Value::Bytes(v.to_vec()));
+        out.add(
+            "AFTrackingHistory",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // CameraTemperature
     if let Some(v) = r.u8(2522) {
@@ -3412,7 +3570,10 @@ pub(super) fn camera_info_r6m2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if BYTES_11.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
-        out.add("AFTrackingHistory", Value::Bytes(v.to_vec()));
+        out.add(
+            "AFTrackingHistory",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // ShutterCount
     if let Some(v) = r.u32(3369) {
@@ -3438,7 +3599,10 @@ pub(super) fn camera_info_r7(r: Block, _cx: &mut Context, out: &mut Tags) {
     if BYTES_12.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
-        out.add("AFTrackingHistory", Value::Bytes(v.to_vec()));
+        out.add(
+            "AFTrackingHistory",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // ShutterCount
     if let Some(v) = r.u32(3219) {
@@ -3459,13 +3623,56 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_13.is_match(cx.model)
         && let Some(v) = r.bytes(363, 5)
     {
-        out.add("LensSerialNumber", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensSerialNumber",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // FirmwareVersion
     if BYTES_14.is_match(r.rest(1473).data())
         && let Some(v) = r.text(1473, 6)
     {
         out.add("FirmwareVersion", v.as_str());
+    }
+}
+
+pub(super) fn camera_info_unknown16(_r: Block, _cx: &mut Context, _out: &mut Tags) {}
+
+pub(super) fn camera_info_unknown32(r: Block, cx: &mut Context, out: &mut Tags) {
+    // CameraTemperature
+    if cx.state.camera_info_count == 72.0
+        && let Some(v) = r.i32(284)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 85.0
+        && let Some(v) = r.i32(332)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if (cx.state.camera_info_count == 93.0 || cx.state.camera_info_count == 94.0)
+        && let Some(v) = r.i32(364)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 96.0
+        && let Some(v) = r.i32(368)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
+    }
+    // CameraTemperature
+    if cx.state.camera_info_count == 104.0
+        && let Some(v) = r.i32(400)
+    {
+        let printed = format!("{} C", v);
+        out.add("CameraTemperature", v).set_print(printed);
     }
 }
 
@@ -8590,28 +8797,40 @@ pub(super) fn hdr_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn lens_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensSerialNumber
     if let Some(v) = r.bytes(0, 5) {
-        out.add("LensSerialNumber", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensSerialNumber",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // LensDiaphragmCount
     if ((cx.state.lens_info_serial != 0.0 || cx.state.rf_lens_type != 0.0)
         && !(cx.state.lens_info_layout2 != 0.0))
         && let Some(v) = r.bytes(6, 3)
     {
-        out.add("LensDiaphragmCount", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensDiaphragmCount",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // LensAFCount
     if ((cx.state.lens_info_serial != 0.0 || cx.state.rf_lens_type != 0.0)
         && !(cx.state.lens_info_layout2 != 0.0))
         && let Some(v) = r.bytes(9, 3)
     {
-        out.add("LensAFCount", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensAFCount",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
     // LensDriveCount3
     if ((cx.state.lens_info_serial != 0.0 || cx.state.rf_lens_type != 0.0)
         && cx.state.lens_info_layout2 != 0.0)
         && let Some(v) = r.bytes(15, 3)
     {
-        out.add("LensDriveCount3", Value::Bytes(v.to_vec()));
+        out.add(
+            "LensDriveCount3",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
 }
 
@@ -8688,55 +8907,6 @@ pub(super) fn lighting_opt(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn log_info(r: Block, _cx: &mut Context, out: &mut Tags) {
-    // CompressionFormat
-    if let Some(v) = r.i32(16) {
-        let printed = label(compression_format(v), v);
-        out.add("CompressionFormat", v).set_print(printed);
-    }
-    // Sharpness
-    if let Some(v) = r.i32(24)
-        && v != 2147483647
-    {
-        out.add("Sharpness", v);
-    }
-    // Saturation
-    if let Some(v) = r.i32(28)
-        && v != 2147483647
-    {
-        let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Saturation", v).set_print(printed);
-    }
-    // ColorTone
-    if let Some(v) = r.i32(32)
-        && v != 2147483647
-    {
-        let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("ColorTone", v).set_print(printed);
-    }
-    // ColorSpace2
-    if let Some(v) = r.i32(36)
-        && v != 2147483647
-    {
-        let printed = label(color_space2(v), v);
-        out.add("ColorSpace2", v).set_print(printed);
-    }
-    // ColorMatrix
-    if let Some(v) = r.i32(40)
-        && v != 2147483647
-    {
-        let printed = label(color_matrix(v), v);
-        out.add("ColorMatrix", v).set_print(printed);
-    }
-    // CanonLogVersion
-    if let Some(v) = r.i32(44)
-        && v != 2147483647
-    {
-        let printed = label(canon_log_version(v), v);
-        out.add("CanonLogVersion", v).set_print(printed);
-    }
-}
-
 pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
     match e.id {
         0x0001 => {
@@ -8757,10 +8927,12 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             panorama(e.block, cx, out);
         }
         0x0006 => {
-            out.add("CanonImageType", e.value());
+            let v = e.text();
+            out.add("CanonImageType", v.as_str());
         }
         0x0007 => {
-            out.add("CanonFirmwareVersion", e.value());
+            let v = e.text();
+            out.add("CanonFirmwareVersion", v.as_str());
         }
         0x0008 => {
             if let Some(v) = e.int() {
@@ -8769,7 +8941,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0009 => {
-            out.add("OwnerName", e.value());
+            let v = e.text();
+            out.add("OwnerName", v.as_str());
         }
         0x000a => {
             unknown_d30(e.block, cx, out);
@@ -8790,6 +8963,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x000d => {
+            cx.state.camera_info_count = e.count as f64;
             if e.count != 0 && MODEL_28.is_match(cx.model) {
                 camera_info1_d(e.block, cx, out);
             } else if MODEL_29.is_match(cx.model) {
@@ -8869,6 +9043,20 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 camera_info_rp(e.block, cx, out);
             } else if MODEL_63.is_match(cx.model) {
                 camera_info_g5_xii(e.block, cx, out);
+            } else if e.format() == "int32u" && (e.count == 138 || e.count == 148) {
+                camera_info_power_shot(e.block, cx, out);
+            } else if e.format() == "int32u"
+                && (e.count == 156
+                    || e.count == 162
+                    || e.count == 167
+                    || e.count == 171
+                    || e.count == 264)
+            {
+                camera_info_power_shot2(e.block, cx, out);
+            } else if e.format().starts_with("int32") {
+                camera_info_unknown32(e.block, cx, out);
+            } else if e.format().starts_with("int16") {
+                camera_info_unknown16(e.block, cx, out);
             } else {
                 camera_info_unknown(e.block, cx, out);
             }
@@ -8961,7 +9149,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0028 => {
             let r = e.block;
             if let Some(v) = r.bytes(0, r.len()) {
-                out.add("ImageUniqueID", Value::Bytes(v.to_vec()));
+                out.add(
+                    "ImageUniqueID",
+                    Value::Text(String::from_utf8_lossy(v).into_owned()),
+                );
             }
         }
         0x0029 => {
@@ -9009,17 +9200,19 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("AFPointsInFocus1D", e.value());
         }
         0x0095 => {
-            out.add("LensModel", e.value());
+            let v = e.text();
+            out.add("LensModel", v.as_str());
         }
         0x0096 => {
             if MODEL_64.is_match(cx.model) {
                 serial_info(e.block, cx, out);
             } else {
-                out.add("InternalSerialNumber", e.value());
+                let v = e.text();
+                out.add("InternalSerialNumber", v.as_str());
             }
         }
         0x0097 => {
-            out.add("DustRemovalData", e.value());
+            out.add("DustRemovalData", Value::Bytes(e.binary()));
         }
         0x0098 => {
             crop_info(e.block, cx, out);
@@ -9130,7 +9323,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x4005 => {
             if out.unknown {
-                out.add("Flavor", e.value());
+                out.add("Flavor", Value::Bytes(e.binary()));
             }
         }
         0x4008 => {
@@ -9140,7 +9333,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("PictureStylePC", e.value());
         }
         0x4010 => {
-            out.add("CustomPictureStyleFileName", e.value());
+            let v = e.text();
+            out.add("CustomPictureStyleFileName", v.as_str());
         }
         0x4013 => {
             af_micro_adj(e.block, cx, out);
@@ -9167,9 +9361,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x4025 => {
             hdr_info(e.block, cx, out);
         }
-        0x4026 => {
-            log_info(e.block, cx, out);
-        }
+        0x4026 => {}
         0x4027 => {
             if !MODEL_75.is_match(cx.model) && BYTES_76.is_match(e.block.data()) {
                 firmware_info(e.block, cx, out);
@@ -9326,7 +9518,10 @@ pub(super) fn movie_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // VideoCodec
     if let Some(v) = r.bytes(232, 4) {
-        out.add("VideoCodec", Value::Bytes(v.to_vec()));
+        out.add(
+            "VideoCodec",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
     }
 }
 
@@ -12515,44 +12710,6 @@ fn digital_lens_optimizer(value: i64) -> Option<&'static str> {
         0 => "Off",
         1 => "Standard",
         2 => "High",
-        _ => return None,
-    })
-}
-
-fn compression_format(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "Editing (ALL-I)",
-        1 => "Standard (IPB)",
-        2 => "Light (IPB)",
-        3 => "Motion JPEG",
-        4 => "RAW",
-        _ => return None,
-    })
-}
-
-fn color_space2(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "BT.709",
-        1 => "BT.2020",
-        2 => "CinemaGamut",
-        _ => return None,
-    })
-}
-
-fn color_matrix(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "EOS Original",
-        1 => "Neutral",
-        _ => return None,
-    })
-}
-
-fn canon_log_version(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "OFF",
-        1 => "CLogV1",
-        2 => "CLogV2",
-        3 => "CLogV3",
         _ => return None,
     })
 }

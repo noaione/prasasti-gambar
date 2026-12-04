@@ -84,6 +84,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-14),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteNikon
@@ -94,6 +97,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteCanon
@@ -104,6 +110,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteCasio
@@ -114,6 +123,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteCasio2
@@ -124,6 +136,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteDJIInfo
@@ -134,6 +149,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteDJI
@@ -144,6 +162,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteFLIR
@@ -154,6 +175,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteFujiFilm
@@ -164,6 +188,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(0),
             order: Order::Little,
             offset_pt: Some(8),
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteGE
@@ -174,6 +201,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteGE2
@@ -184,6 +214,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-6),
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteGoogle
@@ -194,6 +227,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteHasselblad
@@ -204,6 +240,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteHP
@@ -214,6 +253,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteHP2
@@ -224,6 +266,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteHP4
@@ -234,6 +279,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteHP6
@@ -244,6 +292,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteISL
@@ -254,6 +305,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteJVC
@@ -264,6 +318,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteJVCText
@@ -274,6 +331,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak1a
@@ -284,6 +344,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak1b
@@ -294,6 +357,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak2
@@ -304,6 +370,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak3
@@ -314,6 +383,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak4
@@ -324,6 +396,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak5
@@ -334,6 +409,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak6a
@@ -344,6 +422,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak6b
@@ -354,6 +435,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak7
@@ -364,6 +448,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak8a
@@ -374,6 +461,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak8b
@@ -384,6 +474,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteKodak8c
@@ -394,6 +487,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteKodak9
@@ -404,6 +500,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak10
@@ -414,6 +513,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKodak11
@@ -424,6 +526,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteKodak12
@@ -434,6 +539,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteKodakUnknown
@@ -444,6 +552,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Big,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteKyocera
@@ -454,6 +565,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(2),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: true,
         });
     }
     // MakerNoteMinolta
@@ -464,6 +578,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteMinolta2
@@ -474,6 +591,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteMinolta3
@@ -484,6 +604,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteMotorola
@@ -494,6 +617,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteNikon2
@@ -504,6 +630,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteNikon3
@@ -514,6 +643,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteNintendo
@@ -524,6 +656,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteOlympus
@@ -534,6 +669,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteOlympus2
@@ -544,6 +682,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-12),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteOlympus3
@@ -554,6 +695,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-16),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteLeica
@@ -564,6 +708,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteLeica2
@@ -574,6 +721,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(0),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteLeica3
@@ -588,6 +738,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteLeica4
@@ -598,6 +751,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteLeica5
@@ -608,6 +764,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteLeica6
@@ -620,6 +779,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteLeica7
@@ -630,6 +792,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::File,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteLeica8
@@ -640,6 +805,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteLeica9
@@ -650,6 +818,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteLeica10
@@ -660,6 +831,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePanasonic
@@ -670,6 +844,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePanasonic2
@@ -680,6 +857,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePanasonic3
@@ -690,6 +870,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Fixed(12),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNotePentax
@@ -700,6 +883,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePentax2
@@ -710,6 +896,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePentax3
@@ -720,6 +909,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePentax4
@@ -730,6 +922,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNotePentax5
@@ -740,6 +935,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-10),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNotePentax6
@@ -750,6 +948,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-12),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNotePhaseOne
@@ -760,6 +961,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteReconyxHyperFire
@@ -770,6 +974,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteReconyxUltraFire
@@ -780,6 +987,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteReconyxHyperFire2
@@ -790,6 +1000,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteReconyxMicroFire
@@ -800,6 +1013,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteReconyxHyperFire4K
@@ -810,6 +1026,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Little,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteRicohPentax
@@ -820,6 +1039,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteRicoh
@@ -834,6 +1056,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteRicoh2
@@ -844,6 +1069,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteRicohText
@@ -854,6 +1082,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSamsung1a
@@ -864,6 +1095,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSamsung1b
@@ -874,6 +1108,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSamsung2
@@ -884,6 +1121,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSanyo
@@ -894,6 +1134,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSanyoC4
@@ -904,6 +1147,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 1,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSanyoPatch
@@ -914,6 +1160,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteSigma
@@ -924,6 +1173,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSony
@@ -934,6 +1186,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSony2
@@ -944,6 +1199,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSony3
@@ -954,6 +1212,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSony4
@@ -964,6 +1225,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSony5
@@ -976,6 +1240,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteSonyEricsson
@@ -986,6 +1253,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Start(-8),
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: true,
+            entry_based: false,
         });
     }
     // MakerNoteSonySRF
@@ -996,6 +1266,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Guess,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteUnknownText
@@ -1006,6 +1279,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteUnknownBinary
@@ -1016,6 +1292,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
             base: Base::Parent,
             order: Order::Parent,
             offset_pt: None,
+            fix_base: 0,
+            keep_base: false,
+            entry_based: false,
         });
     }
     // MakerNoteUnknown
@@ -1025,6 +1304,9 @@ pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {
         base: Base::Parent,
         order: Order::Guess,
         offset_pt: None,
+        fix_base: 2,
+        keep_base: false,
+        entry_based: false,
     })
 }
 
@@ -1275,7 +1557,8 @@ static NOTE_80: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?-u)^RICOH\x00(II|MM)"#).expect("generated pattern")
 });
 static NOTE_82: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
-    regex::bytes::Regex::new(r#"(?-u)^(Ricoh| |MM\x00\x2a|II\x2a\x00)"#).expect("generated pattern")
+    regex::bytes::Regex::new(r#"(?i-u)^(Ricoh| |MM\x00\x2a|II\x2a\x00)"#)
+        .expect("generated pattern")
 });
 static NOTE_83: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?s-u)^(MM\x00\x2a\x00\x00\x00\x08\x00.\x00\x00|II\x2a\x00\x08\x00\x00\x00.\x00\x00\x00)"#).expect("generated pattern")

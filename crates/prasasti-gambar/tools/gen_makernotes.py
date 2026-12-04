@@ -25,7 +25,19 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 CRATE = ROOT / "crates/metagambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
-VENDORS = {"canon": "Image::ExifTool::Canon::Main"}
+# each vendor folder and the root tables MakerNotes::Main reads it with
+VENDORS = {
+    "canon": ["Canon::Main"],
+    "casio": ["Casio::Main", "Casio::Type2"],
+    "jvc": ["JVC::Main"],
+    "fujifilm": ["FujiFilm::Main"],
+    "sanyo": ["Sanyo::Main"],
+    "ricoh": ["Ricoh::Main"],
+    "motorola": ["Motorola::Main"],
+    "ge": ["GE::Main"],
+    "flir": ["FLIR::Main"],
+    "apple": ["Apple::Main"],
+}
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
 # Value kinds in the generated code: int (i64), num (f64), rat (Rational),
@@ -68,6 +80,42 @@ PORTS: dict[str, tuple[str, str]] = {
         "filter",
     ),
     "Image::ExifTool::Canon::FindFirmVer($self, \\$val)": ("firmware($V)", "opt-text"),
+    # preview images are kept as binary data whatever their first bytes
+    r"$self->ValidateImage(ref $val ? $val : \$val, $tag)": ("", "binary"),
+    r"$self->ValidateImage(\$val,$tag)": ("", "binary"),
+    '$val ? $val : "Off"': (
+        'if $I != 0 { $I.to_string() } else { "Off".to_owned() }',
+        "text",
+    ),
+    "$val =~ tr/ /x/; $val": ("$V.to_string().replace(' ', \"x\")", "text"),
+    '$val >= 0x20000000 ? "inf" : $val / 1000': ("object_distance($I)", "value"),
+    '$val eq "inf" ? $val : "$val m"': ("metres(&$V)", "text"),
+    "my @v = split ' ', $val; return 'n/a' if $v[0] == 65535 or not $v[1] or not $v[3]; "
+    'sprintf "%.2g %.2g", $v[0]/$v[1], $v[2]/$v[3];': (
+        "af_point_position(&$V)",
+        "text",
+    ),
+    "$_ = $val; if (/^(\\d{2})(\\d{2})\\0\\0(\\d{2})(\\d{2})\\0\\0(\\d{2})(.{2})\\0{2}$/) { my $yr = $1 + "
+    '($1 < 70 ? 2000 : 1900); my $sec = $6; $val = "$yr:$2:$3 $4:$5"; $val .= ":$sec" if '
+    '$sec=~/^\\d{2}$/; return $val; } tr/\\0/./; s/\\.+$//; return "Unknown ($_)";': (
+        "firmware_date($V, true)",
+        "text",
+    ),
+    "$_ = $val; if (/^(\\d{2})(\\d{2})\\0\\0(\\d{2})(\\d{2})\\0\\0(\\d{2})\\0{4}$/) { my $yr = $1 + "
+    '($1 < 70 ? 2000 : 1900); return "$yr:$2:$3 $4:$5"; } tr/\\0/./; s/\\.+$//; return '
+    '"Unknown ($_)";': ("firmware_date($V, false)", "text"),
+    '$val=~/^Rev(\\d+)$/ ? sprintf("%.2f",$1/100) : $val': (
+        "revision(&$V.to_string())",
+        "text",
+    ),
+    "$_=$val; s/(\\s*\\0)+$//; s/(\\s*\\0)+/, /g; $_": (
+        "nul_list(&$V.to_string())",
+        "text",
+    ),
+    "my @a = split ' ', $val; sprintf('%.2f - %.2f m', $a[0] <= $a[1] ? @a : reverse @a);": (
+        "distance_range(&$V)",
+        "text",
+    ),
 }
 
 FORMATS = {
@@ -96,6 +144,8 @@ WRITABLE = {
     "int16s": "int",
     "int32s": "int",
     "string": "text",
+    "rational64u": "rat",
+    "rational64s": "rat",
 }
 NEGATE = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
 NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))"
@@ -123,7 +173,67 @@ def text(value: str) -> str:
 def snake(name: str) -> str:
     name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
     name = re.sub(r"\W+", "_", name).strip("_").lower()
-    return f"_{name}" if name[:1].isdigit() else name
+    if name[:1].isdigit():
+        return f"_{name}"
+    return f"{name}_" if name in KEYWORDS else name
+
+
+KEYWORDS = {
+    "abstract",
+    "as",
+    "become",
+    "box",
+    "break",
+    "const",
+    "continue",
+    "crate",
+    "do",
+    "dyn",
+    "else",
+    "enum",
+    "extern",
+    "false",
+    "final",
+    "fn",
+    "for",
+    "gen",
+    "if",
+    "impl",
+    "in",
+    "let",
+    "loop",
+    "macro",
+    "match",
+    "mod",
+    "move",
+    "mut",
+    "override",
+    "priv",
+    "pub",
+    "ref",
+    "return",
+    "self",
+    "static",
+    "struct",
+    "super",
+    "trait",
+    "true",
+    "try",
+    "type",
+    "typeof",
+    "unsafe",
+    "unsized",
+    "use",
+    "virtual",
+    "where",
+    "while",
+    "yield",
+}
+
+
+def defined(path: Path) -> list[str]:
+    """The functions a hand-written module defines, for the generated imports."""
+    return re.findall(r"^(?:pub\(super\) )?fn (\w+)", path.read_text(), re.MULTILINE)
 
 
 def number(literal: str) -> float:
@@ -158,7 +268,9 @@ def shown(var: str, kind: str) -> str:
 
 
 def raw_value(var: str, kind: str) -> str:
-    return {"text": f"{var}.as_str()", "bytes": f"Value::Bytes({var}.to_vec())"}.get(
+    # the reference reads undefined bytes as a string
+    bytes_text = f"Value::Text(String::from_utf8_lossy({var}).into_owned())"
+    return {"text": f"{var}.as_str()", "bytes": bytes_text}.get(
         kind, f"{var}.clone()" if kind in ("ints", "nums", "rats") else var
     )
 
@@ -207,6 +319,8 @@ def process(table: dict[str, Any]) -> str | None:
         return "binary"
     if proc.endswith("Canon::ProcessSerialData"):
         return "serial"
+    if proc.endswith("PLIST::ProcessBinaryPLIST"):
+        return "plist"
     return None
 
 
@@ -232,15 +346,15 @@ def finish(function: str) -> str:
     return f"{signature(head.removeprefix('@signature '), body.splitlines())}\n{body}"
 
 
-def reachable(functions: list[str], root: str) -> list[str]:
-    """The functions the root table calls, directly or not, in their order."""
+def reachable(functions: list[str], roots: list[str]) -> list[str]:
+    """The functions the root tables call, directly or not, in their order."""
     by_name = {
         re.search(r"(?:fn |@signature )(\w+)", function)[1]: function
         for function in functions
     }
-    seen, queue = {root}, [root]
+    seen, queue = set(roots), list(roots)
     while queue:
-        for called in re.findall(r"\b(\w+)\((?:r|e)\.", by_name[queue.pop()]):
+        for called in re.findall(r"\b(\w+)\((?:r\.|e\.|&sub\b)", by_name[queue.pop()]):
             if called in by_name and called not in seen:
                 seen.add(called)
                 queue.append(called)
@@ -316,25 +430,36 @@ class Value:
     kind: str
     conds: list[str] = field(default_factory=list)
     lets: list[str] = field(default_factory=list)
+    # a RawConv made it a binary value
+    binary: bool = False
 
 
 class Generator:
-    def __init__(self, vendor: str, tables: dict[str, Any]) -> None:
+    def __init__(self, vendor: str, tables: dict[str, Any], roots: list[str]) -> None:
         self.vendor = vendor
-        self.tables = tables
+        self.roots = roots
+        # shortcut: tables of another family 0 group (PrintIM) are not read,
+        # read them when that group is
+        self.tables = {
+            name: table
+            for name, table in tables.items()
+            if table.get("groups", {}).get("0", "MakerNotes") == "MakerNotes"
+        }
+        self.skipped = set(tables) - set(self.tables)
+        self.group = tables[roots[0]]["groups"]["1"]
         self.lookups: dict[tuple[Any, ...], str] = {}
         self.lookup_code: list[str] = []
         self.patterns: dict[tuple[str, str], str] = {}
         self.state: set[str] = set()
         self.hoisted: list[str] = []
-        prefix = vendor.capitalize() + "::"
+        prefix = roots[0].split("::")[2] + "::"
         self.names = {
             name: snake(
                 name.removeprefix("Image::ExifTool::")
                 .removeprefix(prefix)
                 .replace("::", "_")
             )
-            for name in tables
+            for name in self.tables
         }
         assert len(set(self.names.values())) == len(self.names), (
             "table function names collide"
@@ -372,7 +497,7 @@ class Generator:
         return result
 
     def translate(self, code: str, data: str, count: str) -> str | None:
-        code = code.strip()
+        code = code.strip().replace("$self->{", "$$self{")
         while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
             code = code[1:-1].strip()
         for words, joiner in ((("or", "||"), " || "), (("and", "&&"), " && ")):
@@ -392,6 +517,13 @@ class Generator:
         if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
             name = self.pattern("(?s-u)" + m[1], "bytes")
             return name and f"{name}.is_match({data})"
+        if m := re.fullmatch(r"\$\$self\{Model\} ?(eq|ne) ?[\"']([^\"']*)[\"']", code):
+            return f"cx.model {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
+        if data == "e.block.data()":
+            if m := re.fullmatch(r"\$format ?(eq|ne) ?[\"'](\w+)[\"']", code):
+                return f"e.format() {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
+            if m := re.fullmatch(r"\$format ?=~ ?/\^(\w+)/", code):
+                return f"e.format().starts_with({text(m[1])})"
         if m := re.fullmatch(r"\$count ?(==|!=|<=|>=|<|>) ?(\d+)", code):
             return f"{count} {m[1]} {m[2]}"
         if m := re.fullmatch(r"\$\$self\{(\w+)\} ?= ?\$count", code):
@@ -531,6 +663,9 @@ class Generator:
                 value.conds.append(f"let Some({var}) = {expression}")
                 value.kind = out.removeprefix("opt-")
                 return
+            if out == "binary":
+                value.binary = True
+                return
         self.note("Conv", f"Raw {source}")
 
     def converted(
@@ -623,6 +758,14 @@ class Generator:
             if step:
                 conds += step.conds
                 body += step.lets
+        if info.get("binary") or value.binary:
+            # the reference keeps a binary tag's value as the bytes of its string
+            if raw == "e.value()":
+                raw = "Value::Bytes(e.binary())"
+            elif value.kind == "bytes":
+                raw = f"Value::Bytes({value.var}.to_vec())"
+            else:
+                raw = f"Value::Bytes(Value::from({raw}).to_string().into_bytes())"
         add = f"out.add({text(info['name'])}, {raw})"
         if converted:
             clone = (
@@ -690,13 +833,85 @@ class Generator:
         self.note("Count", expression)
         return None
 
-    def call(self, table: str, block: str) -> list[str]:
+    def call(
+        self, table: str, block: str, sub: dict[str, Any] | None = None
+    ) -> list[str]:
         target = self.tables.get(table)
         if target is None or process(target) is None:
             if target is not None:
                 self.note("Process", target.get("process_proc", ""))
+            elif table in self.skipped:
+                self.note("Group", table)
             return []
+        if process(target) == "ifd":
+            return self.sub_ifd(table, block, sub or {})
         return [f"{self.names[table]}({block}, cx, out);"]
+
+    def sub_ifd(self, table: str, block: str, sub: dict[str, Any]) -> list[str]:
+        """An IFD inside an IFD entry's value."""
+        start = re.fullmatch(
+            r"\$valuePtr(?: ?\+ ?(\d+))?", sub.get("Start", "$valuePtr")
+        )
+        order = {
+            None: "None",
+            "BigEndian": "Some(ByteOrder::Big)",
+            "LittleEndian": "Some(ByteOrder::Little)",
+        }
+        base = re.fullmatch(r"\$start ?([+-]) ?(\d+)", sub.get("Base", "$start + 0"))
+        if (
+            block != "e.block"
+            or start is None
+            or base is None
+            or sub.get("ByteOrder") not in order
+        ):
+            self.note("SubIFD", f"{table} {sub}")
+            return []
+        rebase = (
+            f"Some({'-' if base[1] == '-' else ''}{base[2]})"
+            if "Base" in sub
+            else "None"
+        )
+        loop = [
+            f"for sub in e.ifd({start[1] or 0}, {order[sub.get('ByteOrder')]}, {rebase}) {{",
+            f"{self.names[table]}(&sub, cx, out);",
+            "}",
+        ]
+        validate = sub.get("Validate")
+        if validate is None:
+            return loop
+        if m := re.fullmatch(r"\$val =~ /((?:\\.|[^/])*)/", validate):
+            return collapse(
+                f"{self.pattern('(?s-u)' + m[1], 'bytes')}.is_match(e.block.data())",
+                loop,
+            )
+        self.note("SubIFD", f"{table} Validate {validate}")
+        return []
+
+    def plist(self, name: str, table: dict[str, Any]) -> str:
+        """A binary property list's dictionary, its keys as tag IDs."""
+        arms = []
+        for key, infos in sorted(table["tags"].items()):
+            info = infos[0]
+            if info.get("printconv") or info.get("valueconv"):
+                body = collapse(
+                    "let Some(v) = int(&value)", self.tag(info, Value("v", "int"), "v")
+                )
+            else:
+                body = self.tag(info, Value("value", "value"), "value")
+            arms.append(f"{text(key)} => {{\n" + "\n".join(body) + "\n}")
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "// shortcut: keys the table does not name are skipped",
+                "for (key, value) in plist::dictionary(r.data()) {",
+                "match key.as_str() {",
+                *arms,
+                "_ => {}",
+                "}",
+                "}",
+                "}\n",
+            ]
+        )
 
     # tables
 
@@ -717,15 +932,21 @@ class Generator:
             body = [*self.hoisted, *chain(branches, ["out.unknown(e);"])]
             self.hoisted = []
             arms.append(f"0x{int(tag_id):04x} => {{\n" + "\n".join(body) + "\n}")
+        body = "\n".join(arms)
+        cx = "cx" if re.search(r"\bcx\b", body) else "_cx"
         return (
-            f"pub(super) fn {self.names[name]}(e: &Entry, cx: &mut Context, out: &mut Tags) {{\n"
-            "match e.id {\n" + "\n".join(arms) + "\n_ => out.unknown(e),\n}\n}\n"
+            f"pub(super) fn {self.names[name]}(e: &Entry, {cx}: &mut Context, out: &mut Tags) {{\n"
+            "match e.id {\n" + body + "\n_ => out.unknown(e),\n}\n}\n"
         )
 
     def ifd_tag(self, info: dict[str, Any]) -> list[str]:
         sub = (info.get("subdirectory") or {}).get("TagTable")
         if sub:
-            return [] if info.get("unknown") else self.call(sub, "e.block")
+            return (
+                []
+                if info.get("unknown")
+                else self.call(sub, "e.block", info["subdirectory"])
+            )
         if info.get("format"):
             width = FORMATS[re.match(r"\w+", info["format"])[0]][0]
             read = self.read(
@@ -746,15 +967,30 @@ class Generator:
                 ),
             ]
         kind = WRITABLE.get(info.get("writable", ""), "value")
+        if info.get("count") not in (None, "1") and kind in ("int", "rat"):
+            # a list keeps its decoded value
+            kind = "value"
+        offset = info.get("isoffset") in ("1", "2", "3") and kind == "int"
         value = Value("v", kind)
-        lines = self.tag(info, value, "e.value()")
+        # the raw value keeps every item of a list the conversions read one of
+        raw = {"bytes": "Value::Bytes(v.to_vec())", "text": "v.as_str()"}.get(
+            kind, "e.value()"
+        )
+        lines = self.tag(info, value, "v" if offset else raw)
         if not re.search(r"\bv\b", "\n".join(lines)):
             return lines
         match kind:
+            case "int" if offset:
+                # the reference makes offsets absolute in the file
+                return collapse("let Some(v) = e.int().map(|v| v + cx.offsets)", lines)
             case "int":
                 return collapse("let Some(v) = e.int()", lines)
+            case "rat":
+                return collapse("let Some(v) = e.rational()", lines)
             case "text":
                 return ["let v = e.text();", *lines]
+            case "bytes":
+                return ["let v = e.block.data();", *lines]
             case _:
                 return ["let v = e.value();", *lines]
 
@@ -840,6 +1076,26 @@ class Generator:
             index += 1
         return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
 
+    def uses(self, code: str) -> list[str]:
+        """`use` lines for the hand-written ports and types the code calls."""
+        called = lambda names: [
+            name for name in names if re.search(rf"(?<![.\w]){name}\(", code)
+        ]
+        lines = []
+        if ports := called(defined(CRATE / f"src/makernotes/{self.vendor}/mod.rs")):
+            lines.append(f"use super::{{{', '.join(ports)}}};")
+        if shared := called(defined(CRATE / "src/makernotes/convert.rs")):
+            lines.append(f"use crate::makernotes::convert::{{{', '.join(shared)}}};")
+        if types := [
+            name
+            for name in ("ByteOrder", "Rational", "Value")
+            if re.search(rf"\b{name}\b", code)
+        ]:
+            lines.append(f"use crate::{{{', '.join(types)}}};")
+        if "plist::" in code:
+            lines.append("use crate::makernotes::plist;")
+        return lines
+
     def imports(self, functions: list[str]) -> list[str]:
         code = "\n".join(functions)
         types = [
@@ -863,7 +1119,9 @@ class Generator:
                     functions.append(self.binary(name, table))
                 case "serial":
                     functions.append(self.serial(name, table))
-        functions = reachable(functions, self.names[VENDORS[self.vendor]])
+                case "plist":
+                    functions.append(self.plist(name, table))
+        functions = reachable(functions, [self.names[root] for root in self.roots])
         # a value is kept only when a reachable condition reads it
         code = "\n".join(functions)
         state = sorted(set(re.findall(r"cx\.state\.(\w+)\b(?!\s*=[^=])", code)))
@@ -897,16 +1155,56 @@ class Generator:
             if re.search(rf"\b{name}\(", code + "".join(lookups))
         ]
         fields = "\n".join(f"pub {name}: f64," for name in state)
+        context = ["model: &'a str,"] if "cx.model" in code else []
+        offsets = "cx.offsets" in code
+        reads = []
+        for index, root in enumerate(self.roots):
+            if process(self.tables[root]) == "ifd":
+                body = [
+                    "for entry in entries(data, at, *layout) {",
+                    f"{self.names[root]}(&entry, &mut cx, out);",
+                    "}",
+                ]
+            else:
+                block = "Block::new(data.get(layout.start..).unwrap_or_default(), layout.order)"
+                body = [f"{self.names[root]}({block}, &mut cx, out);"]
+            keyword = "if" if index == 0 else "} else if"
+            reads += [f"{keyword} table == Table::{Detector.variant(root)} {{", *body]
+        reads.append("}")
+        model = "model" if context else "_model"
+        lifetime = "<'a>" if context else ""
         return "\n".join(
             [
                 "//! Generated by tools/gen_makernotes.py from ExifTool 13.64; do not edit.\n",
                 "use std::sync::LazyLock;\n" if statics else "",
-                "use super::*;",
-                "use crate::makernotes::convert::*;",
+                *self.uses(code + "\n".join(lookups)),
                 "use crate::makernotes::{" + ", ".join(self.imports(functions)) + "};",
                 f"use crate::number::{{{', '.join(numbers)}}};\n" if numbers else "",
-                "/// Values earlier tags keep for later conditions.",
-                f"#[derive(Default)]\npub(super) struct State {{\n{fields}\n}}\n",
+                "use crate::makernotes::detect::Table;",
+                "use crate::makernotes::{Layout, entries};\n",
+                "/// What the readers see while reading one maker note.",
+                f"pub(super) struct Context{lifetime} {{",
+                *context,
+                *(["offsets: i64,"] if offsets else []),
+                *(["state: State,"] if state else []),
+                "}\n",
+                *(
+                    [
+                        "/// Values earlier tags keep for later conditions.",
+                        f"#[derive(Default)]\npub(super) struct State {{\n{fields}\n}}\n",
+                    ]
+                    if state
+                    else []
+                ),
+                f"/// Reads a {self.group} maker note with its root `table`.",
+                f"pub(in crate::makernotes) fn read(table: Table, data: &[u8], at: u64, layout: &Layout, {model}: &str, out: &mut Tags) {{",
+                "let mut cx = Context {"
+                + ("model," if context else "")
+                + ("offsets: layout.base + layout.file," if offsets else "")
+                + ("state: State::default()," if state else "")
+                + "};",
+                *reads,
+                "}\n",
                 *functions,
                 *lookups,
                 *statics,
@@ -960,7 +1258,7 @@ class Detector:
             name = self.pattern(flags + (m[3] or m[4]), m[1].lower())
             return f"{'' if m[2] == '=~' else '!'}{name}.is_match({m[1].lower()})"
         if m := re.fullmatch(rf"\$\$valPt ?{regex}", code):
-            flags = "(?s-u)" if "s" in m[4] else "(?-u)"
+            flags = "(?" + "".join(f for f in "is" if f in m[4]) + "-u)"
             name = self.pattern(flags + (m[2] or m[3]), "note")
             return f"{'' if m[1] == '=~' else '!'}{name}.is_match(note)"
         if m := re.fullmatch(
@@ -1026,6 +1324,9 @@ class Detector:
                 f"base: {self.base(sub.get('Base'))},",
                 f"order: Order::{BYTE_ORDERS.get(order, order.removesuffix('Endian')) if order else 'Parent'},",
                 f"offset_pt: {f'Some({self.offset(offset_pt, chr(36) + "valuePtr")})' if offset_pt else 'None'},",
+                f"fix_base: {int(sub.get('FixBase', 0))},",
+                f"keep_base: {str('Base' in sub or 'FixOffsets' in sub).lower()},",
+                f"entry_based: {str(bool(sub.get('EntryBased'))).lower()},",
             ]
             condition = self.condition(entry)
             if condition == "true":
@@ -1085,21 +1386,52 @@ def main() -> None:
     output = CRATE / "src/makernotes/detect.rs"
     output.write_text(Detector(json.loads(dump.stdout)["lists"][DETECT]).generate())
     subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
-    for vendor, root in VENDORS.items():
+    dispatch = []
+    total: collections.Counter[str] = collections.Counter()
+    for vendor, roots in VENDORS.items():
+        roots = [f"Image::ExifTool::{root}" for root in roots]
         dump = subprocess.run(
-            ["perl", "-I", str(EXIFTOOL), str(CRATE / "tools/dump_tables.pl"), root],
+            ["perl", "-I", str(EXIFTOOL), str(CRATE / "tools/dump_tables.pl"), *roots],
             check=True,
             capture_output=True,
         )
         tables = json.loads(dump.stdout)["tables"]
+        unported.clear()
+        generator = Generator(vendor, tables, roots)
         output = CRATE / f"src/makernotes/{vendor}/tables.rs"
-        output.write_text(Generator(vendor, tables).generate())
+        output.write_text(generator.generate())
         subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
         print(
             f"{vendor}: {len(tables)} tables, {sum(unported.values())} unported uses of {len(unported)} snippets"
         )
+        total.update(unported)
+        variants = " | ".join(f"Table::{Detector.variant(root)}" for root in roots)
+        dispatch.append(
+            f"{variants} => {vendor}::read(table, data, at, layout, model, "
+            f"&mut Tags::new(output, {text(generator.group)}, unknown)),"
+        )
+    output = CRATE / "src/makernotes/vendors.rs"
+    output.write_text(
+        "\n".join(
+            [
+                "//! Generated by tools/gen_makernotes.py; do not edit.\n",
+                "use super::detect::Table;",
+                f"use super::{{Layout, Tags, {', '.join(VENDORS)}}};",
+                "use crate::Metadata;\n",
+                "/// Reads a maker note with the vendor folder of its root `table`.",
+                "pub(super) fn read(table: Table, data: &[u8], at: u64, layout: &Layout, model: &str, output: &mut Metadata, unknown: bool) {",
+                "match table {",
+                *dispatch,
+                "// shortcut: vendors without a folder are detected and skipped",
+                "_ => {}",
+                "}",
+                "}",
+            ]
+        )
+    )
+    subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
     if "--report" in sys.argv:
-        for snippet, uses in unported.most_common():
+        for snippet, uses in total.most_common():
             print(f"{uses:5} {snippet[:150]}")
 
 

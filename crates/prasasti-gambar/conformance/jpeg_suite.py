@@ -48,6 +48,20 @@ IRB_DEFAULT = (
     "PhotoshopQuality",
     "Warning",
 )
+# one sample per vendor folder in src/makernotes
+MAKER_NOTE_SAMPLES = (
+    "Canon.jpg",
+    "Casio.jpg",
+    "Casio2.jpg",
+    "JVC.jpg",
+    "FujiFilm.jpg",
+    "Sanyo.jpg",
+    "Ricoh.jpg",
+    "Motorola.jpg",
+    "GE.jpg",
+    "FLIR.jpg",
+    "Apple.jpg",
+)
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"
 COMBINED = "ExifTool.jpg"
@@ -817,11 +831,12 @@ def scenarios() -> list[Scenario]:
         ),
         *[
             scenario_read(
-                f"makernotes-canon-{mode}",
-                "Canon.jpg",
+                f"makernotes-{Path(sample).stem.lower()}-{mode}",
+                sample,
                 f"jpeg-grouped-{mode}",
                 include=("MakerNotes:",),
             )
+            for sample in MAKER_NOTE_SAMPLES
             for mode in ("numeric", "display")
         ],
         scenario_read(

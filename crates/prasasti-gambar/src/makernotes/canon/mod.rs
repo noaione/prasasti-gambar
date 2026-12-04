@@ -2,28 +2,13 @@
 
 mod tables;
 
+pub(super) use tables::read;
+
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;
 
-use super::{Layout, Tags, entries};
 use crate::Value;
 use crate::number::perl;
-
-/// What the generated readers see while reading one maker note.
-pub(super) struct Context<'a> {
-    model: &'a str,
-    state: tables::State,
-}
-
-pub(super) fn read(data: &[u8], at: u64, layout: &Layout, model: &str, out: &mut Tags) {
-    let mut cx = Context {
-        model,
-        state: tables::State::default(),
-    };
-    for entry in entries(data, at, layout) {
-        tables::main(&entry, &mut cx, out);
-    }
-}
 
 /// Canon's EV code: 1/32 steps, where 0x0c and 0x14 mean thirds.
 fn ev(code: f64) -> f64 {

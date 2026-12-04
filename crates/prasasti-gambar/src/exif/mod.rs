@@ -9,6 +9,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 
+use crate::makernotes::Parent;
 use crate::{ByteOrder, Error, Group, Metadata, ReadOptions, Tag, TagId, Value};
 
 use self::field::Entry;
@@ -50,6 +51,9 @@ pub(crate) struct Exif<'a> {
     pub(crate) big: bool,
     pub(crate) hdp_version: Option<u8>,
     root: Directory<'a>,
+    /// The whole TIFF block when it was parsed from memory, where maker
+    /// notes may keep values outside themselves.
+    pub(crate) block: Option<&'a [u8]>,
 }
 
 struct Parser<F> {
@@ -231,11 +235,13 @@ impl<'a> Exif<'a> {
         if bytes.len() < 8 {
             return Err(Error::InvalidExif("truncated TIFF header"));
         }
-        Self::parse_source(
+        let mut exif = Self::parse_source(
             |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
             MAX_FIELD_BYTES,
             0,
-        )
+        )?;
+        exif.block = Some(bytes);
+        Ok(exif)
     }
 
     fn parse_source(
@@ -277,6 +283,7 @@ impl<'a> Exif<'a> {
             big,
             hdp_version,
             root,
+            block: None,
         })
     }
 }
@@ -335,7 +342,7 @@ pub(crate) fn extract_psp(
         &exif.root,
         exif.order,
         base,
-        &camera(&exif.root),
+        &parent(&exif.root, None),
         output,
         options,
         &mut Vec::new(),
@@ -366,12 +373,12 @@ impl Exif<'_> {
             output.tags.push(order);
         }
         let mut embedded = Vec::new();
-        let camera = camera(&self.root);
+        let parent = parent(&self.root, self.block);
         collect_tags(
             &self.root,
             self.order,
             base,
-            &camera,
+            &parent,
             output,
             options,
             &mut embedded,
@@ -392,19 +399,22 @@ pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
 }
 
 /// IFD0 Make and Model, which say how to read the maker note.
-fn camera(root: &Directory<'_>) -> [String; 2] {
-    [0x010f, 0x0110].map(|id| {
+/// What a maker note reads beyond itself: IFD0 Make and Model, and the TIFF
+/// block when there is one in memory.
+fn parent<'a>(root: &Directory<'_>, block: Option<&'a [u8]>) -> Parent<'a> {
+    let [make, model] = [0x010f, 0x0110].map(|id| {
         root.entry(id)
             .map(|entry| field::text(&entry.data))
             .unwrap_or_default()
-    })
+    });
+    Parent { make, model, block }
 }
 
 fn collect_tags(
     directory: &Directory<'_>,
     order: ByteOrder,
     base: u64,
-    camera: &[String; 2],
+    parent: &Parent<'_>,
     output: &mut Metadata,
     options: &ReadOptions,
     embedded: &mut Vec<Embedded>,
@@ -414,13 +424,13 @@ fn collect_tags(
             && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
         {
             for (_, child) in &entry.sub_ifds {
-                collect_tags(child, order, base, camera, output, options, embedded);
+                collect_tags(child, order, base, parent, output, options, embedded);
             }
             continue;
         }
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
-                collect_tags(child, order, base, camera, output, options, embedded);
+                collect_tags(child, order, base, parent, output, options, embedded);
             }
             continue;
         }
@@ -439,7 +449,7 @@ fn collect_tags(
                 entry.offset,
                 base,
                 order,
-                camera,
+                parent,
                 output,
                 options,
             );
@@ -482,6 +492,6 @@ fn collect_tags(
         ));
     }
     if let Some(next) = &directory.next {
-        collect_tags(next, order, base, camera, output, options, embedded);
+        collect_tags(next, order, base, parent, output, options, embedded);
     }
 }

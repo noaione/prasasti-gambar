@@ -1,6 +1,19 @@
 //! Conversions several vendors share, ported from the reference.
 
+use crate::Value;
 use crate::number::perl;
+
+/// A value's numbers, as the reference's `split ' ', $val` sees a list.
+pub(super) fn numbers(value: &Value) -> Vec<f64> {
+    match value {
+        Value::List(items) => items.iter().filter_map(Value::as_f64).collect(),
+        Value::Text(text) => text
+            .split_whitespace()
+            .filter_map(|word| word.parse().ok())
+            .collect(),
+        value => value.as_f64().into_iter().collect(),
+    }
+}
 
 /// `PrintExposureTime`: fractions of a second below 0.25 s.
 pub(super) fn exposure_time(seconds: f64) -> String {

@@ -47,6 +47,28 @@ impl Kind {
         })
     }
 
+    /// The reference's name for the type, as conditions compare it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Byte => "int8u",
+            Self::Ascii => "string",
+            Self::Short => "int16u",
+            Self::Long => "int32u",
+            Self::Rational => "rational64u",
+            Self::SignedByte => "int8s",
+            Self::Undefined => "undef",
+            Self::SignedShort => "int16s",
+            Self::SignedLong => "int32s",
+            Self::SignedRational => "rational64s",
+            Self::Float => "float",
+            Self::Double => "double",
+            Self::Ifd => "ifd",
+            Self::Long8 => "int64u",
+            Self::SignedLong8 => "int64s",
+            Self::Ifd8 => "ifd64",
+        }
+    }
+
     pub fn width(self) -> usize {
         match self {
             Self::Byte | Self::SignedByte | Self::Ascii | Self::Undefined => 1,

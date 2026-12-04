@@ -62,7 +62,7 @@ sub tag_info {
     return { name => "$info" } unless ref $info eq 'HASH';
     my %out = (name => $$info{Name});
     for my $key (qw(Format Count Condition Writable Groups Unknown Hidden
-                    Binary Flags Priority Avoid Permanent List Mask BitShift NotIFD
+                    Binary Flags Priority Avoid Permanent List Mask BitShift NotIFD IsOffset
                     DataMember RawConvInv ValueConvInv PrintConvInv Notes)) {
         next unless exists $$info{$key};
         my $value = $$info{$key};

@@ -2,118 +2,110 @@
 //! `tables.rs` generated from the reference by `tools/gen_makernotes.py`;
 //! this module holds what the generated code reads and writes with.
 
+mod apple;
 mod canon;
+mod casio;
 mod convert;
 mod detect;
+mod flir;
+mod fujifilm;
+mod ge;
+mod jvc;
+mod layout;
+mod motorola;
+mod plist;
+mod ricoh;
+mod sanyo;
+mod vendors;
 
 use std::fmt::Display;
 
 use crate::exif::Kind;
 use crate::{ByteOrder, Group, Metadata, Rational, ReadOptions, Tag, Value};
-use detect::Table;
+use layout::{Base, Layout, Note, Order};
+
+/// What a maker note reads beyond itself.
+pub(crate) struct Parent<'a> {
+    pub make: String,
+    pub model: String,
+    /// The TIFF block, for values outside the note; `None` while a TIFF file
+    /// is read from a stream.
+    pub block: Option<&'a [u8]>,
+}
 
 /// Reads a maker note. `data` is the MakerNote field, `at` its offset in
-/// the TIFF block, `tiff` the TIFF block's offset in the file and `camera`
-/// the IFD0 Make and Model.
+/// the TIFF block and `tiff` the TIFF block's offset in the file.
 pub(crate) fn extract(
     data: &[u8],
     at: u64,
     tiff: u64,
     order: ByteOrder,
-    camera: &[String; 2],
+    parent: &Parent<'_>,
     output: &mut Metadata,
     options: &ReadOptions,
 ) {
-    let [make, model] = camera;
-    let Some(note) = detect::detect(data, make, model) else {
+    let model = &parent.model;
+    let Some(note) = detect::detect(data, &parent.make, model) else {
         return;
     };
-    let Some(layout) = note.locate(data, at, tiff, order) else {
+    let Some(layout) = note.locate(data, at, tiff, order, parent) else {
         return;
     };
-    // shortcut: only Canon has readers; other vendors are detected and
-    // skipped, add each with its generated tables
-    // shortcut: FixBase, FixOffsets, EntryBased and Validate are not applied,
-    // add them with the vendors that need them
-    if note.table == Some(Table::CanonMain) {
-        let mut tags = Tags::new(output, "Canon", options.unknown_tags);
-        canon::read(data, at, &layout, model, &mut tags);
+    // shortcut: FixOffsets and Validate are not applied, add them with the
+    // vendors that need them
+    if let Some(table) = note.table {
+        let first = output.tags.len();
+        vendors::read(
+            table,
+            data,
+            at,
+            &layout,
+            model,
+            output,
+            options.unknown_tags,
+        );
+        preview(output, first, &layout);
     }
 }
 
-/// Where a vendor's maker note starts, from the reference's MakerNotes list.
-pub(super) struct Note {
-    pub table: Option<Table>,
-    /// The IFD's offset in the note.
-    pub start: usize,
-    pub base: Base,
-    pub order: Order,
-    /// A note offset holding a 32-bit offset from `start` to the IFD.
-    pub offset_pt: Option<usize>,
-}
-
-/// What a maker note's value offsets count from.
-pub(super) enum Base {
-    /// The TIFF block, as EXIF offsets do.
-    Parent,
-    /// The IFD start plus this many bytes.
-    Start(i64),
-    /// A fixed TIFF block offset.
-    Fixed(i64),
-    /// The start of the file.
-    File,
-}
-
-pub(super) enum Order {
-    Parent,
-    Little,
-    Big,
-    /// The EXIF order, unless the IFD's entry count reads better swapped.
-    Guess,
-}
-
-/// A located maker-note IFD: its start in the note, the TIFF offset its
-/// value offsets count from and its byte order.
-pub(super) struct Layout {
-    pub start: usize,
-    pub base: i64,
-    pub order: ByteOrder,
-}
-
-impl Note {
-    fn locate(&self, data: &[u8], at: u64, tiff: u64, exif: ByteOrder) -> Option<Layout> {
-        let other = match exif {
-            ByteOrder::Little => ByteOrder::Big,
-            ByteOrder::Big => ByteOrder::Little,
-        };
-        let order = match self.order {
-            Order::Parent => exif,
-            Order::Little => ByteOrder::Little,
-            Order::Big => ByteOrder::Big,
-            Order::Guess => {
-                let count = exif.u16(data.get(self.start..self.start + 2)?);
-                // a count this large is more likely the other order
-                if count & 0xff00 != 0 && count >> 8 > count & 0xff {
-                    other
-                } else {
-                    exif
-                }
-            }
-        };
-        let note = i64::try_from(at).ok()?;
-        let base = match self.base {
-            Base::Parent => 0,
-            Base::Start(delta) => note + self.start as i64 + delta,
-            Base::Fixed(offset) => offset,
-            Base::File => -i64::try_from(tiff).ok()?,
-        };
-        let mut start = self.start;
-        if let Some(pointer) = self.offset_pt {
-            let offset = order.u32(data.get(pointer..pointer + 4)?);
-            start = start.checked_add(usize::try_from(offset).ok()?)?;
-        }
-        (start + 2 <= data.len()).then_some(Layout { start, base, order })
+/// The reference's Composite PreviewImage from a maker note's start and
+/// length, in their group; it comes after every other tag, so it replaces
+/// a PreviewImage of the note itself.
+fn preview(output: &mut Metadata, first: usize, layout: &Layout) {
+    let tags = &output.tags[first..];
+    let find = |name: &str| tags.iter().rev().find(|tag| tag.name() == name);
+    let (Some(start), Some(length)) = (find("PreviewImageStart"), find("PreviewImageLength"))
+    else {
+        return;
+    };
+    let (Some(start), Some(length)) = (start.raw_value().as_u64(), length.raw_value().as_u64())
+    else {
+        return;
+    };
+    let location = tags
+        .iter()
+        .rev()
+        .find(|tag| tag.name() == "PreviewImageStart")
+        .and_then(|tag| tag.location.clone());
+    let Some(block) = layout.block else {
+        return;
+    };
+    let Some(image) = usize::try_from(start as i64 - layout.file)
+        .ok()
+        .and_then(|at| block.get(at..at.checked_add(usize::try_from(length).ok()?)?))
+    else {
+        return;
+    };
+    if image.is_empty() {
+        return;
     }
+    let mut tag = Tag::new(
+        Group::MakerNotes,
+        "PreviewImage",
+        Value::Bytes(image.to_vec()),
+    );
+    tag.location = location;
+    output.tags.push(tag);
 }
 
 /// The maker note moved from offset `from` to `to` of a rewritten TIFF
@@ -267,22 +259,81 @@ pub(super) struct Entry<'a> {
     kind: Kind,
     pub count: usize,
     pub block: Block<'a>,
+    /// The value's TIFF block offset, where an IFD inside it starts from.
+    position: i64,
+    layout: Layout<'a>,
 }
 
-impl Entry<'_> {
-    /// The value as its TIFF type decodes it.
+impl<'a> Entry<'a> {
+    /// The entries of an IFD `start` bytes into this value, in `order` or
+    /// the parent's. Offsets keep the parent's base, or count from `base`
+    /// bytes after the IFD start.
+    pub fn ifd(&self, start: usize, order: Option<ByteOrder>, base: Option<i64>) -> Vec<Entry<'a>> {
+        let Ok(at) = u64::try_from(self.position) else {
+            return Vec::new();
+        };
+        let layout = Layout {
+            start,
+            order: order.unwrap_or(self.layout.order),
+            base: base.map_or(self.layout.base, |delta| {
+                self.position + start as i64 + delta
+            }),
+            entry_based: false,
+            ..self.layout
+        };
+        entries(self.block.data, at, layout)
+    }
+
+    /// The bytes the reference keeps for a binary tag: an undefined value's
+    /// own, or the text of the value it decodes to.
+    pub fn binary(&self) -> Vec<u8> {
+        match self.kind {
+            Kind::Undefined => self.block.data.to_vec(),
+            _ => self.value().to_string().into_bytes(),
+        }
+    }
+
+    /// The value as its TIFF type decodes it; the reference reads
+    /// undefined bytes as a string.
     pub fn value(&self) -> Value {
-        self.kind.decode(self.block.data, self.block.order)
+        match self.kind {
+            Kind::Undefined => Value::Text(self.text()),
+            kind => kind.decode(self.block.data, self.block.order),
+        }
     }
 
     pub fn int(&self) -> Option<i64> {
         int(&self.value())
     }
+
+    pub fn rational(&self) -> Option<Rational> {
+        match self.value() {
+            Value::Rational(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// The value as the reference's string: an ASCII value up to its first
+    /// NUL; undefined bytes keep theirs for conversions, and [`Tags::add`]
+    /// drops them as the reference's JSON output does.
+    pub fn text(&self) -> String {
+        let bytes = self.block.data;
+        let end = match self.kind {
+            Kind::Ascii => bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len()),
+            _ => bytes.len(),
+        };
+        String::from_utf8_lossy(&bytes[..end]).into_owned()
+    }
+
+    /// The reference's name of the entry's TIFF type.
+    pub fn format(&self) -> &'static str {
+        self.kind.name()
+    }
 }
 
 /// The entries of the IFD `layout` locates in `data`, the maker note at
 /// TIFF offset `at`.
-pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: &Layout) -> Vec<Entry<'a>> {
+pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: Layout<'a>) -> Vec<Entry<'a>> {
     let order = layout.order;
     let ifd = data.get(layout.start..).unwrap_or_default();
     let Some(count) = ifd.get(..2).map(|bytes| usize::from(order.u16(bytes))) else {
@@ -295,23 +346,41 @@ pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: &Layout) -> Vec<Entry
         .as_chunks::<12>()
         .0
         .iter()
-        .filter_map(|raw| {
+        .enumerate()
+        .filter_map(|(index, raw)| {
             let kind = Kind::from_id(order.u16(&raw[2..]))?;
             let count = usize::try_from(order.u32(&raw[4..])).ok()?;
             let size = count.checked_mul(kind.width())?;
-            let value = if size <= 4 {
-                &raw[8..8 + size]
+            let field = (layout.start + 2 + 12 * index + 8) as i64;
+            let (value, position) = if size <= 4 {
+                (&raw[8..8 + size], field + at as i64)
             } else {
-                // shortcut: values outside the maker note are skipped, read
-                // them through the TIFF block when a file points there
-                let start = usize::try_from(i64::from(order.u32(&raw[8..])) + origin).ok()?;
-                data.get(start..start.checked_add(size)?)?
+                let offset = i64::from(order.u32(&raw[8..]));
+                let start = if layout.entry_based {
+                    // the reference counts these from the entry itself
+                    offset + (layout.start + 2 + 12 * index) as i64
+                } else {
+                    offset + origin
+                };
+                let end = start.checked_add(size as i64)?;
+                let value = if start >= 0 && end <= data.len() as i64 {
+                    &data[start as usize..end as usize]
+                } else {
+                    // shortcut: values outside the note of a streamed TIFF
+                    // file are skipped
+                    let tiff = layout.block?;
+                    let start = usize::try_from(start + at as i64).ok()?;
+                    tiff.get(start..start.checked_add(size)?)?
+                };
+                (value, start + at as i64)
             };
             Some(Entry {
                 id: order.u16(raw),
                 kind,
                 count,
                 block: Block::new(value, order),
+                position,
+                layout,
             })
         })
         .collect()
@@ -334,7 +403,7 @@ impl<'a> Tags<'a> {
     }
 
     pub fn add(&mut self, name: &str, raw: impl Into<Value>) -> &mut Tag {
-        let mut tag = Tag::new(Group::MakerNotes, name, raw.into());
+        let mut tag = Tag::new(Group::MakerNotes, name, printable(raw.into()));
         tag.location = Some(self.group.into());
         self.output.tags.push(tag);
         self.output.tags.last_mut().expect("just pushed")
@@ -351,13 +420,32 @@ impl<'a> Tags<'a> {
 
 impl Tag {
     pub(super) fn set_value(&mut self, value: impl Into<Value>) -> &mut Self {
-        self.converted = Some(value.into());
+        self.converted = Some(printable(value.into()));
         self
     }
 
     pub(super) fn set_print(&mut self, printed: impl Into<String>) -> &mut Self {
-        self.display = Some(printed.into());
+        self.display = Some(clean(&printed.into()));
         self
+    }
+}
+
+/// Text as the reference's JSON output shows it, without NULs.
+fn clean(text: &str) -> String {
+    text.replace('\0', "")
+}
+
+/// A raw value as the reference keeps it: text without NULs, and rationals
+/// as numbers of 10 significant digits.
+fn printable(value: Value) -> Value {
+    match value {
+        Value::Text(text) => Value::Text(clean(&text)),
+        Value::Rational(value) => {
+            let rounded = crate::number::general(value.as_f64(), 10);
+            Value::Float(rounded.parse().unwrap_or_else(|_| value.as_f64()))
+        }
+        Value::List(items) => Value::List(items.into_iter().map(printable).collect()),
+        value => value,
     }
 }
 
@@ -405,6 +493,7 @@ pub(super) fn bits(value: i64, names: &[(u32, &str)]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::detect::Table;
     use super::*;
 
     /// One int16u[4] entry whose value sits after the IFD, at `from + 18`.
@@ -433,25 +522,35 @@ mod tests {
 
     #[test]
     fn locates_notes_like_the_reference() {
-        let camera = |make: &str| [make.to_owned(), String::new()];
+        let camera = |make: &str| Parent {
+            make: make.to_owned(),
+            model: String::new(),
+            block: None,
+        };
         let little = ByteOrder::Little;
         // a Nikon note carries a big-endian TIFF header at 10, its IFD at 18
         let mut nikon = b"Nikon\0\x02\x10\0\0MM\0\x2a\0\0\0\x08\0\x01".to_vec();
         nikon.resize(40, 0);
         let note = detect::detect(&nikon, "NIKON CORPORATION", "").unwrap();
         assert_eq!(note.table, Some(Table::NikonMain));
-        let layout = note.locate(&nikon, 100, 12, little).unwrap();
+        let layout = note
+            .locate(&nikon, 100, 12, little, &camera("NIKON"))
+            .unwrap();
         assert_eq!((layout.start, layout.base), (18, 110));
         assert!(matches!(layout.order, ByteOrder::Big));
         // FujiFilm points at its IFD with a little-endian offset at 8
         let mut fuji = b"FUJIFILM\x0c\0\0\0\x01\0".to_vec();
         fuji.resize(40, 0);
         let note = detect::detect(&fuji, "FUJIFILM", "").unwrap();
-        let layout = note.locate(&fuji, 100, 12, ByteOrder::Big).unwrap();
+        let layout = note
+            .locate(&fuji, 100, 12, ByteOrder::Big, &camera("FUJIFILM"))
+            .unwrap();
         assert_eq!((layout.start, layout.base), (12, 100));
         // a Canon note keeps the EXIF order and offsets
-        let note = detect::detect(&note_bytes(), &camera("Canon")[0], "").unwrap();
-        let layout = note.locate(&note_bytes(), 100, 12, little).unwrap();
+        let note = detect::detect(&note_bytes(), "Canon", "").unwrap();
+        let layout = note
+            .locate(&note_bytes(), 100, 12, little, &camera("Canon"))
+            .unwrap();
         assert_eq!((layout.start, layout.base), (0, 0));
         assert!(matches!(layout.order, ByteOrder::Little));
         assert!(
