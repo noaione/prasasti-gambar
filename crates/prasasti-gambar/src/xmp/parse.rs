@@ -1,7 +1,7 @@
 //! The RDF walker. It follows the reference's scanner instead of a strict XML
 //! parser, so damaged packets yield the same properties and warnings.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// A simple property value with its property path, as the reference reports
 /// it to its tag handler.
@@ -32,6 +32,17 @@ const RECOGNIZED: &[&str] = &[
     "lastUpdate",
 ];
 
+/// A blank node: the paths that name its nodeID and the properties under it,
+/// by the path after the node, as the reference's `SaveBlankInfo` keeps them.
+#[derive(Default)]
+struct Blank {
+    pre: BTreeSet<String>,
+    post: BTreeMap<String, Saved>,
+}
+
+/// A property under a blank node: its value, attributes and original path.
+type Saved = (String, BTreeMap<String, String>, Vec<String>);
+
 pub(super) struct Parser<'a> {
     data: &'a [u8],
     uri2ns: &'a HashMap<&'static str, &'static str>,
@@ -54,6 +65,9 @@ pub(super) struct Parser<'a> {
     /// Set at the start of each outermost list, so list items join only
     /// within one list.
     pub list_starts: Vec<usize>,
+    /// The nodeID that the element being parsed sits under.
+    node: Option<String>,
+    blanks: BTreeMap<String, Blank>,
 }
 
 fn name_byte(byte: u8) -> bool {
@@ -187,6 +201,8 @@ impl<'a> Parser<'a> {
             about: None,
             error: None,
             list_starts: Vec::new(),
+            node: None,
+            blanks: BTreeMap::new(),
         }
     }
 
@@ -283,6 +299,8 @@ impl<'a> Parser<'a> {
             return -1;
         }
         let data = self.data;
+        let top = props.is_empty();
+        let outer_node = self.node.clone();
         let mut count: isize = 0;
         let mut items = 0usize;
         let saved = self.xlat.clone();
@@ -476,9 +494,13 @@ impl<'a> Parser<'a> {
             } else if prop == "xmp:xmpmeta" {
                 prop = "x:xmpmeta".into();
             }
-            // shortcut: rdf:nodeID blank nodes are read in place rather than
-            // resolved by reference, add ProcessBlankInfo if a fixture needs it
-            values.remove("rdf:nodeID");
+            let mut node = outer_node.clone();
+            if let Some(id) = values.remove("rdf:nodeID") {
+                prop = format!("{prop} #{id}");
+                node = Some(id);
+                // a node is never folded into its parent
+                parse_resource = false;
+            }
             if !parse_resource {
                 props.push(prop.clone());
             }
@@ -553,20 +575,25 @@ impl<'a> Parser<'a> {
                 }
                 values.remove(short);
                 props.push(full);
-                self.events.push(if self.capture {
-                    Event::Capture(props.clone(), short_value, BTreeMap::new())
+                if node.is_some() {
+                    self.save_blank(props, short_value, BTreeMap::new());
                 } else {
-                    Event::Property(Property {
-                        props: props.clone(),
-                        value: short_value,
-                        attrs: HashMap::new(),
-                    })
-                });
+                    self.events.push(if self.capture {
+                        Event::Capture(props.clone(), short_value, BTreeMap::new())
+                    } else {
+                        Event::Property(Property {
+                            props: props.clone(),
+                            value: short_value,
+                            attrs: HashMap::new(),
+                        })
+                    });
+                }
                 props.pop();
                 shorthand = true;
             }
 
             let nested = value_start != value_end && {
+                self.node.clone_from(&node);
                 let mut inner = props.clone();
                 self.element(value_start, value_end, &mut inner) != 0
             };
@@ -581,11 +608,15 @@ impl<'a> Parser<'a> {
                     if prop == "rdf:Description" {
                         value = strip_comments(&value).trim().to_owned();
                     }
-                    self.events.push(Event::Capture(
-                        props.clone(),
-                        value,
-                        values.into_iter().collect(),
-                    ));
+                    if node.is_some() {
+                        self.save_blank(props, value, values.into_iter().collect());
+                    } else {
+                        self.events.push(Event::Capture(
+                            props.clone(),
+                            value,
+                            values.into_iter().collect(),
+                        ));
+                    }
                 }
             } else if !nested {
                 let mut value = xisf_value.unwrap_or_else(|| {
@@ -614,7 +645,9 @@ impl<'a> Parser<'a> {
                 }
                 if !value.is_empty() || !shorthand {
                     let last = props.last().map_or("", String::as_str);
-                    if last == "rdf:type" && was_empty {
+                    if node.is_some() {
+                        self.save_blank(props, value, BTreeMap::new());
+                    } else if last == "rdf:type" && was_empty {
                     } else if matches!(last, "et:desc" | "et:prt" | "et:val")
                         && (count > 0 || last == "et:desc")
                     {
@@ -645,7 +678,77 @@ impl<'a> Parser<'a> {
             self.warnings.push(error);
         }
         self.xlat = saved;
+        if top {
+            self.resolve_blanks();
+        }
         count
+    }
+
+    /// The reference's `SaveBlankInfo`: splits the path at each nodeID.
+    fn save_blank(&mut self, props: &[String], value: String, attrs: BTreeMap<String, String>) {
+        for (at, prop) in props.iter().enumerate().skip(1) {
+            let Some((name, id)) = prop.rsplit_once(" #") else {
+                continue;
+            };
+            let mut pre = props[..at].join("/");
+            let mut post: String = props[at + 1..].iter().map(|p| format!("/{p}")).collect();
+            // the node's own element ends the referencing path and starts the
+            // properties of the node
+            if name != "rdf:Description" {
+                if post.is_empty() {
+                    pre = format!("{pre}/{name}");
+                } else {
+                    post = format!("/{name}{post}");
+                }
+            }
+            let blank = self.blanks.entry(id.to_owned()).or_default();
+            blank.pre.insert(pre);
+            if !post.is_empty() || !value.is_empty() {
+                blank
+                    .post
+                    .insert(post, (value.clone(), attrs.clone(), props.to_vec()));
+            }
+        }
+    }
+
+    /// The reference's `ProcessBlankInfo`: joins each referencing path with
+    /// the node's properties, then reads properties of unreferenced nodes in
+    /// place.
+    fn resolve_blanks(&mut self) {
+        for blank in std::mem::take(&mut self.blanks).into_values() {
+            let mut unused: BTreeSet<&String> = blank.post.keys().collect();
+            for pre in blank
+                .pre
+                .iter()
+                .filter(|pre| pre.contains("/rdf:Description/"))
+            {
+                for (post, (value, attrs, _)) in &blank.post {
+                    let props = format!("{pre}{post}")
+                        .split('/')
+                        .map(str::to_owned)
+                        .collect();
+                    self.blank_event(props, value.clone(), attrs.clone());
+                    unused.remove(post);
+                }
+            }
+            for post in unused {
+                let (value, attrs, props) = &blank.post[post];
+                self.blank_event(props.clone(), value.clone(), attrs.clone());
+            }
+        }
+    }
+
+    fn blank_event(&mut self, props: Vec<String>, value: String, attrs: BTreeMap<String, String>) {
+        // the reference passes no attributes when reading
+        self.events.push(if self.capture {
+            Event::Capture(props, value, attrs)
+        } else {
+            Event::Property(Property {
+                props,
+                value,
+                attrs: HashMap::new(),
+            })
+        });
     }
 }
 

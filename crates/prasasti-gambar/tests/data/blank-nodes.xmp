@@ -1,0 +1,19 @@
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:stRef="http://ns.adobe.com/xap/1.0/sType/ResourceRef#" xmlns:foo="urn:foo">
+ <rdf:Description rdf:about="">
+  <dc:format>image/jpeg</dc:format>
+  <xmpMM:DerivedFrom rdf:nodeID="ref"/>
+  <foo:Thing rdf:nodeID="t"/>
+ </rdf:Description>
+ <rdf:Description rdf:nodeID="ref">
+  <stRef:documentID>doc1</stRef:documentID>
+  <stRef:instanceID>inst1</stRef:instanceID>
+ </rdf:Description>
+ <rdf:Description rdf:nodeID="t" foo:Attr="a">
+  <foo:Inner>i</foo:Inner>
+ </rdf:Description>
+ <rdf:Description rdf:nodeID="orphan">
+  <foo:Lost>l</foo:Lost>
+ </rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>

@@ -398,3 +398,45 @@ fn matches_namespace_uris_with_another_version_or_slash() {
         include_str!("data/versioned-ns-label.xmp")
     );
 }
+
+#[test]
+fn resolves_rdf_node_id_blank_nodes() {
+    // printed by the reference with `-struct`
+    let packet = include_bytes!("data/blank-nodes.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let names: Vec<_> = metadata.tags().iter().map(|tag| tag.name()).collect();
+    assert_eq!(
+        names[names.len() - 4..],
+        ["Format", "Lost", "DerivedFrom", "Thing"]
+    );
+    let fields = |pairs: &[(&str, &str)]| {
+        Value::Struct(
+            pairs
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), Value::from(*value)))
+                .collect(),
+        )
+    };
+    let printed = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Xmp, name))
+            .unwrap()
+            .printed_value()
+    };
+    assert_eq!(
+        printed("DerivedFrom"),
+        fields(&[("DocumentID", "doc1"), ("InstanceID", "inst1")])
+    );
+    assert_eq!(printed("Thing"), fields(&[("Attr", "a"), ("Inner", "i")]));
+    // written by the reference: `-XMP:Label=new`, toolkit version swapped in
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Xmp, "Label"),
+        "new",
+    )]);
+    let mut updated = Vec::new();
+    rewrite(&mut Cursor::new(packet), &mut updated, &plan, &options()).unwrap();
+    assert_eq!(
+        String::from_utf8(updated).unwrap(),
+        include_str!("data/blank-nodes-label.xmp")
+    );
+}
