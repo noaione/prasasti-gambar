@@ -302,3 +302,43 @@ fn decodes_xmp_properties_declared_as_base64() {
         Some([b'a'; 101].as_slice())
     );
 }
+
+#[test]
+fn names_foreign_fields_of_variable_namespace_structures() {
+    // printed by the reference with `-struct`
+    let packet = include_bytes!("data/variable-namespace.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let printed = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Xmp, name))
+            .unwrap()
+            .printed_value()
+    };
+    let item = |fields: Vec<(&str, Value)>| {
+        Value::List(vec![Value::Struct(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect(),
+        )])
+    };
+    assert_eq!(
+        printed("Pantry"),
+        item(vec![
+            ("DocumentID", Value::from("d")),
+            (
+                "XMP-exif:Flash",
+                Value::Struct(vec![("Mode".into(), Value::from("Off"))])
+            ),
+            ("XMP-foo:Thing", Value::from("t")),
+            ("XMP-tiff:Orientation", Value::from("Rotate 90 CW")),
+        ])
+    );
+    assert_eq!(
+        printed("ImageRegion"),
+        item(vec![(
+            "XMP-exif:ExposureProgram",
+            Value::from("Program AE")
+        )])
+    );
+}

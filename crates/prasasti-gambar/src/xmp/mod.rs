@@ -220,6 +220,13 @@ type Entry = (
 );
 
 /// Namespace prefixes the reference shortens for its group names.
+/// Structures whose fields may come from any namespace (`NAMESPACE => undef`).
+const VARIABLE_STRUCTS: &[(&str, &str)] = &[
+    ("xmpMM", "Pantry"),
+    ("iptcExt", "ImageRegion"),
+    ("mwg-rs", "RegionsRegionListExtensions"),
+];
+
 const SHORT_PREFIXES: &[(&str, &str)] = &[
     ("Iptc4xmpCore", "iptcCore"),
     ("Iptc4xmpExt", "iptcExt"),
@@ -304,6 +311,23 @@ pub(crate) fn decode(data: &[u8]) -> Vec<u8> {
 /// One level of a property path: the field name and its list indices.
 type Level = (String, Vec<usize>);
 
+/// Path elements that are RDF syntax or ExifTool bookkeeping, not tag names.
+fn ignored(prop: &str) -> bool {
+    let ns = prop.split_once(':').map_or("", |(ns, _)| ns);
+    matches!(ns, "x" | "rdf" | "xmlns" | "xml" | "svg" | "office")
+        || matches!(
+            prop,
+            "et:desc"
+                | "et:prt"
+                | "et:val"
+                | "et:id"
+                | "et:tagid"
+                | "et:toolkit"
+                | "et:table"
+                | "et:index"
+        )
+}
+
 /// The reference's `GetXMPTagID`: the tag ID, the namespace of the first
 /// property that contributes to it, and the structure path.
 fn tag_id(props: &[String]) -> Option<(String, String, Vec<Level>)> {
@@ -312,19 +336,7 @@ fn tag_id(props: &[String]) -> Option<(String, String, Vec<Level>)> {
     let mut levels: Vec<Level> = Vec::new();
     for prop in props {
         let (ns, name) = prop.split_once(':').unwrap_or(("", prop));
-        let ignored = matches!(ns, "x" | "rdf" | "xmlns" | "xml" | "svg" | "office")
-            || matches!(
-                prop.as_str(),
-                "et:desc"
-                    | "et:prt"
-                    | "et:val"
-                    | "et:id"
-                    | "et:tagid"
-                    | "et:toolkit"
-                    | "et:table"
-                    | "et:index"
-            );
-        if ignored {
+        if ignored(prop) {
             // list indices carry their digit count first, so they sort as text
             if let Some(index) = prop.strip_prefix("rdf:li ")
                 && let Some(last) = levels.last_mut()
@@ -663,10 +675,56 @@ impl Builder<'_> {
             .map_or(ns.as_str(), |(_, short)| short)
             .to_owned();
         let known = lookup().tables.contains_key(ns.as_str());
-        let entry = known
+        let mut entry = known
             .then(|| lookup().tags.get(&(ns.as_str(), tag.as_str())))
             .flatten()
             .map(|index| catalog::TAGS[*index]);
+        // A foreign field of a variable-namespace structure keeps its group in
+        // the field name and borrows that namespace's top-level tag.
+        let mut foreign = None;
+        if entry.is_none() && known {
+            let ids: Vec<String> = levels
+                .iter()
+                .scan(String::new(), |id, level| {
+                    id.push_str(&if id.is_empty() {
+                        level.0.clone()
+                    } else {
+                        ucfirst(&level.0)
+                    });
+                    Some(id.clone())
+                })
+                .collect();
+            let spaces: Vec<&str> = property
+                .props
+                .iter()
+                .filter(|prop| !ignored(prop))
+                .map(|prop| prop.split_once(':').map_or("", |(ns, _)| ns))
+                .collect();
+            let inner = (0..levels.len().saturating_sub(1))
+                .rev()
+                .find(|&at| catalog::STRUCTS.iter().any(|s| s.0 == ns && s.1 == ids[at]));
+            if let Some(at) = inner
+                && VARIABLE_STRUCTS.contains(&(ns.as_str(), ids[at].as_str()))
+                && let Some(space) = spaces.get(at + 1)
+            {
+                let space = SHORT_PREFIXES
+                    .iter()
+                    .find(|(long, _)| long == space)
+                    .map_or(*space, |(_, short)| short);
+                if space != ns {
+                    let relative = levels[at + 2..]
+                        .iter()
+                        .fold(levels[at + 1].0.clone(), |id, level| {
+                            id + &ucfirst(&level.0)
+                        });
+                    entry = lookup()
+                        .tags
+                        .get(&(space, relative.as_str()))
+                        .map(|index| catalog::TAGS[*index]);
+                    foreign = Some((at + 1, space.to_owned()));
+                }
+            }
+        }
         let lang = property.attrs.get("xml:lang");
         let (name, kind, conversion, value_code, print_code) = match entry {
             Some((_, _, name, kind, _, conversion, value_code, print_code, _)) => (
@@ -677,8 +735,8 @@ impl Builder<'_> {
                 print_code,
             ),
             None => {
-                // shortcut: unknown fields of known structures are named from
-                // the flattened path, not from the structure's FlatName
+                // Fields inside structures are placed by path, so this flat
+                // name only shows for top-level tags.
                 let props = &property.props;
                 let lang_alt = props.len() > 2
                     && props[props.len() - 1].starts_with("rdf:li ")
@@ -813,6 +871,9 @@ impl Builder<'_> {
             };
             for level in &mut levels[1..] {
                 level.0 = ucfirst(&level.0);
+            }
+            if let Some((at, group)) = &foreign {
+                levels[*at].0 = format!("XMP-{group}:{}", levels[*at].0);
             }
             if let Some(lang) = &lang {
                 let last = levels.last_mut().expect("levels");

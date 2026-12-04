@@ -48,8 +48,6 @@ Recorded separately from the milestone 2 gate.
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).
-  - Unknown fields of known structures are named from the field
-    (`src/xmp/mod.rs:658`).
   - `XMP-exifEX:LensSpecification` keeps its fractions; it joins the list
     before `ConvertRationalList`.
   - Namespace URIs that differ only by version are not matched
