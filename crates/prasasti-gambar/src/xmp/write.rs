@@ -40,14 +40,13 @@ fn resolve(selector: &TagSelector) -> Option<Target> {
     let candidates = |name: &str| {
         catalog::TAGS
             .iter()
-            .filter(move |entry| {
-                entry.2.eq_ignore_ascii_case(name) && entry.8 & (NOT_WRITABLE | FLAT) == 0
-            })
+            .filter(move |entry| entry.2.eq_ignore_ascii_case(name) && entry.8 & NOT_WRITABLE == 0)
             .collect::<Vec<_>>()
     };
     let pick = |found: Vec<&'static Entry>| {
-        // shortcut: a name left in several namespaces goes to the first in
-        // catalog order instead of the reference's group preference
+        // every namespace has the same priority: a name in several of them
+        // is created where it is not avoided (no name has two such places),
+        // and all its copies are edited
         found
             .iter()
             .find(|entry| entry.8 & AVOID == 0)
@@ -279,8 +278,40 @@ fn check(kind: Kind, value: &Value) -> Result<String, &'static str> {
     })
 }
 
+/// The catalog path of a structure or flattened field.
+fn catalog_path(group: &str, id: &str) -> Option<&'static str> {
+    catalog::PATHS
+        .binary_search_by(|(g, i, _)| (*g, *i).cmp(&(group, id)))
+        .ok()
+        .map(|at| catalog::PATHS[at].2)
+}
+
+/// The containing structures of a tag, outermost first, as (path, family 1
+/// group and name), then the tag itself: the reference repairs each in turn.
+fn repair_chain(entry: &Entry) -> Vec<(String, String)> {
+    let path = property_path(entry);
+    let mut chain: Vec<(String, String)> = catalog::STRUCTS
+        .iter()
+        .filter(|(group, ..)| *group == entry.0)
+        .filter_map(|(group, id, name, _)| {
+            let parent = catalog_path(group, id)?;
+            path.strip_prefix(parent)?
+                .starts_with('/')
+                .then(|| (parent.to_owned(), format!("XMP-{group}:{name}")))
+        })
+        .collect();
+    chain.sort_by_key(|(parent, _)| parent.len());
+    chain.push((path, format!("XMP-{}:{}", entry.0, entry.2)));
+    chain
+}
+
 /// The property path the reference writes a tag at.
 fn property_path(entry: &Entry) -> String {
+    if entry.8 & FLAT != 0
+        && let Some(path) = catalog_path(entry.0, entry.1)
+    {
+        return path.to_owned();
+    }
     let prefix = catalog::TABLE_PREFIXES
         .iter()
         .find(|(table, _)| *table == entry.0)
@@ -938,7 +969,7 @@ fn related(target: &Target) -> Vec<Target> {
         .filter(|entry| {
             !std::ptr::eq(*entry, target.entry)
                 && entry.2.eq_ignore_ascii_case(target.entry.2)
-                && entry.8 & (NOT_WRITABLE | FLAT) == 0
+                && entry.8 & NOT_WRITABLE == 0
                 && (target.lang.is_none() || entry.3 == Kind::LangAlt)
         })
         .map(|entry| Target {
@@ -1012,8 +1043,11 @@ pub(crate) fn apply(
         let primary = resolve(selector).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
         let first = edit_only.get(index).copied().unwrap_or(false);
         let others = related(&primary);
-        let targets =
-            std::iter::once((primary, first)).chain(others.into_iter().map(|t| (t, true)));
+        // the reference creates every tag of the name when all are avoided,
+        // and otherwise only edits the avoided copies that exist
+        let all_avoided = primary.entry.8 & AVOID != 0;
+        let targets = std::iter::once((primary, first))
+            .chain(others.into_iter().map(|t| (t, first || !all_avoided)));
         for (target, edit_only) in targets {
             let entry = target.entry;
             // a single value takes `+=` as a shift and a date `-=` too
@@ -1102,7 +1136,7 @@ pub(crate) fn apply(
     let mut changed = false;
     let mut lang_state = LangState::default();
     for change in plain.into_iter().chain(langs) {
-        let done = apply_one(&mut packet, &change, &mut lang_state, warnings);
+        let done = apply_one(&mut packet, &change, &mut lang_state, warnings)?;
         changed |= done;
         for index in &change.edits {
             applied[*index] |= done;
@@ -1168,94 +1202,128 @@ struct LangState {
     first_new: Option<String>,
 }
 
-/// Normalizes a malformed top-level property before applying the requested edit.
+/// The reference's repair of an existing tag's property path when no value is
+/// at the expected one: wrong tag ID case and wrong or missing list types are
+/// fixed at each containing structure, then at the tag. Returns whether it
+/// changed the packet.
 fn repair_path(
     capture: &mut BTreeMap<String, Captured>,
     path: &mut String,
-    entry: &Entry,
+    chain: &[(String, String)],
     warnings: &mut Vec<String>,
 ) -> bool {
-    if capture.contains_key(path) {
+    static INDEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" [0-9]+").expect("valid regex"));
+    const LISTS: [&str; 3] = ["/rdf:Bag/", "/rdf:Seq/", "/rdf:Alt/"];
+    const ANY_LIST: &str = "/rdf:(?:Bag|Seq|Alt)/";
+    if capture.contains_key(path.as_str()) {
         return false;
     }
-    let (property, list) = match path.split_once('/') {
-        Some((property, children)) => match children {
-            "rdf:Bag/rdf:li 10" | "rdf:Seq/rdf:li 10" | "rdf:Alt/rdf:li 10" => {
-                (property, children.strip_suffix("10"))
+    let mut changed = false;
+    for (at, (fix_path, tag)) in chain.iter().enumerate() {
+        let last = at + 1 == chain.len();
+        let quoted = INDEX
+            .replace_all(&regex::escape(fix_path), " [0-9]+")
+            .into_owned();
+        let mut pattern = quoted.clone();
+        let mut ok = quoted.clone();
+        let mut ok2: Option<String> = None;
+        if LISTS.iter().any(|list| pattern.contains(list)) {
+            for list in LISTS {
+                pattern = pattern.replace(list, ANY_LIST);
             }
-            // shortcut: nested paths need repairs at each structure level when structure edits are supported
-            _ => return false,
-        },
-        None => (path.as_str(), None),
-    };
-    let mut matches = capture.keys().filter_map(|key| {
-        let (name, children) = key.split_once('/').unwrap_or((key, ""));
-        if !name.eq_ignore_ascii_case(property) {
-            return None;
+            // also a missing bottom-level list
+            let bottom = format!("{ANY_LIST}rdf:li [0-9]+");
+            if let Some(stripped) = pattern.strip_suffix(&bottom) {
+                pattern = stripped.to_owned();
+                if last {
+                    pattern.push_str("(?:/.*)?");
+                }
+            }
+        } else if last {
+            ok2 = Some(quoted.clone());
+            // a property in a list that should not be
+            pattern.push_str("(?:/rdf:(?:Bag|Seq|Alt)/rdf:li [0-9]+)?");
         }
-        let index = if children.is_empty() {
-            "10"
-        } else {
-            let (kind, item) = children.split_once('/')?;
-            if !["rdf:Bag", "rdf:Seq", "rdf:Alt"]
-                .iter()
-                .any(|list| kind.eq_ignore_ascii_case(list))
-            {
-                return None;
-            }
-            let (prefix, index) = item.split_once(' ')?;
-            if !prefix.eq_ignore_ascii_case("rdf:li")
-                || index.is_empty()
-                || !index.bytes().all(|byte| byte.is_ascii_digit())
-            {
-                return None;
-            }
-            index
+        if !last {
+            pattern.push_str("(?:/.*)?");
+            ok.push_str("(?:/.*)?");
+        }
+        let matcher = Regex::new(&format!("(?i)^(?:{pattern})$")).expect("valid regex");
+        let matches: Vec<String> = capture
+            .keys()
+            .filter(|key| matcher.is_match(key))
+            .cloned()
+            .collect();
+        let Some(first) = matches.first() else {
+            break;
         };
-        let fixed = list.map_or_else(
-            || property.to_owned(),
-            |list| format!("{property}/{list}{index}"),
-        );
-        Some((key.to_owned(), fixed))
-    });
-    let Some(first) = matches.next() else {
-        return false;
-    };
-    if first.0 == first.1 {
-        *path = first.1;
-        return false;
-    }
-    let wrong = if first.0.eq_ignore_ascii_case(&first.1) {
-        "tag ID case"
-    } else {
-        "list type"
-    };
-    // the family 1 group is the table name, not the XML prefix
-    let tag = format!("XMP-{}:{}", entry.0, entry.2);
-    let matches: Vec<_> = std::iter::once(first).chain(matches).collect();
-    let mut destinations = std::collections::HashSet::new();
-    if matches.iter().any(|(old, fixed)| {
-        !destinations.insert(fixed) || (old != fixed && capture.contains_key(fixed))
-    }) {
-        warnings.push(format!(
-            "Incorrect {wrong} for existing {tag} (not changed)"
-        ));
-        return false;
-    }
-    for (old, fixed) in &matches {
-        if old != fixed {
-            let mut value = capture.remove(old).expect("matched property");
-            if list.is_none() && old.contains('/') {
+        let exact = |pattern: &str, text: &str| {
+            Regex::new(&format!("^(?:{pattern})$")).is_ok_and(|re| re.is_match(text))
+        };
+        if exact(&ok, first) {
+            if last {
+                first.clone_into(path);
+            }
+            continue;
+        }
+        let fix_props: Vec<&str> = fix_path.split('/').collect();
+        let mut fixed_paths: Vec<String> = Vec::new();
+        let mut error = false;
+        for found in &matches {
+            let mut props: Vec<&str> = found.split('/').collect();
+            // remove superfluous list properties if necessary
+            if ok2.is_some() && props.len() > fix_props.len() {
+                props.truncate(fix_props.len());
+            }
+            for (index, fix) in fix_props.iter().enumerate() {
+                match props.get(index) {
+                    None => props.push(fix),
+                    Some(prop)
+                        if prop == fix
+                            || prop.rsplit_once(' ').is_some_and(|(_, n)| {
+                                !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+                            }) => {}
+                    Some(_) => props[index] = fix,
+                }
+            }
+            let fixed = props.join("/");
+            error |=
+                fixed_paths.contains(&fixed) || (capture.contains_key(&fixed) && *found != fixed);
+            fixed_paths.push(fixed);
+        }
+        let wrong = if fixed_paths[0].eq_ignore_ascii_case(first) {
+            "tag ID case"
+        } else {
+            "list type"
+        };
+        if error {
+            warnings.push(format!(
+                "Incorrect {wrong} for existing {tag} (not changed)"
+            ));
+            continue;
+        }
+        let mut did_fix = false;
+        for (found, fixed) in matches.iter().zip(&fixed_paths) {
+            if found == fixed {
+                continue;
+            }
+            let mut value = capture.remove(found).expect("matched property");
+            // an incorrect lang-alt list loses its language
+            if ok2.as_deref().is_some_and(|ok2| !exact(ok2, found)) {
                 value.1.remove("xml:lang");
             }
             capture.insert(fixed.clone(), value);
+            did_fix = true;
+        }
+        if last && !capture.contains_key(path.as_str()) {
+            path.clone_from(&fixed_paths[0]);
+        }
+        if did_fix {
+            warnings.push(format!("[minor] Fixed incorrect {wrong} for {tag}"));
+            changed = true;
         }
     }
-    if !capture.contains_key(path) {
-        path.clone_from(&matches[0].1);
-    }
-    warnings.push(format!("[minor] Fixed incorrect {wrong} for {tag}"));
-    true
+    changed
 }
 
 /// One pass of the reference's edit loop for a simple tag. Returns whether it
@@ -1265,27 +1333,31 @@ fn apply_one(
     change: &Change,
     state: &mut LangState,
     warnings: &mut Vec<String>,
-) -> bool {
+) -> Result<bool, Error> {
     let entry = change.target.entry;
     let lang_alt = entry.3 == Kind::LangAlt;
     let is_list = entry.4 != List::Single;
     let lang_code = change.target.lang.as_deref();
     let mut path = packet.conform(&property_path(entry));
+    let chain: Vec<(String, String)> = repair_chain(entry)
+        .into_iter()
+        .map(|(fix, tag)| (packet.conform(&fix), tag))
+        .collect();
     let capture = &mut packet.capture;
-    let mut changed = repair_path(capture, &mut path, entry, warnings);
+    let mut changed = repair_path(capture, &mut path, &chain, warnings);
     if let Some(shift) = &change.shift {
         if !lang_alt {
             let Some((old, attrs)) = capture.get(&path) else {
-                return changed;
+                return Ok(changed);
             };
             let Some(new) = shifted(old, entry, lang_code, shift, warnings) else {
-                return changed;
+                return Ok(changed);
             };
             let mut attrs = attrs.clone();
             attrs.remove("rdf:value");
             attrs.remove("rdf:resource");
             capture.insert(path, (new, attrs));
-            return true;
+            return Ok(true);
         }
         // the reference shifts the alternative in the edited language and
         // writes the result as a set of that language
@@ -1300,7 +1372,7 @@ fn apply_one(
         let Some(new) =
             found.and_then(|(_, (old, _))| shifted(old, entry, lang_code, shift, warnings))
         else {
-            return changed;
+            return Ok(changed);
         };
         let set = Change {
             target: Target {
@@ -1313,7 +1385,7 @@ fn apply_one(
             edits: Vec::new(),
             edit_only: change.edit_only,
         };
-        return apply_one(packet, &set, state, warnings) || changed;
+        return Ok(apply_one(packet, &set, state, warnings)? || changed);
     }
     let mut del_paths: Vec<String> = Vec::new();
     let new_lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();
@@ -1346,7 +1418,7 @@ fn apply_one(
     let mut overwrite = only.is_none();
     let existed = capture.contains_key(&path);
     if change.edit_only && !existed && !capture.keys().any(|key| same_but_indices(&path, key)) {
-        return false;
+        return Ok(false);
     }
     if let Some((_, old)) = capture.get(&path) {
         attrs = old.clone();
@@ -1453,7 +1525,7 @@ fn apply_one(
             }
         }
         if del_paths.is_empty() && !is_list && add_lang != Some(true) {
-            return changed;
+            return Ok(changed);
         }
         if !del_paths.is_empty() {
             path = del_paths.remove(0);
@@ -1466,7 +1538,7 @@ fn apply_one(
             deleted = true;
         } else {
             if !is_list && old_lang.is_none() {
-                return changed;
+                return Ok(changed);
             }
             // step past a list that already has this language
             if lang_alt {
@@ -1478,7 +1550,7 @@ fn apply_one(
                 }
             }
             let Some((_, start, end)) = last_index(&path, false) else {
-                return changed;
+                return Ok(changed);
             };
             added = Some((start, end));
         }
@@ -1514,13 +1586,13 @@ fn apply_one(
     }
     let creating = change.values.is_some();
     if !(deleted || added.is_some() || (!existed && creating)) {
-        return changed;
+        return Ok(changed);
     }
     let Some(values) = &change.values else {
-        return changed;
+        return Ok(changed);
     };
     if values.is_empty() {
-        return changed;
+        return Ok(changed);
     }
     if lang_alt {
         attrs.insert(
@@ -1586,7 +1658,20 @@ fn apply_one(
         };
         path.replace_range(start..end, &replacement);
     }
-    changed
+    // a containing structure written as an empty property goes
+    if entry.8 & FLAT != 0 {
+        let mut parent = path.as_str();
+        while let Some((up, _)) = parent.rsplit_once('/') {
+            parent = up;
+            if let Some((value, _)) = capture.remove(parent)
+                && !value.trim().is_empty()
+            {
+                // the reference's minor error, which stops the write
+                return Err(Error::UnsafeRewrite("improperly structured XMP"));
+            }
+        }
+    }
+    Ok(changed)
 }
 
 #[cfg(test)]

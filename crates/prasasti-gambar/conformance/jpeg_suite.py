@@ -2467,6 +2467,47 @@ def scenarios() -> list[Scenario]:
                 "-XMP:FNumber=2.8",
             ],
         ),
+        # flattened structure fields write inside their structures, lists of
+        # structures take new items, and a wrong list type is repaired
+        *(
+            xmp_edit(
+                f"xmp-struct-fields-{name}",
+                filename,
+                [
+                    "-XMP:CreatorCity=London",
+                    "-XMP:CreatorCountry=FR",
+                    "-XMP:HistoryAction+=edited",
+                    "-XMP:HistoryWhen=2021:01:01",
+                    "-XMP:RegionName+=Bob",
+                    "-XMP:ArtworkTitle-de=Mona",
+                    "-XMP:DerivedFromAlternatePaths+=p1",
+                ],
+                [
+                    set_tag("CreatorCity", "London", "XMP"),
+                    set_tag("CreatorCountry", "FR", "XMP"),
+                    add_items("HistoryAction", "edited", "XMP"),
+                    set_tag("HistoryWhen", "2021:01:01", "XMP"),
+                    add_items("RegionName", "Bob", "XMP"),
+                    set_tag("ArtworkTitle-de", "Mona", "XMP"),
+                    add_items("DerivedFromAlternatePaths", "p1", "XMP"),
+                ],
+                setup=[
+                    "-XMP:CreatorCity=Paris",
+                    "-XMP:CreatorWorkEmail=a@b.c",
+                    "-XMP:HistoryAction=created",
+                    "-XMP:HistoryWhen=2020:01:01 10:00:00",
+                    "-XMP:HistoryAction+=saved",
+                ],
+            )
+            for name, filename in (("sidecar", "XMP.xmp"), ("jpeg", BARE))
+        ),
+        # a name whose namespaces are all avoided is written in each of them
+        xmp_edit(
+            "xmp-avoided-names-sidecar",
+            "XMP.xmp",
+            ["-XMP:Name=x", "-XMP:Manufacturer=y"],
+            [set_tag("Name", "x", "XMP"), set_tag("Manufacturer", "y", "XMP")],
+        ),
         # a lang-alt shift edits the alternative in its language; without a
         # language it replaces the whole tag, and x-default edits only itself
         xmp_edit(

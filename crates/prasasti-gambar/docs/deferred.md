@@ -41,10 +41,10 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **XMP**
-  - Structure edits are open: setting, adding to and deleting fields inside
-    structures and lists of structures (`-XMP-xxx:Struct={...}`,
-    flattened field names), including repair of paths inside structures
-    (`src/xmp/write.rs:1204`).
+  - Whole-structure values are open: setting, adding and deleting a
+    structure or a list of structures as one value (`-XMP-xxx:Struct={...}`,
+    the reference's `AddNewStruct` and `DeleteStruct`). Flattened field
+    names write inside their structures.
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:64`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and

@@ -119,6 +119,12 @@ def main() -> None:
         for tag in table["tags"]
         if tag["struct"]
     )
+    paths = sorted(
+        (table["group1"].removeprefix("XMP-"), tag["id"], tag["path"])
+        for table in dump["tables"]
+        for tag in table["tags"]
+        if tag["struct"] or tag["flat"] is not None
+    )
     prefixes = sorted(
         (table["group1"].removeprefix("XMP-"), table["namespace"])
         for table in dump["tables"]
@@ -179,6 +185,12 @@ def main() -> None:
         "/// The XML prefix each namespace table writes with, where it differs.",
         "pub(super) const TABLE_PREFIXES: &[(&str, &str)] = &[",
         *(f"({rust(group)}, {rust(prefix)})," for group, prefix in prefixes),
+        "];",
+        "",
+        "/// (namespace, tag ID, property path) of the structure tags and their",
+        "/// flattened fields, as the reference writes them.",
+        "pub(super) const PATHS: &[(&str, &str, &str)] = &[",
+        *(f"({rust(group)}, {rust(id)}, {rust(path)})," for group, id, path in paths),
         "];",
         "",
         "/// (namespace, tag ID, name, list) of the structure tags.",
