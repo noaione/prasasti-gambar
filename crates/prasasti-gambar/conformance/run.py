@@ -46,6 +46,8 @@ class Case(TypedDict):
     args: list[str]
     target: NotRequired[str]
     readback_profile: NotRequired[str]
+    # reference arguments that prepare the target before the operation under test
+    setup: NotRequired[list[str]]
     expected: str
 
 
@@ -103,6 +105,15 @@ def observe(case: Case, oracle: Oracle, scratch: Path) -> tuple[dict[str, object
     return observation, [write_command] if read_command is None else [write_command, read_command]
 
 
+def prepare(case: Case, oracle: Oracle, scratch: Path) -> dict[str, object]:
+    """Runs the case's setup on the scratch target and returns the prepared digest."""
+    target = case.get("target", Path(case["fixtures"][0]).name)
+    result = oracle.cli(["-overwrite_original", *case["setup"], target], scratch)
+    if write_outcome(result) != "updated":
+        raise ReferenceError(f"setup did not update {target}")
+    return digest(scratch / target)
+
+
 def capture_case(case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str, dict[str, str]]) -> dict[str, object]:
     capability = {key: case.get(key, "default") for key in CAPABILITY_KEYS}
     record: dict[str, object] = {"id": case["id"], "capability": capability}
@@ -124,6 +135,12 @@ def capture_case(case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str,
                 return {**record, "status": "invalid_fixture", "detail": filename}
             inputs[filename] = fingerprint
 
+        prepared = None
+        if "setup" in case:
+            try:
+                prepared = prepare(case, oracle, scratch)
+            except ReferenceError as exc:
+                return {**record, "status": "reference_error", "detail": str(exc)}
         try:
             observation, evidence = observe(case, oracle, scratch)
             outcome = observation["outcome"]
@@ -132,6 +149,8 @@ def capture_case(case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str,
         except (ReferenceError, json.JSONDecodeError, UnicodeError) as exc:
             return {**record, "status": "reference_error", "detail": str(exc)}
 
+    if prepared is not None:
+        record["prepared"] = prepared
     return {
         **record,
         "inputs": inputs,

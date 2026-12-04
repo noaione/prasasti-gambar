@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from inventory import reference_environment
 from oracle import REFERENCE, REPO, VERSION, Oracle, ReferenceError, digest, write_json
-from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, tsv
+from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, prepare, tsv
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -214,6 +214,7 @@ def scenario_edit(
     include: tuple[str, ...] | None = None,
     exclude: tuple[str, ...] = DEFERRED,
     readback_profile: str = "jpeg-grouped-numeric",
+    setup: Sequence[str] = (),
 ) -> Scenario:
     fixtures = [f"t/images/{filename}", *(f"t/images/{name}" for name in extra)]
     args = ["-overwrite_original"]
@@ -233,6 +234,7 @@ def scenario_edit(
             "args": [*args, *reference_args, filename],
             "target": filename,
             "readback_profile": readback_profile,
+            **({"setup": list(setup)} if setup else {}),
         },
         include=include or (IRB_READBACK if metadata != "JPEG/EXIF" else GROUPED),
         exclude=exclude,
@@ -408,6 +410,156 @@ def remove_tag(name: str, group: str | None = None) -> dict[str, Any]:
 
 
 EMBED_ICC = ([f"-ICC_Profile<={ICC_FILE}"], [set_tag("ICC_Profile", {"file": ICC_FILE})])
+
+
+# writable still-image carriers: fixture, metadata label, readback tags, exclusions,
+# the families the reference writes there, and those the fixture already holds
+CARRIERS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]], ...] = (
+    ("png", "PNG.png", "PNG", PNG_READ, DEFERRED, ("exif", "xmp", "iptc", "icc"), ("xmp",)),
+    ("webp", "RIFF.webp", "WebP", WEBP_READ, WEBP_EXCLUDE, ("exif", "xmp", "icc"), ("exif", "xmp")),
+    ("gif", "GIF.gif", "GIF", GIF_READ, DEFERRED, ("xmp", "icc"), ("xmp", "icc")),
+    ("jp2", "Jpeg2000.jp2", "JP2", JP2_READ, DEFERRED, ("exif", "xmp", "iptc", "icc"), ("exif",)),
+    ("heic", "QuickTime.heic", "HEIF", HEIF_READ, DEFERRED, ("exif", "xmp"), ()),
+    ("avif", "Mini.avif", "HEIF", HEIF_READ, DEFERRED, ("exif", "xmp", "icc"), ("exif", "xmp", "icc")),
+    ("flif", "FLIF.flif", "FLIF", FLIF_READ, DEFERRED, ("exif", "xmp", "icc"), ("exif", "xmp", "icc")),
+)
+
+# per family: arguments that add it, remove all of it, set it, and delete what the setup added
+Step = tuple[list[str], list[dict[str, Any]]]
+FAMILIES: dict[str, tuple[list[str], list[str], Step, Step]] = {
+    "exif": (
+        ["-IFD0:Artist=Setup"],
+        ["-EXIF:All="],
+        (["-IFD0:Artist=Matrix"], [set_tag("Artist", "Matrix", "IFD0")]),
+        (["-EXIF:All="], [{"edit": "clear"}]),
+    ),
+    "xmp": (
+        ["-XMP:Title=Setup"],
+        ["-XMP:All="],
+        (["-XMP:Title=Matrix"], [set_tag("Title", "Matrix", "XMP")]),
+        (["-XMP:Title="], [remove_tag("Title", "XMP")]),
+    ),
+    "iptc": (
+        ["-IPTC:City=Setup"],
+        ["-IPTC:All="],
+        (["-IPTC:City=Matrix"], [set_tag("City", "Matrix", "IPTC")]),
+        (["-IPTC:City="], [remove_tag("City", "IPTC")]),
+    ),
+    "icc": (
+        [f"-ICC_Profile<={ICC_FILE}"],
+        ["-ICC_Profile="],
+        EMBED_ICC,
+        (["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+    ),
+}
+
+
+# the reference embeds a JP2 colour profile but never removes one, and keeps a
+# SlimHEIF profile unless it is deleted
+MATRIX_EXPECTED = {"matrix-jp2-icc-delete": "unchanged", "matrix-avif-icc-replace": "unchanged"}
+
+# the XMP property each fixture already holds, for deletes without setup
+HELD_XMP = {
+    "PNG.png": "Creator",
+    "RIFF.webp": "Subject",
+    "GIF.gif": "Title",
+    "Mini.avif": "Subject",
+    "FLIF.flif": "Creator",
+}
+
+
+def carrier_matrix() -> list[Scenario]:
+    """Create, replace and delete each family on each writable carrier, plus a no-op."""
+    cases = []
+    for name, fixture, label, include, exclude, families, present in CARRIERS:
+        for family in families:
+            add, strip, change, delete = FAMILIES[family]
+            held = family in present
+            if held and family == "xmp":
+                tag = HELD_XMP[fixture]
+                delete = ([f"-XMP:{tag}="], [remove_tag(tag, "XMP")])
+            for operation, setup, (args, edits) in (
+                ("create", strip if held else [], change),
+                ("replace", [] if held else add, change),
+                ("delete", [] if held else add, delete),
+            ):
+                case_id = f"matrix-{name}-{family}-{operation}"
+                scenario = scenario_edit(
+                    case_id,
+                    fixture,
+                    args,
+                    edits,
+                    expected=MATRIX_EXPECTED.get(case_id, "updated"),
+                    metadata=label,
+                    include=include,
+                    extra=[ICC_FILE] if family == "icc" else (),
+                    setup=setup,
+                )
+                scenario.exclude = exclude
+                cases.append(scenario)
+        if name == "heic":
+            scenario = scenario_edit(
+                "matrix-heic-icc-create",
+                fixture,
+                *EMBED_ICC,
+                metadata=label,
+                include=include,
+                extra=[ICC_FILE],
+                expected="unchanged",
+            )
+            scenario.exclude = exclude
+            cases.append(scenario)
+        # none of the fixtures holds IPTC, so deleting a City is a no-op everywhere
+        scenario = scenario_edit(
+            f"matrix-{name}-noop",
+            fixture,
+            ["-IPTC:City="],
+            [remove_tag("City", "IPTC")],
+            metadata=label,
+            include=include,
+            expected="unchanged",
+        )
+        scenario.exclude = exclude
+        cases.append(scenario)
+    cases.extend(jxl_matrix())
+    return cases
+
+
+def jxl_matrix() -> list[Scenario]:
+    """Boxed JXL: the setup wraps the bare upstream codestream with the other family first."""
+    wrap = {"exif": ["-m", "-XMP:Title=Setup"], "xmp": ["-m", "-IFD0:Artist=Setup"]}
+    cases = []
+    for family in ("exif", "xmp"):
+        add, _, change, delete = FAMILIES[family]
+        for operation, setup, (args, edits) in (
+            ("create", wrap[family], change),
+            ("replace", ["-m", *add], change),
+            ("delete", ["-m", *add], delete),
+        ):
+            cases.append(
+                scenario_edit(
+                    f"matrix-jxl-{family}-{operation}",
+                    "JXL.jxl",
+                    args,
+                    edits,
+                    metadata="JXL",
+                    include=JP2_READ,
+                    setup=setup,
+                )
+            )
+    cases.append(
+        scenario_edit(
+            "matrix-jxl-icc-create",
+            "JXL.jxl",
+            *EMBED_ICC,
+            metadata="JXL",
+            include=JP2_READ,
+            extra=[ICC_FILE],
+            setup=wrap["exif"],
+            expected="unchanged",
+        )
+    )
+    return cases
 
 
 def scenarios() -> list[Scenario]:
@@ -1091,6 +1243,48 @@ def bmff_boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
         position = end
 
 
+def heif_media(data: bytes) -> dict[int, bytes]:
+    """The stored bytes of every HEIF item that is not EXIF or XMP metadata."""
+    meta = next(body for kind, body in bmff_boxes(data) if kind == b"meta")
+    boxes = dict(bmff_boxes(meta[4:]))
+    number = lambda raw, at, size: int.from_bytes(raw[at : at + size], "big")
+    kinds = {}
+    iinf = boxes[b"iinf"]
+    for kind, infe in bmff_boxes(iinf[(6 if iinf[0] == 0 else 8) :]):
+        if kind == b"infe" and infe[0] >= 2:
+            width = 2 if infe[0] == 2 else 4
+            kinds[number(infe, 4, width)] = infe[4 + width + 2 : 4 + width + 6]
+    iloc = boxes[b"iloc"]
+    version = iloc[0]
+    offset_size, length_size = iloc[4] >> 4, iloc[4] & 15
+    base_size, index_size = iloc[5] >> 4, (iloc[5] & 15 if version else 0)
+    id_size = 4 if version == 2 else 2
+    at = 6
+    count = number(iloc, at, id_size)
+    at += id_size
+    media = {}
+    for _ in range(count):
+        item = number(iloc, at, id_size)
+        at += id_size
+        method = number(iloc, at, 2) & 15 if version else 0
+        at += 2 if version else 0
+        at += 2  # data reference index
+        base = number(iloc, at, base_size)
+        at += base_size
+        extents = number(iloc, at, 2)
+        at += 2
+        chunks = []
+        for _ in range(extents):
+            at += index_size
+            offset = number(iloc, at, offset_size)
+            length = number(iloc, at + offset_size, length_size)
+            at += offset_size + length_size
+            chunks.append(data[base + offset : base + offset + length] if method == 0 else b"")
+        if kinds.get(item) not in (b"Exif", b"mime"):
+            media[item] = b"".join(chunks)
+    return media
+
+
 def mini_image_payload(data: bytes) -> tuple[bytes, bytes]:
     """Extract the image and its codec configuration in the pinned Mini.avif profile."""
     mini = next(body for kind, body in bmff_boxes(data) if kind == b"mini")
@@ -1263,13 +1457,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed the FLIF image stream")
     if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
-    if case["extension"] == "HEIC":
-        old_media = [body for kind, body in bmff_boxes(original) if kind == b"mdat"]
-        new_media = [body for kind, body in bmff_boxes(result) if kind == b"mdat"]
-        if len(old_media) != len(new_media) or not all(
-            after.endswith(before) for before, after in zip(old_media, new_media, strict=True)
-        ):
-            raise ValueError("native writer changed the HEIF image media")
+    if case["extension"] == "HEIC" and heif_media(original) != heif_media(result):
+        raise ValueError("native writer changed the HEIF image media")
     if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(result):
         raise ValueError("native writer changed the SlimHEIF image or its codec configuration")
     if not changed and original != result:
@@ -1336,7 +1525,7 @@ def main() -> int:
     try:
         oracle = Oracle(options.reference)
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
-        cases = scenarios()
+        cases = [*scenarios(), *carrier_matrix()]
         if options.with_brotli:
             cases.extend(brotli_cases())
         unknown = set(options.case) - {scenario.case["id"] for scenario in cases}
@@ -1367,6 +1556,9 @@ def main() -> int:
                     shutil.copyfile(source, staged)
                     if digest(staged) != reference["inputs"][filename]:
                         raise ValueError(f"candidate fixture changed after reference capture: {filename}")
+                # the candidate starts from the reference's prepared file, so only the step under test differs
+                if "setup" in case and prepare(case, oracle, scratch) != reference["prepared"]:
+                    raise ValueError(f"setup produced a different file than at reference capture: {case['id']}")
                 try:
                     observation = candidate_observation(scenario, adapter, scratch)
                     project(observation, scenario, native=True)

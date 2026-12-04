@@ -156,6 +156,12 @@ and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
 and `IO::Uncompress::Brotli` modules on Perl's search path.
 Scoped exclusions are part of each case.
 
+The `matrix-*` cases create, replace and delete each metadata family on each
+writable still-image carrier, plus a no-op. A case may carry `setup`: reference
+arguments that prepare the target before the step under test. The harness
+records the prepared digest at capture and requires the candidate's prepared
+file to match it, so only the step under test is compared.
+
 Grouped profiles other than `jpeg-duplicates-*` keep one tag per family 1
 group and name, the last one found, as the reference does without `-a`.
 The library itself keeps every occurrence.
