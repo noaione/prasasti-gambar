@@ -440,3 +440,23 @@ fn resolves_rdf_node_id_blank_nodes() {
         include_str!("data/blank-nodes-label.xmp")
     );
 }
+
+#[test]
+fn warns_when_a_resource_is_written_as_a_literal() {
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Xmp, "License"), "not a uri"),
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "x"),
+    ]);
+    let mut updated = Vec::new();
+    let report = rewrite(&mut Cursor::new(CREATED), &mut updated, &plan, &options()).unwrap();
+    // the reference's warning for `-XMP-cc:License='not a uri'`
+    assert_eq!(
+        report.warnings(),
+        ["[minor] XMP-cc:License written as a literal because value is not a valid URI"]
+    );
+    assert!(
+        String::from_utf8(updated)
+            .unwrap()
+            .contains("<cc:license>not a uri</cc:license>")
+    );
+}

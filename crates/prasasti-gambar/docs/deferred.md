@@ -48,7 +48,6 @@ Recorded separately from the milestone 2 gate.
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).
-  - The literal-resource warning is not emitted (`src/xmp/write.rs:1255`).
   - Structure edits, including repair of paths inside structures, are open.
   - Comparison gaps: `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`, `XMP9.xmp`, PLUS
     `MediaSummaryCode`.

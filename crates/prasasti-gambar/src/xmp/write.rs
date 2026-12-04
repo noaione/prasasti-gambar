@@ -1351,7 +1351,14 @@ fn apply_one(
             with.insert("rdf:resource".into(), text.clone());
             capture.insert(path.clone(), (String::new(), with));
         } else {
-            // shortcut: the reference warns when a resource is written as a literal
+            let warning = format!(
+                "[minor] XMP-{}:{} written as a literal because value is not a valid URI",
+                entry.0, entry.2
+            );
+            // the reference reports a warning once
+            if entry.8 & RESOURCE != 0 && !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
             capture.insert(path.clone(), (text.clone(), attrs.clone()));
         }
         changed = true;
