@@ -8434,7 +8434,13 @@ pub(super) fn face_detect3(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // FileNumber, FileNumber, ShutterCount, ShutterCount
-    if MODEL_18.is_match(cx.model) || MODEL_19.is_match(cx.model) {
+    if MODEL_18.is_match(cx.model) {
+        if let Some(v) = r.u32(2) {
+            let value = ((v & 0xffc0) >> 6) * 10000 + ((v >> 16) & 0xff) + ((v & 0x3f) << 8);
+            let printed = file_number(value);
+            out.add("FileNumber", v).set_value(value).set_print(printed);
+        }
+    } else if MODEL_19.is_match(cx.model) {
         if let Some(v) = r.u32(2) {
             let printed = file_number(v);
             out.add("FileNumber", v).set_print(printed);
@@ -8982,7 +8988,45 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x000e => {
             out.add("CanonFileLength", e.value());
         }
-        0x000f => {}
+        0x000f => {
+            if MODEL_17.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions1_d(e.block, cx, out);
+                });
+            } else if MODEL_64.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions5_d(e.block, cx, out);
+                });
+            } else if MODEL_65.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions10_d(e.block, cx, out);
+                });
+            } else if MODEL_66.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions20_d(e.block, cx, out);
+                });
+            } else if MODEL_67.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions30_d(e.block, cx, out);
+                });
+            } else if MODEL_68.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions350_d(e.block, cx, out);
+                });
+            } else if MODEL_69.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions400_d(e.block, cx, out);
+                });
+            } else if MODEL_27.is_match(cx.model) || MODEL_16.is_match(cx.model) {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_functions_d30(e.block, cx, out);
+                });
+            } else {
+                out.with_group("CanonCustom", |out| {
+                    canon_custom_funcs_unknown(e.block, cx, out);
+                });
+            }
+        }
         0x0010 => {
             if let Some(v) = e.int() {
                 let printed = label(canon_model_id(v), v);
@@ -9093,12 +9137,20 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0083 => {
             out.add("OriginalDecisionDataOffset", e.value());
         }
-        0x0090 => {}
+        0x0090 => {
+            out.with_group("CanonCustom", |out| {
+                canon_custom_functions1_d(e.block, cx, out);
+            });
+        }
         0x0091 => {
-            canon_custom_personal_funcs(e.block, cx, out);
+            out.with_group("CanonCustom", |out| {
+                canon_custom_personal_funcs(e.block, cx, out);
+            });
         }
         0x0092 => {
-            canon_custom_personal_func_values(e.block, cx, out);
+            out.with_group("CanonCustom", |out| {
+                canon_custom_personal_func_values(e.block, cx, out);
+            });
         }
         0x0093 => {
             file_info(e.block, cx, out);
@@ -10491,7 +10543,12 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("SelfTimer2", v).set_value(value);
     }
     // FlashOutput
-    if let Some(v) = r.i16(66) {
+    if let Some(v) = r.i16(66)
+        && (v != 0
+            || ["PowerShot", "IXUS", "IXY"]
+                .iter()
+                .any(|name| cx.model.contains(name)))
+    {
         out.add("FlashOutput", v);
     }
 }
@@ -10596,6 +10653,688 @@ pub(super) fn wb_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // WB_GRBGLevelsCustom2
     if let Some(v) = r.values(296, 4, 4, Block::i32) {
         out.add("WB_GRBGLevelsCustom2", v.clone());
+    }
+}
+
+pub(super) fn canon_custom_funcs_unknown(_r: Block, _cx: &mut Context, _out: &mut Tags) {}
+
+pub(super) fn canon_custom_functions10_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            1 => {
+                let printed = label(set_button_when_shooting_(v), v);
+                out.add("SetButtonWhenShooting", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(shutter_release_no_cf_card(v), v);
+                out.add("ShutterReleaseNoCFCard", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(flash_sync_speed_av_(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(af_assist(v), v);
+                out.add("AFAssist", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(exposure_level_increments_(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(af_point_registration(v), v);
+                out.add("AFPointRegistration", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(raw_and_jpg_recording(v), v);
+                out.add("RawAndJpgRecording", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(aeb_auto_cancel(v), v);
+                out.add("SuperimposedDisplay", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(menu_button_display_position(v), v);
+                out.add("MenuButtonDisplayPosition", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(assist_button_function(v), v);
+                out.add("AssistButtonFunction", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(auto_af_point_sel_eo_si_traf(v), v);
+                out.add("FillFlashAutoReduction", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            16 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SafetyShiftInAvOrTv", v).set_print(printed);
+            }
+            17 => {
+                let printed = label(lens_af_stop_button_(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions1_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            0 => {
+                let printed = label(focusing_screen_(v), v);
+                out.add("FocusingScreen", v).set_print(printed);
+            }
+            1 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("FinderDisplayDuringExposure", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(shutter_release_no_cf_card(v), v);
+                out.add("ShutterReleaseNoCFCard", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(iso_speed_expansion(v), v);
+                out.add("ISOSpeedExpansion", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(shutter_ael_button(v), v);
+                out.add("ShutterAELButton", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(manual_tv(v), v);
+                out.add("ManualTv", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(exposure_level_increments__(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(usm_lens_electronic_mf__(v), v);
+                out.add("USMLensElectronicMF", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(lcd_panels(v), v);
+                out.add("LCDPanels", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(af_point_illumination(v), v);
+                out.add("AFPointIllumination", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(af_point_selection(v), v);
+                out.add("AFPointSelection", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(af_point_spot_metering(v), v);
+                out.add("AFPointSpotMetering", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(auto_af_point_sel_eo_si_traf(v), v);
+                out.add("FillFlashAutoReduction", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            16 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SafetyShiftInAvOrTv", v).set_print(printed);
+            }
+            17 => {
+                let printed = label(af_point_activation_area(v), v);
+                out.add("AFPointActivationArea", v).set_print(printed);
+            }
+            18 => {
+                let printed = label(switch_to_registered_af_point(v), v);
+                out.add("SwitchToRegisteredAFPoint", v).set_print(printed);
+            }
+            19 => {
+                let printed = label(lens_af_stop_button__(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            20 => {
+                let printed = label(ai_servo_tracking_sensitivity(v), v);
+                out.add("AIServoTrackingSensitivity", v).set_print(printed);
+            }
+            21 => {
+                let printed = label(ai_servo_continuous_shooting(v), v);
+                out.add("AIServoContinuousShooting", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions20_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            0 => {
+                let printed = label(set_function_when_shooting(v), v);
+                out.add("SetFunctionWhenShooting", v).set_print(printed);
+            }
+            1 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(flash_sync_speed_av__(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(af_assist_beam_(v), v);
+                out.add("AFAssistBeam", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(exposure_level_increments___(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(flash_firing(v), v);
+                out.add("FlashFiring", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("ISOExpansion", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(aeb_auto_cancel(v), v);
+                out.add("SuperimposedDisplay", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(menu_button_display_position(v), v);
+                out.add("MenuButtonDisplayPosition", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(af_point_selection_method_(v), v);
+                out.add("AFPointSelectionMethod", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(ettlii(v), v);
+                out.add("ETTLII", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SafetyShiftInAvOrTv", v).set_print(printed);
+            }
+            16 => {
+                let printed = label(lens_af_stop_button___(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            17 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("AddOriginalDecisionData", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions30_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            1 => {
+                let printed = label(set_function_when_shooting_(v), v);
+                out.add("SetFunctionWhenShooting", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(long_exposure_noise_reduction(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(flash_sync_speed_av__(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(af_assist_beam_(v), v);
+                out.add("AFAssistBeam", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(exposure_level_increments___(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(flash_firing(v), v);
+                out.add("FlashFiring", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("ISOExpansion", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(aeb_auto_cancel(v), v);
+                out.add("SuperimposedDisplay", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(menu_button_display_position(v), v);
+                out.add("MenuButtonDisplayPosition", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(af_point_selection_method_(v), v);
+                out.add("AFPointSelectionMethod", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(ettlii(v), v);
+                out.add("ETTLII", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            16 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SafetyShiftInAvOrTv", v).set_print(printed);
+            }
+            17 => {
+                let printed = label(magnified_view(v), v);
+                out.add("MagnifiedView", v).set_print(printed);
+            }
+            18 => {
+                let printed = label(lens_af_stop_button___(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            19 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("AddOriginalDecisionData", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions350_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            0 => {
+                let printed = label(set_button_cross_keys_func(v), v);
+                out.add("SetButtonCrossKeysFunc", v).set_print(printed);
+            }
+            1 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(flash_sync_speed_av_(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(af_assist_beam_(v), v);
+                out.add("AFAssistBeam", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(exposure_level_increments___(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(ettlii(v), v);
+                out.add("ETTLII", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions400_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            0 => {
+                let printed = label(set_button_cross_keys_func_(v), v);
+                out.add("SetButtonCrossKeysFunc", v).set_print(printed);
+            }
+            1 => {
+                let printed = label(long_exposure_noise_reduction(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(flash_sync_speed_av_(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(af_assist_beam_(v), v);
+                out.add("AFAssistBeam", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(exposure_level_increments___(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(ettlii(v), v);
+                out.add("ETTLII", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(magnified_view(v), v);
+                out.add("MagnifiedView", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(lcd_display_at_power_on(v), v);
+                out.add("LCDDisplayAtPowerOn", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions5_d(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            0 => {
+                let printed = label(focusing_screen__(v), v);
+                out.add("FocusingScreen", v).set_print(printed);
+            }
+            1 => {
+                let printed = label(set_function_when_shooting(v), v);
+                out.add("SetFunctionWhenShooting", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(long_exposure_noise_reduction(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(flash_sync_speed_av_(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(shutter_ae_lock(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(af_assist_beam__(v), v);
+                out.add("AFAssistBeam", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(exposure_level_increments___(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(flash_firing(v), v);
+                out.add("FlashFiring", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("ISOExpansion", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(aeb_auto_cancel(v), v);
+                out.add("SuperimposedDisplay", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(menu_button_display_position(v), v);
+                out.add("MenuButtonDisplayPosition", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(af_point_selection_method_(v), v);
+                out.add("AFPointSelectionMethod", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(ettlii(v), v);
+                out.add("ETTLII", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            16 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SafetyShiftInAvOrTv", v).set_print(printed);
+            }
+            17 => {
+                let printed = label(af_point_activation_area_(v), v);
+                out.add("AFPointActivationArea", v).set_print(printed);
+            }
+            18 => {
+                let printed = label(lcd_display_return_to_shoot(v), v);
+                out.add("LCDDisplayReturnToShoot", v).set_print(printed);
+            }
+            19 => {
+                let printed = label(lens_af_stop_button___(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            20 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("AddOriginalDecisionData", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
+    }
+}
+
+pub(super) fn canon_custom_functions_d30(r: Block, cx: &mut Context, out: &mut Tags) {
+    let Ok(size) = i64::try_from(r.len()) else {
+        return;
+    };
+    let Some(len) = r.u16(0) else { return };
+    if len != size && !(MODEL_79.is_match(cx.model) && len + 2 == size) {
+        return;
+    }
+    let mut at = 2;
+    while at + 1 < r.len() {
+        let Some(word) = r.u16(at) else { return };
+        let v = word & 0xff;
+        match word >> 8 {
+            1 => {
+                let printed = label(whole_area_tracking(v), v);
+                out.add("LongExposureNoiseReduction", v).set_print(printed);
+            }
+            2 => {
+                let printed = label(shutter_ae_lock_(v), v);
+                out.add("Shutter-AELock", v).set_print(printed);
+            }
+            3 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("MirrorLockup", v).set_print(printed);
+            }
+            4 => {
+                let printed = label(exposure_level_increments_(v), v);
+                out.add("ExposureLevelIncrements", v).set_print(printed);
+            }
+            5 => {
+                let printed = label(af_assist(v), v);
+                out.add("AFAssist", v).set_print(printed);
+            }
+            6 => {
+                let printed = label(flash_sync_speed_av_(v), v);
+                out.add("FlashSyncSpeedAv", v).set_print(printed);
+            }
+            7 => {
+                let printed = label(aeb_sequence_auto_cancel(v), v);
+                out.add("AEBSequenceAutoCancel", v).set_print(printed);
+            }
+            8 => {
+                let printed = label(shutter_curtain_sync(v), v);
+                out.add("ShutterCurtainSync", v).set_print(printed);
+            }
+            9 => {
+                let printed = label(lens_af_stop_button____(v), v);
+                out.add("LensAFStopButton", v).set_print(printed);
+            }
+            10 => {
+                let printed = label(auto_af_point_sel_eo_si_traf(v), v);
+                out.add("FillFlashAutoReduction", v).set_print(printed);
+            }
+            11 => {
+                let printed = label(menu_button_return(v), v);
+                out.add("MenuButtonReturn", v).set_print(printed);
+            }
+            12 => {
+                let printed = label(set_button_when_shooting__(v), v);
+                out.add("SetButtonWhenShooting", v).set_print(printed);
+            }
+            13 => {
+                let printed = label(highlight_tone_priority(v), v);
+                out.add("SensorCleaning", v).set_print(printed);
+            }
+            14 => {
+                let printed = label(aeb_auto_cancel(v), v);
+                out.add("SuperimposedDisplay", v).set_print(printed);
+            }
+            15 => {
+                let printed = label(shutter_release_no_cf_card(v), v);
+                out.add("ShutterReleaseNoCFCard", v).set_print(printed);
+            }
+            _ => {}
+        }
+        at += 2;
     }
 }
 
@@ -13244,6 +13983,473 @@ fn daylight_savings(value: i64) -> Option<&'static str> {
     })
 }
 
+fn set_button_when_shooting_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal (disabled)",
+        1 => "Image quality",
+        2 => "Change parameters",
+        3 => "Menu display",
+        4 => "Image playback",
+        _ => return None,
+    })
+}
+
+fn shutter_release_no_cf_card(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Yes",
+        1 => "No",
+        _ => return None,
+    })
+}
+
+fn flash_sync_speed_av_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Auto",
+        1 => "1/200 Fixed",
+        _ => return None,
+    })
+}
+
+fn shutter_ae_lock(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF/AE lock",
+        1 => "AE lock/AF",
+        2 => "AF/AF lock, No AE lock",
+        3 => "AE/AF, No AE lock",
+        _ => return None,
+    })
+}
+
+fn af_assist(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Emits/Fires",
+        1 => "Does not emit/Fires",
+        2 => "Only ext. flash emits/Fires",
+        3 => "Emits/Does not fire",
+        _ => return None,
+    })
+}
+
+fn exposure_level_increments_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "1/2 Stop",
+        1 => "1/3 Stop",
+        _ => return None,
+    })
+}
+
+fn af_point_registration(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Center",
+        1 => "Bottom",
+        2 => "Right",
+        3 => "Extreme Right",
+        4 => "Automatic",
+        5 => "Extreme Left",
+        6 => "Left",
+        7 => "Top",
+        _ => return None,
+    })
+}
+
+fn raw_and_jpg_recording(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "RAW+Small/Normal",
+        1 => "RAW+Small/Fine",
+        2 => "RAW+Medium/Normal",
+        3 => "RAW+Medium/Fine",
+        4 => "RAW+Large/Normal",
+        5 => "RAW+Large/Fine",
+        _ => return None,
+    })
+}
+
+fn aeb_sequence_auto_cancel(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "0,-,+/Enabled",
+        1 => "0,-,+/Disabled",
+        2 => "-,0,+/Enabled",
+        3 => "-,0,+/Disabled",
+        _ => return None,
+    })
+}
+
+fn menu_button_display_position(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Previous (top if power off)",
+        1 => "Previous",
+        2 => "Top",
+        _ => return None,
+    })
+}
+
+fn assist_button_function(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal",
+        1 => "Select Home Position",
+        2 => "Select HP (while pressing)",
+        3 => "Av+/- (AF point by QCD)",
+        4 => "FE lock",
+        _ => return None,
+    })
+}
+
+fn shutter_curtain_sync(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "1st-curtain sync",
+        1 => "2nd-curtain sync",
+        _ => return None,
+    })
+}
+
+fn lens_af_stop_button_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF stop",
+        1 => "AF start",
+        2 => "AE lock while metering",
+        3 => "AF point: M->Auto/Auto->ctr",
+        4 => "One Shot <-> AI servo",
+        5 => "IS start",
+        _ => return None,
+    })
+}
+
+fn focusing_screen_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Ec-N, R",
+        1 => "Ec-A,B,C,CII,CIII,D,H,I,L",
+        _ => return None,
+    })
+}
+
+fn iso_speed_expansion(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No",
+        1 => "Yes",
+        _ => return None,
+    })
+}
+
+fn shutter_ael_button(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF/AE lock stop",
+        1 => "AE lock/AF",
+        2 => "AF/AF lock, No AE lock",
+        3 => "AE/AF, No AE lock",
+        _ => return None,
+    })
+}
+
+fn manual_tv(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Tv=Main/Av=Control",
+        1 => "Tv=Control/Av=Main",
+        2 => "Tv=Main/Av=Main w/o lens",
+        3 => "Tv=Control/Av=Main w/o lens",
+        _ => return None,
+    })
+}
+
+fn exposure_level_increments__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "1/3-stop set, 1/3-stop comp.",
+        1 => "1-stop set, 1/3-stop comp.",
+        2 => "1/2-stop set, 1/2-stop comp.",
+        _ => return None,
+    })
+}
+
+fn usm_lens_electronic_mf__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Turns on after one-shot AF",
+        1 => "Turns off after one-shot AF",
+        2 => "Always turned off",
+        _ => return None,
+    })
+}
+
+fn lcd_panels(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Remain. shots/File no.",
+        1 => "ISO/Remain. shots",
+        2 => "ISO/File no.",
+        3 => "Shots in folder/Remain. shots",
+        _ => return None,
+    })
+}
+
+fn af_point_illumination(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "On",
+        1 => "Off",
+        2 => "On without dimming",
+        3 => "Brighter",
+        _ => return None,
+    })
+}
+
+fn af_point_selection(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "H=AF+Main/V=AF+Command",
+        1 => "H=Comp+Main/V=Comp+Command",
+        2 => "H=Command only/V=Assist+Main",
+        3 => "H=FEL+Main/V=FEL+Command",
+        _ => return None,
+    })
+}
+
+fn af_point_spot_metering(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "45/Center AF point",
+        1 => "11/Active AF point",
+        2 => "11/Center AF point",
+        3 => "9/Active AF point",
+        _ => return None,
+    })
+}
+
+fn af_point_activation_area(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Single AF point",
+        1 => "Expanded (TTL. of 7 AF points)",
+        2 => "Automatic expanded (max. 13)",
+        _ => return None,
+    })
+}
+
+fn switch_to_registered_af_point(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Assist + AF",
+        1 => "Assist",
+        2 => "Only while pressing assist",
+        _ => return None,
+    })
+}
+
+fn lens_af_stop_button__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF stop",
+        1 => "AF start",
+        2 => "AE lock while metering",
+        3 => "AF point: M -> Auto / Auto -> Ctr.",
+        4 => "AF mode: ONE SHOT <-> AI SERVO",
+        5 => "IS start",
+        _ => return None,
+    })
+}
+
+fn ai_servo_tracking_sensitivity(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Standard",
+        1 => "Slow",
+        2 => "Moderately slow",
+        3 => "Moderately fast",
+        4 => "Fast",
+        _ => return None,
+    })
+}
+
+fn ai_servo_continuous_shooting(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Shooting not possible without focus",
+        1 => "Shooting possible without focus",
+        _ => return None,
+    })
+}
+
+fn set_function_when_shooting(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Default (no function)",
+        1 => "Change quality",
+        2 => "Change Parameters",
+        3 => "Menu display",
+        4 => "Image replay",
+        _ => return None,
+    })
+}
+
+fn flash_sync_speed_av__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Auto",
+        1 => "1/250 Fixed",
+        _ => return None,
+    })
+}
+
+fn af_assist_beam_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Emits",
+        1 => "Does not emit",
+        2 => "Only ext. flash emits",
+        _ => return None,
+    })
+}
+
+fn exposure_level_increments___(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "1/3 Stop",
+        1 => "1/2 Stop",
+        _ => return None,
+    })
+}
+
+fn flash_firing(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Fires",
+        1 => "Does not fire",
+        _ => return None,
+    })
+}
+
+fn af_point_selection_method_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal",
+        1 => "Multi-controller direct",
+        2 => "Quick Control Dial direct",
+        _ => return None,
+    })
+}
+
+fn ettlii(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Evaluative",
+        1 => "Average",
+        _ => return None,
+    })
+}
+
+fn lens_af_stop_button___(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF stop",
+        1 => "AF start",
+        2 => "AE lock while metering",
+        3 => "AF point: M -> Auto / Auto -> Ctr.",
+        4 => "ONE SHOT <-> AI SERVO",
+        5 => "IS start",
+        _ => return None,
+    })
+}
+
+fn set_function_when_shooting_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Default (no function)",
+        1 => "Change quality",
+        2 => "Change Picture Style",
+        3 => "Menu display",
+        4 => "Image replay",
+        _ => return None,
+    })
+}
+
+fn magnified_view(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Image playback only",
+        1 => "Image review and playback",
+        _ => return None,
+    })
+}
+
+fn set_button_cross_keys_func(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal",
+        1 => "Set: Quality",
+        2 => "Set: Parameter",
+        3 => "Set: Playback",
+        4 => "Cross keys: AF point select",
+        _ => return None,
+    })
+}
+
+fn set_button_cross_keys_func_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Set: Picture Style",
+        1 => "Set: Quality",
+        2 => "Set: Flash Exposure Comp",
+        3 => "Set: Playback",
+        4 => "Cross keys: AF point select",
+        _ => return None,
+    })
+}
+
+fn lcd_display_at_power_on(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Display",
+        1 => "Retain power off status",
+        _ => return None,
+    })
+}
+
+fn focusing_screen__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Ee-A",
+        1 => "Ee-D",
+        2 => "Ee-S",
+        _ => return None,
+    })
+}
+
+fn af_assist_beam__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Emits",
+        1 => "Does not emit",
+        _ => return None,
+    })
+}
+
+fn af_point_activation_area_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Standard",
+        1 => "Expanded",
+        _ => return None,
+    })
+}
+
+fn lcd_display_return_to_shoot(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "With Shutter Button only",
+        1 => "Also with * etc.",
+        _ => return None,
+    })
+}
+
+fn shutter_ae_lock_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF/AE lock",
+        1 => "AE lock/AF",
+        2 => "AF/AF lock",
+        3 => "AE+release/AE+AF",
+        _ => return None,
+    })
+}
+
+fn lens_af_stop_button____(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF Stop",
+        1 => "Operate AF",
+        2 => "Lock AE and start timer",
+        _ => return None,
+    })
+}
+
+fn menu_button_return(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Top",
+        1 => "Previous (volatile)",
+        2 => "Previous",
+        _ => return None,
+    })
+}
+
+fn set_button_when_shooting__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Default (no function)",
+        1 => "Image quality",
+        2 => "Change ISO speed",
+        3 => "Change parameters",
+        _ => return None,
+    })
+}
+
 static BYTES_11: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^[\x05\x0d]"#).expect("generated pattern"));
 static BYTES_12: LazyLock<regex::bytes::Regex> =
@@ -13395,6 +14601,18 @@ static MODEL_63: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bG5 X Mark II$"#).expect("generated pattern"));
 static MODEL_64: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 5D").expect("generated pattern"));
+static MODEL_65: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 10D").expect("generated pattern"));
+static MODEL_66: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 20D").expect("generated pattern"));
+static MODEL_67: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 30D").expect("generated pattern"));
+static MODEL_68: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(350D|REBEL XT|Kiss Digital N)\b"#).expect("generated pattern")
+});
+static MODEL_69: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(400D|REBEL XTi|Kiss Digital X|K236)\b"#).expect("generated pattern")
+});
 static MODEL_7: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 60D$").expect("generated pattern"));
 static MODEL_75: LazyLock<regex::Regex> =
@@ -13403,6 +14621,8 @@ static MODEL_77: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\b(1D|5D)"#).expect("generated pattern"));
 static MODEL_78: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS-1DS?$").expect("generated pattern"));
+static MODEL_79: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"\bD60\b"#).expect("generated pattern"));
 static MODEL_8: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(1200D|REBEL T5|Kiss X70)\b"#).expect("generated pattern")
 });
@@ -13478,10 +14698,16 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_62);
     LazyLock::force(&MODEL_63);
     LazyLock::force(&MODEL_64);
+    LazyLock::force(&MODEL_65);
+    LazyLock::force(&MODEL_66);
+    LazyLock::force(&MODEL_67);
+    LazyLock::force(&MODEL_68);
+    LazyLock::force(&MODEL_69);
     LazyLock::force(&MODEL_7);
     LazyLock::force(&MODEL_75);
     LazyLock::force(&MODEL_77);
     LazyLock::force(&MODEL_78);
+    LazyLock::force(&MODEL_79);
     LazyLock::force(&MODEL_8);
     LazyLock::force(&MODEL_9);
 }

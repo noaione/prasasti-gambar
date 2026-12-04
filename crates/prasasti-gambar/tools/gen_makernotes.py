@@ -315,6 +315,15 @@ PORTS: dict[str, tuple[str, str]] = {
         "target_exposure_known($I, cx.model)",
         "filter",
     ),
+    "($$self{Model}=~/(PowerShot|IXUS|IXY)/ or $val) ? $val : undef": (
+        '($I != 0 || ["PowerShot", "IXUS", "IXY"].iter().any(|name| cx.model.contains(name)))',
+        "filter",
+    ),
+    # the 20D and 350D file number: directory and file bits in one word
+    "(($val&0xffc0)>>6)*10000+(($val>>16)&0xff)+(($val&0x3f)<<8)": (
+        "(($I & 0xffc0) >> 6) * 10000 + (($I >> 16) & 0xff) + (($I & 0x3f) << 8)",
+        "int",
+    ),
     "Image::ExifTool::Canon::FindFirmVer($self, \\$val)": ("firmware($V)", "opt-text"),
     # preview images are kept as binary data whatever their first bytes
     r"$self->ValidateImage(ref $val ? $val : \$val, $tag)": ("", "binary"),
@@ -601,6 +610,8 @@ def process(table: dict[str, Any]) -> str | None:
         return "binary"
     if proc.endswith("Canon::ProcessSerialData"):
         return "serial"
+    if proc.endswith("CanonCustom::ProcessCanonCustom"):
+        return "custom"
     if proc.endswith("PLIST::ProcessBinaryPLIST"):
         return "plist"
     return None
@@ -1323,7 +1334,11 @@ class Generator:
                 )
             if start := re.fullmatch(r"\$valuePtr ?\+ ?(\d+)", sub.get("Start", "")):
                 block = f"{block}.rest({start[1]})"
-        return [f"{self.names[table]}({block}, cx, out);"]
+        read = [f"{self.names[table]}({block}, cx, out);"]
+        group = target.get("groups", {}).get("1")
+        if group and group != self.group:
+            read = [f"out.with_group({text(group)}, |out| {{", *read, "});"]
+        return read
 
     def sub_ifd(self, table: str, block: str, sub: dict[str, Any]) -> list[str]:
         """An IFD inside an IFD entry's value."""
@@ -1616,6 +1631,45 @@ class Generator:
             index += 1
         return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
 
+    def custom(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessCanonCustom: a size word, then one word per
+        function with its number in the high byte and its value in the low."""
+        d60 = self.condition(r"$$self{Model} =~ /\bD60\b/", "r.data()", "1")
+        lines = [
+            "let Ok(size) = i64::try_from(r.len()) else { return };",
+            "let Some(len) = r.u16(0) else { return };",
+            f"if len != size && !({d60} && len + 2 == size) {{ return; }}",
+            "let mut at = 2;",
+            "while at + 1 < r.len() {",
+            "let Some(word) = r.u16(at) else { return };",
+            "let v = word & 0xff;",
+            "match word >> 8 {",
+        ]
+        for tag_id in sorted(table["tags"], key=float):
+            if not re.fullmatch(r"\d+", tag_id):
+                continue
+            branches = []
+            for info in table["tags"][tag_id]:
+                condition = self.condition(info.get("condition"), "r.data()", "1")
+                if condition != "false":
+                    branches.append(
+                        (
+                            condition,
+                            self.tag(info, Value("v", "int"), raw_value("v", "int")),
+                        )
+                    )
+                if condition == "true":
+                    break
+            body = chain(branches, [])
+            if body:
+                lines += [f"{tag_id} => {{", *body, "}"]
+        if lines[-1] == "match word >> 8 {":
+            # no known functions: nothing to read
+            lines = []
+        else:
+            lines += ["_ => {}", "}", "at += 2;", "}"]
+        return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
+
     def uses(self, code: str) -> list[str]:
         """`use` lines for the hand-written ports and types the code calls."""
         called = lambda names: [
@@ -1659,6 +1713,8 @@ class Generator:
                     functions.append(self.binary(name, table))
                 case "serial":
                     functions.append(self.serial(name, table))
+                case "custom":
+                    functions.append(self.custom(name, table))
                 case "plist":
                     functions.append(self.plist(name, table))
         functions = reachable(functions, [self.names[root] for root in self.roots])

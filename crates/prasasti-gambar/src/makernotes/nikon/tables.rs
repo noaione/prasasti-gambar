@@ -3652,10 +3652,14 @@ pub(super) fn scan(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("DigitalICE", v.as_str());
         }
         0x0110 => {
-            roc(e.block, cx, out);
+            out.with_group("NikonScan", |out| {
+                roc(e.block, cx, out);
+            });
         }
         0x0120 => {
-            gem(e.block, cx, out);
+            out.with_group("NikonScan", |out| {
+                gem(e.block, cx, out);
+            });
         }
         0x0200 => {
             out.add("DigitalDEEShadowAdj", e.value());
@@ -3709,7 +3713,9 @@ pub(super) fn shot_info_d300_s(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD300S
-    nikon_custom_settings_d3(r.rest(804), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(804), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d300a(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3732,7 +3738,9 @@ pub(super) fn shot_info_d300a(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("AFFineTuneAdj", v).set_print(printed);
     }
     // CustomSettingsD300
-    nikon_custom_settings_d3(r.rest(790), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(790), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d300b(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3759,7 +3767,9 @@ pub(super) fn shot_info_d300b(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("AFFineTuneAdj", v).set_print(printed);
     }
     // CustomSettingsD300
-    nikon_custom_settings_d3(r.rest(802), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(802), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d3_s(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3791,7 +3801,9 @@ pub(super) fn shot_info_d3_s(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("JPGCompression", v).set_print(printed);
     }
     // CustomSettingsD3S
-    nikon_custom_settings_d3(r.rest(718), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(718), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d3_x(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3813,7 +3825,9 @@ pub(super) fn shot_info_d3_x(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD3X
-    nikon_custom_settings_d3(r.rest(779), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(779), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d3a(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3841,7 +3855,9 @@ pub(super) fn shot_info_d3a(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ImageQuality", v).set_print(printed);
     }
     // CustomSettingsD3
-    nikon_custom_settings_d3(r.rest(769), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(769), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d3b(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3878,7 +3894,9 @@ pub(super) fn shot_info_d3b(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ImageQuality", v).set_print(printed);
     }
     // CustomSettingsD3
-    nikon_custom_settings_d3(r.rest(778), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d3(r.rest(778), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d4(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3891,7 +3909,9 @@ pub(super) fn shot_info_d4(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FirmwareVersion", v.as_str());
     }
     // CustomSettingsD4
-    nikon_custom_settings_d4(r.rest(1873), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d4(r.rest(1873), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d40(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3909,7 +3929,9 @@ pub(super) fn shot_info_d40(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("VibrationReduction", v).set_print(printed);
     }
     // CustomSettingsD40
-    nikon_custom_settings_d40(r.rest(729), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d40(r.rest(729), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3974,7 +3996,9 @@ pub(super) fn shot_info_d5000(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD5000
-    nikon_custom_settings_d5000(r.rest(888), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d5000(r.rest(888), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d5100(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -3991,7 +4015,9 @@ pub(super) fn shot_info_d5100(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD5100
-    nikon_custom_settings_d5100(r.rest(1031), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d5100(r.rest(1031), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d5200(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4008,7 +4034,9 @@ pub(super) fn shot_info_d5200(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD5200
-    nikon_custom_settings_d5200(r.rest(3285), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d5200(r.rest(3285), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d610(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4021,7 +4049,9 @@ pub(super) fn shot_info_d610(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FirmwareVersion", v.as_str());
     }
     // CustomSettingsD610
-    nikon_custom_settings_d610(r.rest(1999), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d610(r.rest(1999), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d700(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4043,7 +4073,9 @@ pub(super) fn shot_info_d700(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD700
-    nikon_custom_settings_d700(r.rest(804), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d700(r.rest(804), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d7000(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4060,7 +4092,9 @@ pub(super) fn shot_info_d7000(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD7000
-    nikon_custom_settings_d7000(r.rest(1028), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d7000(r.rest(1028), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d80(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4101,7 +4135,9 @@ pub(super) fn shot_info_d80(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ImageQuality", v).set_print(printed);
     }
     // CustomSettingsD80
-    nikon_custom_settings_d80(r.rest(748), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d80(r.rest(748), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d800(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4159,7 +4195,9 @@ pub(super) fn shot_info_d800(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v);
     }
     // CustomSettingsD800
-    nikon_custom_settings_d800(r.rest(1772), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d800(r.rest(1772), cx, out);
+    });
 }
 
 pub(super) fn shot_info_d90(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -4181,7 +4219,9 @@ pub(super) fn shot_info_d90(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ShutterCount", v).set_priority(0);
     }
     // CustomSettingsD90
-    nikon_custom_settings_d90(r.rest(884), cx, out);
+    out.with_group("NikonCustom", |out| {
+        nikon_custom_settings_d90(r.rest(884), cx, out);
+    });
 }
 
 pub(super) fn type2(e: &Entry, _cx: &mut Context, out: &mut Tags) {

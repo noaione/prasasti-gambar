@@ -1366,10 +1366,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("MakerNoteVersion", e.value());
         }
         0x0001 => {
-            minolta_camera_settings(e.block, cx, out);
+            out.with_group("Minolta", |out| {
+                minolta_camera_settings(e.block, cx, out);
+            });
         }
         0x0003 => {
-            minolta_camera_settings(e.block, cx, out);
+            out.with_group("Minolta", |out| {
+                minolta_camera_settings(e.block, cx, out);
+            });
         }
         0x0040 => {
             out.add("CompressedImageSize", e.value());
