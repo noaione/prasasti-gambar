@@ -117,6 +117,7 @@ pub(crate) fn apply_file(
     let order = tiff.order;
     let mut layout = Layout {
         order,
+        make: String::new(),
         limit: u32::MAX as usize,
         image: Some(Vec::new()),
         webp: false,
@@ -381,6 +382,8 @@ fn directory_mut<'d, 'a>(
 /// IFD0 image data the caller appends.
 struct Layout {
     order: ByteOrder,
+    /// IFD0 Make, which says how the maker note moves.
+    make: String,
     limit: usize,
     image: Option<Vec<ImageData>>,
     webp: bool,
@@ -390,6 +393,7 @@ impl Layout {
     fn segment(order: ByteOrder) -> Self {
         Self {
             order,
+            make: String::new(),
             limit: MAX_TIFF_LENGTH,
             image: None,
             webp: false,
@@ -420,6 +424,13 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
         bytes[4..8].copy_from_slice(&tiff.order.put32(16));
         bytes.extend(b"ExifMeta");
     }
+    layout.make = tiff
+        .root
+        .entries
+        .iter()
+        .find(|entry| entry.id == 0x010f)
+        .map(|entry| String::from_utf8_lossy(&entry.data).into_owned())
+        .unwrap_or_default();
     write_directory(&mut tiff.root, layout, &mut bytes)?;
     Ok(bytes)
 }
@@ -456,8 +467,7 @@ fn write_directory(
         }
         if matches!(
             (directory.group, entry.id),
-            (Group::ExifIfd, 0x927c)
-                | (Group::Ifd0 | Group::SubIfd, 0x0201)
+            (Group::Ifd0 | Group::SubIfd, 0x0201)
                 | (
                     Group::Ifd0 | Group::Ifd1 | Group::SubIfd,
                     0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209 | 0xbcc0 | 0xbcc2
@@ -488,7 +498,26 @@ fn write_directory(
         bytes[position + 2..position + 4].copy_from_slice(&order.put16(entry.kind as u16));
         bytes[position + 4..position + 8].copy_from_slice(&order.put32(entry.count));
         let at = if entry.data.len() > 4 {
-            let offset = append(bytes, &entry.data, layout.limit)?;
+            let relocated;
+            let data = if (directory.group, entry.id) == (Group::ExifIfd, 0x927c) {
+                relocated = crate::makernotes::relocate(
+                    &entry.data,
+                    entry.offset,
+                    bytes.len() as u64,
+                    order,
+                    &layout.make,
+                )
+                .ok_or(Error::UnsafeRewrite(
+                    "EXIF contains offsets in an unsupported image or MakerNote block",
+                ))?;
+                let count = u32::try_from(relocated.len() / entry.kind.width())
+                    .map_err(|_| Error::ExifTooLarge)?;
+                bytes[position + 4..position + 8].copy_from_slice(&order.put32(count));
+                &relocated[..]
+            } else {
+                &entry.data[..]
+            };
+            let offset = append(bytes, data, layout.limit)?;
             bytes[position + 8..position + 12].copy_from_slice(&order.put32(offset));
             offset as usize
         } else {

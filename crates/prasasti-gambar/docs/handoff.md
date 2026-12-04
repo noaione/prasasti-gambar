@@ -323,7 +323,7 @@ conformance diff needs, so milestone 3 is built in three layers:
 
 - Done: step 1, and the read half of step 2. `makernotes-canon-numeric` and
   `makernotes-canon-display` match ExifTool for every `MakerNotes:` tag of
-  `Canon.jpg`. The whole suite is 335 matched cases.
+  `Canon.jpg`. The whole suite is 336 matched cases.
 - [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes Rust code into
   `src/makernotes/<vendor>/tables.rs`, never data for the runtime to
   interpret:
@@ -347,8 +347,11 @@ conformance diff needs, so milestone 3 is built in three layers:
   helpers.
 - Byte order is the EXIF one and only Canon is detected (`shortcut:` in
   `makernotes/mod.rs`). Values stored outside the maker note are skipped.
-- Next: Canon relocation on write, then `MakerNotes.pm` detection and the
-  other vendors.
+- A Canon note moves when an EXIF edit shifts it: `makernotes::relocate`
+  shifts its out-of-line offsets and writes the reference's TIFF-style
+  footer, as `makernotes-canon-relocate` checks. Other vendors' notes and
+  values outside the note still refuse the rewrite.
+- Next: `MakerNotes.pm` detection and the other vendors.
 
 ## resume at milestone 3
 

@@ -992,6 +992,14 @@ def scenarios() -> list[Scenario]:
             "binary",
             selector={"name": "ThumbnailImage", "group": "IFD1"},
         ),
+        # the maker note moves when the EXIF before it grows
+        scenario_edit(
+            "makernotes-canon-relocate",
+            "Canon.jpg",
+            ["-Artist=Someone Long Name Here"],
+            [set_tag("Artist", "Someone Long Name Here")],
+            include=("EXIF:", "MakerNotes:"),
+        ),
         scenario_edit(
             "jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]
         ),

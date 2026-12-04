@@ -335,6 +335,7 @@ pub(crate) fn extract_psp(
         &exif.root,
         exif.order,
         base,
+        &camera(&exif.root),
         output,
         options,
         &mut Vec::new(),
@@ -365,39 +366,17 @@ impl Exif<'_> {
             output.tags.push(order);
         }
         let mut embedded = Vec::new();
-        collect_tags(&self.root, self.order, base, output, options, &mut embedded);
-        self.maker_note(output, options);
-        embedded
-    }
-}
-
-impl Exif<'_> {
-    /// Reads the maker note after the other EXIF tags, as the reference
-    /// lists them.
-    fn maker_note(&self, output: &mut Metadata, options: &ReadOptions) {
-        let Some(entry) = self
-            .root
-            .entry(0x8769)
-            .and_then(|entry| entry.child.as_ref())
-            .and_then(|child| child.entry(0x927c))
-        else {
-            return;
-        };
-        let text = |id| {
-            self.root
-                .entry(id)
-                .map(|entry| field::text(&entry.data))
-                .unwrap_or_default()
-        };
-        crate::makernotes::extract(
-            &entry.data,
-            entry.offset,
+        let camera = camera(&self.root);
+        collect_tags(
+            &self.root,
             self.order,
-            &text(0x010f),
-            &text(0x0110),
+            base,
+            &camera,
             output,
             options,
+            &mut embedded,
         );
+        embedded
     }
 }
 
@@ -412,10 +391,20 @@ pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
     })
 }
 
+/// IFD0 Make and Model, which say how to read the maker note.
+fn camera(root: &Directory<'_>) -> [String; 2] {
+    [0x010f, 0x0110].map(|id| {
+        root.entry(id)
+            .map(|entry| field::text(&entry.data))
+            .unwrap_or_default()
+    })
+}
+
 fn collect_tags(
     directory: &Directory<'_>,
     order: ByteOrder,
     base: u64,
+    camera: &[String; 2],
     output: &mut Metadata,
     options: &ReadOptions,
     embedded: &mut Vec<Embedded>,
@@ -425,13 +414,13 @@ fn collect_tags(
             && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
         {
             for (_, child) in &entry.sub_ifds {
-                collect_tags(child, order, base, output, options, embedded);
+                collect_tags(child, order, base, camera, output, options, embedded);
             }
             continue;
         }
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
-                collect_tags(child, order, base, output, options, embedded);
+                collect_tags(child, order, base, camera, output, options, embedded);
             }
             continue;
         }
@@ -441,6 +430,20 @@ fn collect_tags(
         }
         if matches!(entry.id, 0x87af..=0x87b1) {
             continue;
+        }
+        // the reference lists the maker note where its entry is, so its
+        // group comes before InteropIFD's
+        if directory.group == Group::ExifIfd && entry.id == 0x927c {
+            let [make, model] = camera;
+            crate::makernotes::extract(
+                &entry.data,
+                entry.offset,
+                order,
+                make,
+                model,
+                output,
+                options,
+            );
         }
         let name = match catalog::by_id(directory.group, entry.id) {
             Some("MakerNote") if !options.unknown_tags => continue,
@@ -480,6 +483,6 @@ fn collect_tags(
         ));
     }
     if let Some(next) = &directory.next {
-        collect_tags(next, order, base, output, options, embedded);
+        collect_tags(next, order, base, camera, output, options, embedded);
     }
 }

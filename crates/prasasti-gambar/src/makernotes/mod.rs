@@ -29,6 +29,56 @@ pub(crate) fn extract(
     }
 }
 
+/// The maker note moved from offset `from` to `to` of a rewritten TIFF
+/// block, or `None` when this vendor's note cannot move. A Canon note keeps
+/// its layout: its offsets count from the TIFF header, so each out-of-line
+/// value shifts with the block, and the footer the reference writes after
+/// it points at the new start.
+pub(crate) fn relocate(
+    data: &[u8],
+    from: u64,
+    to: u64,
+    order: ByteOrder,
+    make: &str,
+) -> Option<Vec<u8>> {
+    if !make.starts_with("Canon") {
+        return None;
+    }
+    let mut note = data.to_vec();
+    // a footer from an earlier write points at the old start
+    let footer = |at: u64| -> Option<Vec<u8>> {
+        let marker = match order {
+            ByteOrder::Little => b"II\x2a\0",
+            ByteOrder::Big => b"MM\0\x2a",
+        };
+        Some([marker.as_slice(), &order.put32(u32::try_from(at).ok()?)].concat())
+    };
+    if note.ends_with(&footer(from)?) {
+        note.truncate(note.len() - 8);
+    }
+    let count = usize::from(order.u16(note.get(..2)?));
+    for index in 0..count {
+        let raw = 2 + 12 * index;
+        let field = note.get(raw..raw + 12)?;
+        let size = usize::try_from(order.u32(&field[4..]))
+            .ok()?
+            .checked_mul(Kind::from_id(order.u16(&field[2..]))?.width())?;
+        if size <= 4 {
+            continue;
+        }
+        let offset = u64::from(order.u32(&field[8..]));
+        // a value outside the note would not move with it
+        let start = offset.checked_sub(from)?;
+        if start.checked_add(size as u64)? > note.len() as u64 {
+            return None;
+        }
+        let moved = u32::try_from(start.checked_add(to)?).ok()?;
+        note[raw + 8..raw + 12].copy_from_slice(&order.put32(moved));
+    }
+    note.extend(footer(to)?);
+    Some(note)
+}
+
 /// Typed reads from a block of maker-note bytes. Each returns `None` past
 /// the end, which skips the tag as the reference does.
 #[derive(Clone, Copy)]
@@ -260,5 +310,42 @@ pub(super) fn bits(value: i64, names: &[(u32, &str)]) -> String {
         "(none)".into()
     } else {
         set.join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One int16u[4] entry whose value sits after the IFD, at `from + 18`.
+    fn note(from: u32) -> Vec<u8> {
+        let order = ByteOrder::Little;
+        let mut note = [order.put16(1).as_slice(), &order.put16(1), &order.put16(3)].concat();
+        note.extend(order.put32(4));
+        note.extend(order.put32(from + 18));
+        note.extend([0; 4]);
+        note.extend([1, 0, 2, 0, 3, 0, 4, 0]);
+        note
+    }
+
+    #[test]
+    fn relocates_canon_offsets_and_footer() {
+        let order = ByteOrder::Little;
+        let moved = relocate(&note(100), 100, 136, order, "Canon").unwrap();
+        assert_eq!(order.u32(&moved[10..]), 154);
+        assert_eq!(&moved[26..], b"II\x2a\0\x88\0\0\0");
+        // moving again replaces the footer instead of adding one
+        let again = relocate(&moved, 136, 140, order, "Canon").unwrap();
+        assert_eq!(again.len(), moved.len());
+        assert_eq!(order.u32(&again[10..]), 158);
+        assert_eq!(&again[30..], &order.put32(140));
+    }
+
+    #[test]
+    fn refuses_what_cannot_move() {
+        let order = ByteOrder::Little;
+        assert!(relocate(&note(100), 100, 136, order, "NIKON").is_none());
+        // a value before the note would stay where it is
+        assert!(relocate(&note(50), 100, 136, order, "Canon").is_none());
     }
 }
