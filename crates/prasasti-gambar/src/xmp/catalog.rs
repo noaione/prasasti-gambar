@@ -134,7 +134,7 @@ pub(super) const NAMESPACES: &[(&str, &str)] = &[
 ];
 
 /// (namespace, tag ID, name, kind, list, print table index, value conversion, print conversion, flags)
-pub(super) const TAGS: &[Entry] = &[
+pub(super) static TAGS: &[Entry] = &[
     (
         "DICOM",
         "EquipmentInstitution",
