@@ -3221,7 +3221,7 @@ pub(super) const TAGS: &[Entry] = &[
         Single,
         0,
         RationalList,
-        NotPorted,
+        LensInfo,
         1,
     ),
     (
@@ -30733,8 +30733,8 @@ pub(super) const TAGS: &[Entry] = &[
         Rational,
         Seq,
         0,
-        Unported,
-        NotPorted,
+        RationalList,
+        LensInfo,
         0,
     ),
     (

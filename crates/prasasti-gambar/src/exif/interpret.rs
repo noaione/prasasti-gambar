@@ -393,7 +393,7 @@ fn rational_values(raw: &Value) -> Option<Value> {
 
 /// The reference's PrintLensInfo: "18-55mm f/3.5-5.6", with "?" for an
 /// unknown value.
-fn lens_info(value: &str) -> String {
+pub(crate) fn lens_info(value: &str) -> String {
     let values: Vec<&str> = value.split(' ').collect();
     let [short, long, wide, narrow] = values[..] else {
         return value.into();

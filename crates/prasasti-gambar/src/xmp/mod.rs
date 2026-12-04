@@ -75,6 +75,7 @@ enum Print {
     Fixed1Mm,
     Prefs,
     ExposureTime,
+    LensInfo,
     NotPorted,
 }
 
@@ -178,6 +179,7 @@ fn print(code: Print, value: &Value) -> Option<String> {
         Print::Millimeters => format!("{text} mm"),
         Print::Fixed1Mm => format!("{} mm", fixed(value, 1)),
         Print::ExposureTime => print_exposure_time(text.parse().ok()?),
+        Print::LensInfo => crate::exif::lens_info(&text),
         Print::Prefs => {
             // `s[\s*(\d+):\s*(\d+):\s*(\d+):\s*(\S*)][Tagged:$1, ...]`
             let parts: Vec<&str> = text.splitn(4, ':').collect();
@@ -220,6 +222,12 @@ type Entry = (
 );
 
 /// Namespace prefixes the reference shortens for its group names.
+/// List tags joined into one string before conversion (`RawJoin`).
+const RAW_JOIN: &[(&str, &str)] = &[
+    ("tiff", "YCbCrSubSampling"),
+    ("exifEX", "LensSpecification"),
+];
+
 /// Structures whose fields may come from any namespace (`NAMESPACE => undef`).
 const VARIABLE_STRUCTS: &[(&str, &str)] = &[
     ("xmpMM", "Pantry"),
@@ -572,6 +580,8 @@ struct Builder<'a> {
     lists: HashMap<(String, String, String), usize>,
     /// Structures by group and name, to the tag that holds them.
     structs: HashMap<(String, String), usize>,
+    /// List tags the reference joins before converting, with their entry.
+    joins: Vec<(usize, Entry)>,
     warnings: Vec<String>,
 }
 
@@ -780,68 +790,26 @@ impl Builder<'_> {
                 })
             }
         };
-        let raw = match (value_code, raw) {
-            (_, raw @ Value::Bytes(_)) => raw,
-            (Convert::Vocabulary, Value::Text(text)) => {
-                Value::Text(text.replacen("http://ns.useplus.org/ldf/vocab/", "", 1))
-            }
-            (Convert::Base64, raw) => Value::Bytes(decode_base64(&raw.to_string())),
-            (Convert::Binary, raw) => Value::Bytes(raw.to_string().into_bytes()),
-            (Convert::XmpDate, raw) => {
-                let text = raw.to_string();
-                Value::Text(convert_date(&text, false).unwrap_or(text))
-            }
-            (Convert::ExifTime, raw) => Value::Text(exif_time(&raw.to_string())),
-            (Convert::Shutter | Convert::Aperture, raw) => match raw.to_string().parse::<f64>() {
-                Ok(apex) if value_code == Convert::Aperture => Value::Float(2f64.sqrt().powf(apex)),
-                Ok(apex) if apex.abs() < 100.0 => Value::Float(1.0 / 2f64.powf(apex)),
-                Ok(_) => Value::Float(0.0),
-                Err(_) => raw,
-            },
-            (Convert::RationalList, raw) => {
-                let text = raw.to_string();
-                let values: Option<Vec<String>> = text
-                    .split(' ')
-                    .map(|item| {
-                        convert_rational(item).map(|value| match value {
-                            Value::Float(number) => crate::number::perl(number),
-                            value => value.to_string(),
-                        })
-                    })
-                    .collect();
-                match values {
-                    Some(values) if values.len() == 4 => Value::Text(values.join(" ")),
-                    _ => raw,
-                }
-            }
-            (Convert::NoSlash, Value::Text(text)) => {
-                Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
-            }
-            (_, raw) => raw,
-        };
-        let display = (conversion > 0).then(|| {
-            let text = raw.to_string();
-            catalog::CONVERSIONS[usize::from(conversion) - 1]
-                .iter()
-                .find(|(key, _)| {
-                    *key == text || (kind == Some(Kind::Boolean) && key.eq_ignore_ascii_case(&text))
-                })
-                .map_or_else(
-                    || format!("Unknown ({text})"),
-                    |(_, shown)| (*shown).to_owned(),
-                )
-        });
-        let display = display
-            .or_else(|| print(print_code, &raw))
-            .or_else(|| match &raw {
-                Value::Float(number) => Some(crate::number::perl(*number)),
-                _ => None,
-            });
         let location = if ns.is_empty() {
             "XMP".into()
         } else {
             format!("XMP-{ns}")
         };
+        if let Some(entry) = entry.filter(|entry| RAW_JOIN.contains(&(entry.0, entry.1)))
+            && levels.len() == 1
+            && !levels[0].1.is_empty()
+        {
+            // RawJoin: the items are converted as one string once all are read.
+            let key = (ns, tag, name);
+            let item = Value::Text(text_value(&property.value));
+            self.list(key.clone(), &location, item.clone(), item);
+            let index = self.lists[&key];
+            if !self.joins.iter().any(|(at, _)| *at == index) {
+                self.joins.push((index, entry));
+            }
+            return;
+        }
+        let (raw, display) = convert(raw, kind, conversion, value_code, print_code);
         // lang-alt items are alternatives, not list items
         if kind == Some(Kind::LangAlt)
             && let Some(last) = levels.last_mut()
@@ -895,6 +863,74 @@ impl Builder<'_> {
             self.simple(location, name, raw, display);
         }
     }
+}
+
+/// The value and print conversions of a tag's raw value.
+fn convert(
+    raw: Value,
+    kind: Option<Kind>,
+    conversion: u16,
+    value_code: Convert,
+    print_code: Print,
+) -> (Value, Option<String>) {
+    let raw = match (value_code, raw) {
+        (_, raw @ Value::Bytes(_)) => raw,
+        (Convert::Vocabulary, Value::Text(text)) => {
+            Value::Text(text.replacen("http://ns.useplus.org/ldf/vocab/", "", 1))
+        }
+        (Convert::Base64, raw) => Value::Bytes(decode_base64(&raw.to_string())),
+        (Convert::Binary, raw) => Value::Bytes(raw.to_string().into_bytes()),
+        (Convert::XmpDate, raw) => {
+            let text = raw.to_string();
+            Value::Text(convert_date(&text, false).unwrap_or(text))
+        }
+        (Convert::ExifTime, raw) => Value::Text(exif_time(&raw.to_string())),
+        (Convert::Shutter | Convert::Aperture, raw) => match raw.to_string().parse::<f64>() {
+            Ok(apex) if value_code == Convert::Aperture => Value::Float(2f64.sqrt().powf(apex)),
+            Ok(apex) if apex.abs() < 100.0 => Value::Float(1.0 / 2f64.powf(apex)),
+            Ok(_) => Value::Float(0.0),
+            Err(_) => raw,
+        },
+        (Convert::RationalList, raw) => {
+            let text = raw.to_string();
+            let values: Option<Vec<String>> = text
+                .split(' ')
+                .map(|item| {
+                    convert_rational(item).map(|value| match value {
+                        Value::Float(number) => crate::number::perl(number),
+                        value => value.to_string(),
+                    })
+                })
+                .collect();
+            match values {
+                Some(values) if values.len() == 4 => Value::Text(values.join(" ")),
+                _ => raw,
+            }
+        }
+        (Convert::NoSlash, Value::Text(text)) => {
+            Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
+        }
+        (_, raw) => raw,
+    };
+    let display = (conversion > 0).then(|| {
+        let text = raw.to_string();
+        catalog::CONVERSIONS[usize::from(conversion) - 1]
+            .iter()
+            .find(|(key, _)| {
+                *key == text || (kind == Some(Kind::Boolean) && key.eq_ignore_ascii_case(&text))
+            })
+            .map_or_else(
+                || format!("Unknown ({text})"),
+                |(_, shown)| (*shown).to_owned(),
+            )
+    });
+    let display = display
+        .or_else(|| print(print_code, &raw))
+        .or_else(|| match &raw {
+            Value::Float(number) => Some(crate::number::perl(*number)),
+            _ => None,
+        });
+    (raw, display)
 }
 
 fn name_with(name: &str, lang: Option<&str>) -> String {
@@ -1070,6 +1106,7 @@ fn extract_document(data: &[u8], output: &mut Metadata, svg: bool) -> Vec<String
         output,
         lists: HashMap::new(),
         structs: HashMap::new(),
+        joins: Vec::new(),
         warnings: Vec::new(),
     };
     let mut starts = parser.list_starts.iter().peekable();
@@ -1090,6 +1127,32 @@ fn extract_document(data: &[u8], output: &mut Metadata, svg: bool) -> Vec<String
             Event::Special(table, value) => builder.special(table, value),
             Event::Capture(..) => {}
         }
+    }
+    for (index, entry) in builder.joins {
+        let tag = &mut builder.output.tags[index];
+        let Value::List(items) = &tag.raw else {
+            continue;
+        };
+        let joined = items
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let (raw, display) = convert(
+            Value::Text(joined),
+            Some(entry.3),
+            entry.5,
+            entry.6,
+            entry.7,
+        );
+        // Each conversion step joins, so without a value conversion the
+        // numeric value stays a list.
+        if entry.6 != Convert::Plain {
+            tag.raw = raw;
+            tag.list = false;
+        }
+        tag.display = display;
+        tag.printed = Some(Value::Text(tag.display_value()));
     }
     let mut warnings = parser.warnings;
     warnings.append(&mut builder.warnings);

@@ -1,0 +1,8 @@
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+ <rdf:Description rdf:about="" xmlns:exifEX="http://cipa.jp/exif/1.0/" xmlns:tiff="http://ns.adobe.com/tiff/1.0/">
+  <exifEX:LensSpecification><rdf:Seq><rdf:li>240/10</rdf:li><rdf:li>700/10</rdf:li><rdf:li>28/10</rdf:li><rdf:li>0/0</rdf:li></rdf:Seq></exifEX:LensSpecification>
+  <tiff:YCbCrSubSampling><rdf:Seq><rdf:li>2</rdf:li><rdf:li>1</rdf:li></rdf:Seq></tiff:YCbCrSubSampling>
+ </rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>

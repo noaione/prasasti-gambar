@@ -18,7 +18,7 @@ use crate::{ByteOrder, Error, Group, Metadata, ReadOptions, Tag, TagId, Value};
 use self::field::Entry;
 
 pub(crate) use field::Kind;
-pub(crate) use interpret::composites;
+pub(crate) use interpret::{composites, lens_info};
 pub(crate) use write::{apply, apply_embedded, apply_file, writes};
 
 const MAX_IFDS: usize = 32;

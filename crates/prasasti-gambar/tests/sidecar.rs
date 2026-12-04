@@ -342,3 +342,27 @@ fn names_foreign_fields_of_variable_namespace_structures() {
         )])
     );
 }
+
+#[test]
+fn joins_xmp_lists_the_reference_converts_as_one_string() {
+    // printed by the reference, with and without `-n`
+    let packet = include_bytes!("data/raw-join.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let get = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Xmp, name))
+            .unwrap()
+    };
+    let lens = get("LensInfo");
+    assert!(!lens.is_list());
+    assert_eq!(lens.value(), &Value::from("24 70 2.8 undef"));
+    assert_eq!(lens.display_value(), "24-70mm f/2.8-?");
+    // only a print conversion, so the numeric value stays a list
+    let subsampling = get("YCbCrSubSampling");
+    assert!(subsampling.is_list());
+    assert_eq!(
+        subsampling.value(),
+        &Value::List(vec![Value::from("2"), Value::from("1")])
+    );
+    assert_eq!(subsampling.display_value(), "YCbCr4:2:2 (2 1)");
+}
