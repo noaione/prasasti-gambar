@@ -120,10 +120,11 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         return Ok(Family::Exif);
     };
     if edit.on_items() {
-        // shortcut: EXIF takes no item edits, until its shifts are ported
-        return if iptc::writes(selector) {
+        return if exif::writes(selector) {
+            Ok(Family::Exif)
+        } else if iptc::writes(selector) {
             Ok(Family::Iptc)
-        } else if !exif::writes(selector) && xmp::writes(selector) {
+        } else if xmp::writes(selector) {
             Ok(Family::Xmp)
         } else {
             Err(Error::UnsupportedTag(selector.clone()))

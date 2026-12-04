@@ -158,89 +158,406 @@ fn edit(
         outcomes: Vec::with_capacity(edits.len()),
         warnings: Vec::new(),
     };
-    for edit in edits {
-        let applied = match edit {
+    let plans = fold(edits)?;
+    let mut applied = vec![false; edits.len()];
+    for (index, edit) in edits.iter().enumerate() {
+        // every edit of a tag with item edits applies at its last one
+        if let Some(plan) = plans.iter().find(|plan| plan.edits.contains(&index)) {
+            if plan.edits.last() == Some(&index) {
+                let done = plan.apply(tiff, options, density, jpeg, &mut report.warnings)?;
+                for index in &plan.edits {
+                    applied[*index] = done;
+                }
+            }
+            continue;
+        }
+        applied[index] = match edit {
             Edit::ClearExif if whole_file => tiff
                 .as_mut()
                 .is_some_and(|tiff| clear_exif_ifds(&mut tiff.root)),
             Edit::ClearExif => tiff.take().is_some(),
-            Edit::Set(selector, value) => {
-                let (group, id, kind) = resolve(selector)?;
-                // both avoided names are IFD0 tags
-                if avoided(selector)
-                    && !tiff
-                        .as_ref()
-                        .is_some_and(|tiff| tiff.root.entry(id).is_some())
-                {
-                    // the reference creates the XMP tag instead
-                    report.outcomes.push(EditOutcome::Absent);
-                    continue;
+            Edit::Set(selector, value) => set(
+                tiff,
+                selector,
+                value,
+                options,
+                density,
+                jpeg,
+                &mut report.warnings,
+            )?,
+            Edit::Remove(selector) => remove(tiff, selector)?,
+            Edit::AddItems(..) | Edit::RemoveItems(..) => unreachable!("folded into a plan"),
+        };
+    }
+    report.outcomes = applied
+        .into_iter()
+        .map(|applied| {
+            if applied {
+                EditOutcome::Applied
+            } else {
+                EditOutcome::Absent
+            }
+        })
+        .collect();
+    Ok(report)
+}
+
+fn set(
+    tiff: &mut Option<Exif<'_>>,
+    selector: &TagSelector,
+    value: &Value,
+    options: &WriteOptions,
+    density: Option<Density>,
+    jpeg: bool,
+    warnings: &mut Vec<String>,
+) -> Result<bool, Error> {
+    let (group, id, kind) = resolve(selector)?;
+    // both avoided names are IFD0 tags
+    if avoided(selector)
+        && !tiff
+            .as_ref()
+            .is_some_and(|tiff| tiff.root.entry(id).is_some())
+    {
+        // the reference creates the XMP tag instead
+        return Ok(false);
+    }
+    let tiff = tiff.get_or_insert_with(|| fresh(options.new_exif_byte_order, density));
+    let bytes = if matches!(id, 0x87af..=0x87b1)
+        && let Value::Bytes(bytes) = value
+    {
+        let (data, source) = match (id, bytes.as_slice()) {
+            (0x87af | 0x87b0, [data @ .., b'I', b'I']) => (data, ByteOrder::Little),
+            (0x87af | 0x87b0, [data @ .., b'M', b'M']) => (data, ByteOrder::Big),
+            _ => (bytes.as_slice(), tiff.order),
+        };
+        if !data.len().is_multiple_of(kind.width()) {
+            return Err(invalid_value(selector, "invalid GeoTIFF field width"));
+        }
+        let mut data = data.to_vec();
+        if source != tiff.order {
+            for item in data.chunks_exact_mut(kind.width()) {
+                item.reverse();
+            }
+        }
+        data
+    } else {
+        kind.encode(value, tiff.order)
+            .ok_or_else(|| invalid_value(selector, "value does not fit the TIFF field type"))?
+    };
+    if bytes.len() > u32::MAX as usize {
+        return Err(Error::ExifTooLarge);
+    }
+    // the reference's size for a value that cannot share a JPEG
+    // segment with the smallest EXIF around it
+    if jpeg && bytes.len() > 65436 {
+        let name = catalog::by_id(group, id).unwrap_or(&selector.name);
+        warnings.push(format!("[minor] Writing large value for {name}"));
+    }
+    validate_value(selector, group, id, kind, &bytes, tiff.order)?;
+    let byte_order = tiff.order;
+    let target = directory_mut(&mut tiff.root, group, byte_order, true)
+        .expect("write target is a TIFF directory");
+    target.entries.retain(|entry| entry.id != id);
+    target.entries.push(Entry::owned(id, kind, bytes));
+    Ok(true)
+}
+
+fn remove(tiff: &mut Option<Exif<'_>>, selector: &TagSelector) -> Result<bool, Error> {
+    let (group, id, _) = resolve(selector)?;
+    Ok(tiff
+        .as_mut()
+        .and_then(|tiff| directory_mut(&mut tiff.root, group, tiff.order, false))
+        .is_some_and(|target| {
+            let before = target.entries.len();
+            target.entries.retain(|entry| entry.id != id);
+            target.entries.len() != before
+        }))
+}
+
+/// The tags the reference shifts as dates and times.
+fn shifts_time(group: Group, id: u16) -> bool {
+    matches!(
+        (group, id),
+        (Group::Ifd0, 0x0132)
+            | (Group::ExifIfd, 0x9003 | 0x9004 | 0x9010 | 0x9011 | 0x9012)
+            | (Group::Ifd0, 0xc71b)
+            | (Group::Gps, 0x0007 | 0x001d)
+    )
+}
+
+enum Shift {
+    Number(f64),
+    /// A date/time shift string with its direction sign.
+    Time(String),
+}
+
+/// The edits of one tag that has item edits, folded like the reference's
+/// new-value hash: a later set replaces earlier values unless items were
+/// added or removed, and the last shift wins.
+struct Plan<'e> {
+    selector: &'e TagSelector,
+    group: Group,
+    id: u16,
+    value: Option<&'e Value>,
+    /// Values whose existing tag goes (`-=`); `None` replaces any value.
+    only: Option<Vec<String>>,
+    shift: Option<Shift>,
+    edits: Vec<usize>,
+}
+
+fn fold(edits: &[Edit]) -> Result<Vec<Plan<'_>>, Error> {
+    let mut plans: Vec<Plan<'_>> = Vec::new();
+    let keys: Vec<Option<(Group, u16)>> = edits
+        .iter()
+        .map(|edit| match edit.selector() {
+            Some(selector) => resolve(selector).map(|(group, id, _)| Some((group, id))),
+            None => Ok(None),
+        })
+        .collect::<Result<_, _>>()?;
+    for (index, edit) in edits.iter().enumerate() {
+        if !edit.on_items() {
+            continue;
+        }
+        let key = keys[index].expect("item edits name a tag");
+        if plans.iter().any(|plan| (plan.group, plan.id) == key) {
+            continue;
+        }
+        let mut plan = Plan {
+            selector: edit.selector().expect("item edits name a tag"),
+            group: key.0,
+            id: key.1,
+            value: None,
+            only: None,
+            shift: None,
+            edits: Vec::new(),
+        };
+        for (index, edit) in edits.iter().enumerate() {
+            if keys[index] != Some(key) {
+                continue;
+            }
+            plan.edits.push(index);
+            match edit {
+                Edit::Remove(_) => {
+                    plan.value = None;
+                    plan.only = None;
+                    plan.shift = None;
                 }
-                let tiff = tiff.get_or_insert_with(|| fresh(options.new_exif_byte_order, density));
-                let bytes = if matches!(id, 0x87af..=0x87b1)
-                    && let Value::Bytes(bytes) = value
-                {
-                    let (data, source) = match (id, bytes.as_slice()) {
-                        (0x87af | 0x87b0, [data @ .., b'I', b'I']) => (data, ByteOrder::Little),
-                        (0x87af | 0x87b0, [data @ .., b'M', b'M']) => (data, ByteOrder::Big),
-                        _ => (bytes.as_slice(), tiff.order),
-                    };
-                    if !data.len().is_multiple_of(kind.width()) {
-                        return Err(invalid_value(selector, "invalid GeoTIFF field width"));
+                Edit::Set(_, value) if plan.only.is_none() => plan.value = Some(value),
+                // a single value keeps the first one
+                Edit::Set(_, value) => {
+                    plan.value.get_or_insert(value);
+                }
+                Edit::AddItems(selector, value) | Edit::RemoveItems(selector, value) => {
+                    let subtract = matches!(edit, Edit::RemoveItems(..));
+                    let time = shifts_time(key.0, key.1);
+                    plan.only.get_or_insert_default();
+                    if !subtract || time {
+                        plan.shift = Some(shift(selector, value, time, subtract)?);
+                    } else {
+                        plan.only.get_or_insert_default().push(value.to_string());
                     }
-                    let mut data = data.to_vec();
-                    if source != tiff.order {
-                        for item in data.chunks_exact_mut(kind.width()) {
-                            item.reverse();
-                        }
-                    }
-                    data
+                }
+                Edit::ClearExif => unreachable!("names no tag"),
+            }
+        }
+        plans.push(plan);
+    }
+    Ok(plans)
+}
+
+fn shift(
+    selector: &TagSelector,
+    value: &Value,
+    time: bool,
+    subtract: bool,
+) -> Result<Shift, Error> {
+    let amount = match value {
+        Value::Text(_) | Value::Unsigned(_) | Value::Signed(_) | Value::Float(_) => {
+            value.to_string()
+        }
+        _ => return Err(invalid_value(selector, "expected one shift value")),
+    };
+    if time {
+        let shift = format!("{}{amount}", if subtract { '-' } else { '+' });
+        crate::shift::check_time(&shift)
+            .map_err(|_| invalid_value(selector, "invalid date/time shift"))?;
+        Ok(Shift::Time(shift))
+    } else if crate::number::is_float(&amount) {
+        amount
+            .parse()
+            .map(Shift::Number)
+            .map_err(|_| invalid_value(selector, "the shift value is not a number"))
+    } else {
+        Err(invalid_value(selector, "the shift value is not a number"))
+    }
+}
+
+/// A stored value as the reference's `ReadValue` gives it.
+fn raw_text(value: &Value) -> String {
+    match value {
+        Value::Rational(rational) if rational.denominator == 0 => if rational.numerator == 0 {
+            "undef"
+        } else {
+            "inf"
+        }
+        .into(),
+        Value::Rational(rational) => crate::number::general(rational.as_f64(), 10),
+        Value::List(items) => items.iter().map(raw_text).collect::<Vec<_>>().join(" "),
+        other => other.to_string(),
+    }
+}
+
+/// The reference's `ConvertTimeStamp`: GPS hours, minutes and seconds as a time.
+fn time_stamp(raw: &str) -> String {
+    let mut parts = raw
+        .split_whitespace()
+        .map(|part| part.parse::<f64>().unwrap_or(0.0));
+    let (h, m, s) = (
+        parts.next().unwrap_or(0.0),
+        parts.next().unwrap_or(0.0),
+        parts.next().unwrap_or(0.0),
+    );
+    let mut total = (h * 60.0 + m) * 60.0 + s;
+    let mut hours = (total / 3600.0).trunc();
+    total -= hours * 3600.0;
+    let mut minutes = (total / 60.0).trunc();
+    total -= minutes * 60.0;
+    let mut seconds = format!("{total:012.9}");
+    if total >= 60.0 || seconds.parse::<f64>().is_ok_and(|value| value >= 60.0) {
+        seconds = "00".into();
+        minutes += 1.0;
+        if minutes >= 60.0 {
+            minutes -= 60.0;
+            hours += 1.0;
+        }
+    } else {
+        seconds = seconds
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned();
+    }
+    format!("{:02}:{:02}:{seconds}", hours as i64, minutes as i64)
+}
+
+impl Plan<'_> {
+    fn apply(
+        &self,
+        tiff: &mut Option<Exif<'_>>,
+        options: &WriteOptions,
+        density: Option<Density>,
+        jpeg: bool,
+        warnings: &mut Vec<String>,
+    ) -> Result<bool, Error> {
+        let Some(only) = &self.only else {
+            return match self.value {
+                Some(value) => set(tiff, self.selector, value, options, density, jpeg, warnings),
+                None => remove(tiff, self.selector),
+            };
+        };
+        let (group, id, kind) = resolve(self.selector)?;
+        let existing = tiff.as_mut().and_then(|tiff| {
+            let order = tiff.order;
+            let entry = directory_mut(&mut tiff.root, group, order, false)?.entry(id)?;
+            Some(raw_text(&entry.kind.decode(&entry.data, order)))
+        });
+        // a value that is not there is never created by `-=` or a shift
+        let Some(old) = existing else {
+            return Ok(false);
+        };
+        let Some(shift) = &self.shift else {
+            if !only.contains(&old) {
+                return Ok(false);
+            }
+            return match self.value {
+                Some(value) => set(tiff, self.selector, value, options, density, jpeg, warnings),
+                None => remove(tiff, self.selector),
+            };
+        };
+        let name = catalog::by_id(group, id).unwrap_or(&self.selector.name);
+        let gps_time = (group, id) == (Group::Gps, 0x0007);
+        let shifted = match shift {
+            Shift::Time(shift) => {
+                let value = if gps_time {
+                    time_stamp(&old)
                 } else {
-                    kind.encode(value, tiff.order).ok_or_else(|| {
-                        invalid_value(selector, "value does not fit the TIFF field type")
-                    })?
+                    old.clone()
                 };
-                if bytes.len() > u32::MAX as usize {
-                    return Err(Error::ExifTooLarge);
-                }
-                // the reference's size for a value that cannot share a JPEG
-                // segment with the smallest EXIF around it
-                if jpeg && bytes.len() > 65436 {
-                    let name = catalog::by_id(group, id).unwrap_or(&selector.name);
-                    report
-                        .warnings
-                        .push(format!("[minor] Writing large value for {name}"));
-                }
-                validate_value(selector, group, id, kind, &bytes, tiff.order)?;
-                let byte_order = tiff.order;
-                let target = directory_mut(&mut tiff.root, group, byte_order, true)
-                    .expect("write target is a TIFF directory");
-                target.entries.retain(|entry| entry.id != id);
-                target.entries.push(Entry::owned(id, kind, bytes));
-                true
-            }
-            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
-                return Err(Error::UnsupportedTag(selector.clone()));
-            }
-            Edit::Remove(selector) => {
-                let (group, id, _) = resolve(selector)?;
-                tiff.as_mut()
-                    .and_then(|tiff| directory_mut(&mut tiff.root, group, tiff.order, false))
-                    .is_some_and(|target| {
-                        let before = target.entries.len();
-                        target.entries.retain(|entry| entry.id != id);
-                        target.entries.len() != before
+                crate::shift::time(&value, shift)
+                    .map(|shifted| {
+                        if gps_time {
+                            shifted.replace(':', " ")
+                        } else {
+                            shifted
+                        }
                     })
+                    .map_err(|error| format!("{error} when shifting {name}"))
+            }
+            Shift::Number(delta) => old
+                .parse::<f64>()
+                .ok()
+                .filter(|_| crate::number::is_float(&old))
+                .map(|number| crate::number::perl(number + delta))
+                .ok_or_else(|| format!("Can't shift {name} (not a number)")),
+        };
+        let shifted = match shifted {
+            Ok(shifted) => shifted,
+            Err(message) => {
+                if !warnings.contains(&message) {
+                    warnings.push(message);
+                }
+                return Ok(false);
             }
         };
-        report.outcomes.push(if applied {
-            EditOutcome::Applied
-        } else {
-            EditOutcome::Absent
-        });
+        if shifted == old {
+            return Ok(false);
+        }
+        let Some(value) = typed(kind, &shifted) else {
+            warnings.push(format!("Error writing {name}"));
+            return Ok(false);
+        };
+        set(
+            tiff,
+            self.selector,
+            &value,
+            options,
+            density,
+            jpeg,
+            warnings,
+        )
     }
+}
 
-    Ok(report)
+/// A shifted value in the form the field type encodes.
+fn typed(kind: Kind, text: &str) -> Option<Value> {
+    let item = |text: &str| -> Option<Value> {
+        let number: f64 = text.parse().ok()?;
+        Some(match kind {
+            Kind::Rational | Kind::SignedRational => {
+                let max = if kind == Kind::Rational {
+                    u32::MAX
+                } else {
+                    i32::MAX as u32
+                };
+                let (n, d) = crate::number::rationalize(number, max);
+                Value::Rational(crate::Rational::new(n, d))
+            }
+            Kind::Float | Kind::Double => Value::Float(number),
+            _ if number.fract() != 0.0 => return None,
+            _ if number < 0.0 => Value::Signed(number as i64),
+            _ => Value::Unsigned(number as u64),
+        })
+    };
+    match kind {
+        Kind::Ascii => Some(Value::Text(text.to_owned())),
+        _ => {
+            let items: Vec<Value> = text.split_whitespace().map(item).collect::<Option<_>>()?;
+            match items.len() {
+                0 => None,
+                1 => items.into_iter().next(),
+                _ => Some(Value::List(items)),
+            }
+        }
+    }
 }
 
 // In a TIFF image the reference deletes ExifIFD and keeps the image IFDs and GPS.
@@ -811,4 +1128,17 @@ fn write_directory(
         blocks.extend(image.into_iter().rev());
     }
     Ok(start as u32)
+}
+
+#[cfg(test)]
+mod item_tests {
+    use super::time_stamp;
+
+    #[test]
+    fn gps_time_stamp_matches_the_reference() {
+        assert_eq!(time_stamp("10 20 30"), "10:20:30");
+        assert_eq!(time_stamp("10 20 30.5"), "10:20:30.5");
+        assert_eq!(time_stamp("10 59 59.9999999999"), "11:00:00");
+        assert_eq!(time_stamp("0 90 0"), "01:30:00");
+    }
 }

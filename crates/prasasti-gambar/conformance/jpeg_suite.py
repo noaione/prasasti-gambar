@@ -2466,6 +2466,48 @@ def scenarios() -> list[Scenario]:
                 "-XMP:FNumber=2.8",
             ],
         ),
+        # EXIF `+=` shifts numbers and dates, `-=` shifts dates and otherwise
+        # deletes a matching value; a set after it replaces only a match
+        *(
+            scenario_edit(
+                f"exif-items-{name}",
+                filename,
+                [
+                    "-ExposureTime+=0.01",
+                    "-ISO+=100",
+                    "-ModifyDate+=0:0:1 1:0:0",
+                    "-DateTimeOriginal-=0:0:1",
+                    "-GPSTimeStamp+=1:0:0",
+                    "-Make-=Canon",
+                    "-Make=Nikon",
+                    "-Software-=other",
+                    "-Software=new",
+                ],
+                [
+                    add_items("ExposureTime", "0.01"),
+                    add_items("ISO", 100),
+                    add_items("ModifyDate", "0:0:1 1:0:0"),
+                    remove_items("DateTimeOriginal", "0:0:1"),
+                    add_items("GPSTimeStamp", "1:0:0"),
+                    remove_items("Make", "Canon"),
+                    set_tag("Make", "Nikon"),
+                    remove_items("Software", "other"),
+                    set_tag("Software", "new"),
+                ],
+                include=("EXIF:", "XMP:"),
+                setup=[
+                    "-ExposureTime=0.01",
+                    "-ISO=100",
+                    "-ModifyDate=2020:01:31 10:20:30",
+                    "-XMP-xmp:ModifyDate=2020:01:31 10:20:30",
+                    "-DateTimeOriginal=2020:01:01 00:00:00",
+                    "-GPSTimeStamp=10:20:30",
+                    "-Make=Canon",
+                    "-Software=old",
+                ],
+            )
+            for name, filename in (("jpeg", BARE), ("tiff", "ExifTool.tif"))
+        ),
         # an IPTC shift also shifts an existing XMP copy
         scenario_edit(
             "xmp-items-iptc-shift",

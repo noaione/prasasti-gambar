@@ -203,13 +203,20 @@ pub(crate) fn rewrite(
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
             Edit::AddItems(selector, value) | Edit::RemoveItems(selector, value) => {
-                if iptc::writes(selector) {
+                if exif::writes(selector) {
+                    exif_positions.push(index);
+                    exif_edits.push(edit.clone());
+                    if xmp::shadows(selector) {
+                        xmp_edits.push((index, (selector, Some(value))));
+                        xmp_edit_only.push(!exif::avoided(selector));
+                    }
+                } else if iptc::writes(selector) {
                     iptc_edits.push((index, edit));
                     if xmp::shadows(selector) {
                         xmp_edits.push((index, (selector, Some(value))));
                         xmp_edit_only.push(!exif::avoided(selector));
                     }
-                } else if !exif::writes(selector) && xmp::writes(selector) {
+                } else if xmp::writes(selector) {
                     xmp_edits.push((index, (selector, Some(value))));
                     xmp_edit_only.push(false);
                 } else {

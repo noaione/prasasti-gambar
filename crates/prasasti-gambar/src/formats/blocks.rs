@@ -105,7 +105,8 @@ impl Family {
         };
         if edit.on_items() {
             return match self {
-                Self::Iptc => iptc::writes(selector),
+                Self::Exif => exif::writes(selector),
+                Self::Iptc => !exif::writes(selector) && iptc::writes(selector),
                 Self::Xmp => {
                     !iptc::writes(selector) && !exif::writes(selector) && xmp::writes(selector)
                 }

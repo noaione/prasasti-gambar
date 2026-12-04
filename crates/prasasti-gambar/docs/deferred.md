@@ -42,7 +42,9 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - EXIF takes no item edits yet.
+  - EXIF shifts only single numbers and the date/time tags; a value the
+    reference converts first, such as `GPSLatitude`, warns that it is not a
+    number (`src/exif/write.rs` `Plan::apply`).
   - XMP shifts only the first alternative of a lang-alt tag, and each value
     of a date list gets its own shift where the reference reuses the
     first one's offset (`src/shift.rs`).
