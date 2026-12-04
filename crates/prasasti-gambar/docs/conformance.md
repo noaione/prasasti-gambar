@@ -126,6 +126,10 @@ note in its DNGPrivateData, and set IFD0 `Artist`. The `matrix-dng-*` rows
 edit every family the reference writes there. The rebuilt `ThumbnailTIFF`
 and the maker-note and lens composites are excluded until they are built.
 
+The `raw-*` cases read upstream camera RAW fixtures in both modes with the
+same scope as the DNG cases. `cr2-artist` and the `matrix-cr2-*` rows edit
+`CanonRaw.cr2`, whose header and trailing data must survive byte for byte.
+
 The `jpeg-mpf-*` cases read the MPF index of `ExifTool.jpg`; that fixture is
 cut short, so its preview image is checked by `tests/jpeg.rs` on a built
 file instead, together with an EXIF edit that must match the reference's

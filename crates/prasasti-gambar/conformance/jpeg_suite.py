@@ -57,6 +57,8 @@ DNG_DEFERRED = (
         )
     ),
 )
+# camera RAW files read through the TIFF handler
+RAW_FIXTURES = ("CanonRaw.cr2",)
 # MakerNote and SubSec composites are not built yet, so IPTC cases compare
 # only the composites derived from IPTC
 IRB = (
@@ -194,6 +196,9 @@ def file_kind(filename: str) -> tuple[str, str]:
         "xml": ("XML", "XML"),
         "tif": ("TIF", "TIFF"),
         "dng": ("DNG", "DNG"),
+        "cr2": ("CR2", "CR2"),
+        "nef": ("NEF", "NEF"),
+        "rw2": ("RW2", "RW2"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
         "png": ("PNG", "PNG"),
@@ -717,6 +722,15 @@ CARRIERS: tuple[
         ("exif", "xmp", "iptc", "icc"),
         ("exif", "xmp"),
     ),
+    (
+        "cr2",
+        "CanonRaw.cr2",
+        "CR2",
+        ("File:", "EXIF:IFD0:Artist", "XMP:", "IPTC:", "ICC_Profile:"),
+        (),
+        ("exif", "xmp", "iptc", "icc"),
+        (),
+    ),
 )
 
 # per family: arguments that add it, remove all of it, set it, and delete what the setup added
@@ -773,7 +787,7 @@ def carrier_matrix() -> list[Scenario]:
     for name, fixture, label, include, exclude, families, present in CARRIERS:
         for family in families:
             add, strip, change, delete = FAMILIES[family]
-            if name == "dng" and family == "exif":
+            if name in ("dng", "cr2") and family == "exif":
                 # The image IFDs are mandatory. Exercise the writable Artist field.
                 strip = ["-IFD0:Artist="]
                 delete = (strip, [remove_tag("Artist", "IFD0")])
@@ -896,6 +910,24 @@ def scenarios() -> list[Scenario]:
             )
             for mode in ("numeric", "display")
         ],
+        *[
+            scenario_read(
+                f"raw-{Path(raw).stem.lower()}-{mode}",
+                raw,
+                f"jpeg-grouped-{mode}",
+                include=(*GROUPED, "MakerNotes:"),
+                exclude=DNG_DEFERRED,
+            )
+            for raw in RAW_FIXTURES
+            for mode in ("numeric", "display")
+        ],
+        scenario_edit(
+            "cr2-artist",
+            "CanonRaw.cr2",
+            ["-IFD0:Artist=Ada"],
+            [set_tag("Artist", "Ada", "IFD0")],
+            include=("EXIF:IFD0:Artist",),
+        ),
         scenario_edit(
             "dng-artist",
             "DNG.dng",

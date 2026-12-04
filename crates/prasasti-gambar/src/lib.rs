@@ -129,7 +129,7 @@ fn read_with_extension(
     } else if sidecar::detect_icc(&head) {
         sidecar::read_icc(input, options)
     } else if tiff::detect(&head) {
-        tiff::read(input, options)
+        tiff::read(input, options, extension)
     } else if heif::detect(&head) {
         heif::read(input, options)
     } else if jpeg2000::detect(&head) {

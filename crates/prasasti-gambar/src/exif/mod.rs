@@ -92,6 +92,8 @@ pub(crate) struct Exif<'a> {
     /// The whole TIFF block when it was parsed from memory, where maker
     /// notes may keep values outside themselves.
     pub(crate) block: Option<&'a [u8]>,
+    /// The TIFF type of a TIFF file, as `Parser::tiff_type`.
+    pub(crate) tiff_type: Option<&'static str>,
 }
 
 struct Parser<F> {
@@ -103,8 +105,11 @@ struct Parser<F> {
     field_limit: usize,
     offset_base: u64,
     sub_ifd_count: usize,
-    /// A TIFF file rather than an EXIF block, which changes some tag names.
-    tiff_file: bool,
+    /// The reference's TIFF_TYPE for a TIFF file, such as `TIFF`, `DNG` or
+    /// `CR2`; `None` for an EXIF block. Some tag names depend on it.
+    tiff_type: Option<&'static str>,
+    /// IFDs read so far in the main chain after IFD0.
+    chain: usize,
 }
 
 fn subdirectory(group: Group, id: u16) -> Option<Group> {
@@ -259,11 +264,14 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                 .entry(id)
                 .and_then(|entry| entry.integer(self.order))
         };
-        // the reference's condition on StripOffsets: JPEG compression in an
-        // image that is not the full-resolution one
-        if self.tiff_file
-            && integer(0x0103) == Some(7)
-            && integer(0x00fe) != Some(0)
+        // the reference's conditions on StripOffsets: IFD0 of a CR2, or JPEG
+        // compression in an image that is not the full-resolution one
+        let preview = match self.tiff_type {
+            Some("CR2") => group == Group::Ifd0,
+            Some("TIFF" | "DNG") => integer(0x0103) == Some(7) && integer(0x00fe) != Some(0),
+            _ => false,
+        };
+        if preview
             && let (Some(offset), Some(size)) = (integer(0x0111), integer(0x0117))
             && let Ok(size) = usize::try_from(size)
         {
@@ -273,7 +281,16 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         let next = self.link(&fields[head + width * count..]);
         if next != 0 {
             directory.next = Some(Box::new(match group {
-                Group::Ifd0 | Group::Ifd1 => self.directory(Group::Ifd1, next)?,
+                Group::Ifd0 | Group::Ifd1 => {
+                    self.chain += 1;
+                    let number = self.chain;
+                    let mut next = self.directory(Group::Ifd1, next)?;
+                    // the reference numbers the IFDs after IFD1 in its group
+                    if number > 1 {
+                        next.location = Some(format!("IFD{number}").into());
+                    }
+                    next
+                }
                 Group::SubIfd => self.sub_ifd(next)?,
                 _ => {
                     return Err(Error::InvalidExif(
@@ -295,7 +312,7 @@ impl<'a> Exif<'a> {
             |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
             MAX_FIELD_BYTES,
             0,
-            false,
+            None,
         )?;
         exif.block = Some(bytes);
         Ok(exif)
@@ -305,7 +322,7 @@ impl<'a> Exif<'a> {
         mut bytes: impl FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>,
         field_limit: usize,
         offset_base: u64,
-        tiff_file: bool,
+        tiff_type: Option<&'static str>,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -316,6 +333,18 @@ impl<'a> Exif<'a> {
             [b'I', b'I', 0xbc, version @ (0 | 1)] => (ByteOrder::Little, false, Some(*version)),
             _ => return Err(Error::InvalidExif("invalid TIFF signature")),
         };
+        // Canon's signature after the header makes a TIFF file a CR2
+        let tiff_type = match tiff_type {
+            Some(_)
+                if !big
+                    && hdp_version.is_none()
+                    && order.u32(&header[4..]) >= 16
+                    && bytes(8, 4).is_ok_and(|sig| &sig[..] == b"CR\x02\0") =>
+            {
+                Some("CR2")
+            }
+            other => other,
+        };
         let mut parser = Parser {
             order,
             big,
@@ -325,7 +354,8 @@ impl<'a> Exif<'a> {
             field_limit,
             offset_base,
             sub_ifd_count: 0,
-            tiff_file,
+            tiff_type,
+            chain: 0,
         };
         let root_offset = if big {
             // the offset size, always 8, then a reserved zero
@@ -345,16 +375,21 @@ impl<'a> Exif<'a> {
             hdp_version,
             root,
             block: None,
+            tiff_type,
         })
     }
 }
 
-/// Opens a TIFF directory tree using bounded random reads.
+/// Opens a TIFF directory tree using bounded random reads. `tiff_type` is
+/// the type the file's extension gives, `TIFF` unless it names a RAW format.
+/// Returns the file length and the end of the furthest structure read.
 pub(crate) fn open_tiff(
     input: &mut (impl Read + Seek),
     mut budget: u64,
-) -> Result<(Exif<'static>, u64), Error> {
+    tiff_type: &'static str,
+) -> Result<(Exif<'static>, u64, u64), Error> {
     let len = input.seek(SeekFrom::End(0))?;
+    let mut end = 0;
     let field_limit = usize::try_from(budget).unwrap_or(usize::MAX);
     let source = |offset: u64, size: usize| {
         if offset.checked_add(size as u64).is_none_or(|end| end > len) {
@@ -363,12 +398,14 @@ pub(crate) fn open_tiff(
         budget = budget
             .checked_sub(size as u64)
             .ok_or(Error::LimitExceeded("TIFF metadata bytes"))?;
+        end = end.max(offset + size as u64);
         input.seek(SeekFrom::Start(offset))?;
         let mut bytes = vec![0; size];
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    Ok((Exif::parse_source(source, field_limit, 0, true)?, len))
+    let exif = Exif::parse_source(source, field_limit, 0, Some(tiff_type))?;
+    Ok((exif, len, end))
 }
 
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
@@ -398,7 +435,7 @@ pub(crate) fn extract_psp(
         |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
         MAX_FIELD_BYTES,
         8,
-        false,
+        None,
     )?;
     collect_tags(
         &exif.root,

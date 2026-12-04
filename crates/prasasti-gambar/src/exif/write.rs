@@ -123,9 +123,11 @@ pub(crate) fn apply_file(
     let mut layout = Layout {
         order,
         make: String::new(),
+        model: String::new(),
         limit: u32::MAX as usize,
         image: Some(Vec::new()),
         webp: false,
+        last_ifd: 0,
     };
     let bytes = serialize(tiff, &mut layout)?;
     Ok((
@@ -323,6 +325,7 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
         hdp_version: None,
         root,
         block: None,
+        tiff_type: None,
     }
 }
 
@@ -388,11 +391,14 @@ fn directory_mut<'d, 'a>(
 /// IFD0 image data the caller appends.
 struct Layout {
     order: ByteOrder,
-    /// IFD0 Make, which says how the maker note moves.
+    /// IFD0 Make and Model, which say how the maker note moves.
     make: String,
+    model: String,
     limit: usize,
     image: Option<Vec<ImageData>>,
     webp: bool,
+    /// Where the last IFD of the main chain was written.
+    last_ifd: u32,
 }
 
 impl Layout {
@@ -400,9 +406,11 @@ impl Layout {
         Self {
             order,
             make: String::new(),
+            model: String::new(),
             limit: MAX_TIFF_LENGTH,
             image: None,
             webp: false,
+            last_ifd: 0,
         }
     }
 }
@@ -430,6 +438,12 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
         bytes[4..8].copy_from_slice(&tiff.order.put32(16));
         bytes.extend(b"ExifMeta");
     }
+    // a CR2 keeps Canon's signature and its pointer to the last (raw) IFD
+    let cr2 = tiff.tiff_type == Some("CR2");
+    if cr2 {
+        bytes[4..8].copy_from_slice(&tiff.order.put32(16));
+        bytes.extend(b"CR\x02\0\0\0\0\0");
+    }
     layout.make = tiff
         .root
         .entries
@@ -437,7 +451,17 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
         .find(|entry| entry.id == 0x010f)
         .map(|entry| String::from_utf8_lossy(&entry.data).into_owned())
         .unwrap_or_default();
+    layout.model = tiff
+        .root
+        .entries
+        .iter()
+        .find(|entry| entry.id == 0x0110)
+        .map(|entry| super::field::text(&entry.data))
+        .unwrap_or_default();
     write_directory(&mut tiff.root, layout, &mut bytes)?;
+    if cr2 {
+        bytes[12..16].copy_from_slice(&tiff.order.put32(layout.last_ifd));
+    }
     Ok(bytes)
 }
 
@@ -513,6 +537,7 @@ fn write_directory(
                     bytes.len() as u64,
                     order,
                     &layout.make,
+                    &layout.model,
                 )
                 .ok_or(Error::UnsafeRewrite(
                     "EXIF contains offsets in an unsupported image or MakerNote block",
@@ -583,6 +608,13 @@ fn write_directory(
             bytes[position..position + 4].copy_from_slice(&order.put32(offset));
         }
     }
+    if let Some(next) = &mut directory.next {
+        let offset = write_directory(next, layout, bytes)?;
+        bytes[header_end - 4..header_end].copy_from_slice(&order.put32(offset));
+    } else if matches!(directory.group, Group::Ifd0 | Group::Ifd1) {
+        layout.last_ifd = start as u32;
+    }
+    // the reference writes offset data after every IFD of the chain
     if let Some(pointer) = thumbnail_pointer {
         let offset = append(
             bytes,
@@ -593,10 +625,6 @@ fn write_directory(
             layout.limit,
         )?;
         bytes[pointer..pointer + 4].copy_from_slice(&order.put32(offset));
-    }
-    if let Some(next) = &mut directory.next {
-        let offset = write_directory(next, layout, bytes)?;
-        bytes[header_end - 4..header_end].copy_from_slice(&order.put32(offset));
     }
     // ExifTool queues pages innermost first and each page's offsets in reverse tag order.
     if let Some(blocks) = &mut layout.image {

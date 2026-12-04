@@ -360,7 +360,7 @@ static OLYMPUS_ODD: LazyLock<Regex> = LazyLock::new(|| {
 /// The reference's GetMakerNoteOffset: the gap the maker leaves between the
 /// IFD and its first value, and other gaps it accepts. `None` means the
 /// maker has no usual gap.
-fn expected_gaps(make: &str, model: &str) -> (Option<i64>, Vec<i64>) {
+pub(super) fn expected_gaps(make: &str, model: &str) -> (Option<i64>, Vec<i64>) {
     let words = |names: &[&str]| {
         names.iter().any(|name| {
             model

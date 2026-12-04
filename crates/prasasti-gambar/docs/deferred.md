@@ -70,8 +70,11 @@ Recorded separately from the milestone 2 gate.
     `MediaSummaryCode`.
 - **Photoshop resources**: embedded ICC, EXIF and XMP resources are not decoded
   (`src/photoshop/resource.rs:199`).
-- **TIFF and precedence**: later-page group numbering, more IPTC and XMP
-  precedence combinations.
+- **TIFF and precedence**: more IPTC and XMP precedence combinations.
+  IFDs after IFD1 are numbered IFD2, IFD3 and so on as the reference does.
+- **TIFF trailers**: unknown data after the TIFF structure is copied, but
+  trailers the reference identifies there (AFCP and others) are not rewritten
+  (`src/formats/tiff.rs` `copy_trailer`).
 
 ## 3. carrier variant depth
 

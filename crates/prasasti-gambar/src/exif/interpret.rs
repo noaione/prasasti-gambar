@@ -272,6 +272,17 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
         (Group::Ifd0 | Group::Ifd1, 0x0212) => {
             tag.display = ycbcr_subsampling(&tag.raw.to_string()).map(str::to_owned);
         }
+        (_, 0xc5e0) => {
+            let pattern = match tag.raw.as_u64() {
+                Some(1) => ("0 1 1 2", "[Red,Green][Green,Blue]"),
+                Some(2) => ("2 1 1 0", "[Blue,Green][Green,Red]"),
+                Some(3) => ("1 2 0 1", "[Green,Blue][Red,Green]"),
+                Some(4) => ("1 0 2 1", "[Green,Red][Blue,Green]"),
+                _ => return,
+            };
+            tag.converted = Some(Value::Text(pattern.0.into()));
+            tag.display = Some(pattern.1.into());
+        }
         (_, 0xc612 | 0xc613) => tag.display = Some(tag.raw.to_string().replace(' ', ".")),
         // Format string: the reference reads these as text whatever the field type
         (_, 0xc615 | 0xc68b) => {
@@ -742,7 +753,20 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Ifd0, name))
             .and_then(|tag| tag.value().as_u64())
     };
-    let dimensions = dimension("ImageWidth").zip(dimension("ImageHeight"));
+    // Canon and Phase One RAW files give the image size in ExifIFD
+    let exif_size = get(Group::File, "FileType")
+        .is_some_and(
+            |tag| matches!(tag.value(), Value::Text(kind) if kind == "CR2" || kind == "IIQ"),
+        )
+        .then(|| {
+            let size = |name| as_number(Group::ExifIfd, name).filter(|value| *value != 0.0);
+            Some((
+                size("ExifImageWidth")? as u64,
+                size("ExifImageHeight")? as u64,
+            ))
+        })
+        .flatten();
+    let dimensions = exif_size.or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
     let shutter = get(Group::ExifIfd, "ExposureTime")
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"));

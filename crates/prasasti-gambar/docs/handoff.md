@@ -264,8 +264,7 @@ executable where the extension inventory and format-specific behavior differ.
 - XMP structure edits, blank nodes, namespace/version variations and the
   unported value and print conversions. `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`,
   `XMP9.xmp` and PLUS `MediaSummaryCode` remain comparison gaps.
-- Later TIFF page group numbering, additional IPTC and XMP
-  precedence combinations, and the reference's handling of offset-bearing
+- Additional IPTC and XMP precedence combinations, and the reference's handling of offset-bearing
   MakerNotes.
 
 ### latest verification
@@ -401,12 +400,21 @@ conformance diff needs, so milestone 3 is built in three layers:
   only maker notes. Scoped out: the rebuilt `ThumbnailTIFF`, maker-note and
   lens composites, and the XMP path repair listed in
   [deferred work](deferred.md).
-- Next: the other RAW containers with upstream fixtures (CR2, NEF, RW2,
-  ORF, RAF, MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The
+- CR2 reads and writes match. The TIFF type now comes from the header
+  (the CR2 signature) or the extension (NEF, ARW, PEF and the other
+  TIFF-based RAW types), IFDs after IFD1 are named IFD2, IFD3 and so on,
+  IFD0 strips of a CR2 are its PreviewImage, and ImageSize uses ExifIFD's
+  size for CR2 and IIQ. Writes keep the CR2 header and its pointer to the
+  last IFD, put the IFD1 thumbnail after the whole IFD chain, keep unknown
+  data after the TIFF structure, and give a relocated Canon maker note the
+  gap after its IFD that `GetMakerNoteOffset` expects (6 bytes for the
+  20D and 350D).
+- Next: the other RAW containers with upstream fixtures (NEF, RW2, ORF,
+  RAF, MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The
   composites the DNG case excludes are shared with them.
-- Latest verification on macOS matched 399 standard conformance cases,
+- Latest verification on macOS matched 415 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 107 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 108 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

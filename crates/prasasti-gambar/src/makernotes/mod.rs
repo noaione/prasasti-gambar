@@ -151,6 +151,7 @@ pub(crate) fn relocate(
     to: u64,
     order: ByteOrder,
     make: &str,
+    model: &str,
 ) -> Option<Vec<u8>> {
     if !make.starts_with("Canon") {
         return None;
@@ -168,6 +169,32 @@ pub(crate) fn relocate(
         note.truncate(note.len() - 8);
     }
     let count = usize::from(order.u16(note.get(..2)?));
+    // the reference writes the gap its GetMakerNoteOffset expects after the
+    // IFD, so the values move when the camera left a different one
+    let end = 2 + 12 * count;
+    let first = (0..count)
+        .filter_map(|index| {
+            let field = note.get(2 + 12 * index..14 + 12 * index)?;
+            let size = usize::try_from(order.u32(&field[4..]))
+                .ok()?
+                .checked_mul(Kind::from_id(order.u16(&field[2..]))?.width())?;
+            (size > 4).then(|| u64::from(order.u32(&field[8..])).checked_sub(from))?
+        })
+        .min();
+    let gap = match layout::expected_gaps(make, model).1.first() {
+        Some(&gap) if gap == 0 || (5..=32).contains(&gap) => gap as usize,
+        _ => 4,
+    };
+    let mut shift = 0i64;
+    if let Some(first) = first.and_then(|first| usize::try_from(first).ok())
+        && first != end + gap
+    {
+        let values = note.get(first..)?.to_vec();
+        note.truncate(end);
+        note.resize(end + gap, 0);
+        note.extend(values);
+        shift = (end + gap) as i64 - first as i64;
+    }
     for index in 0..count {
         let raw = 2 + 12 * index;
         let field = note.get(raw..raw + 12)?;
@@ -180,10 +207,10 @@ pub(crate) fn relocate(
         let offset = u64::from(order.u32(&field[8..]));
         // a value outside the note would not move with it
         let start = offset.checked_sub(from)?;
-        if start.checked_add(size as u64)? > note.len() as u64 {
+        if start.checked_add_signed(shift)?.checked_add(size as u64)? > note.len() as u64 {
             return None;
         }
-        let moved = u32::try_from(start.checked_add(to)?).ok()?;
+        let moved = u32::try_from(start.checked_add(to)?.checked_add_signed(shift)?).ok()?;
         note[raw + 8..raw + 12].copy_from_slice(&order.put32(moved));
     }
     note.extend(footer(to)?);
@@ -642,14 +669,32 @@ mod tests {
     #[test]
     fn relocates_canon_offsets_and_footer() {
         let order = ByteOrder::Little;
-        let moved = relocate(&note(100), 100, 136, order, "Canon").unwrap();
+        let moved = relocate(&note(100), 100, 136, order, "Canon", "").unwrap();
         assert_eq!(order.u32(&moved[10..]), 154);
         assert_eq!(&moved[26..], b"II\x2a\0\x88\0\0\0");
         // moving again replaces the footer instead of adding one
-        let again = relocate(&moved, 136, 140, order, "Canon").unwrap();
+        let again = relocate(&moved, 136, 140, order, "Canon", "").unwrap();
         assert_eq!(again.len(), moved.len());
         assert_eq!(order.u32(&again[10..]), 158);
         assert_eq!(&again[30..], &order.put32(140));
+    }
+
+    #[test]
+    fn relocation_writes_the_gap_the_model_expects() {
+        let order = ByteOrder::Little;
+        // the 350D's values start six bytes after its IFD, not four
+        let moved = relocate(
+            &note(100),
+            100,
+            136,
+            order,
+            "Canon",
+            "Canon EOS 350D DIGITAL",
+        )
+        .unwrap();
+        assert_eq!(order.u32(&moved[10..]), 156);
+        assert_eq!(&moved[14..20], &[0; 6]);
+        assert_eq!(&moved[20..28], &[1, 0, 2, 0, 3, 0, 4, 0]);
     }
 
     #[test]
@@ -734,8 +779,8 @@ mod tests {
     #[test]
     fn refuses_what_cannot_move() {
         let order = ByteOrder::Little;
-        assert!(relocate(&note(100), 100, 136, order, "NIKON").is_none());
+        assert!(relocate(&note(100), 100, 136, order, "NIKON", "").is_none());
         // a value before the note would stay where it is
-        assert!(relocate(&note(50), 100, 136, order, "Canon").is_none());
+        assert!(relocate(&note(50), 100, 136, order, "Canon", "").is_none());
     }
 }

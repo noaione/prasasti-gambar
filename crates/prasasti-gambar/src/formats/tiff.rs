@@ -22,18 +22,55 @@ pub(crate) fn detect(head: &[u8]) -> bool {
     .any(|signature| head.starts_with(signature))
 }
 
+/// The TIFF-based RAW formats the reference names from the file extension,
+/// with their MIME types.
+const RAW_TYPES: &[(&str, &str)] = &[
+    ("3FR", "image/x-hasselblad-3fr"),
+    ("ARW", "image/x-sony-arw"),
+    ("CR2", "image/x-canon-cr2"),
+    ("DCR", "image/x-kodak-dcr"),
+    ("ERF", "image/x-epson-erf"),
+    ("FFF", "image/x-hasselblad-fff"),
+    ("IIQ", "image/x-raw"),
+    ("K25", "image/x-kodak-k25"),
+    ("KDC", "image/x-kodak-kdc"),
+    ("MEF", "image/x-mamiya-mef"),
+    ("MOS", "image/x-raw"),
+    ("NEF", "image/x-nikon-nef"),
+    ("NRW", "image/x-nikon-nrw"),
+    ("PEF", "image/x-pentax-pef"),
+    ("SR2", "image/x-sony-sr2"),
+    ("SRF", "image/x-sony-srf"),
+    ("SRW", "image/x-samsung-srw"),
+];
+
+/// The reference's TIFF type for a file with this extension.
+pub(crate) fn tiff_type(extension: Option<&str>) -> &'static str {
+    extension
+        .and_then(|extension| {
+            RAW_TYPES
+                .iter()
+                .find(|(kind, _)| kind.eq_ignore_ascii_case(extension))
+        })
+        .map_or("TIFF", |(kind, _)| kind)
+}
+
 pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
+    extension: Option<&str>,
 ) -> Result<Metadata, Error> {
-    let (tiff, _) = exif::open_tiff(input, options.max_metadata_bytes)?;
+    let (tiff, _, _) = exif::open_tiff(input, options.max_metadata_bytes, tiff_type(extension))?;
     let mut output = Metadata::default();
+    let kind = tiff.tiff_type.unwrap_or("TIFF");
     let (kind, mime) = if tiff.big {
         ("BTF", "image/x-tiff-big")
     } else if tiff.hdp_version.is_some() {
         ("HDP", "image/vnd.ms-photo")
     } else if tiff.ifd0_entry(0xc612).is_some() {
         ("DNG", "image/x-adobe-dng")
+    } else if let Some(&(kind, mime)) = RAW_TYPES.iter().find(|(raw, _)| *raw == kind) {
+        (kind, mime)
     } else {
         ("TIFF", "image/tiff")
     };
@@ -108,7 +145,8 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    let (tiff, len) = exif::open_tiff(input, ReadOptions::default().max_metadata_bytes)?;
+    let (tiff, len, mut tiff_end) =
+        exif::open_tiff(input, ReadOptions::default().max_metadata_bytes, "TIFF")?;
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
     let mut iptc_edits = Vec::new();
@@ -237,6 +275,7 @@ pub(crate) fn rewrite(
                 .checked_add(size)
                 .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
             pieces.push((start, size, pad));
+            tiff_end = tiff_end.max(start + size);
         }
     }
     output.write_all(&bytes)?;
@@ -246,7 +285,42 @@ pub(crate) fn rewrite(
         }
         copy(input, output, start, size)?;
     }
+    // shortcut: trailers the reference identifies after a TIFF (AFCP and
+    // others) are copied as unknown data, not rewritten
+    copy_trailer(input, output, tiff_end, len)?;
     Ok(report)
+}
+
+/// The reference keeps unknown data after the TIFF structure when it holds
+/// anything but zero bytes, skipping one zero byte that pads an odd end.
+fn copy_trailer(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    start: u64,
+    len: u64,
+) -> Result<(), Error> {
+    let mut start = start;
+    if start % 2 == 1 && start < len {
+        let mut byte = [0];
+        input.seek(SeekFrom::Start(start))?;
+        input.read_exact(&mut byte)?;
+        start += u64::from(byte[0] == 0);
+    }
+    if start >= len {
+        return Ok(());
+    }
+    input.seek(SeekFrom::Start(start))?;
+    let mut chunk = vec![0; 64 * 1024];
+    let mut left = len - start;
+    while left > 0 {
+        let size = chunk.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+        input.read_exact(&mut chunk[..size])?;
+        if chunk[..size].iter().any(|&byte| byte != 0) {
+            return copy(input, output, start, len - start);
+        }
+        left -= size as u64;
+    }
+    Ok(())
 }
 
 fn copy(
