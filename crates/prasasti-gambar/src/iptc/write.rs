@@ -13,6 +13,7 @@ use jiff::{
 
 use super::catalog::{Dataset, Format, by_name, dataset, inverse_print, is_date, is_time};
 use super::charset::{Charset, DESIGNATION, written_designation};
+use super::shift::CalendarShift;
 use super::{fields, warn};
 use crate::{Edit, Error, Group, TagSelector, Value};
 
@@ -46,6 +47,16 @@ fn text(value: &Value) -> Option<String> {
         Value::Unsigned(_) | Value::Signed(_) => Some(value.to_string()),
         _ => None,
     }
+}
+
+fn shift_number(text: &str) -> Option<f64> {
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    let value: f64 = if text.contains(',') && !text.contains('.') {
+        text.replace(',', ".").parse().ok()?
+    } else {
+        text.parse().ok()?
+    };
+    value.is_finite().then_some(value)
 }
 
 /// `YYYY:MM:DD` (or any date with up to one separator between parts) to digits.
@@ -282,6 +293,9 @@ impl Writer<'_> {
     /// Mirrors the reference's queued-tag rule for a dataset it has not
     /// written yet at the end of its record.
     fn queued(&mut self, key: (u8, u8), change: &Change) {
+        if change.shift.is_some() {
+            return;
+        }
         let found = self.found.get(&key).copied().unwrap_or(0);
         let set = if found & DELETED != 0 {
             found & CREATED == 0
@@ -292,6 +306,93 @@ impl Writer<'_> {
         };
         if set {
             self.write(key, &change.values);
+        }
+    }
+
+    fn shifted(
+        &mut self,
+        key: (u8, u8),
+        data: &[u8],
+        shift: &Shift,
+        offset: Option<i16>,
+    ) -> Option<Vec<u8>> {
+        let Shift::Number(delta) = shift else {
+            let &(_, _, name, ..) = dataset(key.0, key.1).expect("known dataset");
+            let raw = std::str::from_utf8(super::trim_nul(data)).ok();
+            let changed = raw.and_then(|raw| match shift {
+                Shift::Date(value) => value.date(raw),
+                Shift::Time(value) => value.time(raw),
+                Shift::Number(_) => unreachable!(),
+            });
+            let Some(changed) = changed else {
+                let message = if matches!(shift, Shift::Date(_))
+                    && raw.is_some_and(|raw| raw.starts_with("0000"))
+                {
+                    "Can't shift from year 0000"
+                } else {
+                    "Invalid time string"
+                };
+                warn(self.warnings, &format!("{message} when shifting {name}"));
+                return None;
+            };
+            if raw == Some(changed.as_str()) {
+                return None;
+            }
+            return if matches!(shift, Shift::Time(_)) && changed.len() == 6 {
+                time(&changed, offset).map(String::into_bytes)
+            } else {
+                Some(changed.into_bytes())
+            };
+        };
+        let &(_, _, name, format, _, min, max) = dataset(key.0, key.1).expect("known dataset");
+        let number = match format {
+            Format::Int if data.len() <= 8 => Some(
+                data.iter()
+                    .fold(0u64, |value, &byte| (value << 8) | u64::from(byte))
+                    as f64,
+            ),
+            _ => std::str::from_utf8(super::trim_nul(data))
+                .ok()
+                .and_then(shift_number),
+        };
+        let Some(number) = number else {
+            warn(self.warnings, &format!("Can't shift {name} (not a number)"));
+            return None;
+        };
+        let shifted = crate::number::perl(number + delta);
+        let checked = match format {
+            Format::Int
+                if shifted
+                    .parse::<f64>()
+                    .is_ok_and(|value| value.fract() != 0.0) =>
+            {
+                Err("Not an integer")
+            }
+            Format::Int => shifted
+                .parse::<u16>()
+                .map(|value| value.to_be_bytes().to_vec())
+                .map_err(|_| "Value too large for 2-byte format"),
+            Format::Digits if !shifted.bytes().all(|byte| byte.is_ascii_digit()) => {
+                Err("Non-numeric characters in value")
+            }
+            Format::Digits => Ok(truncate(format!("{shifted:0>min$}"), max).into_bytes()),
+            Format::Text => Ok(shifted.into_bytes()),
+            Format::Binary if !(min..=max).contains(&shifted.len()) => {
+                Err("Shifted value exceeds the dataset length limit")
+            }
+            Format::Binary => Ok(shifted.into_bytes()),
+        };
+        let original = if format == Format::Text {
+            super::trim_nul(data)
+        } else {
+            data
+        };
+        match checked {
+            Ok(bytes) => (bytes != original).then_some(bytes),
+            Err(message) => {
+                warn(self.warnings, &format!("{message} for {name}"));
+                None
+            }
         }
     }
 
@@ -351,6 +452,12 @@ impl Writer<'_> {
     }
 }
 
+enum Shift {
+    Number(f64),
+    Date(CalendarShift),
+    Time(CalendarShift),
+}
+
 /// The reference's new-value state of one dataset.
 #[derive(Default)]
 struct Change {
@@ -362,6 +469,7 @@ struct Change {
     /// a single-value dataset with items to remove is not created
     no_create: bool,
     list: bool,
+    shift: Option<Shift>,
     /// the edits of this dataset, for their outcomes
     edits: Vec<usize>,
 }
@@ -395,15 +503,37 @@ pub(crate) fn apply(
         let entry =
             by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
         let &(record, id, _, _, list, ..) = entry;
-        if matches!(edit, Edit::AddItems(..)) && !list {
-            // the reference shifts numbers here and warns for text
-            return Err(invalid(selector, "items can only be added to a list"));
-        }
-        // every date and time dataset is shiftable in the reference
-        if matches!(edit, Edit::RemoveItems(..)) && (is_date(record, id) || is_time(record, id)) {
-            // shortcut: the reference shifts a single date or time by the
-            // value here; port Shift.pl to support it
-            return Err(invalid(selector, "date and time shifts are not supported"));
+        let calendar = is_date(record, id) || is_time(record, id);
+        let subtract = matches!(edit, Edit::RemoveItems(..));
+        if !list && (matches!(edit, Edit::AddItems(..)) || (subtract && calendar)) {
+            let amount = match value {
+                Some(
+                    amount @ (Value::Text(_)
+                    | Value::Unsigned(_)
+                    | Value::Signed(_)
+                    | Value::Float(_)),
+                ) => amount.to_string(),
+                _ => return Err(invalid(selector, "expected one shift value")),
+            };
+            let shift = if calendar {
+                let date_only = is_date(record, id);
+                let parsed = CalendarShift::parse(&amount, date_only, subtract)
+                    .ok_or_else(|| invalid(selector, "expected a date or time shift"))?;
+                if date_only {
+                    Shift::Date(parsed)
+                } else {
+                    Shift::Time(parsed)
+                }
+            } else {
+                Shift::Number(
+                    shift_number(&amount)
+                        .ok_or_else(|| invalid(selector, "expected a numeric shift"))?,
+                )
+            };
+            let change = changes.entry((record, id)).or_default();
+            change.shift = Some(shift);
+            change.edits.push(index);
+            continue;
         }
         let current = match value {
             Some(Value::Text(text))
@@ -491,20 +621,29 @@ pub(crate) fn apply(
         if *flags == 0 {
             *flags = EXISTED;
         }
-        if let Some(change) = changes.get(&key)
-            && writer.removes(key, item.data, change)
-        {
-            *writer.flags(key) |= DELETED;
-            if writer.all_mandatory > 0 {
-                writer.all_mandatory += 1;
+        if let Some(change) = changes.get(&key) {
+            let shifted = change
+                .shift
+                .as_ref()
+                .and_then(|shift| writer.shifted(key, item.data, shift, offset_minutes));
+            let values = match (&shifted, &change.shift) {
+                (Some(value), _) => Some(std::slice::from_ref(value)),
+                (None, None) if writer.removes(key, item.data, change) => Some(&change.values[..]),
+                _ => None,
+            };
+            if let Some(values) = values {
+                *writer.flags(key) |= DELETED;
+                if writer.all_mandatory > 0 {
+                    writer.all_mandatory += 1;
+                }
+                // a replaced dataset is written where its first occurrence was
+                if writer.found[&key] & CREATED == 0
+                    && queue.first().is_some_and(|next| next.0 == key.0)
+                {
+                    writer.write(key, values);
+                }
+                continue;
             }
-            // a replaced dataset is written where its first occurrence was
-            if writer.found[&key] & CREATED == 0
-                && queue.first().is_some_and(|next| next.0 == key.0)
-            {
-                writer.write(key, &change.values);
-            }
-            continue;
         }
         if writer.all_mandatory > 0 && !is_mandatory(key) {
             writer.all_mandatory = 0;
@@ -758,11 +897,11 @@ mod tests {
     }
 
     #[test]
-    fn refuses_item_edits_the_reference_treats_as_shifts() {
+    fn refuses_invalid_shift_operands() {
         let block = keywords_and_city(false);
         let edits = [
             Edit::add_items(set("City"), "x"),
-            Edit::remove_items(set("DateCreated"), "2020:01:02"),
+            Edit::remove_items(set("DateCreated"), "yesterday"),
         ];
         for edit in &edits {
             let result = apply(Some(&block), &[edit], None, &mut Vec::new());
@@ -771,5 +910,32 @@ mod tests {
                 "{edit:?}"
             );
         }
+    }
+
+    #[test]
+    fn shifts_existing_single_value_datasets() {
+        let mut block = Vec::new();
+        for (id, data) in [
+            (10, &b"5"[..]),
+            (55, &b"20240131"[..]),
+            (60, &b"000100+0530"[..]),
+            (0, &b"\0\x04"[..]),
+        ] {
+            block.extend(header(2, id, data.len()));
+            block.extend(data);
+        }
+        let (out, applied) = run(
+            &block,
+            &[
+                Edit::add_items(set("Urgency"), -2),
+                Edit::add_items(set("DateCreated"), "0.5:0"),
+                Edit::remove_items(set("TimeCreated"), "0:0:.5+1:45"),
+                Edit::remove_items(set("ReleaseTime"), "1"),
+            ],
+        );
+        assert_eq!(applied, [true, true, true, false]);
+        assert_eq!(out[0], (10, b"3".to_vec()));
+        assert_eq!(out[1], (55, b"20240214".to_vec()));
+        assert_eq!(out[2], (60, b"000059+0345".to_vec()));
     }
 }

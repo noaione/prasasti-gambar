@@ -42,9 +42,6 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - `+=` on single-value datasets and `-=` on dates and times shift the
-    value in the reference (`Shift.pl`); they are refused
-    (`src/iptc/write.rs` `apply`).
   - XMP and EXIF take no item edits yet.
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value

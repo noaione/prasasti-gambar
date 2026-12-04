@@ -105,10 +105,10 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   through a per-dataset state like its new-value hash: a set after an item
   edit adds to the new values instead of replacing them, `+=` keeps every
   existing item, `-=` removes matching items (compared after charset
-  decoding), a set then fills the first removed position, and `-=` on a
-  single-value dataset stops it from being created. `+=` on a single value
-  and `-=` on dates and times are shifts in the reference and are refused.
-  The `iptc-list-items-*` cases cover them.
+  decoding), and a set then fills the first removed position. On an existing
+  single value, `+=` shifts numbers, dates and times, and `-=` subtracts a
+  date or time shift. The `iptc-list-items-*` and `iptc-shift-*` cases cover
+  these operations.
 - A JPEG with several EXIF APP1 segments has the same EXIF edits applied to
   each of them, with the reference's `Multiple APP1 EXIF records` warning;
   clearing EXIF removes them all and creates the first one again when a tag

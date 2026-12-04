@@ -2,6 +2,7 @@
 
 mod catalog;
 mod charset;
+mod shift;
 mod write;
 
 use crate::{Group, Metadata, Tag, TagId, Value};
