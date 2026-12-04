@@ -18,6 +18,7 @@ mod panasonic;
 mod plist;
 mod ricoh;
 mod sanyo;
+mod sigma;
 mod vendors;
 
 use std::fmt::Display;
@@ -212,6 +213,11 @@ impl<'a> Block<'a> {
     pub fn i32(&self, at: usize) -> Option<i64> {
         self.at::<4>(at)
             .map(|bytes| (self.order.u32(bytes) as i32).into())
+    }
+
+    pub fn f32(&self, at: usize) -> Option<f64> {
+        self.at::<4>(at)
+            .map(|bytes| f64::from(f32::from_bits(self.order.u32(bytes))))
     }
 
     pub fn rational32u(&self, at: usize) -> Option<Rational> {

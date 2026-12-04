@@ -39,6 +39,7 @@ VENDORS = {
     "apple": ["Apple::Main"],
     "olympus": ["Olympus::Main"],
     "panasonic": ["Panasonic::Main"],
+    "sigma": ["Sigma::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -819,6 +820,9 @@ class Generator:
             return Value(target, "text", lets=[f"let {target} = {expression};"])
         source = squash(conv["code"])
         forms = views(value.var, value.kind)
+        if prefix := re.fullmatch(r"\$val =~ s/([A-Za-z]+:)\\s\*//, \$val", source):
+            call = f"strip_field(&{value.var}.to_string(), {text(prefix[1])})"
+            return Value(target, "text", lets=[f"let {target} = {call};"])
         if source == "$val=~tr/ /./; $val" and value.kind in ("text", "ints"):
             expression = (
                 f"{value.var}.replace(' ', \".\")"
@@ -1321,6 +1325,14 @@ class Generator:
             if re.search(rf"\b{name}\(", code + "".join(lookups))
         ]
         fields = "\n".join(f"pub {name}: f64," for name in state)
+        initial_state = "State::default()"
+        if "maker_note_sigma_ver" in state:
+            initial_state = (
+                "State { maker_note_sigma_ver: note_version(data), ..State::default() }"
+            )
+            if state == ["maker_note_sigma_ver"]:
+                initial_state = "State { maker_note_sigma_ver: note_version(data) }"
+            code += "\nnote_version(data)"
         context = ["model: &'a str,"] if "cx.model" in code else []
         offsets = "cx.offsets" in code
         reads = []
@@ -1367,7 +1379,7 @@ class Generator:
                 "let mut cx = Context {"
                 + ("model," if context else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")
-                + ("state: State::default()," if state else "")
+                + (f"state: {initial_state}," if state else "")
                 + "};",
                 *reads,
                 "}\n",

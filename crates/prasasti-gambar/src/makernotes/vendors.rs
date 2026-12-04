@@ -3,7 +3,7 @@
 use super::detect::Table;
 use super::{
     Layout, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, motorola, olympus, panasonic,
-    ricoh, sanyo,
+    ricoh, sanyo, sigma,
 };
 use crate::Metadata;
 
@@ -113,6 +113,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "Panasonic", unknown),
+        ),
+        Table::SigmaMain => sigma::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "Sigma", unknown),
         ),
         // shortcut: vendors without a folder are detected and skipped
         _ => {}
