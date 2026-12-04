@@ -59,6 +59,14 @@ PORTS: dict[str, tuple[str, str]] = {
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
     'sprintf("%.2f", $val)': ('format!("{:.2}", $N)', "text"),
     'sprintf("%.4f", $val)': ('format!("{:.4}", $N)', "text"),
+    '$val eq "9999:99:99 00:00:00" ? "(not set)" : $val': (
+        'if $V == "9999:99:99 00:00:00" { "(not set)".to_owned() } else { $V.to_string() }',
+        "text",
+    ),
+    '$val == 65535 ? "n/a" : $val': (
+        'if $N == 65535.0 { "n/a".to_owned() } else { $V.to_string() }',
+        "text",
+    ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
     "2 ** ($val / 2)": ("2.0_f64.powf($N / 2.0)", "num"),
     "abs($val)<100 ? 2**(-$val) : 0": (
@@ -394,6 +402,14 @@ PORTS: dict[str, tuple[str, str]] = {
 }
 
 # The dumper gives anonymous subs in a package the same name.
+# anonymous `OTHER` subs of lookups, by the sub and the tag that has it
+OTHER_PORTS = {
+    **{
+        ("sub Image::ExifTool::Panasonic::__ANON__", name): ("$V.to_string()", "text")
+        # `sub { shift }`: an unlisted value prints as itself
+        for name in ("VideoFrameRate", "ProgramISO", "ISOSelected")
+    },
+}
 ANONYMOUS_PORTS = {
     ("sub Image::ExifTool::Pentax::__ANON__", "AEMeteringSegments", "Print"): (
         "metering_display(&$V)",
@@ -967,7 +983,7 @@ class Generator:
         if not function:
             found = "None::<&str>"
         if "OTHER" in extra:
-            other = PORTS.get(extra["OTHER"])
+            other = PORTS.get(extra["OTHER"]) or OTHER_PORTS.get((extra["OTHER"], name))
             expression = other and self.port(other[0], value)
             if expression and kind == "int":
                 return f"{found}.map_or_else(|| {expression}, str::to_owned)"
@@ -1032,6 +1048,15 @@ class Generator:
             if truth:
                 value.conds.append(truth)
                 return
+        # a count an earlier tag stored decides whether this one exists
+        if m := re.fullmatch(
+            rf"\$\$self\{{(\w+)\}} ?(==|!=|<=|>=|<|>) ?{NUMBER} ?\? ?undef ?: ?\$val",
+            source,
+        ):
+            value.conds.append(
+                f"cx.state.{snake(m[1])} {NEGATE[m[2]]} {rust_float(number(m[3]))}"
+            )
+            return
         pattern = rf"\$val ?(==|!=|<=|>=|<|>) ?{NUMBER} ?\? ?(undef ?: ?\$val|\$val ?: ?undef)"
         if "$N" in forms and (m := re.fullmatch(pattern, source)):
             op = m[1] if m[3].startswith("$val") else NEGATE[m[1]]

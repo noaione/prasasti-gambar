@@ -37,6 +37,7 @@ DNG_DEFERRED = (
     *(
         f"Composite:{name}"
         for name in (
+            "AdvancedSceneMode",
             "BlueBalance",
             "CFAPattern",
             "CircleOfConfusion",
@@ -57,7 +58,7 @@ DNG_DEFERRED = (
     ),
 )
 # camera RAW files read through the TIFF handler
-RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq")
+RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq", "Panasonic.rw2")
 # Most MakerNote composites are not built yet, so IPTC cases compare only
 # the composites derived from IPTC, plus EXIF's SubSec ones on readback
 IRB = (

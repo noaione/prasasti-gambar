@@ -1620,72 +1620,104 @@ pub(super) fn extra_info3(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn face_info1(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn face_info1(r: Block, cx: &mut Context, out: &mut Tags) {
     // Face1Position
-    if let Some(v) = r.values(0, 4, 2, Block::u16) {
+    if let Some(v) = r.values(0, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 1.0
+    {
         out.add("Face1Position", v.clone());
     }
     // Face2Position
-    if let Some(v) = r.values(32, 4, 2, Block::u16) {
+    if let Some(v) = r.values(32, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 2.0
+    {
         out.add("Face2Position", v.clone());
     }
     // Face3Position
-    if let Some(v) = r.values(64, 4, 2, Block::u16) {
+    if let Some(v) = r.values(64, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 3.0
+    {
         out.add("Face3Position", v.clone());
     }
     // Face4Position
-    if let Some(v) = r.values(96, 4, 2, Block::u16) {
+    if let Some(v) = r.values(96, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 4.0
+    {
         out.add("Face4Position", v.clone());
     }
     // Face5Position
-    if let Some(v) = r.values(128, 4, 2, Block::u16) {
+    if let Some(v) = r.values(128, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 5.0
+    {
         out.add("Face5Position", v.clone());
     }
     // Face6Position
-    if let Some(v) = r.values(160, 4, 2, Block::u16) {
+    if let Some(v) = r.values(160, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 6.0
+    {
         out.add("Face6Position", v.clone());
     }
     // Face7Position
-    if let Some(v) = r.values(192, 4, 2, Block::u16) {
+    if let Some(v) = r.values(192, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 7.0
+    {
         out.add("Face7Position", v.clone());
     }
     // Face8Position
-    if let Some(v) = r.values(224, 4, 2, Block::u16) {
+    if let Some(v) = r.values(224, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 8.0
+    {
         out.add("Face8Position", v.clone());
     }
 }
 
-pub(super) fn face_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn face_info2(r: Block, cx: &mut Context, out: &mut Tags) {
     // Face1Position
-    if let Some(v) = r.values(0, 4, 2, Block::u16) {
+    if let Some(v) = r.values(0, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 1.0
+    {
         out.add("Face1Position", v.clone());
     }
     // Face2Position
-    if let Some(v) = r.values(37, 4, 2, Block::u16) {
+    if let Some(v) = r.values(37, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 2.0
+    {
         out.add("Face2Position", v.clone());
     }
     // Face3Position
-    if let Some(v) = r.values(74, 4, 2, Block::u16) {
+    if let Some(v) = r.values(74, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 3.0
+    {
         out.add("Face3Position", v.clone());
     }
     // Face4Position
-    if let Some(v) = r.values(111, 4, 2, Block::u16) {
+    if let Some(v) = r.values(111, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 4.0
+    {
         out.add("Face4Position", v.clone());
     }
     // Face5Position
-    if let Some(v) = r.values(148, 4, 2, Block::u16) {
+    if let Some(v) = r.values(148, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 5.0
+    {
         out.add("Face5Position", v.clone());
     }
     // Face6Position
-    if let Some(v) = r.values(185, 4, 2, Block::u16) {
+    if let Some(v) = r.values(185, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 6.0
+    {
         out.add("Face6Position", v.clone());
     }
     // Face7Position
-    if let Some(v) = r.values(222, 4, 2, Block::u16) {
+    if let Some(v) = r.values(222, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 7.0
+    {
         out.add("Face7Position", v.clone());
     }
     // Face8Position
-    if let Some(v) = r.values(259, 4, 2, Block::u16) {
+    if let Some(v) = r.values(259, 4, 2, Block::u16)
+        && cx.state.faces_detected >= 8.0
+    {
         out.add("Face8Position", v.clone());
     }
 }

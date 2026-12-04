@@ -4,6 +4,7 @@ mod field;
 mod geotiff;
 mod geotiff_catalog;
 mod interpret;
+mod panasonic_raw;
 mod rebuild;
 mod write;
 
@@ -37,6 +38,8 @@ struct Directory<'a> {
     /// An uncompressed reduced-resolution image rebuilt as a TIFF file, and
     /// its name (ThumbnailTIFF or PreviewTIFF).
     rebuilt: Option<(&'static str, Vec<u8>)>,
+    /// IFD0 of a Panasonic RAW file, read with the PanasonicRaw table.
+    panasonic: bool,
 }
 
 impl<'a> Directory<'a> {
@@ -50,6 +53,7 @@ impl<'a> Directory<'a> {
             preview: None,
             preview_data: None,
             rebuilt: None,
+            panasonic: false,
         }
     }
 
@@ -212,6 +216,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         let fields = (self.bytes)(offset, head + width * count + link)?;
         let mut directory = Directory::new(group);
         directory.location = location;
+        directory.panasonic = group == Group::Ifd0 && matches!(self.tiff_type, Some("RW2" | "RWL"));
         for (index, raw) in fields[head..head + width * count]
             .chunks_exact(width)
             .enumerate()
@@ -381,11 +386,16 @@ impl<'a> Exif<'a> {
             b"MM\0\x2a" => (ByteOrder::Big, false, None),
             b"II\x2b\0" => (ByteOrder::Little, true, None),
             b"MM\0\x2b" => (ByteOrder::Big, true, None),
+            // Panasonic RAW: a TIFF with its own identifier, only as a file
+            b"IIU\0" if tiff_type.is_some() => (ByteOrder::Little, false, None),
             [b'I', b'I', 0xbc, version @ (0 | 1)] => (ByteOrder::Little, false, Some(*version)),
             _ => return Err(Error::InvalidExif("invalid TIFF signature")),
         };
         // Canon's signature after the header makes a TIFF file a CR2
         let tiff_type = match tiff_type {
+            Some(kind) if &header[..4] == b"IIU\0" => {
+                Some(if kind == "RWL" { "RWL" } else { "RW2" })
+            }
             Some(_)
                 if !big
                     && hdp_version.is_none()
@@ -632,6 +642,12 @@ fn collect_tags(
                 options,
             );
         }
+        if directory.panasonic
+            && let Some(tags) = panasonic_raw::subdirectory(entry.id, &entry.data, order)
+        {
+            output.tags.extend(tags);
+            continue;
+        }
         let tags = directory.preview_tags();
         let name = match (directory.preview_name(), tags) {
             (Some(preview), Some((start, _))) if entry.id == start => {
@@ -640,6 +656,7 @@ fn collect_tags(
             (Some(preview), Some((_, length))) if entry.id == length => {
                 Some(format!("{preview}Length"))
             }
+            _ if directory.panasonic => panasonic_raw::name(entry.id).map(str::to_owned),
             _ => catalog::by_id(directory.group, entry.id).map(str::to_owned),
         };
         let name = match name {
@@ -658,7 +675,20 @@ fn collect_tags(
         {
             tag.converted = base.checked_add(offset).map(Value::Unsigned);
         }
-        interpret::convert(&mut tag, order);
+        if directory.panasonic && panasonic_raw::own(entry.id) {
+            panasonic_raw::convert(&mut tag, entry.id, order);
+        } else {
+            interpret::convert(&mut tag, order);
+        }
+        // the JPEG preview of a Panasonic RAW file holds its full EXIF, read
+        // as a second document before the preview itself is stored
+        if directory.panasonic && entry.id == 0x002e {
+            output.tags.extend(panasonic_raw::embedded(
+                &entry.data,
+                base + entry.offset,
+                options,
+            ));
+        }
         output.tags.push(tag);
     }
     geotiff::extract(

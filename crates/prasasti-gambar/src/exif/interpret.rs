@@ -269,6 +269,13 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
                 };
             }
         }
+        (Group::ExifIfd, 0xa405) => tag.display = Some(format!("{} mm", tag.raw)),
+        // the reference trims trailing blanks from Software
+        (Group::Ifd0 | Group::Ifd1, 0x0131) => {
+            if let Value::Text(text) = &tag.raw {
+                tag.raw = Value::Text(text.trim_end().to_owned());
+            }
+        }
         (Group::Ifd0 | Group::Ifd1, 0x0212) => {
             tag.display = ycbcr_subsampling(&tag.raw.to_string()).map(str::to_owned);
         }
@@ -775,13 +782,46 @@ fn label(group: Group, id: u16, value: u64) -> Option<String> {
             lookup(value, &[(0, "Normal"), (1, "Soft"), (2, "Hard")])
         }
         (Group::ExifIfd, 0xa409) => lookup(value, &[(0, "Normal"), (1, "Low"), (2, "High")]),
+        (Group::ExifIfd, 0xa407) => lookup(
+            value,
+            &[
+                (0, "None"),
+                (1, "Low gain up"),
+                (2, "High gain up"),
+                (3, "Low gain down"),
+                (4, "High gain down"),
+            ],
+        ),
+        (Group::ExifIfd, 0xa40c) => lookup(
+            value,
+            &[(0, "Unknown"), (1, "Macro"), (2, "Close"), (3, "Distant")],
+        ),
+        (Group::ExifIfd, 0x8830) => lookup(
+            value,
+            &[
+                (0, "Unknown"),
+                (1, "Standard Output Sensitivity"),
+                (2, "Recommended Exposure Index"),
+                (3, "ISO Speed"),
+                (
+                    4,
+                    "Standard Output Sensitivity and Recommended Exposure Index",
+                ),
+                (5, "Standard Output Sensitivity and ISO Speed"),
+                (6, "Recommended Exposure Index and ISO Speed"),
+                (
+                    7,
+                    "Standard Output Sensitivity, Recommended Exposure Index and ISO Speed",
+                ),
+            ],
+        ),
         (Group::Gps, 5) => lookup(value, &[(0, "Above Sea Level"), (1, "Below Sea Level")]),
         _ => return None,
     };
     Some(label.map_or_else(|| format!("Unknown ({value})"), str::to_owned))
 }
 
-const LIGHT_SOURCE: &[(u64, &str)] = &[
+pub(super) const LIGHT_SOURCE: &[(u64, &str)] = &[
     (0, "Unknown"),
     (1, "Daylight"),
     (2, "Fluorescent"),
@@ -816,7 +856,7 @@ const LIGHT_SOURCE: &[(u64, &str)] = &[
     (255, "Other"),
 ];
 
-fn lookup(value: u64, table: &[(u64, &'static str)]) -> Option<&'static str> {
+pub(super) fn lookup(value: u64, table: &[(u64, &'static str)]) -> Option<&'static str> {
     table
         .iter()
         .find(|(id, _)| *id == value)
@@ -935,7 +975,15 @@ pub(crate) fn composites(output: &mut Metadata) {
             ))
         })
         .flatten();
-    let dimensions = exif_size.or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
+    // a Panasonic RAW file's composite size inside the sensor borders; the
+    // reference makes ImageSize from it, after the PanasonicRaw composites
+    let border = |start, end| Some(as_number(Group::Ifd0, end)? - as_number(Group::Ifd0, start)?);
+    let panasonic = border("SensorLeftBorder", "SensorRightBorder")
+        .zip(border("SensorTopBorder", "SensorBottomBorder"))
+        .map(|(w, h)| (w as u64, h as u64));
+    let dimensions = panasonic
+        .or(exif_size)
+        .or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
     let shutter = get(Group::ExifIfd, "ExposureTime")
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"));
@@ -963,7 +1011,7 @@ pub(crate) fn composites(output: &mut Metadata) {
         tag.display = Some(aperture.display_value());
         tags.push(tag);
     }
-    if let Some((w, h)) = dimensions {
+    let sized = dimensions.map(|(w, h)| {
         let mut size = Tag::new(group, "ImageSize", format!("{w} {h}").into());
         size.display = Some(format!("{w}x{h}"));
         let pixels = (w * h) as f64 / 1_000_000.0;
@@ -973,7 +1021,12 @@ pub(crate) fn composites(output: &mut Metadata) {
             p if p >= 0.001 => format!("{p:.3}"),
             p => format!("{p:.6}"),
         });
-        tags.extend([size, megapixels]);
+        [size, megapixels]
+    });
+    if panasonic.is_none()
+        && let Some(sized) = &sized
+    {
+        tags.extend(sized.clone());
     }
     if let Some(shutter) = shutter {
         let mut tag = Tag::new(group, "ShutterSpeed", shutter.value().clone());
@@ -1041,6 +1094,13 @@ pub(crate) fn composites(output: &mut Metadata) {
     }
     output.tags.extend(tags);
     crate::makernotes::composites(output);
+    if let (Some((w, h)), Some(sized)) = (panasonic, sized) {
+        output.tags.extend([
+            Tag::new(group, "ImageHeight", Value::Unsigned(h)),
+            Tag::new(group, "ImageWidth", Value::Unsigned(w)),
+        ]);
+        output.tags.extend(sized);
+    }
 }
 
 #[cfg(test)]

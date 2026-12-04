@@ -13,6 +13,14 @@ use crate::makernotes::{Layout, entries};
 /// What the readers see while reading one maker note.
 pub(super) struct Context<'a> {
     model: &'a str,
+    state: State,
+}
+
+/// Values earlier tags keep for later conditions.
+#[derive(Default)]
+pub(super) struct State {
+    pub faces_recognized: f64,
+    pub num_face_positions: f64,
 }
 
 /// Reads a Panasonic maker note with its root `table`.
@@ -24,7 +32,10 @@ pub(in crate::makernotes) fn read(
     model: &str,
     out: &mut Tags,
 ) {
-    let mut cx = Context { model };
+    let mut cx = Context {
+        model,
+        state: State::default(),
+    };
     if table == Table::PanasonicMain {
         for entry in entries(data, at, *layout) {
             main(&entry, &mut cx, out);
@@ -32,72 +43,102 @@ pub(in crate::makernotes) fn read(
     }
 }
 
-pub(super) fn face_det_info(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn face_det_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // NumFacePositions
     if let Some(v) = r.u16(0) {
+        cx.state.num_face_positions = v as f64;
         out.add("NumFacePositions", v);
     }
     // Face1Position
-    if let Some(v) = r.values(2, 4, 2, Block::u16) {
+    if let Some(v) = r.values(2, 4, 2, Block::u16)
+        && cx.state.num_face_positions >= 1.0
+    {
         out.add("Face1Position", v.clone());
     }
     // Face2Position
-    if let Some(v) = r.values(10, 4, 2, Block::u16) {
+    if let Some(v) = r.values(10, 4, 2, Block::u16)
+        && cx.state.num_face_positions >= 2.0
+    {
         out.add("Face2Position", v.clone());
     }
     // Face3Position
-    if let Some(v) = r.values(18, 4, 2, Block::u16) {
+    if let Some(v) = r.values(18, 4, 2, Block::u16)
+        && cx.state.num_face_positions >= 3.0
+    {
         out.add("Face3Position", v.clone());
     }
     // Face4Position
-    if let Some(v) = r.values(26, 4, 2, Block::u16) {
+    if let Some(v) = r.values(26, 4, 2, Block::u16)
+        && cx.state.num_face_positions >= 4.0
+    {
         out.add("Face4Position", v.clone());
     }
     // Face5Position
-    if let Some(v) = r.values(34, 4, 2, Block::u16) {
+    if let Some(v) = r.values(34, 4, 2, Block::u16)
+        && cx.state.num_face_positions >= 5.0
+    {
         out.add("Face5Position", v.clone());
     }
 }
 
-pub(super) fn face_rec_info(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn face_rec_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // FacesRecognized
     if let Some(v) = r.u16(0) {
+        cx.state.faces_recognized = v as f64;
         out.add("FacesRecognized", v);
     }
     // RecognizedFace1Name
-    if let Some(v) = r.text(4, 20) {
+    if let Some(v) = r.text(4, 20)
+        && cx.state.faces_recognized >= 1.0
+    {
         out.add("RecognizedFace1Name", v.as_str());
     }
     // RecognizedFace1Position
-    if let Some(v) = r.values(24, 4, 2, Block::u16) {
+    if let Some(v) = r.values(24, 4, 2, Block::u16)
+        && cx.state.faces_recognized >= 1.0
+    {
         out.add("RecognizedFace1Position", v.clone());
     }
     // RecognizedFace1Age
-    if let Some(v) = r.text(32, 20) {
+    if let Some(v) = r.text(32, 20)
+        && cx.state.faces_recognized >= 1.0
+    {
         out.add("RecognizedFace1Age", v.as_str());
     }
     // RecognizedFace2Name
-    if let Some(v) = r.text(52, 20) {
+    if let Some(v) = r.text(52, 20)
+        && cx.state.faces_recognized >= 2.0
+    {
         out.add("RecognizedFace2Name", v.as_str());
     }
     // RecognizedFace2Position
-    if let Some(v) = r.values(72, 4, 2, Block::u16) {
+    if let Some(v) = r.values(72, 4, 2, Block::u16)
+        && cx.state.faces_recognized >= 2.0
+    {
         out.add("RecognizedFace2Position", v.clone());
     }
     // RecognizedFace2Age
-    if let Some(v) = r.text(80, 20) {
+    if let Some(v) = r.text(80, 20)
+        && cx.state.faces_recognized >= 2.0
+    {
         out.add("RecognizedFace2Age", v.as_str());
     }
     // RecognizedFace3Name
-    if let Some(v) = r.text(100, 20) {
+    if let Some(v) = r.text(100, 20)
+        && cx.state.faces_recognized >= 3.0
+    {
         out.add("RecognizedFace3Name", v.as_str());
     }
     // RecognizedFace3Position
-    if let Some(v) = r.values(120, 4, 2, Block::u16) {
+    if let Some(v) = r.values(120, 4, 2, Block::u16)
+        && cx.state.faces_recognized >= 3.0
+    {
         out.add("RecognizedFace3Position", v.clone());
     }
     // RecognizedFace3Age
-    if let Some(v) = r.text(128, 20) {
+    if let Some(v) = r.text(128, 20)
+        && cx.state.faces_recognized >= 3.0
+    {
         out.add("RecognizedFace3Age", v.as_str());
     }
 }
@@ -196,7 +237,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0027 => {
             if let Some(v) = e.int() {
-                let printed = label(video_frame_rate(v), v);
+                let printed = video_frame_rate(v).map_or_else(|| v.to_string(), str::to_owned);
                 out.add("VideoFrameRate", e.value()).set_print(printed);
             }
         }
@@ -276,7 +317,12 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0033 => {
             let v = e.text();
-            out.add("BabyAge", v.as_str());
+            let printed = if v == "9999:99:99 00:00:00" {
+                "(not set)".to_owned()
+            } else {
+                v.to_string()
+            };
+            out.add("BabyAge", v.as_str()).set_print(printed);
         }
         0x0034 => {
             if let Some(v) = e.int() {
@@ -291,7 +337,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0036 => {
-            out.add("TravelDay", e.value());
+            if let Some(v) = e.int() {
+                let printed = if v as f64 == 65535.0 {
+                    "n/a".to_owned()
+                } else {
+                    v.to_string()
+                };
+                out.add("TravelDay", e.value()).set_print(printed);
+            }
         }
         0x0038 => {
             if let Some(v) = e.int() {
@@ -320,7 +373,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x003c => {
             if let Some(v) = e.int() {
-                let printed = label(program_iso(v), v);
+                let printed = program_iso(v).map_or_else(|| v.to_string(), str::to_owned);
                 out.add("ProgramISO", e.value()).set_print(printed);
             }
         }
@@ -863,7 +916,12 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x8010 => {
             let v = e.text();
-            out.add("BabyAge", v.as_str());
+            let printed = if v == "9999:99:99 00:00:00" {
+                "(not set)".to_owned()
+            } else {
+                v.to_string()
+            };
+            out.add("BabyAge", v.as_str()).set_print(printed);
         }
         0x8012 => {
             let r = e.block;

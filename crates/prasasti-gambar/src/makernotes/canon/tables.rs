@@ -28,6 +28,7 @@ pub(super) struct State {
     pub af_info_count: f64,
     pub camera_info_count: f64,
     pub color_data_version: f64,
+    pub faces_detected: f64,
     pub focus_distance_upper: f64,
     pub focus_distance_upper2: f64,
     pub lens_info_layout2: f64,
@@ -8373,9 +8374,10 @@ pub(super) fn crop_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn face_detect1(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn face_detect1(r: Block, cx: &mut Context, out: &mut Tags) {
     // FacesDetected
     if let Some(v) = r.u16(4) {
+        cx.state.faces_detected = v as f64;
         out.add("FacesDetected", v);
     }
     // FaceDetectFrameSize
@@ -8383,39 +8385,57 @@ pub(super) fn face_detect1(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add("FaceDetectFrameSize", v.clone());
     }
     // Face1Position
-    if let Some(v) = r.values(16, 2, 2, Block::i16) {
+    if let Some(v) = r.values(16, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 1.0
+    {
         out.add("Face1Position", v.clone());
     }
     // Face2Position
-    if let Some(v) = r.values(20, 2, 2, Block::i16) {
+    if let Some(v) = r.values(20, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 2.0
+    {
         out.add("Face2Position", v.clone());
     }
     // Face3Position
-    if let Some(v) = r.values(24, 2, 2, Block::i16) {
+    if let Some(v) = r.values(24, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 3.0
+    {
         out.add("Face3Position", v.clone());
     }
     // Face4Position
-    if let Some(v) = r.values(28, 2, 2, Block::i16) {
+    if let Some(v) = r.values(28, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 4.0
+    {
         out.add("Face4Position", v.clone());
     }
     // Face5Position
-    if let Some(v) = r.values(32, 2, 2, Block::i16) {
+    if let Some(v) = r.values(32, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 5.0
+    {
         out.add("Face5Position", v.clone());
     }
     // Face6Position
-    if let Some(v) = r.values(36, 2, 2, Block::i16) {
+    if let Some(v) = r.values(36, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 6.0
+    {
         out.add("Face6Position", v.clone());
     }
     // Face7Position
-    if let Some(v) = r.values(40, 2, 2, Block::i16) {
+    if let Some(v) = r.values(40, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 7.0
+    {
         out.add("Face7Position", v.clone());
     }
     // Face8Position
-    if let Some(v) = r.values(44, 2, 2, Block::i16) {
+    if let Some(v) = r.values(44, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 8.0
+    {
         out.add("Face8Position", v.clone());
     }
     // Face9Position
-    if let Some(v) = r.values(48, 2, 2, Block::i16) {
+    if let Some(v) = r.values(48, 2, 2, Block::i16)
+        && cx.state.faces_detected >= 9.0
+    {
         out.add("Face9Position", v.clone());
     }
 }

@@ -59,6 +59,8 @@ pub enum Group {
     FotoStation,
     PhotoMechanic,
     Samsung,
+    /// The binary directories in IFD0 of a Panasonic RAW file.
+    PanasonicRaw,
     Composite,
 }
 
@@ -107,6 +109,7 @@ impl Group {
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
             Self::Samsung => "Samsung",
+            Self::PanasonicRaw => "PanasonicRaw",
             Self::Composite => "Composite",
         }
     }
@@ -469,7 +472,8 @@ impl Metadata {
                         | Group::ExifIfd
                         | Group::Gps
                         | Group::InteropIfd
-                        | Group::Iptc => 1,
+                        | Group::Iptc
+                        | Group::PanasonicRaw => 1,
                         Group::Trailer
                         | Group::Afcp
                         | Group::FotoStation

@@ -423,13 +423,22 @@ conformance diff needs, so milestone 3 is built in three layers:
   `RatingPercent`. `RebuildTIFF` and `GenerateTIFF` are ported, so
   ThumbnailTIFF and PreviewTIFF are built byte for byte (DNG and IIQ binary
   cases), and ThumbnailTIFF is no longer excluded from the DNG case.
-- Next: the RAW containers with their own structure (RW2, RAF, MRW, CRW,
+- Panasonic RW2 reads match: IFD0 uses the PanasonicRaw table
+  (`src/exif/panasonic_raw.rs`) with its WBInfo, WBInfo2 and DistortionInfo
+  directories and the sensor-border ImageWidth and ImageHeight composites.
+  The JpgFromRaw preview's metadata is read in place, as the reference's
+  Doc1 groups merge with the file's in its output. EXIF gains the GainControl,
+  SubjectDistanceRange and SensitivityType lookups, the `mm` print of
+  FocalLengthIn35mmFormat and the trailing-blank trim of Software; the
+  generator ports state-count RawConvs (Panasonic face positions) and
+  identity `OTHER` lookups. RW2 and RWL writes are refused (deferred).
+- Next: the RAW containers with their own structure (RAF, MRW, CRW,
   CR3, X3F; there is no upstream ORF fixture), then the 34 native RAW
   captures. The composites the DNG case excludes (LensID, Canon's and the
   derived optics ones) are shared with them.
-- Latest verification on macOS matched 422 standard conformance cases,
+- Latest verification on macOS matched 424 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 112 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 113 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

@@ -8,7 +8,8 @@ use crate::{
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
 };
 
-/// Whether `head` starts with a TIFF, BigTIFF or HD Photo header.
+/// Whether `head` starts with a TIFF, BigTIFF, HD Photo or Panasonic RAW
+/// header.
 pub(crate) fn detect(head: &[u8]) -> bool {
     [
         &b"II\x2a\0"[..],
@@ -17,6 +18,7 @@ pub(crate) fn detect(head: &[u8]) -> bool {
         b"MM\0\x2b",
         b"II\xbc\0",
         b"II\xbc\x01",
+        b"IIU\0",
     ]
     .iter()
     .any(|signature| head.starts_with(signature))
@@ -39,6 +41,8 @@ const RAW_TYPES: &[(&str, &str)] = &[
     ("NEF", "image/x-nikon-nef"),
     ("NRW", "image/x-nikon-nrw"),
     ("PEF", "image/x-pentax-pef"),
+    ("RW2", "image/x-panasonic-rw2"),
+    ("RWL", "image/x-leica-rwl"),
     ("SR2", "image/x-sony-sr2"),
     ("SRF", "image/x-sony-srf"),
     ("SRW", "image/x-samsung-srw"),
@@ -147,6 +151,14 @@ pub(crate) fn rewrite(
 ) -> Result<WriteReport, Error> {
     let (tiff, len, mut tiff_end) =
         exif::open_tiff(input, ReadOptions::default().max_metadata_bytes, "TIFF")?;
+    // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
+    // offset and a JpgFromRaw with full EXIF; port WriteJpgFromRaw and
+    // PatchRawDataOffset to rewrite one
+    if matches!(tiff.tiff_type, Some("RW2" | "RWL")) {
+        return Err(Error::UnsafeRewrite(
+            "Panasonic RAW files are not rewritten yet",
+        ));
+    }
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
     let mut iptc_edits = Vec::new();
