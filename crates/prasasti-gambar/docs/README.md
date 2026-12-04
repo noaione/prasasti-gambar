@@ -9,7 +9,8 @@ supports. The reference version is the distribution already in
 
 [Format baseline](exiftool-13.64-formats.tsv) ·
 [Rust API and internals](architecture.md) ·
-[Conformance and fixtures](conformance.md)
+[Conformance and fixtures](conformance.md) ·
+[Deferred work](deferred.md)
 
 ## parity contract
 
@@ -61,7 +62,9 @@ Milestones 0, 1 and 2 are complete. Every still-image format in milestone 2 has
 a native handler, and every writable carrier passes the create, replace,
 delete and no-op matrix for each metadata family the reference writes there.
 Variant depth and open namespace and tag coverage are recorded separately in
-the [implementation handoff](handoff.md). Milestone 3 is next.
+the [implementation handoff](handoff.md), and every deferred item with its
+location and completion check is in [deferred work](deferred.md). Milestone 3
+is next.
 
 ## references
 

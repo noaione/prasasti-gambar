@@ -281,6 +281,10 @@ repository's 120.
 
 ## resume at milestone 3
 
+Everything milestone 2 left open is listed, with locations and completion
+checks, in [deferred work](deferred.md). Do its first section before relying
+on writes.
+
 Start Camera RAW and MakerNotes on top of the TIFF and ISO BMFF handlers.
 Keep the full byte, payload and matrix comparisons enabled, and add a matrix
 carrier row when a RAW format advertises writes. The shared tag gaps above
