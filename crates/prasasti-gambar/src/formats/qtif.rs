@@ -1,9 +1,15 @@
 //! QuickTime Image Files: `idsc` sample description, `iicc` profile and `idat` image atoms.
 
-use std::io::{Read, Seek, SeekFrom};
+use std::{
+    fmt::Write,
+    io::{Read, Seek, SeekFrom},
+};
 
 use super::blocks::{self, Family};
-use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
+use crate::{
+    ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value,
+    icc::{MATRIX, PRIMARIES, TRANSFER},
+};
 
 const VENDORS: &[(&[u8], &str)] = &[
     (b"appl", "Apple"),
@@ -92,8 +98,6 @@ pub(super) fn read(
     Ok(output)
 }
 
-// shortcut: child atoms after the 86-byte description (colr, pasp, gama, fiel)
-// are not read, add them when a QTIF fixture carries them
 fn description(data: &[u8], output: &mut Metadata) {
     if data.len() < 86 {
         return;
@@ -141,4 +145,77 @@ fn description(data: &[u8], output: &mut Metadata) {
         tag(output, "CompressorName", text(name), None);
     }
     tag(output, "BitDepth", u32::from(order.u16(&data[82..])), None);
+
+    let mut children = &data[86..];
+    while children.len() >= 8 {
+        let size = order.u32(children) as usize;
+        let Some((atom, rest)) = children.split_at_checked(size).filter(|_| size >= 8) else {
+            break;
+        };
+        let body = &atom[8..];
+        match &atom[4..8] {
+            b"colr" => color(body, output),
+            b"pasp" if body.len() >= 4 => {
+                let mut ratio = order.u32(body).to_string();
+                for part in body[4..].as_chunks::<4>().0 {
+                    write!(ratio, ":{}", order.u32(part)).expect("writing to String");
+                }
+                tag(output, "PixelAspectRatio", ratio, None);
+            }
+            b"gama" if body.len() >= 4 => {
+                let gamma = f64::from(order.u32(body)) / 65536.0;
+                tag(output, "Gamma", (gamma * 1e5).round() / 1e5, None);
+            }
+            b"fiel" if !body.is_empty() => {
+                let mut raw = body[0].to_string();
+                let mut display = match body[0] {
+                    1 => "Progressive".into(),
+                    2 => "2:1 Interlaced".into(),
+                    value => format!("Unknown ({value})"),
+                };
+                for value in &body[1..] {
+                    write!(raw, " {value}").expect("writing to String");
+                    write!(display, "; {value}").expect("writing to String");
+                }
+                tag(output, "VideoFieldOrder", raw, Some(display));
+            }
+            _ => {}
+        }
+        children = rest;
+    }
+}
+
+fn color(data: &[u8], output: &mut Metadata) {
+    if let Some(profile) = data.get(..4) {
+        tag(
+            output,
+            "ColorProfiles",
+            String::from_utf8_lossy(profile).into_owned(),
+            None,
+        );
+    }
+    for (at, name, choices) in [
+        (4, "ColorPrimaries", PRIMARIES),
+        (6, "TransferCharacteristics", TRANSFER),
+        (8, "MatrixCoefficients", MATRIX),
+    ] {
+        if let Some(bytes) = data.get(at..at + 2) {
+            let value = u32::from(ByteOrder::Big.u16(bytes));
+            let display = choices.iter().find(|(id, _)| *id == value).map_or_else(
+                || format!("Unknown ({value})"),
+                |(_, text)| (*text).to_owned(),
+            );
+            tag(output, name, value, Some(display));
+        }
+    }
+    if let Some(&flags) = data.get(10) {
+        let full = flags >> 7;
+        let display = if full == 0 { "Limited" } else { "Full" };
+        tag(
+            output,
+            "VideoFullRangeFlag",
+            u32::from(full),
+            Some(display.into()),
+        );
+    }
 }

@@ -3,7 +3,7 @@
 use super::{Out, fixed, fixed_list, u16_at, u32_at};
 use crate::{Group, Metadata, Value};
 
-const PRIMARIES: &[(u32, &str)] = &[
+pub(crate) const PRIMARIES: &[(u32, &str)] = &[
     (1, "BT.709"),
     (2, "Unspecified"),
     (4, "BT.470 System M (historical)"),
@@ -18,7 +18,7 @@ const PRIMARIES: &[(u32, &str)] = &[
     (22, "EBU Tech. 3213-E"),
 ];
 
-const TRANSFER: &[(u32, &str)] = &[
+pub(crate) const TRANSFER: &[(u32, &str)] = &[
     (0, "For future use (0)"),
     (1, "BT.709"),
     (2, "Unspecified"),
@@ -40,7 +40,7 @@ const TRANSFER: &[(u32, &str)] = &[
     (18, "BT.2100 HLG, ARIB STD-B67"),
 ];
 
-const MATRIX: &[(u32, &str)] = &[
+pub(crate) const MATRIX: &[(u32, &str)] = &[
     (0, "Identity matrix"),
     (1, "BT.709"),
     (2, "Unspecified"),

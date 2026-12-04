@@ -827,3 +827,28 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
     ));
     assert!(output.is_empty());
 }
+
+#[test]
+fn reads_quicktime_sample_description_child_atoms() {
+    let data = include_bytes!("data/sample-description.qtif");
+    let info = read_bytes(data, &Default::default()).unwrap();
+    for (name, raw, display) in [
+        ("ColorProfiles", "nclx".into(), "nclx"),
+        ("ColorPrimaries", 12u32.into(), "SMPTE EG 432-1"),
+        ("TransferCharacteristics", 13u32.into(), "sRGB or sYCC"),
+        (
+            "MatrixCoefficients",
+            13u32.into(),
+            "Chromaticity-derived constant luminance",
+        ),
+        ("VideoFullRangeFlag", 1u32.into(), "Full"),
+        ("PixelAspectRatio", "16:15".into(), "16:15"),
+        ("Gamma", 2.2.into(), "2.2"),
+        ("VideoFieldOrder", "1 6".into(), "Progressive; 6"),
+    ] {
+        let selector = TagSelector::qualified(Group::QuickTime, name);
+        let tag = info.get(&selector).unwrap();
+        assert_eq!(tag.raw_value(), &raw);
+        assert_eq!(tag.display_value(), display);
+    }
+}

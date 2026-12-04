@@ -6,6 +6,7 @@ mod structured;
 use crate::{Error, Group, Metadata, Tag, TagSelector, Value};
 
 use self::catalog::{CLASSES, MANUFACTURERS, TAGS, TECHNOLOGY};
+pub(crate) use self::structured::{MATRIX, PRIMARIES, TRANSFER};
 
 /// Whether the selector names the ICC profile block, the only ICC tag the
 /// reference writes.
