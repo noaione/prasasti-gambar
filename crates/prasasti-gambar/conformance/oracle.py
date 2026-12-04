@@ -93,14 +93,14 @@ def write_outcome(result: subprocess.CompletedProcess[bytes]) -> str:
 
 
 class Oracle:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, timezone: str = "UTC") -> None:
         self.root = root.resolve()
         perl = shutil.which("perl")
         self.executable = self.root / "exiftool"
         if perl is None or not self.executable.is_file():
             raise ReferenceError(f"reference requires Perl and {self.executable}")
         self.perl = perl
-        self.env = {**os.environ, "LC_ALL": "C", "TZ": "UTC"}
+        self.env = {**os.environ, "LC_ALL": "C", "TZ": timezone}
         self.env.pop("PERL5OPT", None)
         result = self.cli(("-ver",), self.root)
         version = result.stdout.decode("utf-8").strip()

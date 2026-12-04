@@ -219,6 +219,10 @@ pub struct WriteOptions {
     pub xmp_toolkit: Option<String>,
     /// Allow metadata edits to wrap a bare JPEG XL codestream in a container.
     pub wrap_jxl_codestream: bool,
+    /// Fixed offset east of UTC, in minutes (-1439 to 1439), for IPTC times
+    /// written without an explicit zone. `None` uses the system's local zone
+    /// on the supplied date, or the current local offset for a time alone.
+    pub iptc_time_offset_minutes: Option<i16>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

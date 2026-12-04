@@ -27,7 +27,6 @@ them first.
 
 | Item | Where | Why it waited | Done when |
 | --- | --- | --- | --- |
-| IPTC times without an offset are written as UTC; the reference uses the local zone | `src/iptc/write.rs:89` | Output must stay deterministic in tests. Needs a time-zone option (default local, tests pin it) | An IPTC time edit matches the reference with `TZ` set to a non-UTC zone |
 | EXIF that grows or shrinks is refused when EXIF has a maker note and a trailer follows | `src/formats/jpeg/write.rs` | The reference moves maker-note previews in trailers | Compare a rewrite that moves a trailer-backed preview. The separate `Canon.jpg` copy case now matches byte for byte. |
 | Edits that would move MPF images in a trailer are refused | `src/formats/jpeg/write.rs:465` | MPF offsets are never rewritten | MPF offsets are repaired and an IPTC edit on `ExifTool.jpg` matches |
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |

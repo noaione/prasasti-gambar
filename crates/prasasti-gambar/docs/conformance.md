@@ -163,7 +163,9 @@ The reference uses its optional `Compress::Zlib` module for PNG profile
 compression. Pass `--with-brotli` to include compressed JPEG XL metadata reads, edits
 and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
 and `IO::Uncompress::Brotli` modules on Perl's search path.
-Scoped exclusions are part of each case.
+Scoped exclusions are part of each case. The IPTC time-write cases set
+`TZ` for both tools and compare the current local offset and dated times
+on either side of daylight-saving changes.
 
 The `matrix-*` cases create, replace and delete each metadata family on each
 writable still-image carrier, plus a no-op. A case may carry `setup`: reference

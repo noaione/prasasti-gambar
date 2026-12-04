@@ -209,7 +209,8 @@ pub(crate) fn rewrite(
         }
         let irb = irbs.first().map(|(_, _, data)| data.as_slice());
         let block = irb.map(photoshop::iptc_block).transpose()?.flatten();
-        let (new_iptc, applied) = iptc::apply(block, &iptc_edits)?;
+        let (new_iptc, applied) =
+            iptc::apply(block, &iptc_edits, options.iptc_time_offset_minutes)?;
         iptc_applied = applied;
         new_irb = new_iptc
             .map(|block| photoshop::with_iptc(irb.unwrap_or_default(), &block))
@@ -436,11 +437,17 @@ pub(crate) fn rewrite(
                 new_start,
                 &iptc_edits,
                 &mut trailer_applied,
+                options.iptc_time_offset_minutes,
             )?
         } else if found.kind == trailer::Kind::Samsung {
             trailer::samsung_at(&old, new_start)?
         } else {
-            trailer::foto_edit(&old, &iptc_edits, &mut trailer_applied)?
+            trailer::foto_edit(
+                &old,
+                &iptc_edits,
+                &mut trailer_applied,
+                options.iptc_time_offset_minutes,
+            )?
         };
         moved += rebuilt.len() as i64 - old.len() as i64;
         if rebuilt != old {

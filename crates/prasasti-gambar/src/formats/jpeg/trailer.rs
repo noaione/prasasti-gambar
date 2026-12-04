@@ -305,11 +305,12 @@ fn edit_iptc<'a>(
     old: &'a [u8],
     edits: &[IptcEdit<'_>],
     applied: &mut [bool],
+    offset_minutes: Option<i16>,
 ) -> Result<Cow<'a, [u8]>, Error> {
     if edits.is_empty() {
         return Ok(Cow::Borrowed(old));
     }
-    let (replacement, outcomes) = iptc::apply(Some(old), edits)?;
+    let (replacement, outcomes) = iptc::apply(Some(old), edits, offset_minutes)?;
     for (applied, outcome) in applied.iter_mut().zip(outcomes) {
         *applied |= outcome;
     }
@@ -323,13 +324,14 @@ pub(super) fn afcp_at(
     new_start: u64,
     edits: &[IptcEdit<'_>],
     applied: &mut [bool],
+    offset_minutes: Option<i16>,
 ) -> Result<Vec<u8>, Error> {
     let invalid = || Error::UnsafeRewrite("a malformed AFCP trailer");
     let entries = afcp_entries(data, start).ok_or_else(invalid)?;
     let mut records = Vec::new();
     for (id, body) in entries {
         let replacement = if id == b"IPTC" {
-            let edited = edit_iptc(body, edits, applied)?;
+            let edited = edit_iptc(body, edits, applied, offset_minutes)?;
             if edited.is_empty() && matches!(edited, Cow::Owned(_)) {
                 continue;
             }
@@ -406,13 +408,14 @@ pub(super) fn foto_edit(
     data: &[u8],
     edits: &[IptcEdit<'_>],
     applied: &mut [bool],
+    offset_minutes: Option<i16>,
 ) -> Result<Vec<u8>, Error> {
     let records =
         foto_records(data).ok_or(Error::UnsafeRewrite("a malformed FotoStation trailer"))?;
     let mut out = Vec::new();
     for (id, body) in records.into_iter().rev() {
         let body = if id == 1 {
-            edit_iptc(body, edits, applied)?
+            edit_iptc(body, edits, applied, offset_minutes)?
         } else {
             Cow::Borrowed(body)
         };
@@ -847,7 +850,7 @@ mod tests {
     #[test]
     fn afcp_moves_its_offsets() {
         assert_eq!(
-            afcp_at(&afcp(100), 100, 130, &[], &mut []).unwrap(),
+            afcp_at(&afcp(100), 100, 130, &[], &mut [], None).unwrap(),
             afcp(130)
         );
     }

@@ -208,7 +208,8 @@ pub(crate) fn rewrite(
     if !iptc_edits.is_empty() {
         let existing = tiff.ifd0_entry(0x83bb);
         let selected = values(&iptc_edits);
-        let (block, mut applied) = iptc::apply(existing, &selected)?;
+        let (block, mut applied) =
+            iptc::apply(existing, &selected, options.iptc_time_offset_minutes)?;
         if let Some(mut block) = block {
             // Photoshop and Nikon expect the field type to be LONG.
             block.resize(block.len().next_multiple_of(4), 0);
@@ -221,7 +222,8 @@ pub(crate) fn rewrite(
         if let Some(irb) = tiff.ifd0_entry(0x8649)
             && let Some(block) = photoshop::iptc_block(irb)?
         {
-            let (replacement, nested) = iptc::apply(Some(block), &selected)?;
+            let (replacement, nested) =
+                iptc::apply(Some(block), &selected, options.iptc_time_offset_minutes)?;
             if let Some(block) = replacement {
                 let irb = photoshop::with_iptc(irb, &block)?;
                 raw.push((

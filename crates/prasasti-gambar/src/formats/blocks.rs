@@ -174,7 +174,11 @@ pub(super) fn rewrite(
                 (replacement.unwrap_or_default(), applied)
             }
             Family::Iptc => {
-                let (data, applied) = iptc::apply(before.as_deref(), &values.collect::<Vec<_>>())?;
+                let (data, applied) = iptc::apply(
+                    before.as_deref(),
+                    &values.collect::<Vec<_>>(),
+                    options.iptc_time_offset_minutes,
+                )?;
                 (data.unwrap_or_default(), applied)
             }
             Family::Icc => {

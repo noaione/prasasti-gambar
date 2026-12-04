@@ -5,6 +5,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+    tz::{AmbiguousOffset, TimeZone},
+};
+
 use super::catalog::{Dataset, Format, by_name, is_date, is_time};
 use super::fields;
 use crate::{Error, Group, TagSelector, Value};
@@ -63,8 +69,18 @@ fn date(text: &str) -> Option<String> {
 }
 
 /// `HH:MM:SS[+HH:MM]` to `HHMMSS+HHMM`.
-fn time(text: &str) -> Option<String> {
-    let text = text.trim_end();
+fn time(text: &str, offset_minutes: Option<i16>) -> Option<String> {
+    let text = text.trim();
+    let (date, text) = match text.rsplit_once(char::is_whitespace) {
+        Some((date, time)) => {
+            let date = date.trim_end();
+            if date.len() != 10 || date.as_bytes()[4] != b':' || date.as_bytes()[7] != b':' {
+                return None;
+            }
+            (Some(date.replace(':', "-").parse::<Date>().ok()?), time)
+        }
+        None => (None, text),
+    };
     let digits_end = text
         .find(|c: char| !(c.is_ascii_digit() || c == ':'))
         .unwrap_or(text.len());
@@ -86,9 +102,36 @@ fn time(text: &str) -> Option<String> {
         }
         format!("{sign}{rest}")
     } else if zone.is_empty() {
-        // shortcut: the reference uses the local zone here, this uses UTC; pass
-        // an explicit offset for portable results
-        "+0000".to_owned()
+        let minutes = if let Some(fixed) = offset_minutes {
+            i32::from(fixed)
+        } else {
+            let zone = TimeZone::system();
+            let offset = if let Some(date) = date {
+                let time = Time::new(
+                    clock.get(0..2)?.parse().ok()?,
+                    clock.get(2..4)?.parse().ok()?,
+                    clock.get(4..6)?.parse().ok()?,
+                    0,
+                )
+                .ok()?;
+                match zone.to_ambiguous_timestamp(date.to_datetime(time)).offset() {
+                    AmbiguousOffset::Unambiguous { offset } => offset,
+                    AmbiguousOffset::Gap { before, .. } | AmbiguousOffset::Fold { before, .. } => {
+                        before
+                    }
+                }
+            } else {
+                // The date is stored separately, so the reference uses today's offset.
+                zone.to_offset(Timestamp::now())
+            };
+            offset.seconds() / 60
+        };
+        if !(-1439..=1439).contains(&minutes) {
+            return None;
+        }
+        let sign = if minutes < 0 { '-' } else { '+' };
+        let absolute = minutes.abs();
+        format!("{sign}{:02}{:02}", absolute / 60, absolute % 60)
     } else {
         return None;
     };
@@ -106,7 +149,12 @@ fn truncate(mut text: String, max: usize) -> String {
     text
 }
 
-fn encode(tag: &TagSelector, entry: &Dataset, value: &Value) -> Result<Vec<u8>, Error> {
+fn encode(
+    tag: &TagSelector,
+    entry: &Dataset,
+    value: &Value,
+    offset_minutes: Option<i16>,
+) -> Result<Vec<u8>, Error> {
     let &(record, id, _, format, _, min, max) = entry;
     match format {
         Format::Int => {
@@ -135,7 +183,7 @@ fn encode(tag: &TagSelector, entry: &Dataset, value: &Value) -> Result<Vec<u8>, 
         Format::Text => {
             let mut text = text(value).ok_or_else(|| invalid(tag, "expected text"))?;
             if is_time(record, id) {
-                text = time(&text)
+                text = time(&text, offset_minutes)
                     .ok_or_else(|| invalid(tag, "invalid time, use HH:MM:SS[+/-HH:MM]"))?;
             }
             // the reference pads short strings with spaces and truncates long ones
@@ -242,6 +290,7 @@ type Change = (Vec<Vec<u8>>, bool);
 pub(crate) fn apply(
     existing: Option<&[u8]>,
     edits: &[(&TagSelector, Option<&Value>)],
+    offset_minutes: Option<i16>,
 ) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
     let block = existing.unwrap_or_default();
     let (datasets, warning) = fields(block);
@@ -265,10 +314,10 @@ pub(crate) fn apply(
             None => Vec::new(),
             Some(Value::List(items)) if list => items
                 .iter()
-                .map(|item| encode(selector, entry, item))
+                .map(|item| encode(selector, entry, item, offset_minutes))
                 .collect::<Result<_, _>>()?,
             Some(Value::List(_)) => return Err(invalid(selector, "the dataset takes one value")),
-            Some(value) => vec![encode(selector, entry, value)?],
+            Some(value) => vec![encode(selector, entry, value, offset_minutes)?],
         };
         applied.push(!values.is_empty() || present(record, id));
         changes.insert((record, id), (values, list));
@@ -354,7 +403,7 @@ mod tests {
     fn creates_record_with_mandatory_version_last() {
         let keywords = set("Keywords");
         let value = Value::from("new");
-        let (block, applied) = apply(None, &[(&keywords, Some(&value))]).unwrap();
+        let (block, applied) = apply(None, &[(&keywords, Some(&value))], None).unwrap();
         assert_eq!(applied, [true]);
         assert_eq!(
             names(&block.unwrap()),
@@ -382,6 +431,7 @@ mod tests {
         let (out, _) = apply(
             Some(&block),
             &[(&keywords, Some(&list)), (&contact, Some(&me))],
+            None,
         )
         .unwrap();
         let ids: Vec<_> = names(&out.unwrap())
@@ -408,27 +458,30 @@ mod tests {
         block.extend(header(2, 5, 1));
         block.push(b'x');
         let name = set("ObjectName");
-        let (out, applied) = apply(Some(&block), &[(&name, None)]).unwrap();
+        let (out, applied) = apply(Some(&block), &[(&name, None)], None).unwrap();
         assert_eq!(applied, [true]);
         assert!(out.unwrap().is_empty());
         let absent = set("City");
-        let (out, applied) = apply(Some(&block), &[(&absent, None)]).unwrap();
+        let (out, applied) = apply(Some(&block), &[(&absent, None)], None).unwrap();
         assert_eq!((out, applied), (None, vec![false]));
     }
 
     #[test]
     fn converts_dates_times_and_lengths() {
         assert_eq!(date("2004:02:26").as_deref(), Some("20040226"));
-        assert_eq!(time("10:30:55-05:00").as_deref(), Some("103055-0500"));
-        assert_eq!(time("10:30:55").as_deref(), Some("103055+0000"));
+        assert_eq!(
+            time("10:30:55-05:00", Some(420)).as_deref(),
+            Some("103055-0500")
+        );
+        assert_eq!(time("10:30:55", Some(345)).as_deref(), Some("103055+0545"));
         let urgency = by_name("Urgency").unwrap();
         assert_eq!(
-            encode(&set("Urgency"), urgency, &Value::Unsigned(5)).unwrap(),
+            encode(&set("Urgency"), urgency, &Value::Unsigned(5), None).unwrap(),
             b"5"
         );
         let category = by_name("Category").unwrap();
         assert_eq!(
-            encode(&set("Category"), category, &"abcd".into()).unwrap(),
+            encode(&set("Category"), category, &"abcd".into(), None).unwrap(),
             b"abc"
         );
     }

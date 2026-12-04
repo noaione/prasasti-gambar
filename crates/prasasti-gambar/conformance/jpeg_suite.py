@@ -268,6 +268,7 @@ class Scenario:
     binary: dict[str, str] | None = None
     deferred_diagnostics: tuple[str, ...] = ()
     backup: bool = False
+    timezone: str = "UTC"
 
 
 def raw_id(filename: str) -> str:
@@ -387,6 +388,7 @@ def scenario_edit(
     exclude: tuple[str, ...] = DEFERRED,
     readback_profile: str = "jpeg-grouped-numeric",
     setup: Sequence[str] = (),
+    timezone: str = "UTC",
 ) -> Scenario:
     fixtures = [f"t/images/{filename}", *(f"t/images/{name}" for name in extra)]
     args = ["-overwrite_original"]
@@ -412,6 +414,7 @@ def scenario_edit(
         exclude=exclude,
         edits=edits,
         backup=source is not None,
+        timezone=timezone,
     )
 
 
@@ -1936,6 +1939,22 @@ def scenarios() -> list[Scenario]:
             ["-IPTC:Caption-Abstract=Updated"],
             [set_tag("Caption-Abstract", "Updated", "IPTC")],
         ),
+        *[
+            iptc_edit(
+                f"iptc-time-{name}",
+                BARE,
+                [f"-IPTC:TimeCreated={time}"],
+                [set_tag("TimeCreated", time, "IPTC")],
+                timezone=timezone,
+            )
+            for name, time, timezone in (
+                ("local", "10:30:55", "Asia/Kathmandu"),
+                ("dated-summer", "2024:07:01 10:30:55", "America/New_York"),
+                ("dated-winter", "2024:01:01 10:30:55", "America/New_York"),
+                ("dated-gap", "2024:03:10 02:30:55", "America/New_York"),
+                ("dated-fold", "2024:11:03 01:30:55", "America/New_York"),
+            )
+        ],
         xmp_edit(
             "xmp-replace-list",
             "XMP.jpg",
@@ -2403,12 +2422,13 @@ def webp_payload(data: bytes) -> tuple[bytes, ...]:
 
 
 def invoke(
-    adapter: Path, scratch: Path, **request: Any
+    adapter: Path, scratch: Path, *, timezone: str = "UTC", **request: Any
 ) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.run(
         [adapter],
         cwd=scratch,
         input=json.dumps(request).encode(),
+        env={**os.environ, "TZ": timezone},
         capture_output=True,
         timeout=30,
         check=False,
@@ -2448,6 +2468,7 @@ def candidate_observation(
     process = invoke(
         adapter,
         scratch,
+        timezone=scenario.timezone,
         operation="write",
         path=filename,
         output=staged.name,
@@ -2643,7 +2664,14 @@ def main() -> int:
                 root, selected_pins = options.corpus, corpus_pins
             else:
                 root, selected_pins = oracle.root, pins
-            reference = capture_case(case, oracle, root, selected_pins)
+            case_oracle = (
+                oracle
+                if scenario.timezone == oracle.env["TZ"]
+                else Oracle(options.reference, timezone=scenario.timezone)
+            )
+            reference = capture_case(case, case_oracle, root, selected_pins)
+            if scenario.timezone != oracle.env["TZ"]:
+                reference["capability"]["timezone"] = scenario.timezone
             reference["capability"]["include_tags"] = scenario.include
             reference["capability"]["exclude_tags"] = scenario.exclude
             reference["capability"]["deferred_diagnostics"] = (
@@ -2674,7 +2702,7 @@ def main() -> int:
                 # the candidate starts from the reference's prepared file, so only the step under test differs
                 if (
                     "setup" in case
-                    and prepare(case, oracle, scratch) != reference["prepared"]
+                    and prepare(case, case_oracle, scratch) != reference["prepared"]
                 ):
                     raise ValueError(
                         f"setup produced a different file than at reference capture: {case['id']}"
