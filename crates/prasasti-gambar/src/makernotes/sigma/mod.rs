@@ -2,6 +2,7 @@
 
 mod tables;
 
+pub(crate) use tables::lens_type;
 pub(super) use tables::read;
 
 fn note_version(data: &[u8]) -> f64 {

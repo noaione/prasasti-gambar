@@ -28,4 +28,5 @@ mod raf;
 pub(crate) mod raster;
 pub(crate) mod webp;
 mod wpg;
+pub(crate) mod x3f;
 mod xcf;

@@ -460,10 +460,18 @@ conformance diff needs, so milestone 3 is built in three layers:
   excluded (`CR3_DEFERRED`) for milestone 4. CR3_DEFERRED also lists the
   Canon maker-note tags the EOS M50 note gets wrong; that is a Canon table
   coverage gap, listed in deferred work. CR3 writes are refused.
-- Next: the RAW containers with their own structure (X3F, Kyocera RAW;
-  there is no upstream ORF fixture), then the 34 native RAW
-  captures. The composites the DNG case excludes (LensID, Canon's and the
-  derived optics ones) are shared with them.
+- Kyocera RAW reads match for the Contax N Digital. The parser recognizes
+  the reversed Make field and reads the fixed big-endian header, including
+  the camera's ISO, shutter and aperture value conversions.
+- Sigma X3F reads match for the SD10 and DP2. The reader follows the footer
+  directory to the UTF-16 property block and the JPEG previews, without
+  loading sensor data. The DP2's embedded JPEG supplies EXIF and Sigma
+  MakerNotes, and both JPEG payloads are compared byte for byte. Writes are
+  deferred because resizing EXIF moves a MakerNote-referenced preview.
+- The next capture batch is the [34 native samples](native-raw.tsv). It
+  includes Olympus ORF, which has no upstream fixture. The RAW read
+  comparisons still exclude the shared optics and MakerNote composites
+  listed in [deferred work](deferred.md).
 - Latest verification on macOS matched 434 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
   ExifTool 13.64. All 118 Rust tests and four harness tests passed.

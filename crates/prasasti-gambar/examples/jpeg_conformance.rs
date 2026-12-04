@@ -26,6 +26,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("GPS") => Group::Gps,
         Some("JFXX") => Group::Jfxx,
         Some("MakerNotes") => Group::MakerNotes,
+        Some("SigmaRaw") => Group::SigmaRaw,
         Some("IPTC") => Group::Iptc,
         Some("Photoshop") => Group::Photoshop,
         Some("PNG") => Group::Png,

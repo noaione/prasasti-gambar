@@ -328,7 +328,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0033 => {
             if !MODEL_0.is_match(cx.model) && cx.state.maker_note_sigma_ver < 4.0 {
-                out.add("ExposureTime2", e.value());
+                if let Some(v) = e.value().as_f64().or_else(|| e.text().parse().ok()) {
+                    let value = v * 1e-6;
+                    let printed = exposure_time(value);
+                    out.add("ExposureTime2", e.value())
+                        .set_value(value)
+                        .set_print(printed);
+                }
             } else {
                 out.unknown(e);
             }
@@ -349,7 +355,16 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0039 => {
             if cx.state.maker_note_sigma_ver < 3.0 {
-                out.add("SensorTemperature", e.value());
+                let v = e.value();
+                let printed = {
+                    let text = v.to_string();
+                    if text.parse::<i64>().is_ok() {
+                        format!("{text} C")
+                    } else {
+                        text
+                    }
+                };
+                out.add("SensorTemperature", e.value()).set_print(printed);
             } else {
                 out.unknown(e);
             }
@@ -413,8 +428,19 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x004b => {
-            if MODEL_1.is_match(cx.model) || MODEL_2.is_match(cx.model) {
-                out.add("ExposureTime2", e.value());
+            if MODEL_1.is_match(cx.model) {
+                if let Some(v) = e.value().as_f64().or_else(|| e.text().parse().ok()) {
+                    let printed = exposure_time(v);
+                    out.add("ExposureTime2", e.value()).set_print(printed);
+                }
+            } else if MODEL_2.is_match(cx.model) {
+                if let Some(v) = e.value().as_f64().or_else(|| e.text().parse().ok()) {
+                    let value = v / 1e6;
+                    let printed = exposure_time(value);
+                    out.add("ExposureTime2", e.value())
+                        .set_value(value)
+                        .set_print(printed);
+                }
             } else {
                 out.unknown(e);
             }
@@ -428,7 +454,16 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0055 => {
             if cx.state.maker_note_sigma_ver >= 3.0 {
-                out.add("SensorTemperature", e.value());
+                let v = e.value();
+                let printed = {
+                    let text = v.to_string();
+                    if text.parse::<i64>().is_ok() {
+                        format!("{text} C")
+                    } else {
+                        text
+                    }
+                };
+                out.add("SensorTemperature", e.value()).set_print(printed);
             } else {
                 out.unknown(e);
             }
@@ -623,7 +658,7 @@ fn metering_mode(value: &str) -> Option<&'static str> {
     })
 }
 
-fn lens_type(value: i64) -> Option<&'static str> {
+pub(crate) fn lens_type(value: i64) -> Option<&'static str> {
     Some(match value {
         16 => "Sigma 50mm F2.8 EX DG MACRO",
         22 => "Sigma 18-50mm F3.5-5.6 DC",

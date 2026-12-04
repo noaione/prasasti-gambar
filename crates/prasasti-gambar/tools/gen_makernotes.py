@@ -74,6 +74,12 @@ PORTS: dict[str, tuple[str, str]] = {
         'if $N == 65535.0 { "n/a".to_owned() } else { $V.to_string() }',
         "text",
     ),
+    "$val * 1e-6": ("$N * 1e-6", "num"),
+    "$val / 1000000": ("$N / 1e6", "num"),
+    'IsInt($val) ? "$val C" : $val': (
+        '{ let text = $V.to_string(); if text.parse::<i64>().is_ok() { format!("{text} C") } else { text } }',
+        "text",
+    ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
     "2 ** ($val / 2)": ("2.0_f64.powf($N / 2.0)", "num"),
     "abs($val)<100 ? 2**(-$val) : 0": (
@@ -614,7 +620,9 @@ KEYWORDS = {
 
 def defined(path: Path) -> list[str]:
     """The functions a hand-written module defines, for the generated imports."""
-    return re.findall(r"^(?:pub\(super\) )?fn (\w+)", path.read_text(), re.MULTILINE)
+    return re.findall(
+        r"^(?:pub\((?:super|crate)\) )?fn (\w+)", path.read_text(), re.MULTILINE
+    )
 
 
 def number(literal: str) -> float:
@@ -1021,8 +1029,13 @@ class Generator:
                 f"{k if numeric else text(k)} => {text(label)}," for k, label in entries
             )
             argument = "value: i64" if numeric else "value: &str"
+            visibility = (
+                "pub(crate) "
+                if self.vendor == "sigma" and function == "lens_type"
+                else ""
+            )
             self.lookup_code.append(
-                f"fn {function}({argument}) -> Option<&'static str> {{\n"
+                f"{visibility}fn {function}({argument}) -> Option<&'static str> {{\n"
                 f"Some(match value {{\n{arms}\n_ => return None,\n}})\n}}\n"
             )
         return self.lookups[key], numeric
@@ -1650,6 +1663,8 @@ class Generator:
         if info.get("count") not in (None, "1") and kind in ("int", "rat"):
             # a list keeps its decoded value
             kind = "value"
+        if self.vendor == "sigma" and info["name"] == "ExposureTime2":
+            kind = "num"
         offset = info.get("isoffset") in ("1", "2", "3") and kind == "int"
         value = Value("v", kind)
         # the raw value keeps every item of a list the conversions read one of
@@ -1674,6 +1689,11 @@ class Generator:
                 return collapse("let Some(v) = e.int()", lines)
             case "rat":
                 return collapse("let Some(v) = e.rational()", lines)
+            case "num":
+                return collapse(
+                    "let Some(v) = e.value().as_f64().or_else(|| e.text().parse().ok())",
+                    lines,
+                )
             case "text":
                 return ["let v = e.text();", *lines]
             case "bytes":

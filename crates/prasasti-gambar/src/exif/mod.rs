@@ -764,9 +764,12 @@ pub(crate) fn embedded_jpeg(data: &[u8], offset: u64, options: &ReadOptions) -> 
             // shortcut: only the thumbnail and maker-note preview offsets
             // move, add others when a fixture shows them
             if matches!(tag.name(), "ThumbnailOffset" | "PreviewImageStart")
-                && let Some(start) = tag.converted.as_ref().and_then(Value::as_u64)
+                && let Some(start) = tag
+                    .value()
+                    .as_u64()
+                    .and_then(|start| start.checked_add(offset))
             {
-                tag.converted = Some(Value::Unsigned(start + offset));
+                tag.converted = Some(Value::Unsigned(start));
             }
             tag
         })

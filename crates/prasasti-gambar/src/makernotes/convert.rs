@@ -82,7 +82,7 @@ pub(super) fn distance_display(distance: f64) -> String {
     }
 }
 
-pub(super) fn print_fraction(value: f64) -> String {
+pub(crate) fn print_fraction(value: f64) -> String {
     let value = value * 1.00001;
     if value == 0.0 {
         return "0".into();

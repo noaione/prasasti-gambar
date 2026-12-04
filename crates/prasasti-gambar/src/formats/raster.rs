@@ -4,7 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, xcf,
+    cr3, crw, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f,
+    xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -31,6 +32,7 @@ pub(crate) enum Format {
     Crw,
     Cr3,
     Kyocera,
+    X3f,
     Pict(pict::Header),
     Qtif,
     Fpx,
@@ -69,6 +71,9 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if crw::detect(head) {
         return Some(Format::Crw);
+    }
+    if x3f::detect(head) {
+        return Some(Format::X3f);
     }
     if kyocera::detect(head) {
         return Some(Format::Kyocera);
@@ -166,6 +171,7 @@ pub(crate) fn read(
         Format::Crw => crw::read(input, options)?,
         Format::Cr3 => cr3::read(input, options)?,
         Format::Kyocera => kyocera::read(input, options)?,
+        Format::X3f => x3f::read(input, options)?,
         Format::Pict(header) => pict::read(header),
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,

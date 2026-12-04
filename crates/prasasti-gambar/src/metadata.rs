@@ -63,6 +63,7 @@ pub enum Group {
     PanasonicRaw,
     /// The header and raw image directories of a FujiFilm RAF file.
     Raf,
+    SigmaRaw,
     Composite,
 }
 
@@ -113,6 +114,7 @@ impl Group {
             Self::Samsung => "Samsung",
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
+            Self::SigmaRaw => "SigmaRaw",
             Self::Composite => "Composite",
         }
     }
@@ -487,7 +489,7 @@ impl Metadata {
                         // EXIF tags of the same name win over the maker note's
                         Group::MakerNotes => 2,
                         // the reference reads these at priority zero, so the first one found wins
-                        Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
+                        Group::Ifd1 | Group::SubIfd | Group::Photoshop | Group::SigmaRaw => 3,
                         Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
                         Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
                         // JFIF density has priority -1 and yields to every other location

@@ -299,6 +299,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "raf": ("RAF", "RAF"),
         "mrw": ("MRW", "MRW"),
         "raw": ("RAW", "RAW"),
+        "x3f": ("X3F", "X3F"),
         "crw": ("CRW", "CRW"),
         "cr3": ("CR3", "CR3"),
         "iiq": ("IIQ", "IIQ"),
@@ -1078,6 +1079,32 @@ def scenarios() -> list[Scenario]:
                 exclude=CR3_DEFERRED,
             )
             for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
+                f"raw-{Path(sample).stem.lower()}-x3f-{mode}",
+                sample,
+                f"jpeg-grouped-{mode}",
+                include=(*GROUPED, "SigmaRaw:", "MakerNotes:"),
+                exclude=DNG_DEFERRED,
+            )
+            for sample in ("Sigma.x3f", "SigmaDP2.x3f")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
+                f"raw-sigmadp2-x3f-{tag.lower()}",
+                "SigmaDP2.x3f",
+                "binary",
+                selector={"name": tag, "group": "SigmaRaw"},
+                # The name also requests the dummy preview in the Sigma MakerNote.
+                deferred_diagnostics=(
+                    "Warning: [minor] PreviewImage is not a valid JPEG image - SigmaDP2.x3f",
+                )
+                if tag == "PreviewImage"
+                else (),
+            )
+            for tag in ("JpgFromRaw", "PreviewImage")
         ],
         scenario_read(
             "raw-canonraw-crw-xmp",

@@ -7,6 +7,7 @@ mod canon;
 mod canonraw;
 mod casio;
 mod convert;
+pub(crate) use convert::print_fraction;
 mod detect;
 mod flir;
 mod fujifilm;
@@ -26,6 +27,7 @@ mod plist;
 mod ricoh;
 mod sanyo;
 mod sigma;
+pub(crate) use sigma::lens_type as sigma_lens;
 mod sony;
 mod vendors;
 

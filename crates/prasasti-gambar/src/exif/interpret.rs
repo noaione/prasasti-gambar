@@ -936,6 +936,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
     // the reference takes these from any group, a maker note's after EXIF's
     let aperture = get(Group::ExifIfd, "FNumber")
+        .or_else(|| get(Group::SigmaRaw, "FNumber"))
         .or_else(|| get(Group::MakerNotes, "FNumber"))
         .or_else(|| get(Group::ExifIfd, "ApertureValue"))
         .or_else(|| get(Group::MakerNotes, "ApertureValue"));
@@ -970,6 +971,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))
+            .or_else(|| get(Group::SigmaRaw, name))
             .or_else(|| full(name))
             .or_else(|| get(Group::Ifd0, name))
             .or_else(|| get(Group::MakerNotes, name))
@@ -1006,6 +1008,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     let shutter = get(Group::ExifIfd, "ExposureTime")
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"))
+        .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ShutterSpeedValue"));
     let coord = |name, reference, negative| {
