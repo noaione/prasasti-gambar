@@ -61,6 +61,8 @@ pub enum Group {
     Samsung,
     /// The binary directories in IFD0 of a Panasonic RAW file.
     PanasonicRaw,
+    /// The header and raw image directories of a FujiFilm RAF file.
+    Raf,
     Composite,
 }
 
@@ -110,6 +112,7 @@ impl Group {
             Self::PhotoMechanic => "PhotoMechanic",
             Self::Samsung => "Samsung",
             Self::PanasonicRaw => "PanasonicRaw",
+            Self::Raf => "RAF",
             Self::Composite => "Composite",
         }
     }
@@ -473,7 +476,8 @@ impl Metadata {
                         | Group::Gps
                         | Group::InteropIfd
                         | Group::Iptc
-                        | Group::PanasonicRaw => 1,
+                        | Group::PanasonicRaw
+                        | Group::Raf => 1,
                         Group::Trailer
                         | Group::Afcp
                         | Group::FotoStation

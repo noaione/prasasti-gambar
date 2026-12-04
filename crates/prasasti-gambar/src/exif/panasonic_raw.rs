@@ -3,9 +3,7 @@
 //! directories inside it.
 
 use super::interpret::{LIGHT_SOURCE, lookup};
-use std::io::Cursor;
-
-use crate::{ByteOrder, Group, ReadOptions, Tag, Value};
+use crate::{ByteOrder, Group, Tag, Value};
 
 /// The tag names of `PanasonicRaw::Main`.
 pub(super) fn name(id: u16) -> Option<&'static str> {
@@ -224,34 +222,6 @@ pub(super) fn subdirectory(id: u16, data: &[u8], order: ByteOrder) -> Option<Vec
         _ => return None,
     }
     Some(tags)
-}
-
-/// The metadata of the embedded JPEG preview, the reference's document 1,
-/// whose groups merge with the file's in its output. Its file type and
-/// composites are not its own: the reference makes composites once.
-pub(super) fn embedded(data: &[u8], offset: u64, options: &ReadOptions) -> Vec<Tag> {
-    let Ok(jpeg) = crate::formats::jpeg::read(&mut Cursor::new(data), options) else {
-        return Vec::new();
-    };
-    jpeg.tags
-        .into_iter()
-        .filter(|tag| {
-            !matches!(tag.group, Group::Composite | Group::ExifTool)
-                && !(tag.group == Group::File
-                    && matches!(tag.name(), "FileType" | "FileTypeExtension" | "MIMEType"))
-        })
-        .map(|mut tag| {
-            // the reference reads the document with the file's offsets
-            // shortcut: only the thumbnail and maker-note preview offsets
-            // move, add others when a fixture shows them
-            if matches!(tag.name(), "ThumbnailOffset" | "PreviewImageStart")
-                && let Some(start) = tag.converted.as_ref().and_then(Value::as_u64)
-            {
-                tag.converted = Some(Value::Unsigned(start + offset));
-            }
-            tag
-        })
-        .collect()
 }
 
 #[cfg(test)]

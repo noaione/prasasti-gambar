@@ -250,6 +250,29 @@ PORTS: dict[str, tuple[str, str]] = {
     ),
     "$val=~s/(\\S+) (\\S+)/$1 m, $2 ft/; $val": ("manometer_display(&$V)", "text"),
     'my @a=split(" ",$val); $_ /= 10 foreach @a; "@a"': ("manometer(&$V)", "text"),
+    'sprintf("Red %+d, Blue %+d", split(" ", $val))': (
+        (
+            "{ let v: Vec<i64> = integers(&$V).into_iter().chain([0; 2]).take(2).collect(); "
+            'format!("Red {:+}, Blue {:+}", v[0], v[1]) }'
+        ),
+        "text",
+    ),
+    # the reference's source, its blanks squashed as `squash` does
+    re.sub(
+        r"\s+",
+        " ",
+        r"""if ($val =~ /^(.*?\s*)([0-9a-fA-F]*)(\d{2})(\d{2})(\d{2})(.{12})\s*\0*$/s
+                and $4 >= 1 and $4 <= 12 and $5 >= 1 and $5 <= 31)
+            {
+                my $yr = $3 + ($3 < 70 ? 2000 : 1900);
+                my $sn = pack 'H*', $2;
+                return "$1$sn $yr:$4:$5 $6";
+            } else {
+                # handle a couple of models which use a slightly different format
+                $val =~ s/\b(592D(3[0-9])+)/pack("H*",$1).' '/e;
+            }
+            return $val;""",
+    ).strip(): ("fuji_serial(&$V)", "text"),
     'sprintf("%.2f %.2f %.2f",split(" ",$val))': (
         'numbers(&$V).into_iter().chain([0.0; 3]).take(3).map(|n| format!("{n:.2}")).collect::<Vec<_>>().join(" ")',
         "text",

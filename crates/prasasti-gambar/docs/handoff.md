@@ -432,13 +432,20 @@ conformance diff needs, so milestone 3 is built in three layers:
   FocalLengthIn35mmFormat and the trailing-blank trim of Software; the
   generator ports state-count RawConvs (Panasonic face positions) and
   identity `OTHER` lookups. RW2 and RWL writes are refused (deferred).
-- Next: the RAW containers with their own structure (RAF, MRW, CRW,
+- FujiFilm RAF reads match (`src/formats/raf.rs`): the header, the JPEG
+  preview that carries the EXIF (offsets moved to the file's), PreviewImage,
+  and the RAF directories as `RAF` and `RAF2`. ImageSize uses the first
+  RawImageCroppedSize. EXIF trims Make, Model and Copyright as the reference
+  does; the FujiFilm InternalSerialNumber and WhiteBalanceFineTune prints are
+  ported. M-RAW, FujiIFD and RAFData are not read and RAF writes are
+  refused (deferred).
+- Next: the RAW containers with their own structure (MRW, CRW,
   CR3, X3F; there is no upstream ORF fixture), then the 34 native RAW
   captures. The composites the DNG case excludes (LensID, Canon's and the
   derived optics ones) are shared with them.
-- Latest verification on macOS matched 424 standard conformance cases,
+- Latest verification on macOS matched 427 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 113 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 114 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

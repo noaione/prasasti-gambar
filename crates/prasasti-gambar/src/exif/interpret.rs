@@ -270,10 +270,18 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
             }
         }
         (Group::ExifIfd, 0xa405) => tag.display = Some(format!("{} mm", tag.raw)),
-        // the reference trims trailing blanks from Software
-        (Group::Ifd0 | Group::Ifd1, 0x0131) => {
+        // the reference trims trailing blanks from Make, Model and Software
+        (Group::Ifd0 | Group::Ifd1, 0x010f | 0x0110 | 0x0131) => {
             if let Value::Text(text) = &tag.raw {
                 tag.raw = Value::Text(text.trim_end().to_owned());
+            }
+        }
+        // and the spaces before the NUL that ends Copyright's photographer
+        // shortcut: the text stops at the first NUL, so an editor's notice
+        // after it is lost; read the whole field when a fixture has one
+        (Group::Ifd0, 0x8298) => {
+            if let Value::Text(text) = &tag.raw {
+                tag.raw = Value::Text(text.trim_end_matches(' ').to_owned());
             }
         }
         (Group::Ifd0 | Group::Ifd1, 0x0212) => {
@@ -981,7 +989,13 @@ pub(crate) fn composites(output: &mut Metadata) {
     let panasonic = border("SensorLeftBorder", "SensorRightBorder")
         .zip(border("SensorTopBorder", "SensorBottomBorder"))
         .map(|(w, h)| (w as u64, h as u64));
+    // a FujiFilm RAF file's cropped raw size, from its first RAF directory
+    let raf = get(Group::Raf, "RawImageCroppedSize").and_then(|tag| match tag.value() {
+        Value::List(size) => Some((size.first()?.as_u64()?, size.get(1)?.as_u64()?)),
+        _ => None,
+    });
     let dimensions = panasonic
+        .or(raf)
         .or(exif_size)
         .or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
     let shutter = get(Group::ExifIfd, "ExposureTime")

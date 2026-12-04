@@ -2,6 +2,7 @@
 
 use std::sync::LazyLock;
 
+use crate::makernotes::convert::{fuji_serial, integers};
 use crate::makernotes::{Block, Entry, Tags, label, label_hex};
 
 use crate::makernotes::detect::Table;
@@ -98,7 +99,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0010 => {
             let v = e.text();
-            out.add("InternalSerialNumber", v.as_str());
+            let printed = fuji_serial(&v);
+            out.add("InternalSerialNumber", v.as_str())
+                .set_print(printed);
         }
         0x1000 => {
             let v = e.text();
@@ -138,7 +141,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x100a => {
-            out.add("WhiteBalanceFineTune", e.value());
+            let v = e.value();
+            let printed = {
+                let v: Vec<i64> = integers(&v).into_iter().chain([0; 2]).take(2).collect();
+                format!("Red {:+}, Blue {:+}", v[0], v[1])
+            };
+            out.add("WhiteBalanceFineTune", e.value())
+                .set_print(printed);
         }
         0x100b => {
             if let Some(v) = e.int()

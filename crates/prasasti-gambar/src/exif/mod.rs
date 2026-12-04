@@ -683,11 +683,9 @@ fn collect_tags(
         // the JPEG preview of a Panasonic RAW file holds its full EXIF, read
         // as a second document before the preview itself is stored
         if directory.panasonic && entry.id == 0x002e {
-            output.tags.extend(panasonic_raw::embedded(
-                &entry.data,
-                base + entry.offset,
-                options,
-            ));
+            output.tags.extend(
+                embedded_jpeg(&entry.data, base + entry.offset, options).unwrap_or_default(),
+            );
         }
         output.tags.push(tag);
     }
@@ -730,4 +728,33 @@ fn collect_tags(
     if let Some(next) = &directory.next {
         collect_tags(next, order, base, parent, output, options, embedded);
     }
+}
+
+/// The metadata of a JPEG preview inside a RAW file at `offset`, or None
+/// when it is not a JPEG. Its file type and composites are not its own: the
+/// reference makes composites once. A RW2 preview is the reference's
+/// document 1, whose groups merge with the file's in its output.
+pub(crate) fn embedded_jpeg(data: &[u8], offset: u64, options: &ReadOptions) -> Option<Vec<Tag>> {
+    let jpeg = crate::formats::jpeg::read(&mut std::io::Cursor::new(data), options).ok()?;
+    let tags = jpeg
+        .tags
+        .into_iter()
+        .filter(|tag| {
+            !matches!(tag.group, Group::Composite | Group::ExifTool)
+                && !(tag.group == Group::File
+                    && matches!(tag.name(), "FileType" | "FileTypeExtension" | "MIMEType"))
+        })
+        .map(|mut tag| {
+            // the reference reads the document with the file's offsets
+            // shortcut: only the thumbnail and maker-note preview offsets
+            // move, add others when a fixture shows them
+            if matches!(tag.name(), "ThumbnailOffset" | "PreviewImageStart")
+                && let Some(start) = tag.converted.as_ref().and_then(Value::as_u64)
+            {
+                tag.converted = Some(Value::Unsigned(start + offset));
+            }
+            tag
+        })
+        .collect();
+    Some(tags)
 }

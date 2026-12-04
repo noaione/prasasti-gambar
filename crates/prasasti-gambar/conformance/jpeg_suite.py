@@ -58,7 +58,7 @@ DNG_DEFERRED = (
     ),
 )
 # camera RAW files read through the TIFF handler
-RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq", "Panasonic.rw2")
+RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq", "Panasonic.rw2", "FujiFilm.raf")
 # Most MakerNote composites are not built yet, so IPTC cases compare only
 # the composites derived from IPTC, plus EXIF's SubSec ones on readback
 IRB = (
@@ -199,6 +199,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "cr2": ("CR2", "CR2"),
         "nef": ("NEF", "NEF"),
         "rw2": ("RW2", "RW2"),
+        "raf": ("RAF", "RAF"),
         "iiq": ("IIQ", "IIQ"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
@@ -967,6 +968,12 @@ def scenarios() -> list[Scenario]:
             )
             for sample in ("DNG.dng", "PhaseOne.iiq")
         ],
+        scenario_read(
+            "raw-fujifilm-preview",
+            "FujiFilm.raf",
+            "binary",
+            selector={"name": "PreviewImage", "group": "File"},
+        ),
         scenario_read(
             "raw-nikon-preview",
             "Nikon.nef",

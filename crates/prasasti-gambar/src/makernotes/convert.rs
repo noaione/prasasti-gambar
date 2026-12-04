@@ -1,5 +1,9 @@
 //! Conversions several vendors share, ported from the reference.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::Value;
 
 pub(super) fn packed_date(value: i64, width: usize) -> String {
@@ -189,8 +193,60 @@ pub(super) fn compensation_display(value: f64) -> String {
     format!("{value:+.1}")
 }
 
+/// The bytes of a hex string, as Perl's `pack 'H*'`: an odd last digit
+/// fills the high nibble.
+fn pack_hex(hex: &str) -> String {
+    hex.as_bytes()
+        .chunks(2)
+        .map(|pair| {
+            let digit = |byte: u8| (byte as char).to_digit(16).unwrap_or(0) as u8;
+            char::from(digit(pair[0]) << 4 | pair.get(1).map_or(0, |&low| digit(low)))
+        })
+        .collect()
+}
+
+/// FujiFilm's InternalSerialNumber: the body number in hex, then the date
+/// of manufacture and 12 more characters.
+pub(super) fn fuji_serial(value: &str) -> String {
+    static SERIAL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?s)^(.*?\s*)([0-9a-fA-F]*)([0-9]{2})([0-9]{2})([0-9]{2})(.{12})\s*\x00*$")
+            .expect("valid pattern")
+    });
+    static BODY: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\b(592D(?:3[0-9])+)").expect("valid pattern"));
+    if let Some(parts) = SERIAL.captures(value) {
+        let number = |index: usize| parts[index].parse::<u32>().unwrap_or(0);
+        if (1..=12).contains(&number(4)) && (1..=31).contains(&number(5)) {
+            let year = number(3) + if number(3) < 70 { 2000 } else { 1900 };
+            return format!(
+                "{}{} {year}:{}:{} {}",
+                &parts[1],
+                pack_hex(&parts[2]),
+                &parts[4],
+                &parts[5],
+                &parts[6]
+            );
+        }
+    }
+    // a couple of models use a slightly different format
+    BODY.replace(value, |body: &regex::Captures| {
+        format!("{} ", pack_hex(&body[1]))
+    })
+    .into_owned()
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn fuji_serials_unpack_the_body_number_and_date() {
+        assert_eq!(
+            fuji_serial("FPX20582698 592D313134360702198C0020100A84"),
+            "FPX20582698 Y-1146 2007:02:19 8C0020100A84"
+        );
+        // no date: only the body number is unpacked
+        assert_eq!(fuji_serial("FPX 592D3131 X"), "FPX Y-11  X");
+    }
     use super::*;
 
     #[test]
