@@ -1,12 +1,11 @@
 # deferred work
 
-Work left open when milestone 2 closed on 2026-12-04, kept here so it can be
-picked up without the conversation that produced it. Each item names where it
+Work deferred at the milestone 2 and milestone 3 checkpoints, kept here so
+it can be picked up without the conversation that produced it. Each item names where it
 lives, why it waited, and how to know it is done. Code-level limits also carry
 a `shortcut:` comment at the named line; `grep -rn "shortcut:" src` lists them.
 
-Milestone 3 items are listed here only where milestone 2 work depends on them.
-The milestone plan itself stays in [the plan](README.md) and
+The milestone plan stays in [the plan](README.md) and
 [the handoff](handoff.md).
 
 ## how to verify any item
@@ -141,3 +140,17 @@ are further layouts, each needing a fixture.
 - The XMP catalog generator was never checked in. Regenerating
   `src/xmp/catalog.rs` needs a new generator; the milestone 3 tag-table
   generator should cover XMP too.
+
+
+## 6. native RAW conformance
+
+The 34 captures in the [native RAW manifest](native-raw.tsv) are deferred.
+The upstream RAW fixture checks are the current milestone 3 checkpoint.
+The native set includes Olympus ORF, which has no upstream fixture, and
+a `moto g8plus` sample with a `.dng` extension that the reference detects as
+JPEG.
+
+When this resumes, use the pinned files to capture grouped numeric and display
+metadata and available previews against ExifTool. Keep the originals immutable
+and use disposable copies and payload checks for carriers with write support.
+Record parity and remaining gaps per format and variant.

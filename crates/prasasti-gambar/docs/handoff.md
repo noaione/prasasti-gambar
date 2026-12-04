@@ -469,10 +469,10 @@ conformance diff needs, so milestone 3 is built in three layers:
   MakerNotes. Both preview payloads are compared byte for byte, with the
   warning from the same-name dummy MakerNote preview excluded. Writes are
   deferred because resizing EXIF moves a MakerNote-referenced preview.
-- The next capture batch is the [34 native samples](native-raw.tsv). It
-  includes Olympus ORF, which has no upstream fixture. The RAW read
-  comparisons still exclude the shared optics and MakerNote composites
-  listed in [deferred work](deferred.md).
+- The [34 native RAW captures](deferred.md#6-native-raw-conformance) are
+  deferred at the upstream fixture checkpoint. The RAW read comparisons still
+  exclude the shared optics and MakerNote composites listed in
+  [deferred work](deferred.md).
 - Verification on macOS matched 442 standard conformance cases, five optional
   Brotli cases, and five optional MakerNote JPEG corpus cases against ExifTool
   13.64. All 119 Rust tests and four harness tests passed.
