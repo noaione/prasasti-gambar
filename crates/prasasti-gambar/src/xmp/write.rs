@@ -2,6 +2,9 @@
 //! as property paths, apply edits to the paths, and serialize them again.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use md5::Digest;
 
@@ -844,10 +847,163 @@ struct Change {
     /// `None` replaces every value; otherwise only the unescaped values
     /// listed go, and an empty list adds without replacing anything.
     only: Option<Vec<String>>,
+    /// Shifts the existing value instead of writing `values`.
+    shift: Option<Shift>,
     edits: Vec<usize>,
     /// Edit the tag only where it already exists, as the reference does for
     /// the same name in namespaces other than the preferred one.
     edit_only: bool,
+}
+
+/// The change for a target, created when it is the first edit of it.
+fn change_at(changes: &mut Vec<Change>, target: Target, edit_only: bool) -> usize {
+    let key = |change: &Change| {
+        std::ptr::eq(change.target.entry, target.entry) && change.target.lang == target.lang
+    };
+    if let Some(at) = changes.iter().position(key) {
+        changes[at].edit_only &= edit_only;
+        return at;
+    }
+    changes.push(Change {
+        target,
+        values: None,
+        only: None,
+        shift: None,
+        edits: Vec::new(),
+        edit_only,
+    });
+    changes.len() - 1
+}
+
+/// A `+=` or `-=` on a single value, as the reference's `Shift` new value.
+enum Shift {
+    Number(f64),
+    /// A date/time shift string with its direction sign.
+    Time(String),
+}
+
+impl Shift {
+    fn new(entry: &Entry, edit: &Edit) -> Result<Self, &'static str> {
+        let (Edit::AddItems(_, value) | Edit::RemoveItems(_, value)) = edit else {
+            unreachable!("only item edits shift");
+        };
+        let amount = match value {
+            Value::Text(text) => text.clone(),
+            Value::Unsigned(_) | Value::Signed(_) | Value::Float(_) => value.to_string(),
+            _ => return Err("expected one shift value"),
+        };
+        if entry.3 == Kind::Date {
+            let sign = if matches!(edit, Edit::RemoveItems(..)) {
+                '-'
+            } else {
+                '+'
+            };
+            let shift = format!("{sign}{amount}");
+            crate::shift::check_time(&shift).map_err(|_| "invalid date/time shift")?;
+            Ok(Self::Time(shift))
+        } else if is_float(&amount) {
+            Ok(Self::Number(
+                amount
+                    .parse()
+                    .map_err(|_| "the shift value is not a number")?,
+            ))
+        } else {
+            Err("the shift value is not a number")
+        }
+    }
+}
+
+/// The reference's `ConvertXMPDate`: an XMP date in EXIF form.
+fn exif_date(value: &str) -> String {
+    static FULL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})(:\d{2})?(\S*)$").expect("XMP date")
+    });
+    static DATE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\d{4}(-\d{2}){0,2}").expect("XMP date"));
+    if let Some(parts) = FULL.captures(value) {
+        let part = |index| {
+            parts
+                .get(index)
+                .map_or("", |found: regex::Match<'_>| found.as_str())
+        };
+        format!(
+            "{}:{}:{} {}{}{}",
+            part(1),
+            part(2),
+            part(3),
+            part(4),
+            part(5),
+            part(6)
+        )
+    } else if DATE.is_match(value) {
+        value.replace('-', ":")
+    } else {
+        value.to_owned()
+    }
+}
+
+/// Shifts the existing value at `path`; a shift never creates a tag.
+fn shift_one(
+    capture: &mut BTreeMap<String, Captured>,
+    path: &str,
+    entry: &Entry,
+    lang: &str,
+    shift: &Shift,
+    warnings: &mut Vec<String>,
+) -> bool {
+    let Some((old, attrs)) = capture.get(path) else {
+        return false;
+    };
+    // shortcut: only the alternative at the list's first place is shifted,
+    // until a lang-alt tag holding numbers turns up
+    if entry.3 == Kind::LangAlt
+        && attrs
+            .get("xml:lang")
+            .map_or("x-default".into(), |l| l.to_ascii_lowercase())
+            != lang
+    {
+        return false;
+    }
+    let text = unescape(old);
+    let name = entry.2;
+    let shifted = match shift {
+        Shift::Time(shift) => crate::shift::time(&exif_date(&text), shift)
+            .map_err(|error| format!("{error} when shifting {name}")),
+        Shift::Number(delta) => {
+            // a rational shifts as its quotient
+            let number = match text.split_once('/') {
+                Some((n, d)) if entry.3 == Kind::Rational => n
+                    .parse::<f64>()
+                    .ok()
+                    .zip(d.parse::<f64>().ok())
+                    .map(|(n, d)| n / d),
+                _ => is_float(&text).then(|| text.parse().ok()).flatten(),
+            };
+            number
+                .map(|number| crate::number::perl(number + delta))
+                .ok_or_else(|| format!("Can't shift {name} (not a number)"))
+        }
+    };
+    let shifted = match shifted {
+        Ok(shifted) => shifted,
+        Err(message) => {
+            if !warnings.contains(&message) {
+                warnings.push(message);
+            }
+            return false;
+        }
+    };
+    let Ok(new) = check(entry.3, &Value::Text(shifted)).map(|text| escape(&text)) else {
+        return false;
+    };
+    if new == *old {
+        return false;
+    }
+    let mut attrs = attrs.clone();
+    attrs.remove("rdf:value");
+    attrs.remove("rdf:resource");
+    capture.insert(path.to_owned(), (new, attrs));
+    true
 }
 
 /// The same tag name in the other namespaces that write it.
@@ -929,31 +1085,36 @@ pub(crate) fn apply(
             Edit::ClearExif => unreachable!("routed to EXIF"),
         };
         let primary = resolve(selector).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
-        // a single value takes `+=` as a shift and a date `-=` too
-        let entry = primary.entry;
-        let shifts = entry.4 == List::Single
-            && (matches!(edit, Edit::AddItems(..))
-                || (matches!(edit, Edit::RemoveItems(..)) && entry.3 == Kind::Date));
         let first = edit_only.get(index).copied().unwrap_or(false);
-        // a copy of a name another family took is only edited where it can be
-        if shifts && first {
-            continue;
-        }
-        if shifts {
-            if matches!(entry.3, Kind::Str | Kind::LangAlt | Kind::Boolean) {
-                return Err(Error::InvalidValue {
-                    tag: selector.clone(),
-                    reason: "the shift value is not a number",
-                });
-            }
-            // shortcut: numeric and date shifts are refused, until XMP shifts are ported
-            return Err(Error::UnsupportedTag(selector.clone()));
-        }
         let others = related(&primary);
         let targets =
             std::iter::once((primary, first)).chain(others.into_iter().map(|t| (t, true)));
         for (target, edit_only) in targets {
             let entry = target.entry;
+            // a single value takes `+=` as a shift and a date `-=` too
+            let shifts = entry.4 == List::Single
+                && (matches!(edit, Edit::AddItems(..))
+                    || (matches!(edit, Edit::RemoveItems(..)) && entry.3 == Kind::Date));
+            if shifts {
+                let shift = match Shift::new(entry, edit) {
+                    Ok(shift) => shift,
+                    // a copy is only shifted where it can be
+                    Err(_) if edit_only => continue,
+                    Err(reason) => {
+                        return Err(Error::InvalidValue {
+                            tag: selector.clone(),
+                            reason,
+                        });
+                    }
+                };
+                let at = change_at(&mut changes, target, edit_only);
+                let change = &mut changes[at];
+                change.edits.push(index);
+                change.only.get_or_insert_default();
+                // the last shift wins and replaces any values
+                change.shift = Some(shift);
+                continue;
+            }
             let values = value
                 .map(|value| {
                     let items: Vec<&Value> = match value {
@@ -977,25 +1138,7 @@ pub(crate) fn apply(
                 Err(_) if edit_only => continue,
                 Err(error) => return Err(error),
             };
-            let key = |change: &Change| {
-                std::ptr::eq(change.target.entry, entry) && change.target.lang == target.lang
-            };
-            let at = match changes.iter().position(key) {
-                Some(at) => {
-                    changes[at].edit_only &= edit_only;
-                    at
-                }
-                None => {
-                    changes.push(Change {
-                        target,
-                        values: None,
-                        only: None,
-                        edits: Vec::new(),
-                        edit_only,
-                    });
-                    changes.len() - 1
-                }
-            };
+            let at = change_at(&mut changes, target, edit_only);
             let change = &mut changes[at];
             change.edits.push(index);
             let escaped =
@@ -1006,6 +1149,7 @@ pub(crate) fn apply(
                 Edit::Remove(_) => {
                     change.values = None;
                     change.only = None;
+                    change.shift = None;
                 }
                 Edit::Set(..) if change.only.is_none() => change.values = Some(escaped()),
                 Edit::Set(..) | Edit::AddItems(..) => {
@@ -1204,6 +1348,10 @@ fn apply_one(
     let mut path = packet.conform(&property_path(entry));
     let capture = &mut packet.capture;
     let mut changed = repair_path(capture, &mut path, entry, warnings);
+    if let Some(shift) = &change.shift {
+        let lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();
+        return shift_one(capture, &path, entry, &lang, shift, warnings) || changed;
+    }
     let mut del_paths: Vec<String> = Vec::new();
     let new_lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();
     if lang_alt {

@@ -42,9 +42,10 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - EXIF takes no item edits yet, and XMP refuses `+=` on numbers and
-    dates and `-=` on dates, which the reference applies as shifts
-    (`src/xmp/write.rs` `apply`).
+  - EXIF takes no item edits yet.
+  - XMP shifts only the first alternative of a lang-alt tag, and each value
+    of a date list gets its own shift where the reference reuses the
+    first one's offset (`src/shift.rs`).
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).

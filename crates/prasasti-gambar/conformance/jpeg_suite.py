@@ -2435,6 +2435,51 @@ def scenarios() -> list[Scenario]:
                 set_tag("City", "x", "XMP"),
             ],
         ),
+        # `+=` shifts a single number or date, and `-=` shifts a date; the
+        # last shift wins over a set and never creates the tag
+        xmp_edit(
+            "xmp-items-shift-sidecar",
+            "XMP.xmp",
+            [
+                "-XMP:Rating=9",
+                "-XMP:Rating+=2",
+                "-XMP:CreateDate+=0:0:1 1:0:0",
+                "-XMP:ModifyDate-=1:0:0",
+                "-XMP:DateTimeOriginal+=0:0:0 0:0:0+2:00",
+                "-XMP:FNumber+=1",
+                "-XMP:ImageWidth+=1",
+            ],
+            [
+                set_tag("Rating", "9", "XMP"),
+                add_items("Rating", "2", "XMP"),
+                add_items("CreateDate", "0:0:1 1:0:0", "XMP"),
+                remove_items("ModifyDate", "1:0:0", "XMP"),
+                add_items("DateTimeOriginal", "0:0:0 0:0:0+2:00", "XMP"),
+                add_items("FNumber", "1", "XMP"),
+                add_items("ImageWidth", "1", "XMP"),
+            ],
+            setup=[
+                "-XMP:Rating=3",
+                "-XMP:CreateDate=2020:01:31 10:20:30.5+01:00",
+                "-XMP:ModifyDate=2020:01:01",
+                "-XMP:DateTimeOriginal=2020:02:28 23:59:59Z",
+                "-XMP:FNumber=2.8",
+            ],
+        ),
+        # an IPTC shift also shifts an existing XMP copy
+        scenario_edit(
+            "xmp-items-iptc-shift",
+            BARE,
+            ["-Urgency+=2", "-DateCreated-=0:1:0"],
+            [add_items("Urgency", 2), remove_items("DateCreated", "0:1:0")],
+            include=("IPTC:", "XMP:"),
+            setup=[
+                "-IPTC:Urgency=3",
+                "-XMP-photoshop:Urgency=3",
+                "-IPTC:DateCreated=2020:01:01",
+                "-XMP-photoshop:DateCreated=2020:01:01 10:00:00",
+            ],
+        ),
         # an item edit of a name IPTC takes also edits an existing XMP copy
         scenario_edit(
             "xmp-items-iptc-shadow",
