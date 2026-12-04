@@ -21,7 +21,7 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
         (
             include_bytes!("data/animated.png").as_slice(),
             "APNG",
-            "f785df36c018f7dd10117fff197a9fa1",
+            "dea645d6bbe4149db1cd10c959fe3453",
         ),
         (
             include_bytes!("data/classic.avif").as_slice(),
@@ -41,7 +41,7 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
         (
             include_bytes!("data/simple.flif").as_slice(),
             "FLIF",
-            "dc05605126d0f6dbaa7b5e02b2005b4d",
+            "3a18038815176628c9276d01f1a1bed4",
         ),
         (
             include_bytes!("data/simple.jng").as_slice(),
@@ -66,7 +66,7 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
         let mut output = Vec::new();
         let report = rewrite(&mut Cursor::new(data), &mut output, &edits, &options).unwrap();
         assert!(report.changed(), "{kind}");
-        let actual: String = Md5::digest(&output)
+        let actual: String = Md5::digest(inflated(&output))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
@@ -133,7 +133,7 @@ fn adds_comment_xmp_and_icc_to_an_animated_gif() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     let mut output = Vec::new();
     rewrite(&mut Cursor::new(original), &mut output, &edits, &options).unwrap();
-    let digest: String = Md5::digest(&output)
+    let digest: String = Md5::digest(inflated(&output))
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
@@ -188,28 +188,28 @@ fn rewrites_legacy_png_raw_profiles() {
         (
             include_bytes!("data/raw-app1.png").as_slice(),
             artist.clone(),
-            "64dcd396e46412991284cfc89fd4fe9e",
+            "2dbcac3a642f4f85ec355917ba42b045",
         ),
         (
             include_bytes!("data/raw-exif.png").as_slice(),
             artist,
-            "820abc2394b4b4bbedfed140d823a1b6",
+            "49bb8dc72f25d3417fb116c89fdadab1",
         ),
         (
             include_bytes!("data/raw-xmp.png").as_slice(),
             title,
-            "3951490acae405ae4c5fcd5b74bbdd37",
+            "c6569709b30c80d12dd68a138677b001",
         ),
         (
             include_bytes!("data/raw-icm.png").as_slice(),
             icc,
-            "be3e1a2756e90f2f97b17035e158eacb",
+            "d3619f3b4257663970048cac392aa6ca",
         ),
         // without a group: PNG text first, then the XMP copy in the raw profile
         (
             include_bytes!("data/raw-xmp.png").as_slice(),
             Edit::set(TagSelector::named("Make"), "Nikon"),
-            "e68c4620de7ce795218c53cd132b252d",
+            "17e17ae3f7262ce552c2e45890732c62",
         ),
     ] {
         let mut output = Vec::new();
@@ -221,7 +221,7 @@ fn rewrites_legacy_png_raw_profiles() {
         )
         .unwrap();
         assert!(report.changed());
-        let digest: String = Md5::digest(&output)
+        let digest: String = Md5::digest(inflated(&output))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
@@ -279,7 +279,7 @@ fn edits_each_repeated_png_metadata_chunk() {
             &options,
         )
         .unwrap();
-        assert_eq!(output, expected);
+        assert_eq!(inflated(&output), inflated(expected));
     }
 
     // the reference fails on any other edit of repeated EXIF
@@ -319,11 +319,11 @@ fn writes_native_png_density_color_and_timestamp() {
     )
     .unwrap();
     assert_eq!(
-        Md5::digest(&out)
+        Md5::digest(inflated(&out))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>(),
-        "4689c536d9ee20db5d45e7f541d04efb"
+        "bee1d12c072a1e3a6240ef40ec6474bf"
     );
     assert_eq!(image_chunks(source), image_chunks(&out));
     let info = read_bytes(&out, &Default::default()).unwrap();
@@ -357,11 +357,11 @@ fn writes_native_png_density_color_and_timestamp() {
     )
     .unwrap();
     assert_eq!(
-        Md5::digest(&out)
+        Md5::digest(inflated(&out))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>(),
-        "70402898f6bbdc57bc6f72c21cb458a9"
+        "8e080425d58a6093f3bc467cb392a2a2"
     );
 }
 
@@ -396,7 +396,7 @@ fn edits_jpeg_xl_without_changing_codestream_fragments() {
     assert!(original.get(&TagSelector::named("ImageWidth")).is_some());
     rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
     assert_eq!(
-        Md5::digest(&output)
+        Md5::digest(inflated(&output))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>(),
@@ -446,7 +446,7 @@ fn check_avif_media(source: &[u8], expected: &str) {
     let mut out = Vec::new();
     rewrite(&mut Cursor::new(source), &mut out, &edits, &options).unwrap();
     assert_eq!(
-        Md5::digest(&out)
+        Md5::digest(inflated(&out))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>(),
@@ -496,7 +496,7 @@ fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
     )
     .unwrap();
     assert_eq!(
-        Md5::digest(&output)
+        Md5::digest(inflated(&output))
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>(),
@@ -633,7 +633,7 @@ fn edits_each_repeated_flif_and_gif_metadata_block() {
             &options,
         )
         .unwrap();
-        assert_eq!(output, expected);
+        assert_eq!(inflated(&output), inflated(expected));
         assert_eq!(
             report
                 .warnings()
@@ -809,7 +809,7 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
     ] {
         let mut output = Vec::new();
         let report = rewrite(&mut Cursor::new(input), &mut output, &plan, &options).unwrap();
-        assert_eq!(output, expected);
+        assert_eq!(inflated(&output), inflated(expected));
         assert_eq!(report.warnings(), warnings);
     }
 
@@ -900,7 +900,7 @@ fn edits_iptc_in_a_png_raw_photoshop_profile() {
         .unwrap();
         assert!(report.changed());
         assert_eq!(report.warnings(), warnings);
-        assert_eq!(output, expected);
+        assert_eq!(inflated(&output), inflated(expected));
     }
 }
 
@@ -1126,4 +1126,89 @@ fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
         read_bytes(data, &options),
         Err(metagambar::Error::LimitExceeded("metadata bytes"))
     ));
+}
+
+/// PNG and FLIF with their deflated metadata inflated, anything else as is.
+/// metagambar's pure-Rust deflate does not give ExifTool's zlib bytes, so
+/// comparisons with ExifTool outputs use the inflated content.
+fn inflated(data: &[u8]) -> Vec<u8> {
+    use std::io::Read;
+    fn inflate(data: &[u8], raw: bool) -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        if raw {
+            flate2::read::DeflateDecoder::new(data)
+                .read_to_end(&mut out)
+                .ok()?;
+        } else {
+            flate2::read::ZlibDecoder::new(data)
+                .read_to_end(&mut out)
+                .ok()?;
+        }
+        Some(out)
+    }
+    fn flif_int(data: &[u8], at: &mut usize) -> usize {
+        let mut value = 0;
+        loop {
+            let byte = data[*at];
+            *at += 1;
+            value = value << 7 | usize::from(byte & 127);
+            if byte < 128 {
+                return value;
+            }
+        }
+    }
+    let nul =
+        |data: &[u8], from: usize| data[from..].iter().position(|b| *b == 0).map(|p| from + p);
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let (mut out, mut at) = (data[..8].to_vec(), 8);
+        while at + 8 <= data.len() {
+            let size = u32::from_be_bytes(data[at..at + 4].try_into().unwrap()) as usize;
+            let kind = &data[at + 4..at + 8];
+            let mut body = data[at + 8..(at + 8 + size).min(data.len())].to_vec();
+            let split = match kind {
+                b"iCCP" | b"zTXt" => nul(&body, 0).map(|n| n + 2),
+                b"iTXt" if nul(&body, 0).is_some_and(|n| body.get(n + 1) == Some(&1)) => {
+                    let lang = nul(&body, 0).unwrap() + 3;
+                    nul(&body, lang)
+                        .and_then(|n| nul(&body, n + 1))
+                        .map(|n| n + 1)
+                }
+                _ => None,
+            };
+            if let Some(split) = split
+                && let Some(text) = inflate(&body[split..], false)
+            {
+                body.truncate(split);
+                body.extend(text);
+            }
+            out.extend(kind);
+            out.extend((body.len() as u32).to_be_bytes());
+            out.extend(body);
+            at += 12 + size;
+        }
+        out.extend(data.get(at..).unwrap_or_default());
+        return out;
+    }
+    if data.starts_with(b"FLIF") {
+        let mut at = 6;
+        flif_int(data, &mut at);
+        flif_int(data, &mut at);
+        if data[4] > b'H' {
+            flif_int(data, &mut at);
+        }
+        let mut out = data[..at].to_vec();
+        while data[at] >= 32 {
+            let kind = &data[at..at + 4];
+            at += 4;
+            let size = flif_int(data, &mut at);
+            let body = inflate(&data[at..at + size], true).expect("FLIF chunk inflates");
+            out.extend(kind);
+            out.extend((body.len() as u64).to_be_bytes());
+            out.extend(body);
+            at += size;
+        }
+        out.extend(&data[at..]);
+        return out;
+    }
+    data.to_vec()
 }

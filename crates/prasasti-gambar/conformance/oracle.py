@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -45,6 +46,65 @@ def digest(path: Path) -> dict[str, int | str]:
     with path.open("rb") as stream:
         checksum = hashlib.file_digest(stream, "sha256").hexdigest()
     return {"bytes": path.stat().st_size, "sha256": checksum}
+
+
+def _flif_int(data: bytes, at: int) -> tuple[int, int]:
+    value = 0
+    while True:
+        byte = data[at]
+        at += 1
+        value = value * 128 | byte & 127
+        if byte < 128:
+            return value, at
+
+
+def _inflated(data: bytes) -> bytes:
+    """PNG and FLIF with their deflated metadata inflated, else unchanged.
+
+    metagambar's pure-Rust deflate does not give the reference's zlib bytes;
+    the maintainer accepts that drift, so outputs compare the inflated content.
+    """
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        out, at = bytearray(data[:8]), 8
+        while at + 8 <= len(data):
+            size = int.from_bytes(data[at : at + 4], "big")
+            kind, body = data[at + 4 : at + 8], data[at + 8 : at + 8 + size]
+            try:
+                if kind in (b"iCCP", b"zTXt"):
+                    split = body.index(b"\0") + 2
+                    body = body[:split] + zlib.decompress(body[split:])
+                elif kind == b"iTXt" and body[body.index(b"\0") + 1] == 1:
+                    split = (
+                        body.index(b"\0", body.index(b"\0", body.index(b"\0") + 3) + 1)
+                        + 1
+                    )
+                    body = body[:split] + zlib.decompress(body[split:])
+            except (ValueError, IndexError, zlib.error):
+                pass
+            out += kind + len(body).to_bytes(4, "big") + body
+            at += 12 + size
+        return bytes(out + data[at:])
+    if data.startswith(b"FLIF") and len(data) > 6:
+        try:
+            at = _flif_int(data, _flif_int(data, 6)[1])[1]
+            if data[4] > ord("H"):
+                at = _flif_int(data, at)[1]
+            out = bytearray(data[:at])
+            while data[at] >= 32:
+                kind = data[at : at + 4]
+                size, start = _flif_int(data, at + 4)
+                body = zlib.decompress(data[start : start + size], -15)
+                out += kind + len(body).to_bytes(8, "big") + body
+                at = start + size
+            return bytes(out + data[at:])
+        except (IndexError, zlib.error):
+            return data
+    return data
+
+
+def output_digest(path: Path) -> dict[str, int | str]:
+    data = _inflated(path.read_bytes())
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def write_json(path: Path, value: object) -> None:

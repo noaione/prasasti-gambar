@@ -21,6 +21,7 @@ from oracle import (
     Oracle,
     ReferenceError,
     digest,
+    output_digest,
     write_json,
 )
 from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, prepare, tsv
@@ -2996,7 +2997,9 @@ def candidate_observation(
         return {
             "outcome": "rejected",
             "diagnostics": process.stderr.decode().splitlines(),
-            "outputs": {path.name: digest(path) for path in sorted(scratch.iterdir())},
+            "outputs": {
+                path.name: output_digest(path) for path in sorted(scratch.iterdir())
+            },
             "readback": json.loads(readback.stdout),
         }
     original = target.read_bytes()
@@ -3052,7 +3055,9 @@ def candidate_observation(
     return {
         "outcome": "updated" if changed else "unchanged",
         "diagnostics": process.stderr.decode().splitlines(),
-        "outputs": {path.name: digest(path) for path in sorted(scratch.iterdir())},
+        "outputs": {
+            path.name: output_digest(path) for path in sorted(scratch.iterdir())
+        },
         "readback": json.loads(readback.stdout),
     }
 

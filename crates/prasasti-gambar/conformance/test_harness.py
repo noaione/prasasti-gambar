@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import unittest
+import zlib
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from oracle import Oracle, decode_tags, write_json
+from oracle import Oracle, _inflated, decode_tags, write_json
 from run import SCHEMA_VERSION, Case, capture_case, compare
 
 
@@ -98,6 +99,35 @@ class HarnessTests(unittest.TestCase):
             self.assertIn(
                 "missing: reference_unavailable missing_fixture", stderr.getvalue()
             )
+
+    def test_output_digest_ignores_deflate_choices(self) -> None:
+        text = b"profile data " * 40
+
+        def png(level: int) -> bytes:
+            body = b"icc\0\0" + zlib.compress(text, level)
+            return (
+                b"\x89PNG\r\n\x1a\n"
+                + len(body).to_bytes(4, "big")
+                + b"iCCP"
+                + body
+                + b"crc!"
+            )
+
+        def flif(level: int) -> bytes:
+            packer = zlib.compressobj(level, zlib.DEFLATED, -15)
+            body = packer.compress(text) + packer.flush()
+            return (
+                b"FLIF\x31\x01\x0f\x0feXmp"
+                + bytes([0x80 | len(body) >> 7, len(body) & 127])
+                + body
+                + b"\0rest"
+            )
+
+        self.assertNotEqual(png(1), png(9))
+        self.assertEqual(_inflated(png(1)), _inflated(png(9)))
+        self.assertIn(text, _inflated(png(1)))
+        self.assertEqual(_inflated(flif(1)), _inflated(flif(9)))
+        self.assertIn(text, _inflated(flif(1)))
 
 
 if __name__ == "__main__":

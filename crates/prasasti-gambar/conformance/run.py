@@ -20,6 +20,7 @@ from oracle import (
     ReferenceError,
     diagnostics,
     digest,
+    output_digest,
     write_json,
     write_outcome,
 )
@@ -96,7 +97,9 @@ def observe(
     result = oracle.cli(case["args"], scratch)
     outcome = write_outcome(result)
     outputs = {
-        path.name: digest(path) for path in sorted(scratch.iterdir()) if path.is_file()
+        path.name: output_digest(path)
+        for path in sorted(scratch.iterdir())
+        if path.is_file()
     }
     target = case["target"]
     if outcome == "rejected" and target not in outputs:
