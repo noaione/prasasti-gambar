@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::io::{Read, Seek};
 
 use super::blocks::{self, Family};
+use super::fpx_charsets::SINGLE_BYTE;
 use crate::number::unix_time;
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 
@@ -481,14 +482,25 @@ fn string(bytes: &[u8]) -> String {
     bytes[..end].iter().map(|&b| char::from(b)).collect()
 }
 
-// shortcut: single-byte code pages other than UTF-8 and UTF-16 decode as
-// Latin-1, which matches ASCII text only; port the reference's charset maps
-// when non-ASCII documents need comparing
 fn decode(bytes: &[u8], code_page: Option<u32>) -> String {
     let text = match code_page {
         Some(65001) => String::from_utf8_lossy(bytes).into_owned(),
         Some(1200) => utf16(bytes, ByteOrder::Little),
-        _ => bytes.iter().map(|&b| char::from(b)).collect(),
+        _ => {
+            let table = code_page
+                .and_then(|page| SINGLE_BYTE.binary_search_by_key(&page, |(id, _)| *id).ok())
+                .map(|index| &SINGLE_BYTE[index].1);
+            bytes
+                .iter()
+                .map(|&byte| match table {
+                    Some(table) if byte >= 128 => {
+                        char::from_u32(u32::from(table[usize::from(byte - 128)]))
+                            .expect("valid code page mapping")
+                    }
+                    _ => char::from(byte),
+                })
+                .collect()
+        }
     };
     text.split('\0').next().unwrap_or_default().to_owned()
 }

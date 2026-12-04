@@ -1033,3 +1033,41 @@ fn projects_xisf_structures_and_keeps_flat_binary_values() {
         &2u32.into()
     );
 }
+
+#[test]
+fn reads_compound_document_titles_in_the_declared_code_page() {
+    // A compound file with one SummaryInformation stream. Both properties
+    // are in the first mini stream sector, following the 48-byte set header.
+    let header = 2048 + 48;
+    let code_page = header + 24 + 4;
+    let title_length = header + 32 + 4;
+    let title = title_length + 4;
+    for (page, encoded, expected) in [
+        (1252u16, &b"\x93Caf\xe9\x94"[..], "“Café”"),
+        (1251, b"\xcf\xf0\xe8\xe2\xe5\xf2", "Привет"),
+        (437, b"\x82\x9c\xea", "é£Ω"),
+        (866, b"\x80\xe0", "Ар"),
+        (10000, b"\x8e\xd2\xdb", "é“€"),
+        (1258, b"\xc3\xde", "Ă\u{303}"),
+        (874, b"\xa1\xa2", "กข"),
+        (65001, "café".as_bytes(), "café"),
+        (1200, b"\xa9\x03e\0\0", "Ωe"),
+        (50001, b"abc", "abc"),
+    ] {
+        let mut data = include_bytes!("data/compound-title.ppt").to_vec();
+        data[code_page..code_page + 2].copy_from_slice(&page.to_le_bytes());
+        data[title_length..title]
+            .copy_from_slice(&u32::try_from(encoded.len() + 1).unwrap().to_le_bytes());
+        data[title..title + encoded.len()].copy_from_slice(encoded);
+        data[title + encoded.len()] = 0;
+        let info = read_bytes(&data, &Default::default()).unwrap();
+        assert!(info.diagnostics().is_empty());
+        let name = TagSelector::qualified(Group::FlashPix, "Title");
+        assert_eq!(info.get(&name).unwrap().display_value(), expected);
+        let page_tag = TagSelector::qualified(Group::FlashPix, "CodePage");
+        assert_eq!(
+            info.get(&page_tag).unwrap().value().as_u64(),
+            Some(u64::from(page))
+        );
+    }
+}

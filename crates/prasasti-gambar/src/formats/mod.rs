@@ -10,6 +10,7 @@ mod cr3;
 mod crw;
 pub(crate) mod flif;
 mod fpx;
+mod fpx_charsets;
 pub(crate) mod gif;
 pub(crate) mod heif;
 pub(crate) mod jpeg2000;
