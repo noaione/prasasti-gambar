@@ -100,67 +100,6 @@ fn escape(text: &str) -> String {
     out
 }
 
-/// The reference's `Rationalize` with its 32-bit limit.
-fn rationalize(value: f64) -> (i64, i64) {
-    const MAX: f64 = 4_294_967_295.0;
-    if value == 0.0 {
-        return (0, 1);
-    }
-    let sign = if value < 0.0 { -1 } else { 1 };
-    let value = value.abs();
-    let mut fractions: Vec<f64> = Vec::new();
-    let mut frac = value;
-    let mut best: Option<(f64, f64)> = None;
-    loop {
-        let (mut n, mut d) = ((frac + 0.5).trunc(), 1.0);
-        for f in &fractions {
-            (n, d) = (f * n + d, n);
-        }
-        if n > MAX || d > MAX {
-            if best.is_some() {
-                break;
-            }
-            return if value < 1.0 {
-                (sign, MAX as i64)
-            } else {
-                (sign * MAX as i64, 1)
-            };
-        }
-        best = Some((n, d));
-        if ((n / d - value) / value).abs() < 1e-8 {
-            break;
-        }
-        let whole = frac.trunc();
-        fractions.insert(0, whole);
-        frac -= whole;
-        if frac == 0.0 {
-            break;
-        }
-        frac = 1.0 / frac;
-    }
-    let (n, d) = best.expect("one candidate");
-    (sign * n as i64, d as i64)
-}
-
-fn is_float(text: &str) -> bool {
-    let body = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(at) => (&body[..at], Some(&body[at + 1..])),
-        None => (body, None),
-    };
-    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
-    let starts = whole.bytes().next().is_some_and(|b| b.is_ascii_digit())
-        || (whole.is_empty() && fraction.bytes().next().is_some_and(|b| b.is_ascii_digit()));
-    starts
-        && digits(whole)
-        && digits(fraction)
-        && exponent.is_none_or(|e| {
-            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
-            !e.is_empty() && digits(e)
-        })
-}
-
 /// The reference's `FormatXMPDate`.
 fn format_date(value: &str) -> Option<String> {
     let bytes = value.as_bytes();
@@ -291,7 +230,7 @@ fn check(kind: Kind, value: &Value) -> Result<String, &'static str> {
                     && d.bytes().all(|b| b.is_ascii_digit())
             });
             let special = kind == Kind::Rational && (text == "inf" || text == "undef" || rational);
-            if !is_float(&text) && !special {
+            if !crate::number::is_float(&text) && !special {
                 return Err("not a floating point number");
             }
             if kind == Kind::Rational {
@@ -300,8 +239,10 @@ fn check(kind: Kind, value: &Value) -> Result<String, &'static str> {
                     "undef" => "0/0".into(),
                     _ if rational => text.trim_start_matches('+').to_owned(),
                     _ => {
-                        let (n, d) =
-                            rationalize(text.parse().map_err(|_| "not a floating point number")?);
+                        let (n, d) = crate::number::rationalize(
+                            text.parse().map_err(|_| "not a floating point number")?,
+                            u32::MAX,
+                        );
                         format!("{n}/{d}")
                     }
                 }
@@ -901,7 +842,7 @@ impl Shift {
             let shift = format!("{sign}{amount}");
             crate::shift::check_time(&shift).map_err(|_| "invalid date/time shift")?;
             Ok(Self::Time(shift))
-        } else if is_float(&amount) {
+        } else if crate::number::is_float(&amount) {
             Ok(Self::Number(
                 amount
                     .parse()
@@ -977,7 +918,9 @@ fn shift_one(
                     .ok()
                     .zip(d.parse::<f64>().ok())
                     .map(|(n, d)| n / d),
-                _ => is_float(&text).then(|| text.parse().ok()).flatten(),
+                _ => crate::number::is_float(&text)
+                    .then(|| text.parse().ok())
+                    .flatten(),
             };
             number
                 .map(|number| crate::number::perl(number + delta))
@@ -1646,7 +1589,7 @@ mod tests {
         );
         assert_eq!(check(Kind::Boolean, &"no".into()).as_deref(), Ok("False"));
         assert!(check(Kind::Integer, &"x".into()).is_err());
-        assert_eq!(rationalize(0.333333333), (1, 3));
+        assert_eq!(crate::number::rationalize(0.333333333, u32::MAX), (1, 3));
     }
 
     #[test]

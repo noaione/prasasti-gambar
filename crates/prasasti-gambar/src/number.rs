@@ -66,6 +66,69 @@ pub(crate) fn general(value: f64, precision: usize) -> String {
     }
 }
 
+/// The reference's `Rationalize`, up to `max` (`0xffffffff` for unsigned
+/// rationals, `0x7fffffff` for signed ones).
+pub(crate) fn rationalize(value: f64, max: u32) -> (i64, i64) {
+    let max = f64::from(max);
+    if value == 0.0 {
+        return (0, 1);
+    }
+    let sign = if value < 0.0 { -1 } else { 1 };
+    let value = value.abs();
+    let mut fractions: Vec<f64> = Vec::new();
+    let mut frac = value;
+    let mut best: Option<(f64, f64)> = None;
+    loop {
+        let (mut n, mut d) = ((frac + 0.5).trunc(), 1.0);
+        for f in &fractions {
+            (n, d) = (f * n + d, n);
+        }
+        if n > max || d > max {
+            if best.is_some() {
+                break;
+            }
+            return if value < 1.0 {
+                (sign, max as i64)
+            } else {
+                (sign * max as i64, 1)
+            };
+        }
+        best = Some((n, d));
+        if ((n / d - value) / value).abs() < 1e-8 {
+            break;
+        }
+        let whole = frac.trunc();
+        fractions.insert(0, whole);
+        frac -= whole;
+        if frac == 0.0 {
+            break;
+        }
+        frac = 1.0 / frac;
+    }
+    let (n, d) = best.expect("one candidate");
+    (sign * n as i64, d as i64)
+}
+
+/// The reference's `IsFloat`.
+pub(crate) fn is_float(text: &str) -> bool {
+    let body = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(at) => (&body[..at], Some(&body[at + 1..])),
+        None => (body, None),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    let starts = whole.bytes().next().is_some_and(|b| b.is_ascii_digit())
+        || (whole.is_empty() && fraction.bytes().next().is_some_and(|b| b.is_ascii_digit()));
+    starts
+        && digits(whole)
+        && digits(fraction)
+        && exponent.is_none_or(|e| {
+            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+            !e.is_empty() && digits(e)
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::perl;
