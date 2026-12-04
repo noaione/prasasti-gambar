@@ -56,6 +56,8 @@ enum Convert {
     Shutter,
     /// APEX aperture to an f-number.
     Aperture,
+    /// Four rationals as numbers, `inf` or `undef`.
+    RationalList,
     /// shortcut: Perl code conversions without a port yet keep the value,
     /// add them when a fixture needs one
     Unported,
@@ -706,6 +708,22 @@ impl Builder<'_> {
                 Ok(_) => Value::Float(0.0),
                 Err(_) => raw,
             },
+            (Convert::RationalList, raw) => {
+                let text = raw.to_string();
+                let values: Option<Vec<String>> = text
+                    .split(' ')
+                    .map(|item| {
+                        convert_rational(item).map(|value| match value {
+                            Value::Float(number) => crate::number::perl(number),
+                            value => value.to_string(),
+                        })
+                    })
+                    .collect();
+                match values {
+                    Some(values) if values.len() == 4 => Value::Text(values.join(" ")),
+                    _ => raw,
+                }
+            }
             (Convert::NoSlash, Value::Text(text)) => {
                 Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
             }

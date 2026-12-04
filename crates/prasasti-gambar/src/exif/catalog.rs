@@ -33,12 +33,18 @@ const IMAGE: &[Definition] = &[
     (0x013e, "WhitePoint", Rational),
     (0x013f, "PrimaryChromaticities", Rational),
     (0x0140, "ColorMap", Short),
+    (0x0142, "TileWidth", Long),
+    (0x0143, "TileLength", Long),
+    (0x0144, "TileOffsets", Long),
+    (0x0145, "TileByteCounts", Long),
     (0x0201, "ThumbnailOffset", Long),
     (0x0202, "ThumbnailLength", Long),
     (0x0211, "YCbCrCoefficients", Rational),
     (0x0212, "YCbCrSubSampling", Short),
     (0x0213, "YCbCrPositioning", Short),
     (0x0214, "ReferenceBlackWhite", Rational),
+    (0x828d, "CFARepeatPatternDim", Short),
+    (0x828e, "CFAPattern2", Byte),
     (0x8298, "Copyright", Ascii),
     (0x830e, "PixelScale", Double),
     (0x8482, "ModelTiePoint", Double),
@@ -60,6 +66,47 @@ const IMAGE: &[Definition] = &[
     (0xbcc3, "AlphaByteCount", Long),
     (0xbcc4, "ImageDataDiscard", Byte),
     (0xbcc5, "AlphaDataDiscard", Byte),
+    (0xc612, "DNGVersion", Byte),
+    (0xc613, "DNGBackwardVersion", Byte),
+    (0xc614, "UniqueCameraModel", Ascii),
+    (0xc615, "LocalizedCameraModel", Ascii),
+    (0xc616, "CFAPlaneColor", Byte),
+    (0xc617, "CFALayout", Short),
+    (0xc618, "LinearizationTable", Short),
+    (0xc619, "BlackLevelRepeatDim", Short),
+    (0xc61a, "BlackLevel", Rational),
+    (0xc61b, "BlackLevelDeltaH", SignedRational),
+    (0xc61c, "BlackLevelDeltaV", SignedRational),
+    (0xc61d, "WhiteLevel", Long),
+    (0xc61e, "DefaultScale", Rational),
+    (0xc61f, "DefaultCropOrigin", Long),
+    (0xc620, "DefaultCropSize", Long),
+    (0xc621, "ColorMatrix1", SignedRational),
+    (0xc622, "ColorMatrix2", SignedRational),
+    (0xc623, "CameraCalibration1", SignedRational),
+    (0xc624, "CameraCalibration2", SignedRational),
+    (0xc625, "ReductionMatrix1", SignedRational),
+    (0xc626, "ReductionMatrix2", SignedRational),
+    (0xc627, "AnalogBalance", Rational),
+    (0xc628, "AsShotNeutral", Rational),
+    (0xc629, "AsShotWhiteXY", Rational),
+    (0xc62a, "BaselineExposure", SignedRational),
+    (0xc62b, "BaselineNoise", Rational),
+    (0xc62c, "BaselineSharpness", Rational),
+    (0xc62d, "BayerGreenSplit", Long),
+    (0xc62e, "LinearResponseLimit", Rational),
+    (0xc62f, "CameraSerialNumber", Ascii),
+    (0xc630, "DNGLensInfo", Rational),
+    (0xc631, "ChromaBlurRadius", Rational),
+    (0xc632, "AntiAliasStrength", Rational),
+    (0xc633, "ShadowScale", Rational),
+    (0xc65a, "CalibrationIlluminant1", Short),
+    (0xc65b, "CalibrationIlluminant2", Short),
+    (0xc65c, "BestQualityScale", Rational),
+    (0xc65d, "RawDataUniqueID", Byte),
+    (0xc68b, "OriginalRawFileName", Ascii),
+    (0xc68d, "ActiveArea", Long),
+    (0xc68e, "MaskedAreas", Long),
 ];
 
 const EXIF: &[Definition] = &[
@@ -93,6 +140,7 @@ const EXIF: &[Definition] = &[
     (0x9208, "LightSource", Short),
     (0x9209, "Flash", Short),
     (0x920a, "FocalLength", Rational),
+    (0x9211, "ImageNumber", Long),
     (0x9214, "SubjectArea", Short),
     (0x927c, "MakerNote", Undefined),
     (0x9286, "UserComment", Undefined),
@@ -194,11 +242,20 @@ fn table(group: Group) -> &'static [Definition] {
 }
 
 pub(super) fn by_id(group: Group, id: u16) -> Option<&'static str> {
-    let definitions = table(group);
-    let index = definitions
-        .binary_search_by_key(&id, |entry| entry.0)
-        .ok()?;
-    Some(definitions[index].1)
+    let find = |definitions: &'static [Definition]| {
+        let index = definitions
+            .binary_search_by_key(&id, |entry| entry.0)
+            .ok()?;
+        Some(definitions[index].1)
+    };
+    // the reference reads IFD0, IFD1, SubIFDs and ExifIFD with one table, so
+    // DNG and image tags keep their names in any of them
+    let other = match group {
+        Group::Ifd0 | Group::Ifd1 | Group::SubIfd => EXIF,
+        Group::ExifIfd => IMAGE,
+        _ => &[],
+    };
+    find(table(group)).or_else(|| find(other))
 }
 
 pub(super) fn for_edit(group: Group, name: &str) -> Option<(u16, Kind)> {
@@ -215,6 +272,7 @@ pub(super) fn for_edit(group: Group, name: &str) -> Option<(u16, Kind)> {
             | 0x0202
             | 0x013d
             | 0x0140
+            | 0x0142..=0x0145
             | 0x85d8
             | 0xbc01..=0xbc04
             | 0xbc80..=0xbc83

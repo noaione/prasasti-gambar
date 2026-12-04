@@ -3,7 +3,12 @@ use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
 
 pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
     let TagId::Tiff(id) = tag.id else { return };
-    match (tag.group, id) {
+    // SubIFDs hold image tags with IFD0's conversions
+    let group = match tag.group {
+        Group::SubIfd => Group::Ifd0,
+        group => group,
+    };
+    match (group, id) {
         // the reference shows the palette as binary data
         (Group::Ifd0, 0x0140) => {
             if let Some(stored) = &tag.stored {
@@ -264,9 +269,46 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
                 };
             }
         }
+        (Group::Ifd0 | Group::Ifd1, 0x0212) => {
+            tag.display = ycbcr_subsampling(&tag.raw.to_string()).map(str::to_owned);
+        }
+        (_, 0xc612 | 0xc613) => tag.display = Some(tag.raw.to_string().replace(' ', ".")),
+        // Format string: the reference reads these as text whatever the field type
+        (_, 0xc615 | 0xc68b) => {
+            if let Some(bytes) = &tag.stored {
+                tag.raw = Value::Text(text(bytes));
+            }
+        }
+        (_, 0xc616) => {
+            const COLOURS: [&str; 7] =
+                ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"];
+            let colours: Option<Vec<String>> = tag.stored.as_deref().map(|bytes| {
+                bytes
+                    .iter()
+                    .map(|&index| {
+                        COLOURS
+                            .get(usize::from(index))
+                            .map_or_else(|| format!("Unknown({index})"), |name| (*name).into())
+                    })
+                    .collect()
+            });
+            tag.display = colours.map(|colours| colours.join(","));
+        }
+        (_, 0xc65d) => {
+            if let Some(bytes) = &tag.stored {
+                let hex: String = bytes.iter().map(|byte| format!("{byte:02X}")).collect();
+                tag.converted = Some(Value::Text(hex));
+            }
+        }
+        (_, 0xc630) => {
+            if let Some(values) = rational_values(&tag.raw) {
+                tag.display = Some(lens_info(&values.to_string()));
+                tag.converted = Some(values);
+            }
+        }
         _ => {
             if let Some(number) = tag.raw.as_u64() {
-                tag.display = label(tag.group, id, number);
+                tag.display = label(group, id, number);
             }
         }
     }
@@ -286,6 +328,11 @@ fn rational_number(value: f64) -> f64 {
 
 fn rational_values(raw: &Value) -> Option<Value> {
     match raw {
+        // the reference's ReadValue spells a zero denominator out
+        Value::Rational(value) if value.as_f64().is_nan() => Some(Value::Text("undef".into())),
+        Value::Rational(value) if value.as_f64().is_infinite() => Some(Value::Text(
+            if value.as_f64() < 0.0 { "-inf" } else { "inf" }.into(),
+        )),
         Value::Rational(value) => Some(Value::Float(rational_number(value.as_f64()))),
         Value::List(values)
             if values
@@ -301,6 +348,50 @@ fn rational_values(raw: &Value) -> Option<Value> {
         }
         _ => None,
     }
+}
+
+/// The reference's PrintLensInfo: "18-55mm f/3.5-5.6", with "?" for an
+/// unknown value.
+fn lens_info(value: &str) -> String {
+    let values: Vec<&str> = value.split(' ').collect();
+    let [short, long, wide, narrow] = values[..] else {
+        return value.into();
+    };
+    fn known(item: &str) -> Option<&str> {
+        match item {
+            "inf" | "undef" => Some("?"),
+            _ => item.parse::<f64>().is_ok().then_some(item),
+        }
+    }
+    let (Some(short), Some(long), Some(wide), Some(narrow)) =
+        (known(short), known(long), known(wide), known(narrow))
+    else {
+        return value.into();
+    };
+    let set = |item: &str| !item.is_empty() && item != "0";
+    let mut text = short.to_owned();
+    if set(long) && long != short {
+        text += &format!("-{long}");
+    }
+    text += &format!("mm f/{wide}");
+    if set(narrow) && narrow != wide {
+        text += &format!("-{narrow}");
+    }
+    text
+}
+
+fn ycbcr_subsampling(value: &str) -> Option<&'static str> {
+    Some(match value {
+        "1 1" => "YCbCr4:4:4 (1 1)",
+        "1 2" => "YCbCr4:4:0 (1 2)",
+        "1 4" => "YCbCr4:4:1 (1 4)",
+        "2 1" => "YCbCr4:2:2 (2 1)",
+        "2 2" => "YCbCr4:2:0 (2 2)",
+        "2 4" => "YCbCr4:2:1 (2 4)",
+        "4 1" => "YCbCr4:1:1 (4 1)",
+        "4 2" => "YCbCr4:1:0 (4 2)",
+        _ => return None,
+    })
 }
 
 fn comment(bytes: &[u8], order: ByteOrder) -> Option<String> {
@@ -480,18 +571,31 @@ fn label(group: Group, id: u16, value: u64) -> Option<String> {
                 (255, "Other"),
             ],
         ),
-        (Group::ExifIfd, 0x9208) => lookup(
+        (Group::ExifIfd, 0x9208) | (_, 0xc65a | 0xc65b) => lookup(value, LIGHT_SOURCE),
+        (_, 0xc617) => lookup(
             value,
             &[
-                (0, "Unknown"),
-                (1, "Daylight"),
-                (2, "Fluorescent"),
-                (3, "Tungsten (Incandescent)"),
-                (4, "Flash"),
-                (9, "Fine Weather"),
-                (10, "Cloudy"),
-                (11, "Shade"),
-                (255, "Other"),
+                (1, "Rectangular"),
+                (2, "Even columns offset down 1/2 row"),
+                (3, "Even columns offset up 1/2 row"),
+                (4, "Even rows offset right 1/2 column"),
+                (5, "Even rows offset left 1/2 column"),
+                (
+                    6,
+                    "Even rows offset up by 1/2 row, even columns offset left by 1/2 column",
+                ),
+                (
+                    7,
+                    "Even rows offset up by 1/2 row, even columns offset right by 1/2 column",
+                ),
+                (
+                    8,
+                    "Even rows offset down by 1/2 row, even columns offset left by 1/2 column",
+                ),
+                (
+                    9,
+                    "Even rows offset down by 1/2 row, even columns offset right by 1/2 column",
+                ),
             ],
         ),
         (Group::ExifIfd, 0x9209) => lookup(
@@ -551,6 +655,41 @@ fn label(group: Group, id: u16, value: u64) -> Option<String> {
     Some(label.map_or_else(|| format!("Unknown ({value})"), str::to_owned))
 }
 
+const LIGHT_SOURCE: &[(u64, &str)] = &[
+    (0, "Unknown"),
+    (1, "Daylight"),
+    (2, "Fluorescent"),
+    (3, "Tungsten (Incandescent)"),
+    (4, "Flash"),
+    (9, "Fine Weather"),
+    (10, "Cloudy"),
+    (11, "Shade"),
+    (12, "Daylight Fluorescent"),
+    (13, "Day White Fluorescent"),
+    (14, "Cool White Fluorescent"),
+    (15, "White Fluorescent"),
+    (16, "Warm White Fluorescent"),
+    (17, "Standard Light A"),
+    (18, "Standard Light B"),
+    (19, "Standard Light C"),
+    (20, "D55"),
+    (21, "D65"),
+    (22, "D75"),
+    (23, "D50"),
+    (24, "ISO Studio Tungsten"),
+    (25, "Daylight"),
+    (26, "Day White"),
+    (27, "Cool White"),
+    (28, "White"),
+    (29, "Warm White"),
+    (30, "Daylight LED"),
+    (31, "Day White LED"),
+    (32, "Cool White LED"),
+    (33, "White LED"),
+    (34, "Warm White LED"),
+    (255, "Other"),
+];
+
 fn lookup(value: u64, table: &[(u64, &'static str)]) -> Option<&'static str> {
     table
         .iter()
@@ -568,6 +707,24 @@ pub(crate) fn composites(output: &mut Metadata) {
     let get = |group, name| output.get(&TagSelector::qualified(group, name));
     let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
     let aperture = get(Group::ExifIfd, "FNumber").or_else(|| get(Group::ExifIfd, "ApertureValue"));
+    // the reference gives the first full-resolution image's directory
+    // priority over the IFD0 dimensions
+    let full_resolution = output
+        .tags
+        .iter()
+        .find(|tag| {
+            matches!(tag.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
+                && tag.name() == "SubfileType"
+                && tag.raw_value().as_u64() == Some(0)
+        })
+        .map(|tag| (tag.group, tag.location.clone()));
+    let full = |name| {
+        let (group, location) = full_resolution.as_ref()?;
+        output
+            .tags
+            .iter()
+            .find(|tag| tag.group == *group && tag.location == *location && tag.name() == name)
+    };
     // a TIFF file has no File dimensions; the reference then uses IFD0's
     let dimension = |name| {
         get(Group::File, name)
@@ -581,6 +738,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))
+            .or_else(|| full(name))
             .or_else(|| get(Group::Ifd0, name))
             .and_then(|tag| tag.value().as_u64())
     };
@@ -629,6 +787,8 @@ pub(crate) fn composites(output: &mut Metadata) {
         tag.display = Some(shutter.display_value());
         tags.push(tag);
     }
+    // shortcut: the reference also rebuilds an uncompressed reduced-resolution
+    // IFD as ThumbnailTIFF or PreviewTIFF, port RebuildTIFF when a case needs it
     tags.extend(thumbnails);
     for (name, coordinate) in [("GPSLatitude", &latitude), ("GPSLongitude", &longitude)] {
         if let Some((value, display)) = coordinate {

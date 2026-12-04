@@ -121,6 +121,11 @@ The `tiff-*` edits set, create and remove EXIF and XMP tags in `ExifTool.tif` an
 The adapter lists File tags first and then each family 1 group in the order
 the reader first found it, which is the reference's order.
 
+The `dng-*` cases read `DNG.dng` in both modes, including the Canon maker
+note in its DNGPrivateData, and set IFD0 `Artist`. The `matrix-dng-*` rows
+edit every family the reference writes there. The rebuilt `ThumbnailTIFF`
+and the maker-note and lens composites are excluded until they are built.
+
 The `jpeg-mpf-*` cases read the MPF index of `ExifTool.jpg`; that fixture is
 cut short, so its preview image is checked by `tests/jpeg.rs` on a built
 file instead, together with an EXIF edit that must match the reference's

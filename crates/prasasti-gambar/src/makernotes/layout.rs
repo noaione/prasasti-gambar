@@ -147,7 +147,7 @@ impl Note {
         &self,
         data: &[u8],
         at: u64,
-        tiff: u64,
+        tiff: i64,
         exif: ByteOrder,
         parent: &Parent<'a>,
     ) -> Option<Layout<'a>> {
@@ -170,7 +170,7 @@ impl Note {
             Base::Parent => 0,
             Base::Start(delta) => note + self.start as i64 + delta,
             Base::Fixed(offset) => offset,
-            Base::File => -i64::try_from(tiff).ok()?,
+            Base::File => -tiff,
         };
         let base = tiff_header.map_or(base, |offset| note + offset as i64);
         if let Some(pointer) = self.offset_pt {
@@ -184,7 +184,7 @@ impl Note {
             start,
             base,
             order,
-            file: i64::try_from(tiff).ok()?,
+            file: tiff,
             entry_based: self.entry_based,
             block: parent.block,
         };

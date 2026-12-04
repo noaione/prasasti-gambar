@@ -30,6 +30,33 @@ if TYPE_CHECKING:
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 DEFERRED = ("Composite:FocalLength35efl",)
+# the IFD0 thumbnail the reference rebuilds as a TIFF, and the maker-note
+# and lens composites, are not built yet
+DNG_DEFERRED = (
+    *DEFERRED,
+    "EXIF:IFD0:ThumbnailTIFF",
+    *(
+        f"Composite:{name}"
+        for name in (
+            "BlueBalance",
+            "CFAPattern",
+            "CircleOfConfusion",
+            "DriveMode",
+            "FOV",
+            "Flash",
+            "HyperfocalDistance",
+            "ISO",
+            "Lens",
+            "Lens35efl",
+            "LensID",
+            "LightValue",
+            "RedBalance",
+            "ScaleFactor35efl",
+            "ShootingMode",
+            "WB_RGGBLevels",
+        )
+    ),
+)
 # MakerNote and SubSec composites are not built yet, so IPTC cases compare
 # only the composites derived from IPTC
 IRB = (
@@ -166,6 +193,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "inx": ("INX", "INX"),
         "xml": ("XML", "XML"),
         "tif": ("TIF", "TIFF"),
+        "dng": ("DNG", "DNG"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
         "png": ("PNG", "PNG"),
@@ -680,6 +708,15 @@ CARRIERS: tuple[
         ("exif", "xmp", "icc"),
         ("exif", "xmp", "icc"),
     ),
+    (
+        "dng",
+        "DNG.dng",
+        "DNG",
+        ("File:", "EXIF:IFD0:Artist", "XMP:", "IPTC:", "ICC_Profile:"),
+        (),
+        ("exif", "xmp", "iptc", "icc"),
+        ("exif", "xmp"),
+    ),
 )
 
 # per family: arguments that add it, remove all of it, set it, and delete what the setup added
@@ -726,6 +763,7 @@ HELD_XMP = {
     "GIF.gif": "Title",
     "Mini.avif": "Subject",
     "FLIF.flif": "Creator",
+    "DNG.dng": "Firmware",
 }
 
 
@@ -735,6 +773,10 @@ def carrier_matrix() -> list[Scenario]:
     for name, fixture, label, include, exclude, families, present in CARRIERS:
         for family in families:
             add, strip, change, delete = FAMILIES[family]
+            if name == "dng" and family == "exif":
+                # The image IFDs are mandatory. Exercise the writable Artist field.
+                strip = ["-IFD0:Artist="]
+                delete = (strip, [remove_tag("Artist", "IFD0")])
             held = family in present
             if held and family == "xmp":
                 tag = HELD_XMP[fixture]
@@ -844,6 +886,23 @@ def scenarios() -> list[Scenario]:
         scenario_read("jpeg-gps-default-selected", GPS, "default", include=GPS_DEFAULT),
         scenario_read("jpeg-gps-numeric", GPS, "jpeg-grouped-numeric"),
         scenario_read("jpeg-gps-display", GPS, "jpeg-grouped-display"),
+        *[
+            scenario_read(
+                f"dng-{mode}",
+                "DNG.dng",
+                f"jpeg-grouped-{mode}",
+                include=(*GROUPED, "MakerNotes:"),
+                exclude=DNG_DEFERRED,
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_edit(
+            "dng-artist",
+            "DNG.dng",
+            ["-IFD0:Artist=Ada"],
+            [set_tag("Artist", "Ada", "IFD0")],
+            include=("EXIF:IFD0:Artist",),
+        ),
         scenario_read(
             "jpeg-canon-numeric",
             "Canon.jpg",
@@ -1926,30 +1985,49 @@ def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:
 
 
 def tiff_payload(data: bytes) -> tuple[bytes, ...]:
-    """Extract IFD0 image strips or tiles independently of the Rust writer."""
+    """Extract strips, tiles and JPEG previews from every image IFD."""
     order = "little" if data.startswith(b"II") else "big"
 
     def integer(at: int, size: int) -> int:
+        if at < 0 or at + size > len(data):
+            raise ValueError("TIFF field is outside the file")
         return int.from_bytes(data[at : at + size], order)
 
-    directory = integer(4, 4)
-    values: dict[int, list[int]] = {}
-    for index in range(integer(directory, 2)):
-        entry = directory + 2 + 12 * index
-        tag = integer(entry, 2)
-        if tag not in (0x111, 0x117, 0x144, 0x145):
+    pairs = ((0x111, 0x117), (0x144, 0x145), (0x201, 0x202))
+    fields = {0x14A, *(tag for pair in pairs for tag in pair)}
+    todo = [integer(4, 4)]
+    seen = set()
+    payload = []
+    while todo:
+        directory = todo.pop()
+        if not directory:
             continue
-        size = {3: 2, 4: 4}[integer(entry + 2, 2)]
-        count = integer(entry + 4, 4)
-        start = entry + 8 if size * count <= 4 else integer(entry + 8, 4)
-        values[tag] = [integer(start + index * size, size) for index in range(count)]
-    return tuple(
-        data[start : start + size]
-        for offset_tag, size_tag in ((0x111, 0x117), (0x144, 0x145))
-        for start, size in zip(
-            values.get(offset_tag, ()), values.get(size_tag, ()), strict=True
-        )
-    )
+        if directory in seen:
+            raise ValueError("repeated TIFF image directory")
+        seen.add(directory)
+        entries = integer(directory, 2)
+        values: dict[int, list[int]] = {}
+        for index in range(entries):
+            entry = directory + 2 + 12 * index
+            tag = integer(entry, 2)
+            if tag not in fields:
+                continue
+            size = {3: 2, 4: 4, 13: 4}[integer(entry + 2, 2)]
+            count = integer(entry + 4, 4)
+            start = entry + 8 if size * count <= 4 else integer(entry + 8, 4)
+            values[tag] = [
+                integer(start + index * size, size) for index in range(count)
+            ]
+        for offset_tag, size_tag in pairs:
+            for start, size in zip(
+                values.get(offset_tag, ()), values.get(size_tag, ()), strict=True
+            ):
+                if start + size > len(data):
+                    raise ValueError("TIFF image data is outside the file")
+                payload.append(data[start : start + size])
+        todo.append(integer(directory + 2 + 12 * entries, 4))
+        todo.extend(reversed(values.get(0x14A, ())))
+    return tuple(payload)
 
 
 def bmff_boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
@@ -2205,7 +2283,9 @@ def candidate_observation(
         result, trailer_changes=trailer_changes
     ):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
-    if case["format"] == "TIFF" and tiff_payload(original) != tiff_payload(result):
+    if case["format"] in ("TIFF", "DNG") and tiff_payload(original) != tiff_payload(
+        result
+    ):
         raise ValueError("native writer changed a TIFF image strip or tile")
     if case["extension"] == "WEBP" and webp_payload(original) != webp_payload(result):
         raise ValueError("native writer changed an unrelated WebP chunk")

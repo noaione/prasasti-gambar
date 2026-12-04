@@ -95,8 +95,13 @@ pub(crate) fn apply_file(
         return Ok((None, report));
     }
     let mut tiff = tiff.expect("TIFF stays parsed");
-    if tiff.root.entry(0xc612).is_some() {
-        return Err(Error::UnsafeRewrite("DNG image offsets"));
+    if tiff.root.entry(0xc612).is_some()
+        && tiff
+            .root
+            .entry(0xc634)
+            .is_some_and(|entry| !super::dng::self_contained_private_data(&entry.data))
+    {
+        return Err(Error::UnsafeRewrite("unsupported DNG private data layout"));
     }
     for (id, kind, data) in raw {
         tiff.root.entries.retain(|entry| entry.id != *id);
@@ -473,6 +478,7 @@ fn write_directory(
                     Group::Ifd0 | Group::Ifd1 | Group::SubIfd,
                     0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209 | 0xbcc0 | 0xbcc2
                 )
+                | (Group::Ifd0 | Group::Ifd1 | Group::SubIfd, 0xc6f5)
         ) || (matches!(entry.kind, Kind::Ifd) && entry.child.is_none())
         {
             return Err(Error::UnsafeRewrite(
@@ -562,8 +568,6 @@ fn write_directory(
             let position = start + 2 + 12 * index + 8;
             bytes[position..position + 4].copy_from_slice(&order.put32(offset));
         }
-    }
-    for (index, entry) in directory.entries.iter_mut().enumerate() {
         if entry.sub_ifds.is_empty() {
             continue;
         }

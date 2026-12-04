@@ -34,7 +34,8 @@ them first.
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |
 | A name present in several XMP namespaces is edited only in the first | `src/xmp/write.rs:46` | Same routing table | A fixture with the name in two namespaces matches |
 | Clearing all EXIF in a TIFF is refused | `src/exif/write.rs:90` | IFD0 is the image; the reference keeps the image tags | `-EXIF:All=` on `ExifTool.tif` matches |
-| DNG image offsets are refused | `src/exif/write.rs:99` | Milestone 3 RAW work | DNG edit cases in milestone 3 |
+| DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
+| XMP properties with the wrong case or list type are not repaired before an edit | `src/xmp/write.rs` `apply_one` | Needs the reference's path fix-up in `WriteXMP` and a warning channel from `xmp::apply` | `-XMP:Creator=` on `DNG.dng` (written as `dc:Creator`) matches, with its minor warning |
 | Multiple EXIF segments, duplicate PNG/WebP/FLIF/GIF metadata chunks, GIF XMP with NUL | `src/formats/jpeg/write.rs:280`, `png.rs:1081`, `webp.rs:337`, `flif.rs:262`, `gif.rs:316`, `gif.rs:400` | Refused for safety; the reference behaviour is unverified | A fixture per case shows what the reference does, then match or keep refusing with a matching case |
 
 ## 2. shared tag coverage
@@ -58,6 +59,8 @@ Recorded separately from the milestone 2 gate.
   - Unknown fields of known structures are named from the field
     (`src/xmp/mod.rs:658`).
   - `rdf:datatype` base64 values stay text (`src/xmp/mod.rs:677`).
+  - `XMP-exifEX:LensSpecification` keeps its fractions; it joins the list
+    before `ConvertRationalList`.
   - Namespace URIs that differ only by version are not matched
     (`src/xmp/parse.rs:209`).
   - `rdf:nodeID` blank nodes are read in place (`src/xmp/parse.rs:441`).

@@ -32,6 +32,8 @@ pub(crate) fn read(
         ("BTF", "image/x-tiff-big")
     } else if tiff.hdp_version.is_some() {
         ("HDP", "image/vnd.ms-photo")
+    } else if tiff.ifd0_entry(0xc612).is_some() {
+        ("DNG", "image/x-adobe-dng")
     } else {
         ("TIFF", "image/tiff")
     };

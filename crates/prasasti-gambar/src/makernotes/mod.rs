@@ -33,12 +33,15 @@ use crate::{ByteOrder, Group, Metadata, Rational, ReadOptions, Tag, Value};
 use layout::{Base, Layout, Note, Order};
 
 /// What a maker note reads beyond itself.
+#[derive(Clone)]
 pub(crate) struct Parent<'a> {
     pub make: String,
     pub model: String,
     /// The TIFF block, for values outside the note; `None` while a TIFF file
     /// is read from a stream.
     pub block: Option<&'a [u8]>,
+    /// The containing EXIF's byte order.
+    pub exif_order: ByteOrder,
 }
 
 /// Reads a maker note. `data` is the MakerNote field, `at` its offset in
@@ -46,7 +49,7 @@ pub(crate) struct Parent<'a> {
 pub(crate) fn extract(
     data: &[u8],
     at: u64,
-    tiff: u64,
+    tiff: i64,
     order: ByteOrder,
     parent: &Parent<'_>,
     output: &mut Metadata,
@@ -59,6 +62,26 @@ pub(crate) fn extract(
     let Some(layout) = note.locate(data, at, tiff, order, parent) else {
         return;
     };
+    // the reference reports the note's byte order when it differs from EXIF's
+    if note.table.is_some() && layout.order != parent.exif_order {
+        let mut tag = Tag::new(
+            Group::File,
+            "MakerNoteByteOrder",
+            match layout.order {
+                ByteOrder::Little => "II",
+                ByteOrder::Big => "MM",
+            }
+            .into(),
+        );
+        tag.display = Some(
+            match layout.order {
+                ByteOrder::Little => "Little-endian (Intel, II)",
+                ByteOrder::Big => "Big-endian (Motorola, MM)",
+            }
+            .into(),
+        );
+        output.tags.push(tag);
+    }
     // shortcut: FixOffsets and Validate are not applied, add them with the
     // vendors that need them
     if let Some(table) = note.table {
@@ -635,6 +658,7 @@ mod tests {
             make: make.to_owned(),
             model: String::new(),
             block: None,
+            exif_order: ByteOrder::Little,
         };
         let little = ByteOrder::Little;
         // a Nikon note carries a big-endian TIFF header at 10, its IFD at 18
@@ -678,6 +702,7 @@ mod tests {
             make: "PENTAX Corporation".into(),
             model: "PENTAX K10D".into(),
             block: None,
+            exif_order: ByteOrder::Little,
         };
         let mut data = b"AOC\0MM\0\x01\0\x01\0\x03\0\0\0\x01\0\x07\0\0".to_vec();
         let detected = detect::detect(&data, &parent.make, &parent.model).unwrap();

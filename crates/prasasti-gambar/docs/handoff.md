@@ -389,11 +389,24 @@ conformance diff needs, so milestone 3 is built in three layers:
   [pinned samples](makernotes-reads.tsv) from the optional MakerNote corpus.
   The log case defers an unrelated out-of-range preview warning. Sony's
   enciphered directories and other camera families remain open.
-- Next: expand the MakerNote corpus, cover additional Kodak layouts, and
-  start the RAW container and write matrix cases.
-- Latest verification on macOS matched 383 standard conformance cases,
+- Canon custom functions (`ProcessCanonCustom`) are a generated table kind,
+  and binary subtables now take their own family 1 group (`CanonCustom`,
+  and some Nikon and Olympus subtables) as the reference does.
+- Step 4 started with DNG. `DNG.dng` reads match in both modes: the file
+  type, the DNG tags, SubIFD print conversions, the reference's preview
+  names and images for JPEG reduced-resolution IFDs in TIFF files, ImageSize
+  from the full-resolution IFD, and the Canon maker note from the Adobe
+  `MakN` record with `MakerNoteByteOrder`. EXIF, XMP, IPTC and ICC writes
+  match byte for byte in the `matrix-dng-*` rows when the private data is
+  only maker notes. Scoped out: the rebuilt `ThumbnailTIFF`, maker-note and
+  lens composites, and the XMP path repair listed in
+  [deferred work](deferred.md).
+- Next: the other RAW containers with upstream fixtures (CR2, NEF, RW2,
+  ORF, RAF, MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The
+  composites the DNG case excludes are shared with them.
+- Latest verification on macOS matched 399 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 106 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 107 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

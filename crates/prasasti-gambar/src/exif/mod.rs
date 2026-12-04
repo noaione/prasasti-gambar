@@ -1,4 +1,5 @@
 mod catalog;
+mod dng;
 mod field;
 mod geotiff;
 mod geotiff_catalog;
@@ -27,6 +28,10 @@ struct Directory<'a> {
     entries: Vec<Entry<'a>>,
     next: Option<Box<Directory<'a>>>,
     thumbnail: Option<Cow<'a, [u8]>>,
+    /// In a TIFF file, a reduced-resolution JPEG image whose strip the
+    /// reference names as a preview, and its bytes once loaded.
+    preview: Option<(u64, usize)>,
+    preview_data: Option<Cow<'a, [u8]>>,
 }
 
 impl<'a> Directory<'a> {
@@ -37,6 +42,39 @@ impl<'a> Directory<'a> {
             entries: Vec::new(),
             next: None,
             thumbnail: None,
+            preview: None,
+            preview_data: None,
+        }
+    }
+
+    /// The reference's name for this directory's JPEG preview.
+    fn preview_name(&self) -> Option<&'static str> {
+        self.preview?;
+        Some(if self.location.as_deref() == Some("SubIFD2") {
+            "JpgFromRaw"
+        } else {
+            "PreviewImage"
+        })
+    }
+
+    fn load_previews<F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>>(
+        &mut self,
+        bytes: &mut F,
+    ) {
+        if let Some((offset, size)) = self.preview {
+            // a preview that does not fit the budget is skipped, not an error
+            self.preview_data = bytes(offset, size).ok();
+        }
+        for entry in &mut self.entries {
+            if let Some(child) = &mut entry.child {
+                child.load_previews(bytes);
+            }
+            for (_, child) in &mut entry.sub_ifds {
+                child.load_previews(bytes);
+            }
+        }
+        if let Some(next) = &mut self.next {
+            next.load_previews(bytes);
         }
     }
 
@@ -65,6 +103,8 @@ struct Parser<F> {
     field_limit: usize,
     offset_base: u64,
     sub_ifd_count: usize,
+    /// A TIFF file rather than an EXIF block, which changes some tag names.
+    tiff_file: bool,
 }
 
 fn subdirectory(group: Group, id: u16) -> Option<Group> {
@@ -214,6 +254,22 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
             directory.thumbnail = Some((self.bytes)(offset, size)?);
         }
 
+        let integer = |id| {
+            directory
+                .entry(id)
+                .and_then(|entry| entry.integer(self.order))
+        };
+        // the reference's condition on StripOffsets: JPEG compression in an
+        // image that is not the full-resolution one
+        if self.tiff_file
+            && integer(0x0103) == Some(7)
+            && integer(0x00fe) != Some(0)
+            && let (Some(offset), Some(size)) = (integer(0x0111), integer(0x0117))
+            && let Ok(size) = usize::try_from(size)
+        {
+            directory.preview = Some((offset, size));
+        }
+
         let next = self.link(&fields[head + width * count..]);
         if next != 0 {
             directory.next = Some(Box::new(match group {
@@ -239,6 +295,7 @@ impl<'a> Exif<'a> {
             |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
             MAX_FIELD_BYTES,
             0,
+            false,
         )?;
         exif.block = Some(bytes);
         Ok(exif)
@@ -248,6 +305,7 @@ impl<'a> Exif<'a> {
         mut bytes: impl FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>,
         field_limit: usize,
         offset_base: u64,
+        tiff_file: bool,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -267,6 +325,7 @@ impl<'a> Exif<'a> {
             field_limit,
             offset_base,
             sub_ifd_count: 0,
+            tiff_file,
         };
         let root_offset = if big {
             // the offset size, always 8, then a reserved zero
@@ -277,7 +336,9 @@ impl<'a> Exif<'a> {
         } else {
             order.u32(&header[4..]).into()
         };
-        let root = parser.directory(Group::Ifd0, root_offset)?;
+        let mut root = parser.directory(Group::Ifd0, root_offset)?;
+        // after the directories, so previews never starve them of the budget
+        root.load_previews(&mut parser.bytes);
         Ok(Self {
             order,
             big,
@@ -307,7 +368,7 @@ pub(crate) fn open_tiff(
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    Ok((Exif::parse_source(source, field_limit, 0)?, len))
+    Ok((Exif::parse_source(source, field_limit, 0, true)?, len))
 }
 
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
@@ -337,12 +398,13 @@ pub(crate) fn extract_psp(
         |offset, size| byte_range(bytes, offset, size).map(Cow::Borrowed),
         MAX_FIELD_BYTES,
         8,
+        false,
     )?;
     collect_tags(
         &exif.root,
         exif.order,
         base,
-        &parent(&exif.root, None),
+        &parent(&exif.root, exif.order, None),
         output,
         options,
         &mut Vec::new(),
@@ -373,7 +435,7 @@ impl Exif<'_> {
             output.tags.push(order);
         }
         let mut embedded = Vec::new();
-        let parent = parent(&self.root, self.block);
+        let parent = parent(&self.root, self.order, self.block);
         collect_tags(
             &self.root,
             self.order,
@@ -398,16 +460,20 @@ pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
     })
 }
 
-/// IFD0 Make and Model, which say how to read the maker note.
 /// What a maker note reads beyond itself: IFD0 Make and Model, and the TIFF
 /// block when there is one in memory.
-fn parent<'a>(root: &Directory<'_>, block: Option<&'a [u8]>) -> Parent<'a> {
+fn parent<'a>(root: &Directory<'_>, order: ByteOrder, block: Option<&'a [u8]>) -> Parent<'a> {
     let [make, model] = [0x010f, 0x0110].map(|id| {
         root.entry(id)
             .map(|entry| field::text(&entry.data))
             .unwrap_or_default()
     });
-    Parent { make, model, block }
+    Parent {
+        make,
+        model,
+        block,
+        exif_order: order,
+    }
 }
 
 fn collect_tags(
@@ -443,20 +509,49 @@ fn collect_tags(
         }
         // the reference lists the maker note where its entry is, so its
         // group comes before InteropIFD's
+        // shortcut: only Adobe MakN records are read; the CRW, MRW, SR2 and RAF
+        // records and the Pentax and Ricoh notes stored here are skipped, add
+        // them with fixtures that hold them
+        if directory.group == Group::Ifd0 && entry.id == 0xc634 {
+            if let Some(note) = dng::maker_note(&entry.data) {
+                // the note is read where it was in the original file, with no
+                // access to the values the converter left behind
+                let at = base + entry.offset + note.offset as u64;
+                let original = Parent {
+                    block: None,
+                    ..parent.clone()
+                };
+                crate::makernotes::extract(
+                    note.data,
+                    note.original.into(),
+                    at as i64 - i64::from(note.original),
+                    note.order,
+                    &original,
+                    output,
+                    options,
+                );
+            }
+            continue;
+        }
         if directory.group == Group::ExifIfd && entry.id == 0x927c {
             crate::makernotes::extract(
                 &entry.data,
                 entry.offset,
-                base,
+                base as i64,
                 order,
                 parent,
                 output,
                 options,
             );
         }
-        let name = match catalog::by_id(directory.group, entry.id) {
-            Some("MakerNote") if !options.unknown_tags => continue,
-            Some(name) => name.to_owned(),
+        let name = match (directory.preview_name(), entry.id) {
+            (Some(preview), 0x0111) => Some(format!("{preview}Start")),
+            (Some(preview), 0x0117) => Some(format!("{preview}Length")),
+            _ => catalog::by_id(directory.group, entry.id).map(str::to_owned),
+        };
+        let name = match name {
+            Some(name) if name == "MakerNote" && !options.unknown_tags => continue,
+            Some(name) => name,
             None if options.unknown_tags => format!("Unknown_0x{:04x}", entry.id),
             None => continue,
         };
@@ -464,8 +559,8 @@ fn collect_tags(
         tag.id = TagId::Tiff(entry.id);
         tag.location = directory.location.clone();
         tag.stored = Some(entry.data.to_vec());
-        if directory.group == Group::Ifd1
-            && entry.id == 0x0201
+        if (directory.group == Group::Ifd1 && entry.id == 0x0201
+            || directory.preview.is_some() && entry.id == 0x0111)
             && let Some(offset) = tag.raw_value().as_u64()
         {
             tag.converted = base.checked_add(offset).map(Value::Unsigned);
@@ -480,6 +575,19 @@ fn collect_tags(
         output,
         options.extract_geo_tiff_blocks,
     );
+    if let (Some(name), Some(image)) = (directory.preview_name(), &directory.preview_data)
+        && !image.is_empty()
+        && &image[..] != b"none"
+    {
+        let mut image = image.to_vec();
+        if image.get(1..4) == Some(&[0xd8, 0xff, 0xdb]) {
+            // the reference repairs a damaged first SOI byte
+            image[0] = 0xff;
+        }
+        let mut tag = Tag::new(directory.group, name, Value::Bytes(image));
+        tag.location = directory.location.clone();
+        output.tags.push(tag);
+    }
     if let Some(image) = directory
         .thumbnail
         .as_deref()

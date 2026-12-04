@@ -3214,7 +3214,15 @@ pub(super) const TAGS: &[Entry] = &[
     ),
     ("aux", "LensID", "LensID", Str, Single, 0, Plain, Same, 0),
     (
-        "aux", "LensInfo", "LensInfo", Str, Single, 0, Unported, NotPorted, 1,
+        "aux",
+        "LensInfo",
+        "LensInfo",
+        Str,
+        Single,
+        0,
+        RationalList,
+        NotPorted,
+        1,
     ),
     (
         "aux",
