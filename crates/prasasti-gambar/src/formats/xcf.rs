@@ -127,7 +127,7 @@ fn parasites(mut data: &[u8], start: u64, output: &mut Metadata, options: &ReadO
                 }
             }
             "iptc-data" => {
-                if let Some(message) = iptc::extract(body, output) {
+                if let Some(message) = iptc::extract(body, output, options.unknown_tags) {
                     output.diagnostics.push(Diagnostic { offset, message });
                 }
             }

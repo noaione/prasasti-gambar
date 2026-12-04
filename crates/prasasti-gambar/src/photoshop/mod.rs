@@ -86,7 +86,12 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 
 /// Extracts IRB tags. `standard` marks the carrier where the reference computes
 /// `CurrentIPTCDigest`, such as JPEG APP13.
-pub(crate) fn extract(bytes: &[u8], standard: bool, output: &mut Metadata) -> Vec<String> {
+pub(crate) fn extract(
+    bytes: &[u8],
+    standard: bool,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Vec<String> {
     let (resources, warning) = resources(bytes);
     let mut warnings = Vec::new();
     let mut digests = (None, None);
@@ -101,7 +106,7 @@ pub(crate) fn extract(bytes: &[u8], standard: bool, output: &mut Metadata) -> Ve
                 ));
                 digests.1 = Some(current);
             }
-            warnings.extend(iptc::extract(item.data, output));
+            warnings.extend(iptc::extract(item.data, output, options.unknown_tags));
             continue;
         }
         if item.id == DIGEST_RESOURCE {
@@ -153,7 +158,7 @@ mod tests {
         bytes.extend(block(DIGEST_RESOURCE, &[0; 16]));
         bytes.extend(block(0x040d, &30u32.to_be_bytes()));
         let mut metadata = Metadata::default();
-        let warnings = extract(&bytes, true, &mut metadata);
+        let warnings = extract(&bytes, true, &mut metadata, &ReadOptions::default());
         assert_eq!(
             warnings,
             ["IPTCDigest is not current. XMP may be out of sync"]
@@ -193,7 +198,7 @@ mod tests {
         bytes.extend(block(0x03ee, b"\x02AB\x02C\xe9"));
         bytes.extend(block(0x0bb7, b"\x03xyz\0\0\0\0\0\0"));
         let mut metadata = Metadata::default();
-        assert!(extract(&bytes, true, &mut metadata).is_empty());
+        assert!(extract(&bytes, true, &mut metadata, &ReadOptions::default()).is_empty());
         let tag = |name| {
             metadata
                 .get(&crate::TagSelector::named(name))

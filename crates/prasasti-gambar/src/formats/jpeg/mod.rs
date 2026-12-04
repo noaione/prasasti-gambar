@@ -426,7 +426,7 @@ pub(crate) fn read(
                     _ => false,
                 };
                 if !continues && let Some((start, data)) = irb.take() {
-                    for message in photoshop::extract(&data, true, &mut output) {
+                    for message in photoshop::extract(&data, true, &mut output, options) {
                         output.diagnostics.push(Diagnostic {
                             offset: start,
                             message,
@@ -476,9 +476,14 @@ pub(crate) fn read(
     {
         let trailers = trailer::scan(input, image_end, file_len)?;
         let mut iptc_count = 0;
-        for message in
-            trailer::extract(input, &trailers, &mut output, &mut iptc_count, &mut budget)?
-        {
+        for message in trailer::extract(
+            input,
+            &trailers,
+            &mut output,
+            &mut iptc_count,
+            &mut budget,
+            options.unknown_tags,
+        )? {
             warn(&mut output, image_end, message);
         }
         for message in trailer::google(input, image_end, file_len, &mut output, &mut budget)? {

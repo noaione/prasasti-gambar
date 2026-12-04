@@ -148,7 +148,7 @@ pub(super) fn read(
         match name.as_str() {
             "icc" => Family::Icc.extract(&data, at, &mut output, options),
             "iptc" if data.starts_with(b"8BIM") => {
-                for message in photoshop::extract(&data, false, &mut output) {
+                for message in photoshop::extract(&data, false, &mut output, options) {
                     warn(&mut output, at, message);
                 }
             }

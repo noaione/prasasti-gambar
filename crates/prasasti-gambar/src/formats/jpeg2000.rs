@@ -334,7 +334,9 @@ pub(crate) fn read(
         if let Some((family, prefix)) = lookup(input, item, jxl)? {
             let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
             if family == Family::Iptc {
-                if let Some(message) = crate::iptc::extract(&data, &mut output) {
+                if let Some(message) =
+                    crate::iptc::extract(&data, &mut output, options.unknown_tags)
+                {
                     output.diagnostics.push(crate::Diagnostic {
                         offset: at,
                         message,

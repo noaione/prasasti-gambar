@@ -152,12 +152,43 @@ pub(crate) fn fields(bytes: &[u8]) -> (Vec<Field<'_>>, Option<String>) {
     (fields, None)
 }
 
-pub(crate) fn extract(bytes: &[u8], output: &mut Metadata) -> Option<String> {
+fn unknown(field: &Field<'_>) -> Option<Tag> {
+    let table = match field.record {
+        1 => "EnvelopeRecord",
+        2 => "ApplicationRecord",
+        3 => "NewsPhoto",
+        7 => "PreObjectData",
+        8 => "ObjectData",
+        9 => "PostObjectData",
+        240 => "FotoStation",
+        _ => return None,
+    };
+    let data = field.data;
+    let value = if matches!(data.len(), 1 | 2 | 4) && data.iter().any(|byte| *byte <= 8) {
+        decode(Int, data)
+    } else {
+        let mut text = String::new();
+        for chunk in data.utf8_chunks() {
+            text.extend(chunk.valid().chars().filter(|&ch| ch != '\0'));
+            if !chunk.invalid().is_empty() {
+                text.push('?');
+            }
+        }
+        Value::Text(text)
+    };
+    let mut tag = Tag::new(Group::Iptc, format!("IPTC_{table}_{}", field.id), value);
+    tag.id = TagId::Iptc(field.record, field.id);
+    Some(tag)
+}
+
+pub(crate) fn extract(bytes: &[u8], output: &mut Metadata, unknown_tags: bool) -> Option<String> {
     let (fields, warning) = fields(bytes);
     let first = output.tags.len();
     for field in fields {
         let Some(&(record, id, name, format, list, ..)) = dataset(field.record, field.id) else {
-            // shortcut: unknown datasets are skipped, report them with unknown_tags later
+            if unknown_tags {
+                output.tags.extend(unknown(&field));
+            }
             continue;
         };
         let mut raw = decode(format, field.data);
@@ -220,7 +251,7 @@ mod tests {
         }
         block.extend([0; 3]);
         let mut metadata = Metadata::default();
-        assert_eq!(extract(&block, &mut metadata), None);
+        assert_eq!(extract(&block, &mut metadata, false), None);
         let values: Vec<_> = metadata
             .tags
             .iter()
@@ -240,7 +271,7 @@ mod tests {
     #[test]
     fn bad_marker_is_reported() {
         let mut metadata = Metadata::default();
-        let warning = extract(b"\x1c\x02\x05\x00\x01xZZZZZ", &mut metadata);
+        let warning = extract(b"\x1c\x02\x05\x00\x01xZZZZZ", &mut metadata, false);
         assert_eq!(warning.as_deref(), Some("Bad IPTC data tag (marker 0x5a)"));
         assert_eq!(metadata.tags.len(), 1);
     }

@@ -234,6 +234,47 @@ fn rejects_invalid_iptc_values() {
 }
 
 #[test]
+fn reads_unknown_iptc_datasets_when_requested() {
+    let mut block = Vec::new();
+    for (record, id, data) in [
+        (1, 0, &b"\0\x04"[..]),
+        (2, 0, b"\0\x04"),
+        (2, 222, b"caf\xe9\0!"),
+        (2, 223, b"\0\x02"),
+        (7, 222, b"pre"),
+        (240, 224, b"tag"),
+    ] {
+        block.extend([0x1c, record, id, 0, u8::try_from(data.len()).unwrap()]);
+        block.extend(data);
+    }
+    let mut app13 = b"Photoshop 3.0\0".to_vec();
+    app13.extend(b"8BIM\x04\x04\0\0");
+    app13.extend(u32::try_from(block.len()).unwrap().to_be_bytes());
+    app13.extend(&block);
+    app13.resize(app13.len().next_multiple_of(2), 0);
+    let mut image = JPEG[..2].to_vec();
+    image.extend([0xff, 0xed]);
+    image.extend(u16::try_from(app13.len() + 2).unwrap().to_be_bytes());
+    image.extend(app13);
+    image.extend(&JPEG[2..]);
+
+    let known = read_bytes(&image, &ReadOptions::default()).unwrap();
+    let mut options = ReadOptions::default();
+    options.unknown_tags = true;
+    let expanded = read_bytes(&image, &options).unwrap();
+    for (name, value) in [
+        ("IPTC_ApplicationRecord_222", "caf?!".into()),
+        ("IPTC_ApplicationRecord_223", Value::Unsigned(2)),
+        ("IPTC_PreObjectData_222", "pre".into()),
+        ("IPTC_FotoStation_224", "tag".into()),
+    ] {
+        let selector = TagSelector::qualified(Group::Iptc, name);
+        assert!(known.get(&selector).is_none());
+        assert_eq!(expanded.get(&selector).unwrap().value(), &value);
+    }
+}
+
+#[test]
 fn xmp_edits_create_then_remove_the_xmp_segment() {
     let subject = TagSelector::qualified(Group::Xmp, "Subject");
     let words = Value::List(vec!["a".into(), "b".into()]);

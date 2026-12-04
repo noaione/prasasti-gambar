@@ -362,7 +362,7 @@ fn extract_profile(
     } else if let Some(data) = data.strip_prefix(b"http://ns.adobe.com/xap/1.0/\0") {
         Family::Xmp.extract(data, at + 29, output, options);
     } else if data.starts_with(b"8BIM") {
-        let messages = photoshop::extract(data, false, output);
+        let messages = photoshop::extract(data, false, output, options);
         for message in messages {
             warning(output, at, message);
         }

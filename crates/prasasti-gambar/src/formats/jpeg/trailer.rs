@@ -442,6 +442,7 @@ pub(super) fn extract(
     output: &mut Metadata,
     iptc_count: &mut usize,
     budget: &mut u64,
+    unknown_tags: bool,
 ) -> Result<Vec<String>, Error> {
     let mut warnings = Vec::new();
     for trailer in trailers {
@@ -450,8 +451,17 @@ pub(super) fn extract(
         }
         let data = crate::formats::blocks::bytes(input, trailer.start..trailer.end, budget)?;
         match trailer.kind {
-            Kind::Afcp => afcp(&data, trailer.start, output, iptc_count, &mut warnings),
-            Kind::FotoStation => foto_station(&data, output, iptc_count, &mut warnings),
+            Kind::Afcp => afcp(
+                &data,
+                trailer.start,
+                output,
+                iptc_count,
+                &mut warnings,
+                unknown_tags,
+            ),
+            Kind::FotoStation => {
+                foto_station(&data, output, iptc_count, &mut warnings, unknown_tags)
+            }
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
             Kind::Vivo => vivo(&data, output),
             Kind::Samsung => samsung_tags(&data, output),
@@ -601,9 +611,10 @@ fn trailer_iptc(
     output: &mut Metadata,
     iptc_count: &mut usize,
     warnings: &mut Vec<String>,
+    unknown_tags: bool,
 ) {
     let first = output.tags.len();
-    warnings.extend(iptc::extract(data, output));
+    warnings.extend(iptc::extract(data, output, unknown_tags));
     *iptc_count += 1;
     let location: Box<str> = format!("IPTC{}", *iptc_count + 1).into();
     for tag in &mut output.tags[first..] {
@@ -617,6 +628,7 @@ fn afcp(
     output: &mut Metadata,
     iptc_count: &mut usize,
     warnings: &mut Vec<String>,
+    unknown_tags: bool,
 ) {
     let Some(entries) = afcp_entries(data, start) else {
         warnings.push("Bad AFCP directory".into());
@@ -624,7 +636,7 @@ fn afcp(
     };
     for (kind, value) in entries {
         match kind {
-            b"IPTC" => trailer_iptc(value, output, iptc_count, warnings),
+            b"IPTC" => trailer_iptc(value, output, iptc_count, warnings, unknown_tags),
             b"TEXT" => output.tags.push(Tag::new(
                 Group::Afcp,
                 "Text",
@@ -656,6 +668,7 @@ fn foto_station(
     output: &mut Metadata,
     iptc_count: &mut usize,
     warnings: &mut Vec<String>,
+    unknown_tags: bool,
 ) {
     let Some(records) = foto_records(data) else {
         warnings.push("Bad FotoStation trailer".into());
@@ -664,7 +677,7 @@ fn foto_station(
     // the reference reads the records from the last one back
     for (tag, record) in records {
         match tag {
-            1 => trailer_iptc(record, output, iptc_count, warnings),
+            1 => trailer_iptc(record, output, iptc_count, warnings, unknown_tags),
             2 => soft_edit(record, output),
             3 => output.tags.push(Tag::new(
                 Group::FotoStation,
@@ -809,6 +822,7 @@ mod tests {
             &mut output,
             &mut 0,
             &mut 1024,
+            false,
         )
         .unwrap();
         let tagged = output

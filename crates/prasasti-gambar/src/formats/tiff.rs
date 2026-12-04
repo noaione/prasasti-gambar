@@ -98,10 +98,12 @@ pub(crate) fn read(
                 found
                     .tags
                     .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
-                iptc::extract(&block, &mut found).into_iter().collect()
+                iptc::extract(&block, &mut found, options.unknown_tags)
+                    .into_iter()
+                    .collect()
             }
             0x8649 => {
-                let messages = photoshop::extract(&block, false, &mut found);
+                let messages = photoshop::extract(&block, false, &mut found, options);
                 for tag in found.tags.iter_mut().filter(|tag| tag.group == Group::Iptc) {
                     tag.location = Some("IPTC2".into());
                 }
