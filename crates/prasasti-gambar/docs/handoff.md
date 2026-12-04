@@ -466,15 +466,16 @@ conformance diff needs, so milestone 3 is built in three layers:
 - Sigma X3F reads match for the SD10 and DP2. The reader follows the footer
   directory to the UTF-16 property block and the JPEG previews, without
   loading sensor data. The DP2's embedded JPEG supplies EXIF and Sigma
-  MakerNotes, and both JPEG payloads are compared byte for byte. Writes are
+  MakerNotes. Both preview payloads are compared byte for byte, with the
+  warning from the same-name dummy MakerNote preview excluded. Writes are
   deferred because resizing EXIF moves a MakerNote-referenced preview.
 - The next capture batch is the [34 native samples](native-raw.tsv). It
   includes Olympus ORF, which has no upstream fixture. The RAW read
   comparisons still exclude the shared optics and MakerNote composites
   listed in [deferred work](deferred.md).
-- Latest verification on macOS matched 434 standard conformance cases,
-  five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 118 Rust tests and four harness tests passed.
+- Verification on macOS matched 442 standard conformance cases, five optional
+  Brotli cases, and five optional MakerNote JPEG corpus cases against ExifTool
+  13.64. All 119 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 
