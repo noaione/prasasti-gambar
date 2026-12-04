@@ -1,0 +1,30 @@
+<x:xmpmeta xmlns:x='adobe:ns:meta/' x:xmptk='Image::ExifTool 13.64'>
+<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>
+
+ <rdf:Description rdf:about=''
+  xmlns:au='http://ns.adobe.com/exif/1.0/aux/v2'>
+  <au:Lens>l</au:Lens>
+ </rdf:Description>
+
+ <rdf:Description rdf:about=''
+  xmlns:dc='http://purl.org/dc/elements/1.1/'>
+  <dc:format>image/jpeg</dc:format>
+ </rdf:Description>
+
+ <rdf:Description rdf:about=''
+  xmlns:photoshop='http://ns.adobe.com/photoshop/1.0/'>
+  <photoshop:Urgency>2</photoshop:Urgency>
+ </rdf:Description>
+
+ <rdf:Description rdf:about=''
+  xmlns:t='http://ns.adobe.com/tiff/7.12/extra'>
+  <t:Make>x</t:Make>
+ </rdf:Description>
+
+ <rdf:Description rdf:about=''
+  xmlns:xmp='http://ns.adobe.com/xap/2.5/'>
+  <xmp:Label>new</xmp:Label>
+  <xmp:Rating>3</xmp:Rating>
+ </rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>

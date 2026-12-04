@@ -48,8 +48,6 @@ Recorded separately from the milestone 2 gate.
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).
-  - Namespace URIs that differ only by version are not matched
-    (`src/xmp/parse.rs:209`).
   - `rdf:nodeID` blank nodes are read in place (`src/xmp/parse.rs:441`).
   - The literal-resource warning is not emitted (`src/xmp/write.rs:1255`).
   - Structure edits, including repair of paths inside structures, are open.

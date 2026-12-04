@@ -451,7 +451,7 @@ fn capture(data: &[u8]) -> Result<Packet, String> {
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known).capturing();
     parser.element(0, data.len(), &mut Vec::new());
-    if let Some(warning) = parser.warnings.first() {
+    if let Some(warning) = parser.warnings.iter().find(|w| !w.starts_with("[minor]")) {
         return Err(warning.clone());
     }
     let mut packet = Packet {

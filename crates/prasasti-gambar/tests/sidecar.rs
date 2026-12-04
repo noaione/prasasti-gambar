@@ -366,3 +366,35 @@ fn joins_xmp_lists_the_reference_converts_as_one_string() {
     );
     assert_eq!(subsampling.display_value(), "YCbCr4:2:2 (2 1)");
 }
+
+#[test]
+fn matches_namespace_uris_with_another_version_or_slash() {
+    let packet = include_bytes!("data/versioned-ns.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let rating = metadata.get(&TagSelector::named("Rating")).unwrap();
+    assert_eq!(rating.location(), "XMP-xmp");
+    assert_eq!(
+        metadata
+            .get(&TagSelector::named("Urgency"))
+            .unwrap()
+            .location(),
+        "XMP-photoshop"
+    );
+    assert!(
+        metadata
+            .diagnostics()
+            .iter()
+            .any(|d| d.message == "[minor] Fixed incorrect URI for xmlns:pp")
+    );
+    // written by the reference: `-XMP:Label=new`, toolkit version swapped in
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Xmp, "Label"),
+        "new",
+    )]);
+    let mut updated = Vec::new();
+    rewrite(&mut Cursor::new(packet), &mut updated, &plan, &options()).unwrap();
+    assert_eq!(
+        String::from_utf8(updated).unwrap(),
+        include_str!("data/versioned-ns-label.xmp")
+    );
+}

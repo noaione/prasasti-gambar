@@ -198,15 +198,24 @@ impl<'a> Parser<'a> {
 
     /// Translates a namespace declaration, returning the prefix to use in
     /// this scope, `Some("")` to drop a translation, or `None` to keep it.
-    fn declare(&mut self, prefix: &str, uri: &str) -> Option<String> {
-        let mut standard = self.uri2ns.get(uri).copied();
+    /// A URI fixed by toggling its trailing slash is replaced in place.
+    fn declare(&mut self, prefix: &str, uri: &mut String) -> Option<String> {
+        let mut standard = self.uri2ns.get(uri.as_str()).copied();
         if standard.is_none() {
             // the reference also accepts the URI with its trailing slash toggled
             let other = uri
                 .strip_suffix('/')
                 .map_or_else(|| format!("{uri}/"), str::to_owned);
             standard = self.uri2ns.get(other.as_str()).copied();
-            // shortcut: URIs that differ only in a version number are not matched
+            if standard.is_some() {
+                *uri = other;
+                let warning = format!("[minor] Fixed incorrect URI for xmlns:{prefix}");
+                if !self.warnings.contains(&warning) {
+                    self.warnings.push(warning);
+                }
+            } else {
+                standard = self.other_version(uri);
+            }
         }
         if let Some(standard) = standard {
             if standard != prefix {
@@ -214,6 +223,7 @@ impl<'a> Parser<'a> {
             }
             return self.xlat.contains_key(prefix).then(String::new);
         }
+        let uri = uri.as_str();
         if let Some(used) = self.cur_ns.get(uri) {
             return (used != prefix).then(|| used.clone());
         }
@@ -229,6 +239,34 @@ impl<'a> Parser<'a> {
         self.cur_ns.insert(uri.to_owned(), used.clone());
         self.cur_uri.insert(used, uri.to_owned());
         renamed
+    }
+
+    /// The standard namespace whose URI differs only in the first `/N.N`
+    /// path segment, as the reference matches it.
+    fn other_version(&self, uri: &str) -> Option<&'static str> {
+        let version = |text: &str| {
+            let (major, minor) = text.split_once('.')?;
+            let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+            (digits(major) && digits(minor)).then_some(())
+        };
+        // the leftmost "/digits.digits" followed by "/" or the end
+        let (start, end) = uri.match_indices('/').find_map(|(at, _)| {
+            let rest = &uri[at + 1..];
+            let end = rest.find('/').unwrap_or(rest.len());
+            version(&rest[..end]).map(|()| (at + 1, at + 1 + end))
+        })?;
+        let (head, tail) = (&uri[..start], &uri[end..]);
+        // the reference takes whichever its hash yields first; the smallest URI keeps this stable
+        self.uri2ns
+            .iter()
+            .filter(|(known, _)| {
+                known
+                    .strip_prefix(head)
+                    .and_then(|rest| rest.strip_suffix(tail))
+                    .is_some_and(|middle| version(middle).is_some())
+            })
+            .min_by_key(|(known, _)| **known)
+            .map(|(_, ns)| *ns)
     }
 
     /// Parses the elements between `start` and `end`; returns how many it found.
@@ -378,11 +416,11 @@ impl<'a> Parser<'a> {
 
             let mut attrs: Vec<(String, String)> = Vec::new();
             let mut values: HashMap<String, String> = HashMap::new();
-            for (mut attr, value) in attributes(attr_text) {
+            for (mut attr, mut value) in attributes(attr_text) {
                 if let Some((prefix, _)) = attr.split_once(':') {
                     if prefix == "xmlns" {
                         let declared = attr[6..].to_owned();
-                        if let Some(new) = self.declare(&declared, &value) {
+                        if let Some(new) = self.declare(&declared, &mut value) {
                             if new.is_empty() {
                                 self.xlat.remove(&declared);
                             } else {
