@@ -1029,7 +1029,15 @@ pub(crate) fn composites(output: &mut Metadata) {
     let group = Group::Composite;
     if let Some(aperture) = aperture {
         let mut tag = Tag::new(group, "Aperture", aperture.value().clone());
-        tag.display = Some(aperture.display_value());
+        tag.display = Some(
+            if aperture.location.as_deref() == Some("KyoceraRaw")
+                && let Some(value) = aperture.value().as_f64()
+            {
+                format!("{value:.1}")
+            } else {
+                aperture.display_value()
+            },
+        );
         tags.push(tag);
     }
     let sized = dimensions.map(|(w, h)| {

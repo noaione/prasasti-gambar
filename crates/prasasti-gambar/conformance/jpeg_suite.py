@@ -144,6 +144,7 @@ RAW_FIXTURES = (
     "Panasonic.rw2",
     "FujiFilm.raf",
     "Minolta.mrw",
+    "KyoceraRaw.raw",
     "CanonRaw.crw",
 )
 # Most MakerNote composites are not built yet, so IPTC cases compare only
@@ -297,6 +298,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "rw2": ("RW2", "RW2"),
         "raf": ("RAF", "RAF"),
         "mrw": ("MRW", "MRW"),
+        "raw": ("RAW", "RAW"),
         "crw": ("CRW", "CRW"),
         "cr3": ("CR3", "CR3"),
         "iiq": ("IIQ", "IIQ"),

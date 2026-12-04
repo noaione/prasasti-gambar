@@ -13,6 +13,7 @@ mod fpx;
 pub(crate) mod gif;
 pub(crate) mod heif;
 pub(crate) mod jpeg2000;
+mod kyocera;
 mod miff;
 mod mrw;
 pub(crate) mod netpbm;
