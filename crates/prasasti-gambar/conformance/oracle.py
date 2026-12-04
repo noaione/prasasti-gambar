@@ -102,6 +102,9 @@ class Oracle:
         self.perl = perl
         self.env = {**os.environ, "LC_ALL": "C", "TZ": timezone}
         self.env.pop("PERL5OPT", None)
+        local_perl = REPO / "sandbox/metagambar-perl/lib/perl5"
+        if local_perl.is_dir():
+            self.env.setdefault("PERL5LIB", str(local_perl))
         result = self.cli(("-ver",), self.root)
         version = result.stdout.decode("utf-8").strip()
         if result.returncode != 0 or version != VERSION:

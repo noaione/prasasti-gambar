@@ -2637,6 +2637,16 @@ def main() -> int:
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
         cases = [*scenarios(), *carrier_matrix()]
         if options.with_brotli:
+            probe = oracle.run(
+                ("-MIO::Compress::Brotli", "-MIO::Uncompress::Brotli", "-e", "1"),
+                oracle.root,
+            )
+            if probe.returncode:
+                raise ReferenceError(
+                    "--with-brotli requires IO::Compress::Brotli and "
+                    "IO::Uncompress::Brotli on Perl's search path. "
+                    "Set PERL5LIB to their installation directory."
+                )
             cases.extend(brotli_cases())
         corpus_pins = {}
         if options.with_makernotes:

@@ -166,7 +166,9 @@ small fixtures in `tests/data`.
 The reference uses its optional `Compress::Zlib` module for PNG profile
 compression. Pass `--with-brotli` to include compressed JPEG XL metadata reads, edits
 and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
-and `IO::Uncompress::Brotli` modules on Perl's search path.
+and `IO::Uncompress::Brotli` modules on Perl's search path. The harness
+uses an existing `sandbox/metagambar-perl/lib/perl5` installation by
+default. Set `PERL5LIB` to use a different installation.
 Scoped exclusions are part of each case. The IPTC time-write cases set
 `TZ` for both tools and compare the current local offset and dated times
 on either side of daylight-saving changes.
