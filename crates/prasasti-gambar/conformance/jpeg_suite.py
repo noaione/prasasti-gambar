@@ -13,7 +13,16 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
 
 from inventory import reference_environment
-from oracle import REFERENCE, REPO, VERSION, Oracle, ReferenceError, digest, write_json
+from oracle import (
+    CORPUS,
+    REFERENCE,
+    REPO,
+    VERSION,
+    Oracle,
+    ReferenceError,
+    digest,
+    write_json,
+)
 from run import RESULTS, SCHEMA_VERSION, Case, capture_case, compare, prepare, tsv
 
 if TYPE_CHECKING:
@@ -72,6 +81,7 @@ MAKER_NOTE_SAMPLES = (
     "Nikon.jpg",
     "NikonD2Hs.jpg",
     "NikonD70.jpg",
+    "Sony.jpg",
 )
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"
@@ -2296,6 +2306,12 @@ def main() -> int:
         action="store_true",
         help="include cases requiring the Perl Brotli modules",
     )
+    parser.add_argument(
+        "--with-makernotes",
+        action="store_true",
+        help="include reads of pinned camera samples from the MakerNote corpus",
+    )
+    parser.add_argument("--corpus", type=Path, default=CORPUS)
     options = parser.parse_args()
     adapter = options.adapter.resolve()
     if not adapter.is_file():
@@ -2308,6 +2324,32 @@ def main() -> int:
         cases = [*scenarios(), *carrier_matrix()]
         if options.with_brotli:
             cases.extend(brotli_cases())
+        corpus_pins = {}
+        if options.with_makernotes:
+            corpus_pins = {row["path"]: row for row in tsv("makernotes-reads.tsv")}
+            for path in corpus_pins:
+                filename = Path(path).name
+                for mode in ("numeric", "display"):
+                    scenario = scenario_read(
+                        f"makernotes-corpus-{Path(filename).stem.lower()}-{mode}",
+                        filename,
+                        f"jpeg-grouped-{mode}",
+                        include=("MakerNotes:",),
+                    )
+                    scenario.case["fixtures"] = [path]
+                    cases.append(scenario)
+                if filename == "SonyMHS-TS20.jpg":
+                    scenario = scenario_read(
+                        "makernotes-corpus-sonymhs-ts20-text",
+                        filename,
+                        "binary",
+                        selector={"name": "TextInfo1", "group": "MakerNotes"},
+                        deferred_diagnostics=(
+                            "Warning: [minor] Error reading PreviewImage from file - SonyMHS-TS20.jpg",
+                        ),
+                    )
+                    scenario.case["fixtures"] = [path]
+                    cases.append(scenario)
         unknown = set(options.case) - {scenario.case["id"] for scenario in cases}
         if unknown:
             raise ValueError(f"unknown JPEG case IDs: {', '.join(sorted(unknown))}")
@@ -2318,7 +2360,11 @@ def main() -> int:
             case = scenario.case
             if options.case and case["id"] not in options.case:
                 continue
-            reference = capture_case(case, oracle, oracle.root, pins)
+            if case["fixtures"][0] in corpus_pins:
+                root, selected_pins = options.corpus, corpus_pins
+            else:
+                root, selected_pins = oracle.root, pins
+            reference = capture_case(case, oracle, root, selected_pins)
             reference["capability"]["include_tags"] = scenario.include
             reference["capability"]["exclude_tags"] = scenario.exclude
             reference["capability"]["deferred_diagnostics"] = (
@@ -2330,13 +2376,16 @@ def main() -> int:
                     f"{case['id']}: {reference['status']} {reference['detail']}",
                     file=sys.stderr,
                 )
+                candidate_cases.append(
+                    {"id": case["id"], "status": "reference_unavailable"}
+                )
                 continue
             project(reference["observation"], scenario)
             candidate = {key: reference[key] for key in ("id", "capability", "inputs")}
             with TemporaryDirectory(prefix="metagambar-native-") as directory:
                 scratch = Path(directory)
                 for filename in case["fixtures"]:
-                    source = oracle.root / filename
+                    source = root / filename
                     staged = scratch / source.name
                     shutil.copyfile(source, staged)
                     if digest(staged) != reference["inputs"][filename]:

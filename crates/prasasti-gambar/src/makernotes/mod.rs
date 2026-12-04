@@ -23,6 +23,7 @@ mod plist;
 mod ricoh;
 mod sanyo;
 mod sigma;
+mod sony;
 mod vendors;
 
 use std::fmt::Display;

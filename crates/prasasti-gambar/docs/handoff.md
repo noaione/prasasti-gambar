@@ -367,9 +367,10 @@ conformance diff needs, so milestone 3 is built in three layers:
   `MakerNoteByteOrder` tag. The Sigma reader gets MakerNoteSigmaVer from
   the note header.
 - Read vendors: Canon, Casio (both types), JVC, FujiFilm, Sanyo, Ricoh,
-  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak, Minolta and Pentax,
-  each with `makernotes-<sample>` cases. Olympus cases cover the text
-  directory, embedded IFDs, offset-based SubIFDs, and an invalid E-1 preview.
+  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak, Minolta,
+  Pentax, Nikon and Sony, each with `makernotes-<sample>` cases. Olympus
+  cases cover the text directory, embedded IFDs, offset-based SubIFDs, and
+  an invalid E-1 preview.
   `vendors.rs` is generated and dispatches the detected table to them.
 - An IFD inside an entry (`Entry::ifd`) takes the subdirectory's `Start`,
   `Base` and `ByteOrder` and a byte-pattern `Validate`; other forms are
@@ -383,11 +384,16 @@ conformance diff needs, so milestone 3 is built in three layers:
 - Nikon's three upstream JPEGs match both read modes, including encrypted
   lens and white-balance values, and the separate PreviewIFD group. The
   encrypted Nikon layouts that use a dynamic offset table remain open.
-- Next: Sony with its own `VENDORS` entry, followed by the broader
-  MakerNote corpus, additional Kodak layouts and RAW containers.
-- Latest verification on macOS matched 381 standard conformance cases and
-  five optional Brotli cases against ExifTool 13.64. All 104 Rust tests and
-  four harness tests passed.
+- Sony's DSC-S600 and MHS-TS20 samples match both read modes, and an MHS-TS20
+  log block is checked byte for byte. The suite verifies these against
+  [pinned samples](makernotes-reads.tsv) from the optional MakerNote corpus.
+  The log case defers an unrelated out-of-range preview warning. Sony's
+  enciphered directories and other camera families remain open.
+- Next: expand the MakerNote corpus, cover additional Kodak layouts, and
+  start the RAW container and write matrix cases.
+- Latest verification on macOS matched 383 standard conformance cases,
+  five optional Brotli cases, and five optional camera corpus cases against
+  ExifTool 13.64. All 106 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

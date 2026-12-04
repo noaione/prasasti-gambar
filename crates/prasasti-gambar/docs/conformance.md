@@ -180,6 +180,9 @@ or `--adapter` for a non-default Cargo target directory.
 | Native camera RAW | `sandbox/exiftool-raw-collection/native-raw` | 34 files from the [PIXLS.US RAW collection](https://raw.pixls.us/) selected from rows marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [The RAW manifest](native-raw.tsv) records the source, published SHA-256, byte count, model, variant and ExifTool's detected type. It includes CR2/sRAW, CR3/CRAW, RAF variants, proprietary RAW and DNG. The `3978.dng` entry is identified as JPEG and exercises extension/signature disagreement. |
 
 Both download sets and their extracted files live in the ignored sandbox.
+The differential suite accepts `--with-makernotes` to include the camera
+samples pinned in [makernotes-reads.tsv](makernotes-reads.tsv). Use
+`--corpus PATH` if these extracts are stored outside the default location.
 The native set is 759 MB and the MakerNote archives are 159 MB before
 extraction. Expand the RAW set by detected subtype and write policy, with
 particular attention to legacy families missing from the native set such as

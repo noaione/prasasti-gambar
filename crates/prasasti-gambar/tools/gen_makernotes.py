@@ -44,6 +44,7 @@ VENDORS = {
     "minolta": ["Minolta::Main"],
     "pentax": ["Pentax::Main", "Pentax::Type2"],
     "nikon": ["Nikon::Main", "Nikon::Type2"],
+    "sony": ["Sony::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -820,6 +821,18 @@ class Generator:
         if code.startswith("not "):
             inner = self.translate(code[4:], data, count)
             return inner and f"!({inner})"
+        if code == "$$self{MetaVersion}":
+            return f"!cx.state.{self.kept('MetaVersion')}.is_empty()"
+        if m := re.fullmatch(
+            r"""\$\$self\{MetaVersion\} (eq|ne) ["']([A-Za-z0-9]+)["']""", code
+        ):
+            return f"cx.state.{self.kept('MetaVersion')} {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
+        if code == "$$self{TagB042} = Get16u($valPt, 0)" and data == "e.block.data()":
+            field = self.kept("TagB042")
+            self.hoisted.append(
+                f"cx.state.{field} = e.block.u16(0).unwrap_or_default() as f64;"
+            )
+            return f"cx.state.{field} != 0.0"
         if m := re.fullmatch(
             r"\$\$self\{(Model|Make)\} ?(=~|!~) ?/((?:\\.|[^/])*)/(i?)", code
         ):
@@ -1166,6 +1179,8 @@ class Generator:
         forms = views(value.var, value.kind)
         if store and "$N" in forms:
             lines.append(f"cx.state.{snake(store)} = {forms['$N']};")
+        if store == "MetaVersion" and value.kind == "text":
+            lines.append(f"cx.state.meta_version.clone_from(&{value.var});")
         if store in ("PentaxDate", "PentaxTime"):
             field = snake(store)
             lines.append(f"cx.state.{field} = {field}_code(e.block.data());")
@@ -1659,7 +1674,7 @@ class Generator:
         lookups = [
             part
             for part in self.lookup_code
-            if re.search(rf"\b{part.split('(')[0][3:]}\b", code)
+            if re.search(rf"(?<![.\w]){part.split('(')[0][3:]}\b", code)
         ]
         patterns = sorted(
             (static, regex, on)
@@ -1679,10 +1694,12 @@ class Generator:
             for name in ("general", "perl")
             if re.search(rf"\b{name}\(", code + "".join(lookups))
         ]
-        fields = "\n".join(
-            f"pub {name}: {'Option<u32>' if name in ('pentax_date', 'pentax_time') else 'f64'},"
-            for name in state
-        )
+        types = {
+            "pentax_date": "Option<u32>",
+            "pentax_time": "Option<u32>",
+            "meta_version": "String",
+        }
+        fields = "\n".join(f"pub {name}: {types.get(name, 'f64')}," for name in state)
         initial_state = "State::default()"
         if "maker_note_sigma_ver" in state:
             initial_state = (
@@ -1960,6 +1977,8 @@ def main() -> None:
         )
         total.update(unported)
         variants = " | ".join(f"Table::{Detector.variant(root)}" for root in roots)
+        if vendor == "sony":
+            variants += " | Table::SonyPIC"
         dispatch.append(
             f"{variants} => {vendor}::read(table, data, at, layout, model, "
             f"&mut Tags::new(output, {text(generator.group)}, &parent.make, unknown)),"
