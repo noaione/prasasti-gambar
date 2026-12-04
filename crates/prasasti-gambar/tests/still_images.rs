@@ -243,6 +243,57 @@ fn rewrites_legacy_png_raw_profiles() {
 }
 
 #[test]
+fn edits_each_repeated_png_metadata_chunk() {
+    // two chunks of one family; the expected files are ExifTool 13.64's
+    // output, which edits each chunk on its own
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    for (input, edit, expected) in [
+        (
+            include_bytes!("data/dup-xmp.png").as_slice(),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new"),
+            include_bytes!("data/dup-xmp-title.png").as_slice(),
+        ),
+        (
+            include_bytes!("data/dup-exif.png").as_slice(),
+            Edit::ClearExif,
+            include_bytes!("data/dup-exif-cleared.png").as_slice(),
+        ),
+        (
+            include_bytes!("data/dup-iptc.png").as_slice(),
+            Edit::set(city, "new"),
+            include_bytes!("data/dup-iptc-city.png").as_slice(),
+        ),
+        (
+            include_bytes!("data/dup-icc.png").as_slice(),
+            Edit::remove(TagSelector::named("ICC_Profile")),
+            include_bytes!("data/dup-icc-removed.png").as_slice(),
+        ),
+    ] {
+        let mut output = Vec::new();
+        rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert_eq!(output, expected);
+    }
+
+    // the reference fails on any other edit of repeated EXIF
+    let edit = Edit::set(TagSelector::named("Artist"), "new");
+    let result = rewrite(
+        &mut Cursor::new(include_bytes!("data/dup-exif.png")),
+        &mut Vec::new(),
+        &EditPlan::from([edit]),
+        &options,
+    );
+    assert!(matches!(result, Err(metagambar::Error::UnsafeRewrite(_))));
+}
+
+#[test]
 fn writes_native_png_density_color_and_timestamp() {
     use metagambar::Value;
 

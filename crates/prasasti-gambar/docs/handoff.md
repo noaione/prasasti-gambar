@@ -176,6 +176,13 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   only edits an existing tag (`exif::avoided`). The other names the reference
   prefers in XMP (`Lens`, `Converter`, `Brightness`, ...) have no EXIF writer
   here, so they already go to XMP. The `shared-name-*` cases cover JPEG.
+- Repeated PNG metadata chunks are edited one by one, as the reference
+  does: the first chunk of each family takes the edits as before, and each
+  later one takes them again without creating blocks, keeping its own ICC
+  name and Photoshop resources. Repeated eXIf is the exception: the
+  reference fails on it ("IFD0 pointer references previous IFD0
+  directory"), so only clearing EXIF goes through and removes them all
+  (`edits_each_repeated_png_metadata_chunk`).
 - A PNG text name without a group (`Artist`, `Title`, `Source`, ...) is
   preferred in PNG text and also reaches the EXIF, IPTC and XMP copies,
   standard or raw profile, through `blocks::rewrite_secondary`: the first of

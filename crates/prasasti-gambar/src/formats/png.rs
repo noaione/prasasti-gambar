@@ -778,6 +778,90 @@ fn rewrite_profiles(
     Ok(replacements)
 }
 
+/// The metadata block a chunk of `family` holds, keeping the ICC profile name
+/// and the Photoshop resources around IPTC for writing it back.
+fn read_block(
+    input: &mut (impl Read + Seek),
+    chunk: &Chunk,
+    family: Family,
+    budget: &mut u64,
+    icc_name: &mut Vec<u8>,
+    iptc_irb: &mut Vec<u8>,
+) -> Result<Option<Vec<u8>>, Error> {
+    let data = blocks::bytes(input, chunk.data.clone(), budget)?;
+    let invalid = || Error::InvalidContainer("invalid PNG metadata chunk");
+    match family {
+        Family::Exif => {
+            let data = data.strip_prefix(b"Exif\0\0").unwrap_or(&data);
+            if let Some([0, _, _, _, _, compressed @ ..]) =
+                Some(data).filter(|data| data.first() == Some(&0))
+            {
+                Ok(Some(decompress(compressed, budget)?))
+            } else {
+                Ok(Some(data.to_vec()))
+            }
+        }
+        Family::Icc => {
+            let (name, compressed) = split(&data).ok_or_else(invalid)?;
+            *icc_name = name.to_vec();
+            let compressed = compressed.strip_prefix(&[0]).ok_or_else(invalid)?;
+            Ok(Some(decompress(compressed, budget)?))
+        }
+        Family::Xmp if &chunk.id == b"tXMP" => Ok(Some(data)),
+        Family::Xmp | Family::Iptc => {
+            let (_, text) = split(&data).ok_or_else(invalid)?;
+            let (text, _) = text_payload(&chunk.id, text, budget)?;
+            if family == Family::Xmp {
+                return Ok(Some(text));
+            }
+            let raw = raw_profile(&text).ok_or_else(invalid)?;
+            if raw.starts_with(b"8BIM") {
+                *iptc_irb = raw;
+                Ok(photoshop::iptc_block(iptc_irb)?.map(<[u8]>::to_vec))
+            } else {
+                Ok(Some(raw))
+            }
+        }
+        Family::Irb => unreachable!(),
+    }
+}
+
+/// The chunk that holds `data` of `family`, or nothing when the block is gone.
+fn encode_block(
+    family: Family,
+    data: &[u8],
+    icc_name: &[u8],
+    iptc_irb: &[u8],
+) -> Result<Vec<u8>, Error> {
+    if data.is_empty() && (family != Family::Iptc || iptc_irb.is_empty()) {
+        return Ok(Vec::new());
+    }
+    match family {
+        Family::Icc => {
+            let mut body = icc_name.to_vec();
+            body.extend([0, 0]);
+            body.extend(compress(data)?);
+            encoded(b"iCCP", &body)
+        }
+        Family::Exif => encoded(b"eXIf", data),
+        Family::Xmp => {
+            let mut body = XMP_KEY.to_vec();
+            body.extend([0; 5]);
+            body.extend(data);
+            encoded(b"iTXt", &body)
+        }
+        Family::Iptc => {
+            let irb = photoshop::with_iptc(iptc_irb, data)?;
+            if irb.is_empty() {
+                Ok(Vec::new())
+            } else {
+                encode_iptc(&irb)
+            }
+        }
+        Family::Irb => unreachable!(),
+    }
+}
+
 const SRGB_INTENTS: [&str; 4] = [
     "Perceptual",
     "Relative Colorimetric",
@@ -1068,6 +1152,20 @@ pub(crate) fn rewrite(
             secondary.push(false);
         }
     }
+    // The reference edits each chunk of a repeated family on its own, but
+    // fails on repeated EXIF (its second IFD0 "references previous IFD0
+    // directory") unless the EXIF edits only clear it.
+    let clears_exif = shared.iter().any(|edit| matches!(edit, Edit::ClearExif))
+        && shared.iter().zip(&secondary).all(|(edit, secondary)| {
+            *secondary || matches!(edit, Edit::ClearExif) || !Family::Exif.writes(edit)
+        });
+    let found = |family| {
+        kinds
+            .iter()
+            .enumerate()
+            .filter(move |(_, kind)| **kind == Some(family))
+            .map(|(index, _)| index)
+    };
     let mut icc_name = b"icm".to_vec();
     let mut iptc_irb = Vec::new();
     let (changes, mut report) = blocks::rewrite_secondary(
@@ -1078,54 +1176,75 @@ pub(crate) fn rewrite(
         false,
         xmp::Carrier::ReadOnly,
         |family| {
-            let mut matching = chunks
-                .iter()
-                .zip(&kinds)
-                .filter(|(_, kind)| **kind == Some(family));
-            let Some((chunk, _)) = matching.next() else {
+            let mut matching = found(family);
+            let Some(index) = matching.next() else {
                 return Ok(None);
             };
-            if matching.next().is_some() {
-                return Err(Error::UnsafeRewrite("duplicate PNG metadata chunks"));
+            if family == Family::Exif && matching.next().is_some() && !clears_exif {
+                return Err(Error::UnsafeRewrite("editing duplicate PNG EXIF chunks"));
             }
-            let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
-            let invalid = || Error::InvalidContainer("invalid PNG metadata chunk");
-            match family {
-                Family::Exif => {
-                    let data = data.strip_prefix(b"Exif\0\0").unwrap_or(&data);
-                    if let Some([0, _, _, _, _, compressed @ ..]) =
-                        Some(data).filter(|data| data.first() == Some(&0))
-                    {
-                        Ok(Some(decompress(compressed, &mut budget)?))
-                    } else {
-                        Ok(Some(data.to_vec()))
-                    }
-                }
-                Family::Icc => {
-                    let (name, compressed) = split(&data).ok_or_else(invalid)?;
-                    icc_name = name.to_vec();
-                    let compressed = compressed.strip_prefix(&[0]).ok_or_else(invalid)?;
-                    Ok(Some(decompress(compressed, &mut budget)?))
-                }
-                Family::Xmp if &chunk.id == b"tXMP" => Ok(Some(data)),
-                Family::Xmp | Family::Iptc => {
-                    let (_, text) = split(&data).ok_or_else(invalid)?;
-                    let (text, _) = text_payload(&chunk.id, text, &mut budget)?;
-                    if family == Family::Xmp {
-                        return Ok(Some(text));
-                    }
-                    let raw = raw_profile(&text).ok_or_else(invalid)?;
-                    if raw.starts_with(b"8BIM") {
-                        iptc_irb = raw;
-                        Ok(photoshop::iptc_block(&iptc_irb)?.map(<[u8]>::to_vec))
-                    } else {
-                        Ok(Some(raw))
-                    }
-                }
-                Family::Irb => unreachable!(),
-            }
+            read_block(
+                input,
+                &chunks[index],
+                family,
+                &mut budget,
+                &mut icc_name,
+                &mut iptc_irb,
+            )
         },
     )?;
+    // later chunks of a repeated family: each takes every edit, without
+    // creating blocks, and keeps its own ICC name and Photoshop resources
+    let mut duplicates = Vec::new();
+    let most = EDIT_FAMILIES
+        .iter()
+        .map(|&family| found(family).count())
+        .max();
+    for nth in 1..most.unwrap_or(0) {
+        let mut held = Vec::new();
+        let (changes, pass) = blocks::rewrite_secondary(
+            &shared,
+            &vec![true; shared.len()],
+            EDIT_FAMILIES,
+            options,
+            false,
+            xmp::Carrier::ReadOnly,
+            |family| {
+                let Some(index) = found(family).nth(nth) else {
+                    return Ok(None);
+                };
+                let (mut name, mut irb) = (b"icm".to_vec(), Vec::new());
+                let block = read_block(
+                    input,
+                    &chunks[index],
+                    family,
+                    &mut budget,
+                    &mut name,
+                    &mut irb,
+                )?;
+                held.push((family, index, name, irb));
+                Ok(block)
+            },
+        )?;
+        for (family, data) in changes {
+            let (_, index, name, irb) = held
+                .iter()
+                .find(|(kind, ..)| *kind == family)
+                .expect("a changed family was read");
+            let name = requested_icc_name.as_ref().map_or(name, |(_, name)| name);
+            duplicates.push((*index, encode_block(family, &data, name, irb)?));
+        }
+        for (outcome, applied) in report.outcomes.iter_mut().zip(pass.outcomes) {
+            if applied == EditOutcome::Applied {
+                *outcome = applied;
+            }
+        }
+        for warning in pass.warnings {
+            if !report.warnings.contains(&warning) {
+                report.warnings.push(warning);
+            }
+        }
+    }
     // Non-standard EXIF and XMP profiles are updated in place alongside the
     // standard chunks. An existing raw ICC profile is a standard edit target.
     let raw = rewrite_profiles(
@@ -1194,6 +1313,9 @@ pub(crate) fn rewrite(
     for (index, _, bytes) in raw {
         replacements[index] = Some(bytes);
     }
+    for (index, bytes) in duplicates {
+        replacements[index] = Some(bytes);
+    }
     let mut time = None;
     let mut physical = None;
     let mut color = Vec::new();
@@ -1241,46 +1363,29 @@ pub(crate) fn rewrite(
         if family == Family::Icc && raw_icc && old.is_none() {
             continue;
         }
-        let mut bytes = Vec::new();
-        if !data.is_empty() || (family == Family::Iptc && !iptc_irb.is_empty()) {
-            bytes = match family {
+        let name = match &requested_icc_name {
+            Some((_, name)) => name,
+            None => &icc_name,
+        };
+        let bytes = encode_block(family, data, name, &iptc_irb)?;
+        if !bytes.is_empty() {
+            match family {
                 Family::Icc => {
                     embed_icc = true;
-                    let mut body = if let Some((index, name)) = &requested_icc_name {
+                    if let Some((index, _)) = &requested_icc_name {
                         report.outcomes[*index] = EditOutcome::Applied;
-                        name.clone()
-                    } else {
-                        icc_name.clone()
-                    };
-                    body.extend([0, 0]);
-                    body.extend(compress(data)?);
-                    encoded(b"iCCP", &body)?
-                }
-                Family::Exif => encoded(b"eXIf", data)?,
-                Family::Xmp => {
-                    let mut body = XMP_KEY.to_vec();
-                    body.extend([0; 5]);
-                    body.extend(data);
-                    encoded(b"iTXt", &body)?
-                }
-                Family::Iptc => {
-                    if old.is_none() {
-                        report
-                            .warnings
-                            .retain(|warning| !warning.starts_with("[minor] "));
-                        report
-                            .warnings
-                            .push("[minor] Creating non-standard IPTC in PNG".into());
-                    }
-                    let irb = photoshop::with_iptc(&iptc_irb, data)?;
-                    if irb.is_empty() {
-                        Vec::new()
-                    } else {
-                        encode_iptc(&irb)?
                     }
                 }
-                Family::Irb => unreachable!(),
-            };
+                Family::Iptc if old.is_none() => {
+                    report
+                        .warnings
+                        .retain(|warning| !warning.starts_with("[minor] "));
+                    report
+                        .warnings
+                        .push("[minor] Creating non-standard IPTC in PNG".into());
+                }
+                _ => {}
+            }
         }
         if let Some(index) = old {
             replacements[index] = Some(bytes);
