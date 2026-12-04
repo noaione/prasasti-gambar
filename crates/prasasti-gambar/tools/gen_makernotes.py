@@ -37,6 +37,7 @@ VENDORS = {
     "ge": ["GE::Main"],
     "flir": ["FLIR::Main"],
     "apple": ["Apple::Main"],
+    "olympus": ["Olympus::Main"],
     "panasonic": ["Panasonic::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
@@ -48,6 +49,76 @@ DETECT = "Image::ExifTool::MakerNotes::Main"
 # Output kinds beyond the value kinds: `filter` keeps the tag when true and
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
+    "$val =~ /^\\0{4}/ ? 'Off' : 'On, ' . (unpack('x44C',$val) & 0x01 ? 'Mode 1' : 'Mode 2')": (
+        "stabilization(e.block.data())",
+        "text",
+    ),
+    '$val=~s/ 0 0$//; "$val C"': ("sensor_temperature(&$V.to_string())", "text"),
+    '$val ? "$val m" : "inf"': ("distance_display($N)", "text"),
+    "my ($a,$b) = split ' ',$val; return 0 if $a == 0xffffffff; return $a / 1000;": (
+        "focus_distance_metres(&$V)",
+        "num",
+    ),
+    "$val=~s/(\\S+) (\\S+)/$1 m, $2 ft/; $val": ("manometer_display(&$V)", "text"),
+    'my @a=split(" ",$val); $_ /= 10 foreach @a; "@a"': ("manometer(&$V)", "text"),
+    "my ($a,$b) = split ' ',$val; return 'Off' unless $a; my %a = ( 1 => 'Left to Right', 2 => 'Right to Left', 3 => 'Bottom to Top', 4 => 'Top to Bottom', ); return(($a{$a} || \"Unknown ($a)\") . ', Shot ' . $b);": (
+        "panorama_mode(&$V)",
+        "text",
+    ),
+    (
+        "my ($a,$b,$c,$d,$e,$f) = split ' ',$val; if ($b) { $b = ', Shot ' . $b; } else { $b = ''; } if (not "
+        "defined $e or $e == 4) { #KG: personally, I'd like to skip 'Electronic shutter' since this is the "
+        "defacto default setting $e = ''; } else { $e = '; ' . ({ 0 => 'Mechanical shutter' , 2 => "
+        "'Anti-shock' }->{$e} || \"Unknown ($e)\"); } if ($a == 5 and defined $c) { $a = DecodeBits($c, { #6 0 "
+        "=> 'AE', 1 => 'WB', 2 => 'FL', 3 => 'MF', 4 => 'ISO', #forum8906 5 => 'AE Auto', #forum8906 6 => "
+        "'Focus', #PH }) . ' Bracketing'; $a =~ s/, /+/g; } elsif ($f) { #25 # for newer models (E-M1 and "
+        "later) look at byte 6 for other shooting modes my %f = ( # Mechanical shutter modes 0x01 => 'Single "
+        "Shot', 0x02 => 'Sequential L', 0x03 => 'Sequential H', 0x07 => 'Sequential', # Anti-shock modes 0x11 "
+        "=> 'Single Shot', 0x12 => 'Sequential L', 0x13 => 'Sequential H', 0x14 => 'Self-Timer 12 sec', 0x15 "
+        "=> 'Self-Timer 2 sec', 0x16 => 'Custom Self-Timer', 0x17 => 'Sequential', # Electronical shutter "
+        "modes 0x21 => 'Single Shot', 0x22 => 'Sequential L', 0x23 => 'Sequential H', 0x24 => 'Self-Timer 2 "
+        "sec', 0x25 => 'Self-Timer 12 sec', 0x26 => 'Custom Self-Timer', 0x27 => 'Sequential', 0x28 => "
+        "'Sequential SH1', 0x29 => 'Sequential SH2', 0x30 => 'HighRes Shot', # only E-M models 0x41 => "
+        "'ProCap H', 0x42 => 'ProCap L', 0x43 => 'ProCap', 0x48 => 'ProCap SH1', 0x49 => 'ProCap SH2', ); $a "
+        "= $f{$f} || \"Unknown ($f)\"; } else { my %a = ( 0 => 'Single Shot', 1 => 'Continuous Shooting', 2 => "
+        "'Exposure Bracketing', 3 => 'White Balance Bracketing', 4 => 'Exposure+WB Bracketing', #6 ); $a = "
+        '$a{$a} || "Unknown ($a)"; } return "$a$b$e";'
+    ): ("drive_display(&$V)", "text"),
+    'my @v=split " ",$val; "$v[0] (min $v[1], max $v[2])"': (
+        "setting_range(&$V, false)",
+        "text",
+    ),
+    (
+        "my ($a,$b,$c)=split ' ',$val; if ($self->{Model} =~ /^E-1\\b/) { $a-=$b; $c-=$b; return \"CS$a (min "
+        'CS0, max CS$c)"; } else { return "$a (min $b, max $c)"; }'
+    ): (
+        'setting_range(&$V, cx.model == "E-1" || cx.model.starts_with("E-1 "))',
+        "text",
+    ),
+    '$val ? $val : "Auto"': (
+        'if $I == 0 { "Auto".to_owned() } else { $I.to_string() }',
+        "text",
+    ),
+    "Image::ExifTool::Olympus::PrintAFAreas($val)": ("af_areas(&$V)", "text"),
+    'my @a=split(" ",$val); sprintf("%x %.2x",@a[0,2])': (
+        "lens_id(&$V, false)",
+        "text",
+    ),
+    'sprintf("0x%x",$val)': ('format!("0x{:x}", $I)', "text"),
+    'sprintf("%.1f",$val)': ('format!("{:.1}", $N)', "text"),
+    "$val ? sqrt(2)**($val/256) : 0": ("aperture($N)", "num"),
+    'my @a=split(" ",$val); sprintf("%x %.2x %.2x",@a[0,2,3])': (
+        "lens_id(&$V, true)",
+        "text",
+    ),
+    '$val=sprintf("%x",$val);$val=~s/(.{3})$/\\.$1/;$val': (
+        "firmware_version($I)",
+        "text",
+    ),
+    "$val=~s/\\s+$//;$val": ("$V.trim_end().to_owned()", "text"),
+    "$val=~s/ .*//; $val / 256": ("balance(&$V)", "num"),
+    "$val =~ s/\\s+$//; $val": ("$V.trim_end().to_owned()", "text"),
+    '$val=~/\\./ or $val.=".0"; $val': ("zoom_display($N)", "text"),
     "Image::ExifTool::Exif::PrintExposureTime($val)": ("exposure_time($N)", "text"),
     'sprintf("%.2g",$val)': ("general($N, 2)", "text"),
     'sprintf("%.0f",$val)': ('format!("{:.0}", $N)', "text"),
@@ -130,6 +201,10 @@ PORTS: dict[str, tuple[str, str]] = {
 
 # The dumper gives anonymous subs in a package the same name.
 ANONYMOUS_PORTS = {
+    ("sub Image::ExifTool::Olympus::__ANON__", "SpecialMode", "Print"): (
+        "special_mode(&$V)",
+        "text",
+    ),
     ("sub Image::ExifTool::Panasonic::__ANON__", "TimeSincePowerOn", "Print"): (
         "elapsed_time($N)",
         "text",
@@ -541,12 +616,17 @@ class Generator:
         if m := re.fullmatch(r"\$\$self\{Model\} ?(eq|ne) ?[\"']([^\"']*)[\"']", code):
             return f"cx.model {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
         if data == "e.block.data()":
+            if code == "defined $$self{ImageStabilization}":
+                return 'out.has("ImageStabilization")'
+            if m := re.fullmatch(r'\$\$valPt ?(eq|ne) ?"([A-Za-z0-9 ]+)"', code):
+                return f"e.text() {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
             if m := re.fullmatch(r"\$format ?(eq|ne) ?[\"'](\w+)[\"']", code):
                 return f"e.format() {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
             if m := re.fullmatch(r"\$format ?=~ ?/\^(\w+)/", code):
                 return f"e.format().starts_with({text(m[1])})"
-        if m := re.fullmatch(r"\$count ?(==|!=|<=|>=|<|>) ?(\d+)", code):
-            return f"{count} {m[1]} {m[2]}"
+        if m := re.fullmatch(r"\$count ?(==|!=|<=|>=|<|>|eq|ne) ?(\d+)", code):
+            operator = {"eq": "==", "ne": "!="}.get(m[1], m[1])
+            return f"{count} {operator} {m[2]}"
         if m := re.fullmatch(r"\$\$self\{(\w+)\} ?= ?\$count", code):
             # the reference assigns while testing; the store goes before the alternatives
             self.hoisted.append(f"cx.state.{self.kept(m[1])} = {count} as f64;")
@@ -634,7 +714,8 @@ class Generator:
             return f"{found}.map_or_else(|| bits({var}, &[{names}]), str::to_owned)"
         if (hex_flag or extra.get("PrintHex")) and kind == "int":
             return f"label_hex({found}, {var})"
-        return f"label({found}, {shown(var, kind)})"
+        fallback = f"&{var}" if kind == "text" else shown(var, kind)
+        return f"label({found}, {fallback})"
 
     @staticmethod
     def port(template: str, value: Value) -> str | None:
@@ -701,6 +782,32 @@ class Generator:
             return None
         target = "value" if phase == "Value" else "printed"
         if "list" in conv:
+            collection = conv["list"]
+            if info["name"] == "Gradation" and self.vendor == "olympus":
+                return Value(
+                    target, "text", lets=[f"let {target} = gradation(&{value.var});"]
+                )
+            if (
+                self.vendor == "olympus"
+                and phase == "Print"
+                and value.kind == "value"
+                and all(
+                    entry
+                    and "map" in entry
+                    and all(re.fullmatch(r"-?\d+", key) for key in entry["map"])
+                    for entry in collection
+                )
+            ):
+                arms = [
+                    f"{index} => {self.printed_lookup(entry, Value('item', 'int'), info['name'], False)},"
+                    for index, entry in enumerate(collection)
+                ]
+                expression = (
+                    f"integers(&{value.var}).into_iter().enumerate().map(|(index, item)| match index {{"
+                    f"{''.join(arms)} _ => item.to_string(),"
+                    '}).collect::<Vec<_>>().join("; ")'
+                )
+                return Value(target, "text", lets=[f"let {target} = {expression};"])
             self.note("Conv", f"{phase} list")
             return None
         if "map" in conv:
@@ -866,6 +973,15 @@ class Generator:
         self, table: str, block: str, sub: dict[str, Any] | None = None
     ) -> list[str]:
         target = self.tables.get(table)
+        if (
+            self.vendor == "olympus"
+            and table.endswith("::Olympus::TextInfo")
+            and target
+        ):
+            names, _ = self.lookup(
+                target["tags"]["Type"][0]["printconv"]["map"], "camera_type"
+            )
+            return [f"text_info({block}.data(), {names}, out);"]
         if target is None or process(target) is None:
             if target is not None:
                 self.note("Process", target.get("process_proc", ""))
@@ -885,9 +1001,12 @@ class Generator:
             None: "None",
             "BigEndian": "Some(ByteOrder::Big)",
             "LittleEndian": "Some(ByteOrder::Little)",
+            "Unknown": None,
         }
         base = re.fullmatch(r"\$start ?([+-]) ?(\d+)", sub.get("Base", "$start + 0"))
-        if (
+        if block == "e.block" and sub == {"Start": "$val", "TagTable": table}:
+            entries = "e.pointed_ifd()"
+        elif (
             block != "e.block"
             or start is None
             or base is None
@@ -895,13 +1014,20 @@ class Generator:
         ):
             self.note("SubIFD", f"{table} {sub}")
             return []
-        rebase = (
-            f"Some({'-' if base[1] == '-' else ''}{base[2]})"
-            if "Base" in sub
-            else "None"
-        )
+        else:
+            rebase = (
+                f"Some({'-' if base[1] == '-' else ''}{base[2]})"
+                if "Base" in sub
+                else "None"
+            )
+            if sub.get("ByteOrder") == "Unknown":
+                entries = f"e.embedded_ifd({start[1] or 0}, {rebase})"
+            else:
+                entries = (
+                    f"e.ifd({start[1] or 0}, {order[sub.get('ByteOrder')]}, {rebase})"
+                )
         loop = [
-            f"for sub in e.ifd({start[1] or 0}, {order[sub.get('ByteOrder')]}, {rebase}) {{",
+            f"for sub in {entries} {{",
             f"{self.names[table]}(&sub, cx, out);",
             "}",
         ]
@@ -963,9 +1089,15 @@ class Generator:
             arms.append(f"0x{int(tag_id):04x} => {{\n" + "\n".join(body) + "\n}")
         body = "\n".join(arms)
         cx = "cx" if re.search(r"\bcx\b", body) else "_cx"
+        body = (
+            "match e.id {\n" + body + "\n_ => out.unknown(e),\n}"
+            if body
+            else "out.unknown(e);"
+        )
         return (
             f"pub(super) fn {self.names[name]}(e: &Entry, {cx}: &mut Context, out: &mut Tags) {{\n"
-            "match e.id {\n" + body + "\n_ => out.unknown(e),\n}\n}\n"
+            + body
+            + "\n}\n"
         )
 
     def ifd_tag(self, info: dict[str, Any]) -> list[str]:
@@ -996,6 +1128,11 @@ class Generator:
                 ),
             ]
         kind = WRITABLE.get(info.get("writable", ""), "value")
+        if self.vendor == "olympus" and info["name"] in (
+            "PanoramaMode",
+            "SensorTemperature",
+        ):
+            kind = "value"
         if info.get("count") not in (None, "1") and kind in ("int", "rat"):
             # a list keeps its decoded value
             kind = "value"

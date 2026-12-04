@@ -1,6 +1,13 @@
 //! Conversions several vendors share, ported from the reference.
 
 use crate::Value;
+
+pub(super) fn integers(value: &Value) -> Vec<i64> {
+    match value {
+        Value::List(items) => items.iter().filter_map(super::int).collect(),
+        item => super::int(item).into_iter().collect(),
+    }
+}
 use crate::number::perl;
 
 /// A value's numbers, as the reference's `split ' ', $val` sees a list.

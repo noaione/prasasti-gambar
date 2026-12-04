@@ -2,7 +2,8 @@
 
 use super::detect::Table;
 use super::{
-    Layout, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, motorola, panasonic, ricoh, sanyo,
+    Layout, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, motorola, olympus, panasonic,
+    ricoh, sanyo,
 };
 use crate::Metadata;
 
@@ -96,6 +97,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "Apple", unknown),
+        ),
+        Table::OlympusMain => olympus::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "Olympus", unknown),
         ),
         Table::PanasonicMain => panasonic::read(
             table,

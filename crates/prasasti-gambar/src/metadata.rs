@@ -368,16 +368,21 @@ impl Tag {
     pub fn stored_bytes(&self) -> Option<&[u8]> {
         self.stored.as_deref()
     }
-    /// Extracts a binary tag. A malformed JPEG thumbnail remains visible in
-    /// metadata and is rejected here when requested as an image.
+    /// Extracts a binary tag. Malformed JPEG previews and thumbnails remain
+    /// visible in metadata and are rejected here when requested as images.
     pub fn binary_value(&self) -> Result<Option<&[u8]>, crate::Error> {
         let Value::Bytes(bytes) = self.value() else {
             return Ok(None);
         };
-        if self.name == "ThumbnailImage" && !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-            return Err(crate::Error::InvalidJpeg(
-                "ThumbnailImage is not a valid JPEG image",
-            ));
+        let diagnostic = match (self.name.as_str(), self.group) {
+            ("ThumbnailImage", _) => Some("ThumbnailImage is not a valid JPEG image"),
+            ("PreviewImage", Group::MakerNotes) => Some("PreviewImage is not a valid JPEG image"),
+            _ => None,
+        };
+        if let Some(message) = diagnostic
+            && !bytes.starts_with(&[0xff, 0xd8, 0xff])
+        {
+            return Err(crate::Error::InvalidJpeg(message));
         }
         Ok(Some(bytes))
     }

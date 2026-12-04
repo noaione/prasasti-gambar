@@ -65,6 +65,19 @@ pub(crate) struct Layout<'a> {
     pub block: Option<&'a [u8]>,
 }
 
+pub(super) fn guess_order(data: &[u8], order: ByteOrder) -> Option<ByteOrder> {
+    let count = order.u16(data.get(..2)?);
+    // A count this large is more likely the other order.
+    Some(if count >> 8 > count & 0xff {
+        match order {
+            ByteOrder::Little => ByteOrder::Big,
+            ByteOrder::Big => ByteOrder::Little,
+        }
+    } else {
+        order
+    })
+}
+
 impl Note {
     /// Locates the IFD of the note `data`, found at TIFF offset `at`.
     pub fn locate<'a>(
@@ -79,18 +92,7 @@ impl Note {
             Order::Parent => exif,
             Order::Little => ByteOrder::Little,
             Order::Big => ByteOrder::Big,
-            Order::Guess => {
-                let count = exif.u16(data.get(self.start..self.start + 2)?);
-                // a count this large is more likely the other order
-                if count & 0xff00 != 0 && count >> 8 > count & 0xff {
-                    match exif {
-                        ByteOrder::Little => ByteOrder::Big,
-                        ByteOrder::Big => ByteOrder::Little,
-                    }
-                } else {
-                    exif
-                }
-            }
+            Order::Guess => guess_order(data.get(self.start..)?, exif)?,
         };
         let note = i64::try_from(at).ok()?;
         let base = match self.base {

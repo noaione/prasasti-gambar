@@ -62,6 +62,9 @@ MAKER_NOTE_SAMPLES = (
     "FLIR.jpg",
     "Apple.jpg",
     "Panasonic.jpg",
+    "Olympus.jpg",
+    "Olympus2.jpg",
+    "OlympusE1.jpg",
 )
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"
@@ -840,6 +843,12 @@ def scenarios() -> list[Scenario]:
             for sample in MAKER_NOTE_SAMPLES
             for mode in ("numeric", "display")
         ],
+        scenario_read(
+            "makernotes-olympuse1-preview",
+            "OlympusE1.jpg",
+            "binary",
+            selector={"name": "PreviewImage", "group": "MakerNotes"},
+        ),
         scenario_read(
             "jpeg-app0-thumbnail",
             COMBINED,

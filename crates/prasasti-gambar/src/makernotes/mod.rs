@@ -13,6 +13,7 @@ mod ge;
 mod jvc;
 mod layout;
 mod motorola;
+mod olympus;
 mod panasonic;
 mod plist;
 mod ricoh;
@@ -97,14 +98,15 @@ fn preview(output: &mut Metadata, first: usize, layout: &Layout) {
     else {
         return;
     };
-    if image.is_empty() {
+    if image.is_empty() || image == b"none" {
         return;
     }
-    let mut tag = Tag::new(
-        Group::MakerNotes,
-        "PreviewImage",
-        Value::Bytes(image.to_vec()),
-    );
+    let mut image = image.to_vec();
+    if image.get(1..4) == Some(&[0xd8, 0xff, 0xdb]) {
+        // Some Minolta previews have a damaged first SOI byte.
+        image[0] = 0xff;
+    }
+    let mut tag = Tag::new(Group::MakerNotes, "PreviewImage", Value::Bytes(image));
     tag.location = location;
     output.tags.push(tag);
 }
@@ -263,9 +265,62 @@ pub(super) struct Entry<'a> {
     /// The value's TIFF block offset, where an IFD inside it starts from.
     position: i64,
     layout: Layout<'a>,
+    source: &'a [u8],
+    source_at: u64,
 }
 
 impl<'a> Entry<'a> {
+    /// Reads a sub-IFD referenced by an offset instead of by its bytes.
+    pub fn pointed_ifd(&self) -> Vec<Entry<'a>> {
+        if self.count != 1 || !matches!(self.kind, Kind::Ifd | Kind::Long) {
+            return Vec::new();
+        }
+        let Some(start) = self.block.u32(0).and_then(|offset| {
+            usize::try_from(self.layout.base + offset - self.source_at as i64).ok()
+        }) else {
+            return Vec::new();
+        };
+        entries(
+            self.source,
+            self.source_at,
+            Layout {
+                start,
+                entry_based: false,
+                ..self.layout
+            },
+        )
+    }
+
+    /// Older Olympus notes can omit the two-byte entry count from the field size.
+    pub fn embedded_ifd(&self, start: usize, base: Option<i64>) -> Vec<Entry<'a>> {
+        let Some(position) = self.position.checked_add(start as i64) else {
+            return Vec::new();
+        };
+        let data = usize::try_from(self.position - self.source_at as i64)
+            .ok()
+            .and_then(|at| {
+                self.source
+                    .get(at..at.saturating_add(self.block.len()).saturating_add(2))
+            })
+            .unwrap_or(self.block.data);
+        let Some(order) =
+            layout::guess_order(data.get(start..).unwrap_or_default(), self.layout.order)
+        else {
+            return Vec::new();
+        };
+        entries(
+            data,
+            self.position as u64,
+            Layout {
+                start,
+                order,
+                base: base.map_or(self.layout.base, |delta| position + delta),
+                entry_based: false,
+                ..self.layout
+            },
+        )
+    }
+
     /// The entries of an IFD `start` bytes into this value, in `order` or
     /// the parent's. Offsets keep the parent's base, or count from `base`
     /// bytes after the IFD start.
@@ -319,11 +374,16 @@ impl<'a> Entry<'a> {
     /// drops them as the reference's JSON output does.
     pub fn text(&self) -> String {
         let bytes = self.block.data;
-        let end = match self.kind {
-            Kind::Ascii => bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len()),
-            _ => bytes.len(),
-        };
-        String::from_utf8_lossy(&bytes[..end]).into_owned()
+        if matches!(self.kind, Kind::Ascii) {
+            let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+            return String::from_utf8_lossy(&bytes[..end]).into_owned();
+        }
+        let mut text = String::with_capacity(bytes.len());
+        for chunk in bytes.utf8_chunks() {
+            text.push_str(chunk.valid());
+            text.extend(std::iter::repeat_n('?', chunk.invalid().len()));
+        }
+        text
     }
 
     /// The reference's name of the entry's TIFF type.
@@ -382,6 +442,8 @@ pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: Layout<'a>) -> Vec<En
                 block: Block::new(value, order),
                 position,
                 layout,
+                source: data,
+                source_at: at,
             })
         })
         .collect()
@@ -390,14 +452,17 @@ pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: Layout<'a>) -> Vec<En
 /// Adds the tags of one vendor group.
 pub(super) struct Tags<'a> {
     output: &'a mut Metadata,
+    first: usize,
     group: &'static str,
     pub unknown: bool,
 }
 
 impl<'a> Tags<'a> {
     pub fn new(output: &'a mut Metadata, group: &'static str, unknown: bool) -> Self {
+        let first = output.tags.len();
         Self {
             output,
+            first,
             group,
             unknown,
         }
@@ -408,6 +473,12 @@ impl<'a> Tags<'a> {
         tag.location = Some(self.group.into());
         self.output.tags.push(tag);
         self.output.tags.last_mut().expect("just pushed")
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.output.tags[self.first..]
+            .iter()
+            .any(|tag| tag.name() == name)
     }
 
     /// An entry without a known tag, listed only when unknown tags are asked for.

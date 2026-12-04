@@ -400,7 +400,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 }
             }
         }
-        0x4001 => {}
+        0x4001 => {
+            for sub in e.pointed_ifd() {
+                theta_subdir(&sub, cx, out);
+            }
+        }
         _ => out.unknown(e),
     }
 }
@@ -448,6 +452,22 @@ pub(super) fn subdir(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x002c => {
             serial_info(e.block, cx, out);
+        }
+        _ => out.unknown(e),
+    }
+}
+
+pub(super) fn theta_subdir(e: &Entry, _cx: &mut Context, out: &mut Tags) {
+    match e.id {
+        0x0003 => {
+            out.add("Accelerometer", e.value());
+        }
+        0x0004 => {
+            out.add("Compass", e.value());
+        }
+        0x000a => {
+            let v = e.text();
+            out.add("TimeZone", v.as_str());
         }
         _ => out.unknown(e),
     }
