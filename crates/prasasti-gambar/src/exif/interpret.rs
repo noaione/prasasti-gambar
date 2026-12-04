@@ -1,8 +1,13 @@
 use super::field::text;
 use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
 
-pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
-    let TagId::Tiff(id) = tag.id else { return };
+/// Converts a tag in place. Returns a warning the reference gives while
+/// converting it.
+pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
+    let TagId::Tiff(id) = tag.id else {
+        return None;
+    };
+    let mut warning = None;
     // SubIFDs hold image tags with IFD0's conversions
     let group = match tag.group {
         Group::SubIfd => Group::Ifd0,
@@ -142,7 +147,7 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
                         "S" => "South",
                         "E" => "East",
                         "W" => "West",
-                        _ => return,
+                        _ => return None,
                     }
                     .into(),
                 );
@@ -167,10 +172,12 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
             }
         }
         (Group::Gps, 27 | 28) | (Group::ExifIfd, 0x9286) => {
-            if let Value::Bytes(bytes) = &tag.raw
-                && let Some(comment) = comment(bytes, order)
-            {
-                tag.converted = Some(comment.into());
+            if let Value::Bytes(bytes) = &tag.raw {
+                let (text, valid) = comment(bytes, order);
+                if !valid {
+                    warning = Some(format!("Invalid EXIF text encoding for {}", tag.name));
+                }
+                tag.converted = text.map(Value::from);
             }
         }
         (Group::InteropIfd, 2) | (Group::ExifIfd, 0x9000 | 0xa000) => {
@@ -293,7 +300,7 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
                 Some(2) => ("2 1 1 0", "[Blue,Green][Green,Red]"),
                 Some(3) => ("1 2 0 1", "[Green,Blue][Red,Green]"),
                 Some(4) => ("1 0 2 1", "[Green,Red][Blue,Green]"),
-                _ => return,
+                _ => return None,
             };
             tag.converted = Some(Value::Text(pattern.0.into()));
             tag.display = Some(pattern.1.into());
@@ -356,6 +363,7 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
     if tag.converted.is_none() {
         tag.converted = rational_values(&tag.raw);
     }
+    warning
 }
 
 fn rational_number(value: f64) -> f64 {
@@ -482,33 +490,111 @@ fn print_cfa_pattern(values: &[u16]) -> String {
 
 /// The reference's ConvertExifText: an 8-byte encoding header, then text
 /// with trailing blanks removed. Headers padded with spaces are accepted.
-fn comment(bytes: &[u8], order: ByteOrder) -> Option<String> {
-    let (id, rest) = bytes.split_at_checked(8)?;
-    let after = id.strip_prefix(b"ASCII").unwrap_or(id);
-    let text = if after.first() == Some(&0) || after.iter().all(|byte| matches!(byte, 0 | b' ')) {
-        text(rest)
-    } else if id.starts_with(b"UNICODE") && matches!(id[7], 0 | b' ') {
-        let (order, rest) = if let Some(rest) = rest.strip_prefix(&[0xfe, 0xff]) {
-            (ByteOrder::Big, rest)
-        } else if let Some(rest) = rest.strip_prefix(&[0xff, 0xfe]) {
-            (ByteOrder::Little, rest)
-        } else {
-            (order, rest)
-        };
-        let units = rest
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|item| order.u16(item))
-            .take_while(|unit| *unit != 0)
-            .collect::<Vec<_>>();
-        String::from_utf16_lossy(&units)
-    } else {
-        // shortcut: JIS text and unknown headers keep the raw value, port the
-        // reference's JIS decoder when a fixture needs it
-        return None;
+/// The reference's `ConvertExifText`: the text, or `None` when it is shorter
+/// than its header, and whether the header named a known encoding.
+fn comment(bytes: &[u8], order: ByteOrder) -> (Option<String>, bool) {
+    let Some((id, rest)) = bytes.split_at_checked(8) else {
+        return (None, true);
     };
-    Some(text.trim_end_matches(' ').to_owned())
+    let after = id.strip_prefix(b"ASCII").unwrap_or(id);
+    let (text, valid) =
+        if after.first() == Some(&0) || after.iter().all(|byte| matches!(byte, 0 | b' ')) {
+            (text(rest), true)
+        } else if id.starts_with(b"UNICODE") && matches!(id[7], 0 | b' ') {
+            (unicode(rest, order), true)
+        } else if id.starts_with(b"JIS") && id[3..].iter().all(|byte| matches!(byte, 0 | b' ')) {
+            (jis(rest, order), true)
+        } else {
+            // the whole value, header and NULs included
+            (bytes_text(bytes), false)
+        };
+    (Some(text.trim_end_matches(' ').to_owned()), valid)
+}
+
+/// 16-bit units in the given order; a trailing odd byte is dropped.
+fn units(bytes: &[u8], order: ByteOrder) -> Vec<u16> {
+    bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|item| order.u16(item))
+        .collect()
+}
+
+/// The reference's UTF-8 output ends at the first NUL.
+fn until_nul(chars: impl IntoIterator<Item = u32>) -> impl Iterator<Item = u32> {
+    chars.into_iter().take_while(|code| *code != 0)
+}
+
+/// UTF-16 with a byte order mark, or else in the order whose high bytes
+/// vary less, as the reference guesses (Microsoft Photo writes
+/// little-endian text into big-endian EXIF).
+fn unicode(bytes: &[u8], order: ByteOrder) -> String {
+    let (order, rest) = if let Some(rest) = bytes.strip_prefix(&[0xfe, 0xff]) {
+        (ByteOrder::Big, rest)
+    } else if let Some(rest) = bytes.strip_prefix(&[0xff, 0xfe]) {
+        (ByteOrder::Little, rest)
+    } else {
+        let units = units(bytes, order);
+        let high: std::collections::BTreeSet<u16> = units.iter().map(|unit| unit >> 8).collect();
+        let low: std::collections::BTreeSet<u16> = units.iter().map(|unit| unit & 0xff).collect();
+        let zero_high = units.iter().filter(|unit| *unit & 0xff00 == 0).count();
+        let zero_low = units.iter().filter(|unit| *unit & 0x00ff == 0).count();
+        let swapped = high.len() > low.len() || (high.len() == low.len() && zero_low > zero_high);
+        let order = match (swapped, order) {
+            (false, order) => order,
+            (true, ByteOrder::Big) => ByteOrder::Little,
+            (true, ByteOrder::Little) => ByteOrder::Big,
+        };
+        (order, bytes)
+    };
+    let units: Vec<u16> = units(rest, order)
+        .into_iter()
+        .take_while(|unit| *unit != 0)
+        .collect();
+    String::from_utf16_lossy(&units)
+}
+
+/// JIS X 0208 codes in the EXIF byte order, or in the other one when that
+/// leaves fewer codes outside the table. Codes outside it are kept as
+/// characters, as the reference keeps them.
+fn jis(bytes: &[u8], order: ByteOrder) -> String {
+    let map = |units: Vec<u16>| {
+        let mut misses = 0;
+        let chars: Vec<u32> = units
+            .into_iter()
+            .map(
+                |unit| match super::jis::JIS.binary_search_by_key(&unit, |(code, _)| *code) {
+                    Ok(index) => u32::from(super::jis::JIS[index].1),
+                    Err(_) => {
+                        misses += 1;
+                        u32::from(unit)
+                    }
+                },
+            )
+            .collect();
+        (chars, misses)
+    };
+    let (chars, misses) = map(units(bytes, order));
+    let other = match order {
+        ByteOrder::Big => ByteOrder::Little,
+        ByteOrder::Little => ByteOrder::Big,
+    };
+    let chars = match map(units(bytes, other)) {
+        (swapped, fewer) if misses > 0 && fewer < misses => swapped,
+        _ => chars,
+    };
+    until_nul(chars)
+        .map(|code| char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect()
+}
+
+/// Bytes as UTF-8 when they are, otherwise as Latin-1, keeping NULs.
+fn bytes_text(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_owned(),
+        Err(_) => bytes.iter().copied().map(char::from).collect(),
+    }
 }
 
 fn triple(value: &Value) -> Option<[f64; 3]> {
@@ -1158,5 +1244,35 @@ mod tests {
             None
         );
         assert_eq!(sub_sec_date(date, some("  "), None), None);
+    }
+
+    #[test]
+    fn decodes_exif_text_headers_as_the_reference() {
+        // every expected value is what ExifTool 13.55 reads from the same bytes
+        let big = |header: &[u8], body: &[u8]| comment(&[header, body].concat(), ByteOrder::Big);
+        let jis = b"JIS\0\0\0\0\0";
+        let text = |value: &str| (Some(value.to_owned()), true);
+        // JIS X 0208 in the EXIF order, or the other when it maps better
+        assert_eq!(
+            big(jis, &[0x30, 0x24, 0x3b, 0x7a, 0, 0]),
+            text("\u{963f}\u{5b57}")
+        );
+        assert_eq!(
+            big(jis, &[0x24, 0x30, 0x7a, 0x3b, 0, 0]),
+            text("\u{963f}\u{5b57}")
+        );
+        // unmapped codes stay as characters and a NUL ends the text
+        let unmapped = [0x30, 0x24, 0x7f, 0x7f, 0x00, 0x41, 0, 0, 0x3b, 0x7a];
+        assert_eq!(big(jis, &unmapped), text("\u{963f}\u{7f7f}A"));
+        // a trailing odd byte is dropped
+        assert_eq!(big(b"JIS     ", &[0x30, 0x24, 0x30]), text("\u{963f}"));
+        // UTF-16 without a mark in the order whose high bytes vary less
+        let little: Vec<u8> = "hello".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(big(b"UNICODE\0", &little), text("hello"));
+        // an unknown header keeps the whole value and is reported
+        assert_eq!(
+            big(b"XYZ\0\0\0\0\0", b"hi  "),
+            (Some("XYZ\0\0\0\0\0hi".to_owned()), false)
+        );
     }
 }

@@ -128,6 +128,16 @@ fn structured(value: &Value, numeric_mode: bool) -> Json {
     }
 }
 
+/// The reference's JSON output drops every NUL from strings (`EscapeJSON`).
+fn without_nul(json: &mut Json) {
+    match json {
+        Json::String(text) => text.retain(|ch| ch != '\0'),
+        Json::Array(items) => items.iter_mut().for_each(without_nul),
+        Json::Object(fields) => fields.values_mut().for_each(without_nul),
+        _ => {}
+    }
+}
+
 fn inspect(image: &Metadata, profile: &str) -> Json {
     let grouped = matches!(
         profile,
@@ -283,7 +293,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             } else {
                 let image = read_path(path, &options)?;
-                serde_json::to_writer(io::stdout().lock(), &inspect(&image, profile))?;
+                let mut tags = inspect(&image, profile);
+                without_nul(&mut tags);
+                serde_json::to_writer(io::stdout().lock(), &tags)?;
             }
         }
         "write" => {

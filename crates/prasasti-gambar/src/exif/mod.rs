@@ -4,6 +4,7 @@ mod field;
 mod geotiff;
 mod geotiff_catalog;
 mod interpret;
+mod jis;
 mod panasonic_raw;
 mod rebuild;
 mod write;
@@ -697,7 +698,12 @@ fn collect_tags(
         if directory.panasonic && panasonic_raw::own(entry.id) {
             panasonic_raw::convert(&mut tag, entry.id, order);
         } else {
-            interpret::convert(&mut tag, order);
+            if let Some(message) = interpret::convert(&mut tag, order) {
+                output.diagnostics.push(crate::Diagnostic {
+                    offset: base + entry.offset,
+                    message,
+                });
+            }
         }
         // the JPEG preview of a Panasonic RAW file holds its full EXIF, read
         // as a second document before the preview itself is stored

@@ -178,6 +178,15 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - The suite reads eight sidecar fixtures and edits two, byte-identical;
   `tests/sidecar.rs` compares a created sidecar with the reference's.
 - XMP-exif APEX conversions and `PrintExposureTime` are ported.
+- EXIF text (`UserComment`, `GPSProcessingMethod`, `GPSAreaInformation`)
+  follows the reference's `ConvertExifText`: JIS X 0208 through a table that
+  [tools/gen_jis.py](../tools/gen_jis.py) generates from `Charset/JIS.pm`,
+  with the reference's byte-order retry; UTF-16 without a byte order mark
+  in the guessed order; decoded text ends at a NUL; an unknown header keeps
+  the whole value and warns `Invalid EXIF text encoding for <tag>`. The
+  suite fixtures have no JIS text and ExifTool cannot write it, so the
+  checks are the unit test and probes made by patching a written comment.
+  The conformance adapter drops NULs from its JSON as `EscapeJSON` does.
 
 ### done: JPEG MPF and trailer copying
 
