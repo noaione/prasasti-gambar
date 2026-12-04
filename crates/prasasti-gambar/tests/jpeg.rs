@@ -691,3 +691,83 @@ fn edits_split_exif_as_one_block() {
         ]
     );
 }
+
+#[test]
+fn edits_each_modern_photoshop_record_and_preserves_legacy_app13() {
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let set_city = Edit::set(city.clone(), "New");
+    let digest = Edit::set(
+        TagSelector::qualified(Group::Photoshop, "IPTCDigest"),
+        "new",
+    );
+    let both = EditPlan::from([set_city.clone(), digest.clone()]);
+    let repeated = include_bytes!("data/dup-app13.jpg").as_slice();
+    let legacy = include_bytes!("data/legacy-app13.jpg").as_slice();
+
+    for (input, plan, expected, duplicate) in [
+        (
+            repeated,
+            EditPlan::from([Edit::remove(city.clone())]),
+            include_bytes!("data/dup-app13-no-city.jpg").as_slice(),
+            true,
+        ),
+        (
+            repeated,
+            EditPlan::from([digest]),
+            include_bytes!("data/dup-app13-digest.jpg").as_slice(),
+            true,
+        ),
+        (
+            repeated,
+            both.clone(),
+            include_bytes!("data/dup-app13-city-and-digest.jpg").as_slice(),
+            true,
+        ),
+        (
+            include_bytes!("data/mixed-app13.jpg").as_slice(),
+            EditPlan::from([set_city]),
+            include_bytes!("data/mixed-app13-city.jpg").as_slice(),
+            false,
+        ),
+        (
+            legacy,
+            both,
+            include_bytes!("data/legacy-app13-city-and-digest.jpg").as_slice(),
+            false,
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &plan,
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(output, expected);
+        assert!(
+            report
+                .outcomes()
+                .iter()
+                .all(|outcome| *outcome == EditOutcome::Applied)
+        );
+        assert_eq!(
+            report
+                .warnings()
+                .iter()
+                .any(|warning| warning == "Multiple Photoshop records"),
+            duplicate
+        );
+    }
+
+    let mut output = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(legacy),
+        &mut output,
+        &EditPlan::from([Edit::remove(city)]),
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(report.outcomes(), [EditOutcome::Absent]);
+    assert_eq!(output, legacy);
+}

@@ -98,6 +98,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   IPTC edits preserve the stored digest. Writers accept display labels for
   enumerated IPTC values and the Photo Mechanic preferences string. IPTC
   date and time fields accept `now`.
+- IPTC and digest edits run in each modern JPEG Photoshop record. Consecutive
+  APP13 segments form one record. If only legacy Photoshop APP13 is present,
+  a new writable value goes in a modern record and the legacy data is copied.
 - `Edit::AddItems` and `Edit::RemoveItems` port the reference's `+=` and `-=`
   through a per-dataset state like its new-value hash: a set after an item
   edit adds to the new values instead of replacing them, `+=` keeps every

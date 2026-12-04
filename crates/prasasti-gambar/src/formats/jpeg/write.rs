@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::{
-    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, PHOTOSHOP_OLD_ID, Segment, XMP_EXTENSION_ID, XMP_ID,
-    header, trailer, verify_scan,
+    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, Segment, XMP_EXTENSION_ID, XMP_ID, header, trailer,
+    verify_scan,
 };
 use crate::{
     Edit, EditOutcome, Error, Group, TagSelector, Value, WriteOptions, WriteReport, exif, icc,
@@ -31,9 +31,7 @@ fn class(marker: u8, bytes: &[u8]) -> Option<Class> {
             Some(Class::Xmp)
         }
         0xe2 if bytes.starts_with(ICC_ID) => Some(Class::Icc),
-        0xed if bytes.starts_with(PHOTOSHOP_ID) || bytes.starts_with(PHOTOSHOP_OLD_ID) => {
-            Some(Class::Photoshop)
-        }
+        0xed if bytes.starts_with(PHOTOSHOP_ID) => Some(Class::Photoshop),
         _ => None,
     }
 }
@@ -167,7 +165,6 @@ pub(crate) fn rewrite(
     let mut mpf_segments = Vec::new();
     // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
     let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
-    let mut old_irb = false;
     let mut icc_segments = Vec::new();
     let mut xmp_segments = Vec::new();
     let mut extended_xmp = Vec::new();
@@ -214,8 +211,6 @@ pub(crate) fn rewrite(
                         }
                         _ => irbs.push((index, index, rest.to_vec())),
                     }
-                } else if bytes.starts_with(PHOTOSHOP_OLD_ID) {
-                    old_irb = true;
                 }
             }
             _ => {}
@@ -277,38 +272,47 @@ pub(crate) fn rewrite(
 
     let iptc_edits: Vec<&Edit> = select(Family::Iptc).collect();
     let digest_edits: Vec<_> = select(Family::Digest).map(selector_and_value).collect();
-    let mut new_irb = None;
-    let mut iptc_applied = Vec::new();
-    let mut digest_applied = Vec::new();
+    let mut irb_changes = Vec::new();
+    let mut iptc_applied = vec![false; iptc_edits.len()];
+    let mut digest_applied = vec![false; digest_edits.len()];
     if !iptc_edits.is_empty() || !digest_edits.is_empty() {
-        if irbs.len() > 1 || old_irb {
-            return Err(Error::UnsafeRewrite(
-                "multiple or legacy Photoshop segments",
-            ));
+        if irbs.len() > 1 {
+            warnings.push("Multiple Photoshop records".into());
         }
-        let irb = irbs.first().map(|(_, _, data)| data.as_slice());
-        let block = irb.map(photoshop::iptc_block).transpose()?.flatten();
-        let (new_iptc, applied) = iptc::apply(
-            block,
-            &iptc_edits,
-            options.iptc_time_offset_minutes,
-            &mut warnings,
-        )?;
-        iptc_applied = applied;
-        new_irb = new_iptc
-            .as_deref()
-            .map(|block| photoshop::with_iptc(irb.unwrap_or_default(), block))
-            .transpose()?;
-        let (digested, applied) = photoshop::apply_digest(
-            new_irb.as_deref().or(irb).unwrap_or_default(),
-            &digest_edits,
-            block,
-            new_iptc.as_deref().or(block),
-        )?;
-        if digested.is_some() {
-            new_irb = digested;
+        for index in 0..irbs.len().max(1) {
+            let irb = irbs.get(index);
+            let original = irb.map_or(&[][..], |(_, _, data)| data.as_slice());
+            let block = photoshop::iptc_block(original)?;
+            let (new_iptc, applied) = iptc::apply(
+                block,
+                &iptc_edits,
+                options.iptc_time_offset_minutes,
+                &mut warnings,
+            )?;
+            for (combined, applied) in iptc_applied.iter_mut().zip(applied) {
+                *combined |= applied;
+            }
+            let new_irb = new_iptc
+                .as_deref()
+                .map(|block| photoshop::with_iptc(original, block))
+                .transpose()?;
+            let (digested, applied) = photoshop::apply_digest(
+                new_irb.as_deref().unwrap_or(original),
+                &digest_edits,
+                block,
+                new_iptc.as_deref().or(block),
+            )?;
+            for (combined, applied) in digest_applied.iter_mut().zip(applied) {
+                *combined |= applied;
+            }
+            let range = irb.map(|(first, last, _)| (*first, *last));
+            if let Some(data) = digested.or(new_irb) {
+                irb_changes.push((range, segments_for(0xed, PHOTOSHOP_ID, &data, false)));
+            } else if range.is_some_and(|(first, last)| first != last) {
+                // ExifTool joins split records when it rewrites Photoshop data.
+                irb_changes.push((range, segments_for(0xed, PHOTOSHOP_ID, original, false)));
+            }
         }
-        digest_applied = applied;
     }
 
     let (new_icc, icc_applied) = icc::apply(
@@ -435,14 +439,14 @@ pub(crate) fn rewrite(
         );
         splices.push((start, end, bytes));
     }
-    if let Some(irb) = new_irb {
-        let (start, end) = if let Some((first, last, _)) = irbs.first() {
-            (segments[*first].start, segments[*last].data.end)
+    for (range, bytes) in irb_changes {
+        let (start, end) = if let Some((first, last)) = range {
+            (segments[first].start, segments[last].data.end)
         } else {
             let at = insertion(&segments, &classes, Class::Photoshop);
             (at, at)
         };
-        splices.push((start, end, segments_for(0xed, PHOTOSHOP_ID, &irb, false)));
+        splices.push((start, end, bytes));
     }
     if let Some(rewritten) = new_xmp {
         let mut bytes = Vec::new();
