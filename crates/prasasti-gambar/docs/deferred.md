@@ -94,7 +94,6 @@ are further layouts, each needing a fixture.
 | FPX and compound documents | Single-byte code pages other than UTF-8/16 decode as Latin-1, right only for ASCII; port the reference's charset maps | `src/formats/fpx.rs:483` |
 | PICT | The opcode walk the reference runs only with its Unknown option (QuickTime JPEG preview) | `src/formats/pict.rs:54` |
 | PMP | The whole file is buffered within the metadata budget | `src/formats/pmp.rs:33` |
-| OpenEXR | Multipart subdocuments, some print conversions | `src/formats/openexr.rs` |
 | XISF | Structured read projection | `src/formats/raster.rs` |
 | BPG | Some photographic composites | `src/formats/raster.rs` |
 | WPG, PSP, BMP, ICO | Fixtures for WPG version 2, more PSP versions and aliases, more BMP profiles and multi-icon files | |

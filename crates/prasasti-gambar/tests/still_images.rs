@@ -903,3 +903,63 @@ fn edits_iptc_in_a_png_raw_photoshop_profile() {
         assert_eq!(output, expected);
     }
 }
+
+#[test]
+fn reads_openexr_parts_with_separate_attributes_and_main_dimensions() {
+    // A 3x2 part and a 1x1 part, combined with exrmultipart and annotated
+    // with exrstdattr. ExifTool 13.64 labels the two groups Main and Doc1.
+    let data = include_bytes!("data/multipart.exr");
+    let name = TagSelector::qualified(Group::OpenExr, "Name");
+    let mut options = metagambar::ReadOptions::default();
+    let main = read_bytes(data, &options).unwrap();
+    assert_eq!(main.select(&name).count(), 1);
+    assert_eq!(main.get(&name).unwrap().display_value(), "left");
+
+    options.extract_exr_parts = true;
+    let both = read_bytes(data, &options).unwrap();
+    assert!(both.diagnostics().is_empty());
+    for (tag, display, raw) in [
+        ("Name", ["left", "right"], ["left", "right"]),
+        ("Comments", ["first", "second"], ["first", "second"]),
+        ("DataWindow", ["0 0 2 1", "0 0 0 0"], ["0 0 2 1", "0 0 0 0"]),
+        (
+            "GPSAltitude",
+            ["123.7 m Below Sea Level", "123.7 m Above Sea Level"],
+            ["-123.75", "123.75"],
+        ),
+        (
+            "GPSLatitude",
+            ["40 deg 7' 30.00\" N", "40 deg 7' 30.00\" S"],
+            ["40.125", "-40.125"],
+        ),
+        (
+            "GPSLongitude",
+            ["105 deg 15' 0.00\" W", "105 deg 15' 0.00\" E"],
+            ["-105.25", "105.25"],
+        ),
+        ("ExposureTime", ["1/8", "2.5"], ["0.125", "2.5"]),
+        ("TimeZone", ["-05:45", "+00:30"], ["-20700", "1800"]),
+    ] {
+        let selector = TagSelector::qualified(Group::OpenExr, tag);
+        let tags: Vec<_> = both.select(&selector).collect();
+        assert_eq!(tags.len(), 2);
+        for (index, tag) in tags.into_iter().enumerate() {
+            assert_eq!(tag.document_number(), (index != 0).then_some(index));
+            assert_eq!(tag.display_value(), display[index]);
+            assert_eq!(tag.value().to_string(), raw[index]);
+        }
+    }
+    assert_eq!(both.get(&name).unwrap().display_value(), "left");
+    for (tag, expected) in [("ImageWidth", 3u32), ("ImageHeight", 2u32)] {
+        let tag = both.get(&TagSelector::qualified(Group::File, tag)).unwrap();
+        assert_eq!(tag.document_number(), None);
+        assert_eq!(tag.value(), &expected.into());
+    }
+    options.max_metadata_bytes = 800;
+    assert!(matches!(
+        read_bytes(data, &options),
+        Err(metagambar::Error::LimitExceeded("metadata bytes"))
+    ));
+    options.extract_exr_parts = false;
+    assert!(read_bytes(data, &options).is_ok());
+}

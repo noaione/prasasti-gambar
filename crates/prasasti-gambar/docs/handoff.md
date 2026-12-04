@@ -306,7 +306,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | JPEG and HEIF aliases | JPE, JPS, THM, MPO and INSP use the JPEG candidate. HEIC, HEIF, HIF and AVIF use the ISO BMFF candidate. Test distinct payload and metadata layouts. |
 | BMP/DIB, ICO/CUR, PCX | Header metadata and write refusal. Upstream BMP, ICO and PCX match in both read modes and on rejected edits. DIB and CUR share the readers and honor filename aliases. More profile and multi-icon fixtures remain open. |
 | BPG, PGF, Radiance HDR | Both read modes and write refusal match. BPG reads embedded EXIF, ICC and XMP, PGF reads the embedded PNG, and HDR preserves repeated command lines. Some BPG photographic composites are deferred. |
-| OpenEXR | Typed attributes in the first header match in both read modes. Write refusal matches. Multipart subdocuments and some print conversions remain open. |
+| OpenEXR | Typed attributes match in both read modes. `ReadOptions::extract_exr_parts` reads multipart headers and `Tag::document_number()` identifies the subdocument. File dimensions come from the main part. Altitude, coordinates, exposure time and time zone match the reference in the multipart fixture. Write refusal matches. |
 | XCF | GIMP image properties and embedded EXIF, XMP, ICC and IPTC. Both read modes and write refusal match upstream. |
 | DPX | Fixed image, orientation and acquisition header fields match both read modes. Write refusal matches upstream. |
 | MIFF | ImageMagick text headers and embedded Photoshop/IPTC, EXIF and XMP. Both read modes and write refusal match upstream. |

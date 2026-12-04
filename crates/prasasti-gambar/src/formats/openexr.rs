@@ -3,7 +3,10 @@
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::blocks::{self, Family};
-use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, Rational, ReadOptions, Tag, Value};
+use crate::{
+    ByteOrder, Diagnostic, Error, Group, Metadata, Rational, ReadOptions, Tag, Value, exif, number,
+    xmp,
+};
 
 pub(super) fn detect(head: &[u8]) -> bool {
     head.starts_with(b"\x76\x2f\x31\x01")
@@ -58,11 +61,22 @@ pub(super) fn read(
         }),
     );
     let max = if flags & 0x400 != 0 { 255 } else { 31 };
+    let multipart = options.extract_exr_parts && flags & 0x1000 != 0;
+    let mut part = 0;
     let mut dimensions = None;
     loop {
         let mut at = input.stream_position()?;
         let name = match c_string(&mut input, max) {
-            Ok(name) if name.is_empty() => break,
+            Ok(name) if name.is_empty() => {
+                if !multipart || input.fill_buf()?.first().is_none_or(|&byte| byte == 0) {
+                    break;
+                }
+                budget = budget
+                    .checked_sub(1)
+                    .ok_or(Error::LimitExceeded("metadata bytes"))?;
+                part += 1;
+                continue;
+            }
             Ok(name) => name,
             Err(_) => {
                 output.diagnostics.push(Diagnostic {
@@ -96,45 +110,62 @@ pub(super) fn read(
             break;
         }
         let name = String::from_utf8_lossy(&name);
+        let first_tag = output.tags.len();
         match name.as_ref() {
             "exif" => {
                 if let Some(data) = data.get(4..) {
                     Family::Exif.extract(data, at + 4, &mut output, options);
                 }
-                continue;
             }
             "xmp" => {
                 Family::Xmp.extract(&data, at, &mut output, options);
-                continue;
             }
-            "dataWindow" | "displayWindow"
-                if kind == b"box2i"
+            _ => {
+                if part == 0
+                    && (name == "dataWindow" || (name == "displayWindow" && dimensions.is_none()))
+                    && kind == b"box2i"
                     && data.len() == 16
-                    && (dimensions.is_none() || name == "dataWindow") =>
-            {
-                let [left, top, right, bottom] =
-                    [0, 4, 8, 12].map(|at| i64::from(ByteOrder::Little.u32(&data[at..]) as i32));
-                dimensions = Some((right - left + 1, bottom - top + 1));
+                {
+                    let [left, top, right, bottom] = [0, 4, 8, 12]
+                        .map(|at| i64::from(ByteOrder::Little.u32(&data[at..]) as i32));
+                    dimensions = Some((right - left + 1, bottom - top + 1));
+                }
+                attribute_tag(&mut output, &name, &kind, &data);
             }
-            _ => {}
         }
+        if part != 0 {
+            for tag in &mut output.tags[first_tag..] {
+                tag.document = Some(part);
+            }
+        }
+    }
+    if let Some((width, height)) = dimensions {
+        for (name, value) in [("ImageWidth", width), ("ImageHeight", height)] {
+            let value = u64::try_from(value).map_or(Value::Signed(value), Value::Unsigned);
+            output.tags.push(Tag::new(Group::File, name, value));
+        }
+    }
+    Ok(output)
+}
 
-        let value = attribute(&kind, &data).unwrap_or_else(|| "<bad>".into());
-        let adapted = match name.as_ref() {
-            "altitude" => "GPSAltitude",
-            "capDate" => "DateTimeOriginal",
-            "envmap" => "EnvironmentMap",
-            "expTime" => "ExposureTime",
-            "focus" => "FocusDistance",
-            "isoSpeed" => "ISO",
-            "latitude" => "GPSLatitude",
-            "longitude" => "GPSLongitude",
-            "utcOffset" => "TimeZone",
-            "wrapmodes" => "WrapModes",
-            "xDensity" => "XResolution",
-            _ => &name,
-        };
-        let display = match adapted {
+fn attribute_tag(output: &mut Metadata, name: &str, kind: &[u8], data: &[u8]) {
+    let value = attribute(kind, data).unwrap_or_else(|| "<bad>".into());
+    let adapted = match name {
+        "altitude" => "GPSAltitude",
+        "capDate" => "DateTimeOriginal",
+        "envmap" => "EnvironmentMap",
+        "expTime" => "ExposureTime",
+        "focus" => "FocusDistance",
+        "isoSpeed" => "ISO",
+        "latitude" => "GPSLatitude",
+        "longitude" => "GPSLongitude",
+        "utcOffset" => "TimeZone",
+        "wrapmodes" => "WrapModes",
+        "xDensity" => "XResolution",
+        _ => name,
+    };
+    let display =
+        match adapted {
             "Compression" | "compression" => lookup(
                 &value,
                 &[
@@ -145,31 +176,52 @@ pub(super) fn read(
             "EnvironmentMap" => lookup(&value, &["Latitude/Longitude", "Cube"]),
             "aperture" => value.as_f64().map(|number| format!("{number:.1}")),
             "FocusDistance" => Some(format!("{value} m")),
+            "ExposureTime" => value.as_f64().map(xmp::print_exposure_time),
+            "GPSAltitude" => value
+                .as_f64()
+                .filter(|number| number.is_finite())
+                .map(|number| {
+                    let altitude = (number * 10.0).trunc() / 10.0;
+                    let direction = if altitude < 0.0 { "Below" } else { "Above" };
+                    format!("{} m {direction} Sea Level", number::perl(altitude.abs()))
+                }),
+            "GPSLatitude" | "GPSLongitude" => value
+                .as_f64()
+                .filter(|number| number.is_finite())
+                .map(|number| {
+                    let direction = match (adapted, number < 0.0) {
+                        ("GPSLatitude", false) => 'N',
+                        ("GPSLatitude", true) => 'S',
+                        (_, false) => 'E',
+                        (_, true) => 'W',
+                    };
+                    format!("{} {direction}", exif::dms(number))
+                }),
+            "TimeZone" => value
+                .as_f64()
+                .filter(|number| number.is_finite())
+                .map(|seconds| {
+                    let sign = if seconds < 0.0 { '-' } else { '+' };
+                    let minutes = (seconds.abs() / 60.0).round() as u64;
+                    format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+                }),
             _ => None,
         };
-        let mut capital = true;
-        let mut name: String = adapted
-            .chars()
-            .filter_map(|ch| {
-                let output = if capital { ch.to_ascii_uppercase() } else { ch };
-                capital = !ch.is_ascii_alphabetic();
-                (ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')).then_some(output)
-            })
-            .collect();
-        if name.len() == 1 {
-            name.insert_str(0, "Tag");
-        } else if name.is_empty() {
-            name = "Invalid".into();
-        }
-        tag(&mut output, name, value, display);
+    let mut capital = true;
+    let mut name: String = adapted
+        .chars()
+        .filter_map(|ch| {
+            let output = if capital { ch.to_ascii_uppercase() } else { ch };
+            capital = !ch.is_ascii_alphabetic();
+            (ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_')).then_some(output)
+        })
+        .collect();
+    if name.len() == 1 {
+        name.insert_str(0, "Tag");
+    } else if name.is_empty() {
+        name = "Invalid".into();
     }
-    if let Some((width, height)) = dimensions {
-        for (name, value) in [("ImageWidth", width), ("ImageHeight", height)] {
-            let value = u64::try_from(value).map_or(Value::Signed(value), Value::Unsigned);
-            output.tags.push(Tag::new(Group::File, name, value));
-        }
-    }
-    Ok(output)
+    tag(output, name, value, display);
 }
 
 fn lookup(value: &Value, labels: &[&str]) -> Option<String> {

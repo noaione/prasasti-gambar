@@ -80,6 +80,8 @@ pub struct ReadOptions {
     pub extract_xml_blocks: bool,
     /// Include the original GeoTIFF directory and parameter blocks.
     pub extract_geo_tiff_blocks: bool,
+    /// Include metadata from every part of a multipart OpenEXR image.
+    pub extract_exr_parts: bool,
     /// Maximum metadata bytes read, including decoded compressed metadata.
     pub max_metadata_bytes: u64,
 }
@@ -90,6 +92,7 @@ impl Default for ReadOptions {
             unknown_tags: false,
             extract_xml_blocks: false,
             extract_geo_tiff_blocks: false,
+            extract_exr_parts: false,
             max_metadata_bytes: 16 * 1024 * 1024,
         }
     }

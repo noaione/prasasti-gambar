@@ -611,7 +611,7 @@ fn triple(value: &Value) -> Option<[f64; 3]> {
         .then_some(angles)
 }
 
-fn dms(value: f64) -> String {
+pub(crate) fn dms(value: f64) -> String {
     let hundredths = (value.abs() * 360_000.0).round() as u64;
     let degrees = hundredths / 360_000;
     let minutes = hundredths / 6_000 % 60;
