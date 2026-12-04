@@ -747,3 +747,83 @@ fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
         read_bytes(&output, &metagambar::ReadOptions::default()).unwrap();
     }
 }
+
+#[test]
+fn edits_each_repeated_jp2_and_jxl_metadata_box() {
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let title = Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new");
+    let artist = Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "new");
+    let reset = EditPlan::from([
+        Edit::ClearExif,
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "C"),
+    ]);
+    let jp2 = include_bytes!("data/dup-metadata.jp2").as_slice();
+    let jxl = include_bytes!("data/dup-metadata.jxl").as_slice();
+    for (input, plan, expected, warnings) in [
+        (
+            jp2,
+            EditPlan::from([title.clone()]),
+            include_bytes!("data/dup-metadata-title.jp2").as_slice(),
+            &[][..],
+        ),
+        (
+            jp2,
+            EditPlan::from([artist]),
+            include_bytes!("data/dup-metadata-artist.jp2").as_slice(),
+            &[],
+        ),
+        (
+            jp2,
+            reset.clone(),
+            include_bytes!("data/dup-metadata-reset.jp2").as_slice(),
+            &["[minor] Not recreating EXIF in uuid (should be in UUID-EXIF)"],
+        ),
+        (
+            include_bytes!("data/dup-header.jp2").as_slice(),
+            EditPlan::from([Edit::set(
+                TagSelector::qualified(Group::Jpeg2000, "ColorSpace"),
+                17u32,
+            )]),
+            include_bytes!("data/dup-header-grayscale.jp2").as_slice(),
+            &[],
+        ),
+        (
+            include_bytes!("data/dup-xmp.jxl").as_slice(),
+            EditPlan::from([title.clone()]),
+            include_bytes!("data/dup-xmp-title.jxl").as_slice(),
+            &[],
+        ),
+        (
+            jxl,
+            EditPlan::from([Edit::ClearExif]),
+            include_bytes!("data/dup-metadata-no-exif.jxl").as_slice(),
+            &[],
+        ),
+        (
+            jxl,
+            reset,
+            include_bytes!("data/dup-metadata-reset.jxl").as_slice(),
+            &[],
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(&mut Cursor::new(input), &mut output, &plan, &options).unwrap();
+        assert_eq!(output, expected);
+        assert_eq!(report.warnings(), warnings);
+    }
+
+    let mut output = Vec::new();
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(jxl),
+            &mut output,
+            &EditPlan::from([title]),
+            &options,
+        ),
+        Err(metagambar::Error::UnsafeRewrite(
+            "IFD0 pointer references previous IFD0 directory"
+        ))
+    ));
+    assert!(output.is_empty());
+}

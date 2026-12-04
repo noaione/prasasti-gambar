@@ -736,9 +736,9 @@ pub(crate) fn rewrite(
     let list = boxes::scan(input, 12..len)?;
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let mut kinds = Vec::new();
-    let mut header = None;
+    let mut headers = Vec::new();
     let mut color = Vec::new();
-    let mut exif_prefix = false;
+    let mut exif_prefix = vec![false; list.len()];
     for (index, item) in list.iter().enumerate() {
         let mut kind = lookup(input, item, jxl)?;
         if kind == Some((Family::Exif, 16)) {
@@ -759,9 +759,7 @@ pub(crate) fn rewrite(
                     }
                 }
             }
-            if header.replace((index, children)).is_some() {
-                return Err(Error::UnsafeRewrite("multiple JP2 header boxes"));
-            }
+            headers.push((index, children));
         }
     }
     let families: &[_] = if jxl {
@@ -834,39 +832,36 @@ pub(crate) fn rewrite(
             positions.push(index);
         }
     }
-    let (changes, mut report) = blocks::rewrite(
+    let exif_box =
+        |kind: &Option<(Family, usize)>| kind.is_some_and(|(family, _)| family == Family::Exif);
+    let repeated_exif = kinds.iter().filter(|kind| exif_box(kind)).nth(1).is_some();
+    let clears_exif = shared.iter().any(|edit| matches!(edit, Edit::ClearExif));
+    let chunks = kinds
+        .iter()
+        .enumerate()
+        .filter_map(|(index, kind)| kind.map(|(family, _)| (index, family)))
+        .chain(color.first().map(|_| (list.len(), Family::Icc)));
+    let (changes, mut report) = blocks::rewrite_repeated(
         &shared,
         families,
         options,
         false,
         xmp::Carrier::Embedded,
-        |family| {
+        chunks,
+        |index, family| {
             if family == Family::Icc {
-                return color
-                    .first()
-                    .map(|range| blocks::bytes(input, range.clone(), &mut budget))
-                    .transpose();
+                return blocks::bytes(input, color[0].clone(), &mut budget);
             }
-            let mut found = list.iter().zip(&kinds).filter_map(|(item, kind)| {
-                kind.filter(|(known, _)| *known == family)
-                    .map(|(_, prefix)| (item, prefix))
-            });
-            let Some((item, prefix)) = found.next() else {
-                return Ok(None);
-            };
-            if found.next().is_some() {
-                return Err(Error::UnsafeRewrite(
-                    "duplicate JPEG 2000 or JPEG XL metadata boxes",
-                ));
-            }
+            let item = &list[index];
+            let (_, prefix) = kinds[index].expect("selected box kind");
             let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
             if family == Family::Exif && !jxl {
-                exif_prefix = at != item.data.start + prefix as u64;
+                exif_prefix[index] = at != item.data.start + prefix as u64;
             }
-            Ok(Some(data))
+            Ok(data)
         },
     )?;
-    let icc = changes.iter().find_map(|(family, bytes)| {
+    let icc = changes.iter().find_map(|(family, _, bytes)| {
         (*family == Family::Icc && !bytes.is_empty()).then_some(bytes.as_slice())
     });
     let colr = match color_edit.box_data(icc) {
@@ -902,6 +897,11 @@ pub(crate) fn rewrite(
         boxes::copy(input, output, 0..len)?;
         return Ok(report);
     }
+    if jxl && repeated_exif && !clears_exif {
+        return Err(Error::UnsafeRewrite(
+            "IFD0 pointer references previous IFD0 directory",
+        ));
+    }
     if list
         .iter()
         .any(|item| matches!(&item.id, b"ftbl" | b"chck"))
@@ -914,22 +914,31 @@ pub(crate) fn rewrite(
     let mut replacements = vec![None; list.len()];
     // ExifTool emits outstanding EXIF, IPTC and XMP boxes in name order.
     for family in [Family::Exif, Family::Iptc, Family::Xmp] {
-        let Some((_, data)) = changes.iter().find(|(kind, _)| *kind == family) else {
-            continue;
-        };
-        if let Some(index) = kinds
-            .iter()
-            .position(|kind| kind.is_some_and(|(kind, _)| kind == family))
-        {
-            replacements[index] = Some(encode(
-                family,
-                data,
-                jxl,
-                &list[index].id == b"brob",
-                family == Family::Exif && exif_prefix,
-            )?);
-        } else {
-            additions.extend(encode(family, data, jxl, false, false)?);
+        for (_, index, data) in changes.iter().filter(|(kind, ..)| *kind == family) {
+            if let Some(index) = index {
+                if family == Family::Exif && repeated_exif && clears_exif {
+                    replacements[*index] = Some(Vec::new());
+                    if !data.is_empty() {
+                        if !jxl {
+                            report.warnings.push(
+                                "[minor] Not recreating EXIF in uuid (should be in UUID-EXIF)"
+                                    .into(),
+                            );
+                        }
+                        additions.extend(encode(family, data, jxl, false, false)?);
+                    }
+                } else {
+                    replacements[*index] = Some(encode(
+                        family,
+                        data,
+                        jxl,
+                        &list[*index].id == b"brob",
+                        exif_prefix[*index],
+                    )?);
+                }
+            } else {
+                additions.extend(encode(family, data, jxl, false, false)?);
+            }
         }
     }
     if let Some(xml) = xml {
@@ -946,25 +955,29 @@ pub(crate) fn rewrite(
         }
     }
     if let Some(data) = colr {
-        let (index, children) = header.ok_or(Error::InvalidContainer("missing JP2 header box"))?;
-        let mut new_header = Vec::new();
-        let mut wrote_color = false;
-        for child in children {
-            if &child.id == b"colr" {
-                continue;
-            }
-            new_header.extend(blocks::bytes(input, child.span, &mut budget)?);
-            if &child.id == b"ihdr" {
-                boxes::append(&mut new_header, b"colr", &data)?;
-                wrote_color = true;
-            }
+        if headers.is_empty() {
+            return Err(Error::InvalidContainer("missing JP2 header box"));
         }
-        if !wrote_color {
-            return Err(Error::InvalidContainer("missing JP2 image header box"));
+        for (index, children) in headers {
+            let mut new_header = Vec::new();
+            let mut wrote_color = false;
+            for child in children {
+                if &child.id == b"colr" {
+                    continue;
+                }
+                new_header.extend(blocks::bytes(input, child.span, &mut budget)?);
+                if &child.id == b"ihdr" {
+                    boxes::append(&mut new_header, b"colr", &data)?;
+                    wrote_color = true;
+                }
+            }
+            if !wrote_color {
+                return Err(Error::InvalidContainer("missing JP2 image header box"));
+            }
+            let mut rebuilt = Vec::new();
+            boxes::append(&mut rebuilt, b"jp2h", &new_header)?;
+            replacements[index] = Some(rebuilt);
         }
-        let mut rebuilt = Vec::new();
-        boxes::append(&mut rebuilt, b"jp2h", &new_header)?;
-        replacements[index] = Some(rebuilt);
     }
     let insert = list
         .iter()
