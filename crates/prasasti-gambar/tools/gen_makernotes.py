@@ -1,12 +1,14 @@
-"""Generates src/makernotes/tables.rs from the reference's tag tables.
+"""Generates the maker-note readers in src/makernotes/<vendor>/tables.rs.
 
     python3 crates/metagambar/tools/gen_makernotes.py [--report]
 
-Runs tools/dump_tables.pl against the pinned ExifTool and writes the tables
-as Rust data. Lookup tables, formats, counts and simple conditions translate
-directly. Perl snippets do not: each one maps to a hand-written Rust function
-through PORTS, and the rest become `Unported` so the reader keeps the raw
-value. `--report` lists the unported snippets by how often they occur.
+Runs tools/dump_tables.pl against the pinned ExifTool and writes Rust code:
+one function per tag table, `match` functions for lookup tables, conditions
+as `if` expressions and the values earlier tags keep as fields of a `State`
+struct. ExifTool is only the data source. Its Perl snippets are not
+translated: PORTS names the hand-written Rust for each snippet, and a tag
+whose snippet has no port keeps its raw value. `--report` lists those
+snippets by use count.
 """
 
 from __future__ import annotations
@@ -16,137 +18,157 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 CRATE = ROOT / "crates/metagambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
-OUTPUT = CRATE / "src/makernotes/tables.rs"
-ROOTS = ["Image::ExifTool::Canon::Main"]
+VENDORS = {"canon": "Image::ExifTool::Canon::Main"}
 
-# snippet text, with whitespace collapsed, to its Rust port in convert.rs
-PORTS = {
-    "$val ? $val : undef": "nonzero",
-    "sub Image::ExifTool::Exif::PrintParameter": "print_parameter",
-    "Image::ExifTool::Canon::CameraISO($val)": "canon_camera_iso",
-    "exp(Image::ExifTool::Canon::CanonEv($val)*log(2)/2)": "canon_aperture",
-    "exp(-Image::ExifTool::Canon::CanonEv($val)*log(2))": "canon_exposure",
-    "exp(-Image::ExifTool::Canon::CanonEv($val)*log(2))*1000/32": "canon_exposure_20d",
-    "exp($val/32*log(2))*100": "canon_auto_iso",
-    "exp($val/32*log(2))*100/32": "canon_base_iso",
-    "return 'Off' unless $val; return (($val&0xfff) / 10) . ' s' . ($val & 0x4000 ? ', Custom' : '');": "canon_self_timer",
-    '$val > 0 ? "+$val" : $val': "plus_sign",
-    '$val == 8 ? "n/a" : $val': "canon_optical_zoom",
-    'sprintf("%.2f mm",$val)': "sprintf_2f_mm",
-    "($val > -1000 and ($val or $$self{Model}=~/(EOS|PowerShot|IXUS|IXY)/))? $val : undef": "canon_target_exposure",
+# Value kinds in the generated code: int (i64), num (f64), rat (Rational),
+# text (String), bytes (&[u8]), ints/nums/rats (Vec) and value (Value, an
+# IFD entry's own type). A port is (Rust expression, output kind). In the
+# expression `$N` is the value as f64, `$I` as i64 and `$V` the value itself.
+# Output kinds beyond the value kinds: `filter` keeps the tag when true and
+# `opt-<kind>` is the reference's undef on None.
+PORTS: dict[str, tuple[str, str]] = {
+    "Image::ExifTool::Exif::PrintExposureTime($val)": ("exposure_time($N)", "text"),
+    'sprintf("%.2g",$val)': ("general($N, 2)", "text"),
+    'sprintf("%.0f",$val)': ('format!("{:.0}", $N)', "text"),
+    'sprintf("%.2f",$val)': ('format!("{:.2}", $N)', "text"),
+    'sprintf("%.2f mm",$val)': ('format!("{:.2} mm", $N)', "text"),
+    'sprintf("%.10u",$val)': ('format!("{:010}", $I)', "text"),
+    'sprintf("%.6u",$val)': ('format!("{:06}", $I)', "text"),
+    "$_=$val,s/(\\d+)(\\d{4})/$1-$2/,$_": ("file_number($I)", "text"),
+    '$val > 655.345 ? "inf" : "$val m"': ("focus_distance($N)", "text"),
+    "Image::ExifTool::DecodeBits($val, undef, 16)": ("decode_bits(&$V, 16)", "text"),
+    "sub Image::ExifTool::Exif::PrintParameter": ("print_parameter($I)", "text"),
+    '$val > 0 ? "+$val" : $val': ("plus_sign($I)", "text"),
     # shortcut: CRW keeps a zero exposure time, read FILE_TYPE when CRW is read
-    '($val or $$self{FILE_TYPE} eq "CRW") ? $val : undef': "nonzero",
-    "Image::ExifTool::Exif::PrintExposureTime($val)": "exposure_time",
-    "Image::ExifTool::Canon::FindFirmVer($self, \\$val)": "canon_firmware",
-    'sprintf("%.2g",$val)': "sprintf_2g",
-    'sprintf("%.0f",$val)': "sprintf_0f",
-    'sprintf("%.2f",$val)': "sprintf_2f",
-    "$_=$val,s/(\\d+)(\\d{4})/$1-$2/,$_": "file_number",
-    'sprintf("%.10u",$val)': "serial_10",
-    'sprintf("%.6u",$val)': "serial_6",
-    '$val > 655.345 ? "inf" : "$val m"': "focus_distance",
-    "Image::ExifTool::DecodeBits($val, undef, 16)": "decode_bits_16",
+    '($val or $$self{FILE_TYPE} eq "CRW") ? $val : undef': ("$N != 0.0", "filter"),
+    "Image::ExifTool::Canon::CameraISO($val)": ("camera_iso($I)", "opt-value"),
+    "exp(Image::ExifTool::Canon::CanonEv($val)*log(2)/2)": ("aperture($N)", "num"),
+    "exp(-Image::ExifTool::Canon::CanonEv($val)*log(2))": ("exposure($N)", "num"),
+    "exp(-Image::ExifTool::Canon::CanonEv($val)*log(2))*1000/32": (
+        "exposure($N) * 1000.0 / 32.0",
+        "num",
+    ),
+    "exp($val/32*log(2))*100": ("iso($N)", "num"),
+    "exp($val/32*log(2))*100/32": ("iso($N) / 32.0", "num"),
+    "return 'Off' unless $val; return (($val&0xfff) / 10) . ' s' . ($val & 0x4000 ? ', Custom' : '');": (
+        "self_timer($I)",
+        "text",
+    ),
+    '$val == 8 ? "n/a" : $val': ("optical_zoom($I)", "text"),
+    "($val > -1000 and ($val or $$self{Model}=~/(EOS|PowerShot|IXUS|IXY)/))? $val : undef": (
+        "target_exposure_known($I, cx.model)",
+        "filter",
+    ),
+    "Image::ExifTool::Canon::FindFirmVer($self, \\$val)": ("firmware($V)", "opt-text"),
 }
 
 FORMATS = {
-    "int8u": "Int8u",
-    "int8s": "Int8s",
-    "int16u": "Int16u",
-    "int16s": "Int16s",
-    "int16uRev": "Int16uRev",
-    "int32u": "Int32u",
-    "int32s": "Int32s",
-    "rational32u": "Rational32u",
-    "rational64u": "Rational64u",
-    "rational64s": "Rational64s",
-    "float": "Float",
-    "double": "Double",
-    "string": "String",
-    "undef": "Undef",
-    "binary": "Undef",
+    # name: (width, kind, Block reader)
+    "int8u": (1, "int", "u8"),
+    "int8s": (1, "int", "i8"),
+    "int16u": (2, "int", "u16"),
+    "int16s": (2, "int", "i16"),
+    "int16uRev": (2, "int", "u16_rev"),
+    "int32u": (4, "int", "u32"),
+    "int32s": (4, "int", "i32"),
+    "rational32u": (4, "rat", "rational32u"),
+    "rational64u": (8, "rat", "rational64u"),
+    "rational64s": (8, "rat", "rational64s"),
+    "float": (4, "num", "f32"),
+    "double": (8, "num", "f64"),
+    "string": (1, "text", ""),
+    "undef": (1, "bytes", ""),
+    "binary": (1, "bytes", ""),
 }
+# an IFD entry's value kind from the reference's Writable type
+WRITABLE = {
+    "int8u": "int",
+    "int16u": "int",
+    "int32u": "int",
+    "int16s": "int",
+    "int32s": "int",
+    "string": "text",
+}
+NEGATE = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
+NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))"
+STORE = re.compile(
+    r"\(?\$\$self\{(\w+)\} = \$val\)?(?:; \$val)?(?P<undef> \|\| undef)?"
+)
 
 unported: collections.Counter[str] = collections.Counter()
-
-
-def text(value: str) -> str:
-    """A Rust string literal."""
-    hashes = "#"
-    while f'"{hashes}' in value:
-        hashes += "#"
-    return f'r{hashes}"{value}"{hashes}'
 
 
 def squash(code: str) -> str:
     return re.sub(r"\s+", " ", code).strip()
 
 
-def unported_item(kind: str, code: str) -> str:
-    unported[f"{kind}: {squash(code)}"] += 1
-    return f"{kind}::Unported"
+def text(value: str) -> str:
+    """A Rust string literal."""
+    if '"' not in value and "\\" not in value:
+        return f'"{value}"'
+    hashes = "#"
+    while f'"{hashes}' in value:
+        hashes += "#"
+    return f'r{hashes}"{value}"{hashes}'
 
 
-def const_name(table: str) -> str:
-    short = table.removeprefix("Image::ExifTool::")
-    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|::", "_", short)
-    return re.sub(r"\W", "_", snake).upper()
+def snake(name: str) -> str:
+    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
+    name = re.sub(r"\W+", "_", name).strip("_").lower()
+    return f"_{name}" if name[:1].isdigit() else name
 
 
-def format_and_count(spec: str | None, count: str | None) -> tuple[str, str]:
-    if spec is None:
-        return "None", count_item(count)
-    match = re.fullmatch(r"(\w+)(?:\[(.+)\])?", spec)
-    if match is None or match[1] not in FORMATS:
-        raise SystemExit(
-            f"format {spec!r} has no Format variant yet, add one to table.rs"
-        )
-    return f"Some(Format::{FORMATS[match[1]]})", count_item(match[2] or count)
+def number(literal: str) -> float:
+    return float(int(literal, 0)) if "x" in literal else float(literal)
 
 
-def count_item(count: str | None) -> str:
-    if count is None:
-        return "Count::Default"
-    count = count.strip()
-    if re.fullmatch(r"\d+|0x[0-9a-f]+", count):
-        return f"Count::Fixed({int(count, 0)})"
-    if match := re.fullmatch(r"\$val\{(\d+)\}", count):
-        return f"Count::Value({match[1]})"
-    if match := re.fullmatch(r"int\(\(\$val\{(\d+)\}\+15\)/16\)(?:\+(\d+))?", count):
-        return f"Count::Words({match[1]}, {match[2] or 0})"
-    if count == "$size":
-        return "Count::Rest"
-    raise SystemExit(f"count {count!r} has no Count variant yet, add one to table.rs")
+def rust_float(value: float) -> str:
+    shown = repr(value)
+    return shown if "." in shown or "e" in shown else f"{shown}.0"
 
 
-def rust_regex(pattern: str) -> str | None:
-    """A Perl regex as the regex crate reads it, or None when it needs more."""
-    if re.search(r"\(\?[=!<]|\\[1-9]|\\[zZG]", pattern):
-        return None
-    pattern = re.sub(r"\\0(?![0-7])", r"\\x00", pattern)
-    return re.sub(r"\\([1-7][0-7]{0,2})", lambda m: f"\\x{int(m[1], 8):02x}", pattern)
+def views(var: str, kind: str) -> dict[str, str]:
+    """The `$N`, `$I` and `$V` forms a value has."""
+    match kind:
+        case "int":
+            return {"$N": f"{var} as f64", "$I": var, "$V": var}
+        case "num":
+            return {"$N": var, "$I": f"{var} as i64", "$V": var}
+        case "rat":
+            return {"$N": f"{var}.as_f64()", "$I": f"{var}.as_f64() as i64", "$V": var}
+        case _:
+            return {"$V": var}
 
 
-ATOM = re.compile(
-    r"""\$\$self\{(?P<who>Make|Model)\}\s*(?P<op>=~|!~)\s*/(?P<re>(?:\\.|[^/])*)/(?P<flags>[a-z]*)
-    |\$\$valPt\s*=~\s*/(?P<bytes>(?:\\.|[^/])*)/(?P<bflags>[a-z]*)
-    |\$count\s*(?P<cmp>==|!=|<=|>=|<|>)\s*(?P<n>\d+)
-    |\$\$self\{(?P<state>\w+)\}(?:\s*(?P<scmp>==|!=|<=|>=|<|>)\s*(?P<sn>-?[\d.]+))?
-    |\$\$self\{(?P<remember>\w+)\}\s*=\s*\$count""",
-    re.VERBOSE,
-)
-COMPARE = {"==": "Eq", "!=": "Ne", "<": "Lt", "<=": "Le", ">": "Gt", ">=": "Ge"}
+def shown(var: str, kind: str) -> str:
+    """The value as the reference prints it inside a string."""
+    return {
+        "num": f"perl({var})",
+        "rat": f"perl({var}.as_f64())",
+        "value": f"&{var}",
+    }.get(kind, var)
 
 
-def condition(code: str | None) -> str:
-    if code is None:
-        return "Cond::Always"
-    return translate(squash(code)) or unported_item("Cond", code)
+def raw_value(var: str, kind: str) -> str:
+    return {"text": f"{var}.as_str()", "bytes": f"Value::Bytes({var}.to_vec())"}.get(
+        kind, f"{var}.clone()" if kind in ("ints", "nums", "rats") else var
+    )
+
+
+def balanced(code: str) -> bool:
+    depth = 0
+    for char in code:
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 def split_top(code: str, words: tuple[str, ...]) -> list[str] | None:
@@ -176,194 +198,739 @@ def split_top(code: str, words: tuple[str, ...]) -> list[str] | None:
     return parts if len(parts) > 1 else None
 
 
-def translate(code: str) -> str | None:
-    code = code.strip()
-    while (
-        code.startswith("(")
-        and code.endswith(")")
-        and split_top(code[1:-1], ()) is None
-    ):
-        inner = code[1:-1]
-        if inner.count("(") != inner.count(")"):
-            break
-        code = inner.strip()
-    for words, kind in ((("or", "||"), "Any"), (("and", "&&"), "All")):
-        if parts := split_top(code, words):
-            items = [translate(part) for part in parts]
-            if any(item is None for item in items):
-                return None
-            return f"Cond::{kind}(&[{', '.join(items)}])"
-    if code.startswith("not "):
-        inner = translate(code[4:])
-        return inner and f"Cond::Not(&{inner})"
-    match = ATOM.fullmatch(code)
-    if match is None:
-        return None
-    if match["who"]:
-        pattern = rust_regex(match["re"])
-        if pattern is None:
-            return None
-        flags = "(?i)" if "i" in match["flags"] else ""
-        return f"Cond::{match['who']}({text(flags + pattern)}, {str(match['op'] == '=~').lower()})"
-    if match["bytes"] is not None:
-        pattern = rust_regex(match["bytes"])
-        if pattern is None:
-            return None
-        return f"Cond::Bytes({text('(?s-u)' + pattern)})"
-    if match["remember"]:
-        return f"Cond::Remember({text(match['remember'])})"
-    if match["state"]:
-        if match["scmp"]:
-            return f"Cond::StateCompare({text(match['state'])}, Compare::{COMPARE[match['scmp']]}, {float(match['sn'])!r})"
-        return f"Cond::State({text(match['state'])})"
-    return f"Cond::Count(Compare::{COMPARE[match['cmp']]}, {match['n']})"
-
-
-NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?))"
-NEGATE = {"Eq": "Ne", "Ne": "Eq", "Lt": "Ge", "Ge": "Lt", "Gt": "Le", "Le": "Gt"}
-# `$$self{X} = $val` stores the value; the store is recorded on the Info
-STORE = re.compile(
-    r"\(?\$\$self\{(\w+)\} = \$val\)?(?:; \$val)?(?P<undef> \|\| undef)?"
-)
-
-
-def shape(code: str) -> str | None:
-    """Fixed shapes that translate to data instead of a port."""
-    if match := re.fullmatch(
-        rf"\$val ?(==|!=|<=|>=|<|>) ?{NUMBER} ?\? ?(undef ?: ?\$val|\$val ?: ?undef)",
-        code,
-    ):
-        compare = COMPARE[match[1]]
-        if match[3].startswith("$val"):
-            compare = NEGATE[compare]
-        return f"Conv::UndefIf(Compare::{compare}, {float(int(match[2], 0) if 'x' in match[2] else match[2])!r})"
-    if code in ("$val || undef", "$val ? $val : undef"):
-        return "Conv::UndefIf(Compare::Eq, 0.0)"
-    ops = re.fullmatch(rf"\$val((?: ?[*/] ?{NUMBER})*)((?: ?[+-] ?{NUMBER})*)", code)
-    if ops and (ops[1] or ops[3]):
-        steps = re.findall(rf"([*/+-]) ?{NUMBER}", ops[1] + ops[3])
-        items = ", ".join(
-            f"('{op}', {float(int(n, 0) if 'x' in n else n)!r})" for op, n in steps
-        )
-        return f"Conv::Arith(&[{items}])"
-    if match := re.fullmatch(r'"([^"$\\@]*)\$val([^"$\\@{\[]*)"', code):
-        return f"Conv::Text({text(match[1])}, {text(match[2])})"
+def process(table: dict[str, Any]) -> str | None:
+    proc = table.get("process_proc")
+    if proc is None:
+        return "ifd"
+    if proc.endswith("::ProcessBinaryData"):
+        return "binary"
+    if proc.endswith("Canon::ProcessSerialData"):
+        return "serial"
     return None
 
 
-def conversion(value: Any, kind: str) -> str:
-    if value is None:
-        return "Conv::None"
-    if "list" in value:
-        return f"Conv::List(&[{', '.join(conversion(item, kind) for item in value['list'])}])"
-    if "map" in value:
-        extra = value.get("extra", {})
-        entries = ", ".join(
-            f"({text(key)}, {text(label)})"
-            for key, label in sorted(value["map"].items())
+def signature(name: str, lines: list[str]) -> str:
+    """A table function's signature, marking the parameters its body leaves unused."""
+    code = "\n".join(lines)
+    params = [
+        f"{'' if re.search(rf'\b{param}\b', code) else '_'}{param}: {kind}"
+        for param, kind in (
+            ("r", "Block"),
+            ("cx", "&mut Context"),
+            ("out", "&mut Tags"),
         )
-        bits = ", ".join(
-            f"({int(bit)}, {text(label)})"
-            for bit, label in sorted(
-                extra.get("BITMASK", {}).items(), key=lambda item: int(item[0])
-            )
-        )
-        hex_flag = "true" if extra.get("PrintHex") else "false"
-        other = "None"
-        if "OTHER" in extra:
-            if extra["OTHER"] in PORTS:
-                other = f"Some(convert::{PORTS[extra['OTHER']]})"
-            else:
-                unported[f"Other: {extra['OTHER']}"] += 1
-        return f"Conv::Map {{ entries: &[{entries}], bits: &[{bits}], hex: {hex_flag}, other: {other} }}"
-    code = squash(value["code"])
-    if kind == "Raw" and (store := STORE.fullmatch(code)):
-        return "Conv::UndefIf(Compare::Eq, 0.0)" if store["undef"] else "Conv::None"
-    if code in PORTS:
-        return f"Conv::Fn(convert::{PORTS[code]})"
-    if translated := shape(code):
-        return translated
-    return unported_item("Conv", f"{kind} {code}")
-
-
-def info(item: dict[str, Any], names: dict[str, str]) -> str:
-    fmt, count = format_and_count(item.get("format"), item.get("count"))
-    sub = item.get("subdirectory", {}).get("TagTable")
-    sub_item = f"Some(&{names[sub]})" if sub in names else "None"
-    store = item.get("datamember")
-    raw = item.get("rawconv")
-    if raw and "code" in raw and (match := STORE.fullmatch(squash(raw["code"]))):
-        store = match[1]
-    store_item = f"Some({text(store)})" if store else "None"
-    return (
-        f"Info {{ name: {text(item['name'])}, format: {fmt}, count: {count}, "
-        f"condition: {condition(item.get('condition'))}, "
-        f"raw_conv: {conversion(item.get('rawconv'), 'Raw')}, "
-        f"value_conv: {conversion(item.get('valueconv'), 'Value')}, "
-        f"print_conv: {conversion(item.get('printconv'), 'Print')}, "
-        f"sub: {sub_item}, unknown: {'true' if item.get('unknown') else 'false'}, store: {store_item} }}"
-    )
-
-
-def process(table: dict[str, Any]) -> str:
-    proc = table.get("process_proc")
-    if proc is None:
-        return "Process::Ifd"
-    if proc.endswith("::ProcessBinaryData"):
-        return "Process::Binary"
-    if proc.endswith("Canon::ProcessSerialData"):
-        return "Process::Serial"
-    unported[f"Process: {proc}"] += 1
-    return "Process::Unported"
-
-
-def generate(tables: dict[str, Any]) -> str:
-    names = {name: const_name(name) for name in tables}
-    assert len(set(names.values())) == len(names), "table names collide"
-    out = [
-        "//! Generated by tools/gen_makernotes.py from ExifTool 13.64; do not edit.\n",
-        "use super::convert;",
-        "use super::table::*;\n",
     ]
-    for name in sorted(tables):
-        table = tables[name]
-        fmt, _ = format_and_count(table.get("format", "int8u"), None)
-        entries = []
-        for tag_id in sorted(table["tags"], key=float):
-            if not re.fullmatch(r"-?\d+", tag_id):
-                continue
-            infos = ", ".join(
-                info(item, names)
-                for item in table["tags"][tag_id]
-                if isinstance(item, dict)
+    return f"pub(super) fn {name}({', '.join(params)}) {{"
+
+
+def finish(function: str) -> str:
+    """Writes the signature a binary or serial function's body asked for."""
+    head, _, body = function.partition("\n")
+    if not head.startswith("@signature "):
+        return function
+    return f"{signature(head.removeprefix('@signature '), body.splitlines())}\n{body}"
+
+
+def reachable(functions: list[str], root: str) -> list[str]:
+    """The functions the root table calls, directly or not, in their order."""
+    by_name = {
+        re.search(r"(?:fn |@signature )(\w+)", function)[1]: function
+        for function in functions
+    }
+    seen, queue = {root}, [root]
+    while queue:
+        for called in re.findall(r"\b(\w+)\((?:r|e)\.", by_name[queue.pop()]):
+            if called in by_name and called not in seen:
+                seen.add(called)
+                queue.append(called)
+    return [function for name, function in by_name.items() if name in seen]
+
+
+def collapse(condition: str, body: list[str]) -> list[str]:
+    """`if a { if b { .. } }` as `if a && b { .. }`, as clippy asks."""
+    if not body:
+        return []
+    depth = 0
+    for index, line in enumerate(body):
+        depth += line.count("{") - line.count("}")
+        if depth == 0 and index != len(body) - 1:
+            break
+    else:
+        if (
+            body[0].startswith("if ")
+            and body[0].endswith("{")
+            and not any(line.startswith("} else") for line in body)
+        ):
+            guard = f"({condition})" if "||" in condition else condition
+            return [f"if {guard} && {body[0][3:]}", *body[1:]]
+    return [f"if {condition} {{", *indent(body), "}"]
+
+
+def indent(lines: list[str]) -> list[str]:
+    return [f"    {line}" for line in lines]
+
+
+def chain(branches: list[tuple[str, list[str]]], otherwise: list[str]) -> list[str]:
+    """`if`/`else if` over alternatives, the first that holds winning."""
+    if not branches:
+        return otherwise
+    if branches[0][0] == "true":
+        return branches[0][1]
+    # alternatives that read the same way share a branch
+    merged: list[tuple[str, list[str]]] = []
+    for condition, body in branches:
+        if (
+            merged
+            and merged[-1][1] == body
+            and "true" not in (condition, merged[-1][0])
+        ):
+            merged[-1] = (f"{merged[-1][0]} || {condition}", body)
+        else:
+            merged.append((condition, body))
+    branches = merged
+    if len(branches) == 1 and not otherwise:
+        return collapse(*branches[0])
+    lines: list[str] = []
+    for index, (condition, body) in enumerate(branches):
+        if condition == "true":
+            return [*lines, "} else {", *indent(body), "}"] if body else [*lines, "}"]
+        if index == len(branches) - 1 and not otherwise and index > 0:
+            # the last alternative can take its body's condition as well
+            tail = collapse(condition, body)
+            return [*lines, f"}} else {tail[0]}", *tail[1:]] if tail else [*lines, "}"]
+        lines += [
+            f"{'if' if index == 0 else '} else if'} {condition} {{",
+            *indent(body),
+        ]
+    if otherwise:
+        lines += ["} else {", *indent(otherwise)]
+    return [*lines, "}"]
+
+
+@dataclass
+class Value:
+    """A bound value: its variable, kind and the conditions that guard it."""
+
+    var: str
+    kind: str
+    conds: list[str] = field(default_factory=list)
+    lets: list[str] = field(default_factory=list)
+
+
+class Generator:
+    def __init__(self, vendor: str, tables: dict[str, Any]) -> None:
+        self.vendor = vendor
+        self.tables = tables
+        self.lookups: dict[tuple[Any, ...], str] = {}
+        self.lookup_code: list[str] = []
+        self.patterns: dict[tuple[str, str], str] = {}
+        self.state: set[str] = set()
+        self.hoisted: list[str] = []
+        prefix = vendor.capitalize() + "::"
+        self.names = {
+            name: snake(
+                name.removeprefix("Image::ExifTool::")
+                .removeprefix(prefix)
+                .replace("::", "_")
             )
-            entries.append(f"    Entry {{ id: {tag_id}, infos: &[{infos}] }},")
-        group = table.get("groups", {}).get("1", name.split("::")[2])
-        out.append(
-            f"pub(crate) static {names[name]}: Table = Table {{\n"
-            f"    group: {text(group)},\n"
-            f"    process: {process(table)},\n"
-            f"    format: {fmt.removeprefix('Some(').removesuffix(')')},\n"
-            f"    first_entry: {int(table.get('first_entry', 0))},\n"
-            f"    tags: &[\n" + "\n".join(entries) + "\n    ],\n};\n"
+            for name in tables
+        }
+        assert len(set(self.names.values())) == len(self.names), (
+            "table function names collide"
         )
-    listed = ", ".join(f"&{names[name]}" for name in sorted(tables))
-    out.append(f"#[cfg(test)]\npub(crate) static ALL: &[&Table] = &[{listed}];")
-    return "\n".join(out)
+
+    @staticmethod
+    def note(kind: str, code: str) -> None:
+        unported[f"{kind}: {squash(code)}"] += 1
+
+    # conditions
+
+    def pattern(self, regex: str, on: str) -> str | None:
+        if re.search(r"\(\?[=!<]|\\[1-9]|\\[zZG]", regex):
+            return None
+        regex = re.sub(r"\\0(?![0-7])", r"\\x00", regex)
+        regex = re.sub(
+            r"\\([1-7][0-7]{0,2})", lambda m: f"\\x{int(m[1], 8):02x}", regex
+        )
+        key = (regex, on)
+        if key not in self.patterns:
+            self.patterns[key] = f"{on.upper()}_{len(self.patterns)}"
+        return self.patterns[key]
+
+    def condition(self, code: str | None, data: str, count: str) -> str:
+        if code is None:
+            return "true"
+        kept = set(self.state)
+        result = self.translate(squash(code), data, count)
+        if result is None:
+            self.state = kept
+            self.note("Cond", code)
+            return "false"
+        if result.startswith("(") and result.endswith(")") and balanced(result[1:-1]):
+            result = result[1:-1]
+        return result
+
+    def translate(self, code: str, data: str, count: str) -> str | None:
+        code = code.strip()
+        while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
+            code = code[1:-1].strip()
+        for words, joiner in ((("or", "||"), " || "), (("and", "&&"), " && ")):
+            if parts := split_top(code, words):
+                items = [self.translate(part, data, count) for part in parts]
+                if any(item is None for item in items):
+                    return None
+                return "(" + joiner.join(item for item in items if item) + ")"
+        if code.startswith("not "):
+            inner = self.translate(code[4:], data, count)
+            return inner and f"!({inner})"
+        if m := re.fullmatch(
+            r"\$\$self\{Model\} ?(=~|!~) ?/((?:\\.|[^/])*)/(i?)", code
+        ):
+            name = self.pattern(("(?i)" if m[3] else "") + m[2], "model")
+            return name and f"{'' if m[1] == '=~' else '!'}{name}.is_match(cx.model)"
+        if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
+            name = self.pattern("(?s-u)" + m[1], "bytes")
+            return name and f"{name}.is_match({data})"
+        if m := re.fullmatch(r"\$count ?(==|!=|<=|>=|<|>) ?(\d+)", code):
+            return f"{count} {m[1]} {m[2]}"
+        if m := re.fullmatch(r"\$\$self\{(\w+)\} ?= ?\$count", code):
+            # the reference assigns while testing; the store goes before the alternatives
+            self.hoisted.append(f"cx.state.{self.kept(m[1])} = {count} as f64;")
+            return f"{count} != 0"
+        if m := re.fullmatch(
+            rf"\$\$self\{{(\w+)\}}(?: ?(==|!=|<=|>=|<|>) ?{NUMBER})?", code
+        ):
+            name = self.kept(m[1])
+            if m[2]:
+                return f"cx.state.{name} {m[2]} {rust_float(number(m[3]))}"
+            return f"cx.state.{name} != 0.0"
+        return None
+
+    def kept(self, name: str) -> str:
+        """A state field a condition reads."""
+        self.state.add(snake(name))
+        return snake(name)
+
+    # conversions
+
+    def lookup(self, mapping: dict[str, str], name: str) -> tuple[str, bool]:
+        """A `match` function for a lookup table, and whether its keys are integers."""
+        integral = [key for key in mapping if re.fullmatch(r"-?\d+", key)]
+        numeric = bool(integral) and len(integral) >= len(mapping) * 0.9
+        # fractional keys only serve the reference's OTHER lens matching
+        entries: list[tuple[Any, str]] = sorted(
+            [(int(key), mapping[key]) for key in integral]
+            if numeric
+            else mapping.items()
+        )
+        key = (numeric, tuple(entries))
+        if not entries:
+            return "", numeric
+        if key not in self.lookups:
+            function = snake(name)
+            while function in self.lookups.values() or function in self.names.values():
+                function += "_"
+            self.lookups[key] = function
+            arms = "\n".join(
+                f"{k if numeric else text(k)} => {text(label)}," for k, label in entries
+            )
+            argument = "value: i64" if numeric else "value: &str"
+            self.lookup_code.append(
+                f"fn {function}({argument}) -> Option<&'static str> {{\n"
+                f"Some(match value {{\n{arms}\n_ => return None,\n}})\n}}\n"
+            )
+        return self.lookups[key], numeric
+
+    def printed_lookup(
+        self, conv: dict[str, Any], value: Value, name: str, hex_flag: bool
+    ) -> str | None:
+        function, numeric = self.lookup(conv["map"], name)
+        extra = conv.get("extra", {})
+        var, kind = value.var, value.kind
+        if numeric:
+            found = {
+                "int": f"{function}({var})",
+                "num": f"whole({var}).and_then({function})",
+                "text": f"{var}.parse().ok().and_then({function})",
+                "value": f"int(&{var}).and_then({function})",
+            }.get(kind)
+        else:
+            found = {
+                "text": f"{function}(&{var})",
+                "int": f"{function}(&{var}.to_string())",
+                "value": f"{function}(&{var}.to_string())",
+            }.get(kind)
+        if found is None:
+            return None
+        if not function:
+            found = "None::<&str>"
+        if "OTHER" in extra:
+            other = PORTS.get(extra["OTHER"])
+            expression = other and self.port(other[0], value)
+            if expression and kind == "int":
+                return f"{found}.map_or_else(|| {expression}, str::to_owned)"
+            self.note("Other", extra["OTHER"])
+        if "BITMASK" in extra and kind == "int":
+            names = ", ".join(
+                f"({int(bit)}, {text(label)})"
+                for bit, label in sorted(
+                    extra["BITMASK"].items(), key=lambda item: int(item[0])
+                )
+            )
+            return f"{found}.map_or_else(|| bits({var}, &[{names}]), str::to_owned)"
+        if (hex_flag or extra.get("PrintHex")) and kind == "int":
+            return f"label_hex({found}, {var})"
+        return f"label({found}, {shown(var, kind)})"
+
+    @staticmethod
+    def port(template: str, value: Value) -> str | None:
+        forms = views(value.var, value.kind)
+        for token in ("$N", "$I", "$V"):
+            if token in template:
+                if token not in forms:
+                    return None
+                template = template.replace(token, forms[token])
+        return template
+
+    def raw_conv(self, conv: dict[str, Any] | None, value: Value) -> None:
+        """Adds the reference's RawConv as conditions on the value."""
+        if conv is None:
+            return
+        source = squash(conv.get("code", ""))
+        if store := STORE.fullmatch(source):
+            if store["undef"]:
+                self.raw_conv({"code": "$val ? $val : undef"}, value)
+            return
+        var, forms = value.var, views(value.var, value.kind)
+        if source in ("$val ? $val : undef", "$val || undef"):
+            truth = {
+                "int": f"{var} != 0",
+                "num": f"{var} != 0.0",
+                "text": f'!{var}.is_empty() && {var} != "0"',
+            }.get(value.kind)
+            if truth:
+                value.conds.append(truth)
+                return
+        pattern = rf"\$val ?(==|!=|<=|>=|<|>) ?{NUMBER} ?\? ?(undef ?: ?\$val|\$val ?: ?undef)"
+        if "$N" in forms and (m := re.fullmatch(pattern, source)):
+            op = m[1] if m[3].startswith("$val") else NEGATE[m[1]]
+            limit = number(m[2])
+            if value.kind == "int" and limit.is_integer():
+                value.conds.append(f"{var} {op} {int(limit)}")
+            else:
+                value.conds.append(f"({forms['$N']}) {op} {rust_float(limit)}")
+            return
+        if source in PORTS:
+            template, out = PORTS[source]
+            expression = self.port(template, value)
+            if expression and out == "filter":
+                value.conds.append(expression)
+                return
+            if expression and out.startswith("opt-"):
+                value.conds.append(f"let Some({var}) = {expression}")
+                value.kind = out.removeprefix("opt-")
+                return
+        self.note("Conv", f"Raw {source}")
+
+    def converted(
+        self,
+        conv: dict[str, Any] | None,
+        value: Value,
+        phase: str,
+        info: dict[str, Any],
+    ) -> Value | None:
+        """A ValueConv or PrintConv as a new binding, or None to keep the value."""
+        if conv is None:
+            return None
+        target = "value" if phase == "Value" else "printed"
+        if "list" in conv:
+            self.note("Conv", f"{phase} list")
+            return None
+        if "map" in conv:
+            hex_flag = "PrintHex" in info.get("flags", [])
+            expression = self.printed_lookup(conv, value, info["name"], hex_flag)
+            if expression is None:
+                self.note("Conv", f"{phase} lookup on {value.kind}")
+                return None
+            return Value(target, "text", lets=[f"let {target} = {expression};"])
+        source = squash(conv["code"])
+        forms = views(value.var, value.kind)
+        if source in PORTS:
+            template, out = PORTS[source]
+            expression = self.port(template, value)
+            if expression and out.startswith("opt-"):
+                return Value(
+                    target,
+                    out.removeprefix("opt-"),
+                    conds=[f"let Some({target}) = {expression}"],
+                )
+            if expression and out != "filter":
+                return Value(target, out, lets=[f"let {target} = {expression};"])
+        elif "$N" in forms and (
+            steps := re.fullmatch(
+                rf"\$val((?: ?[*/] ?{NUMBER})*)((?: ?[+-] ?{NUMBER})*)", source
+            )
+        ):
+            if steps[1] or steps[3]:
+                expression = forms["$N"]
+                for op, literal in re.findall(
+                    rf"([*/+-]) ?{NUMBER}", steps[1] + steps[3]
+                ):
+                    expression = f"{expression} {op} {rust_float(number(literal))}"
+                return Value(target, "num", lets=[f"let {target} = {expression};"])
+        elif (
+            m := re.fullmatch(r'"([^"$\\@{}]*)\$val([^"$\\@{}\[]*)"', source)
+        ) and value.kind in (
+            "int",
+            "num",
+            "rat",
+            "text",
+            "value",
+        ):
+            printed = shown(value.var, value.kind)
+            return Value(
+                target,
+                "text",
+                lets=[f'let {target} = format!("{m[1]}{{}}{m[2]}", {printed});'],
+            )
+        self.note("Conv", f"{phase} {source}")
+        return None
+
+    # tags
+
+    def tag(self, info: dict[str, Any], value: Value, raw: str) -> list[str]:
+        """The statements that add one tag from a bound raw value."""
+        lines: list[str] = []
+        store = info.get("datamember")
+        raw_source = squash((info.get("rawconv") or {}).get("code", ""))
+        if m := STORE.fullmatch(raw_source):
+            store = m[1]
+        forms = views(value.var, value.kind)
+        if store and "$N" in forms:
+            lines.append(f"cx.state.{snake(store)} = {forms['$N']};")
+        kind = value.kind
+        self.raw_conv(info.get("rawconv"), value)
+        if value.kind != kind:
+            raw = raw_value(value.var, value.kind)
+        converted = self.converted(info.get("valueconv"), value, "Value", info)
+        printed = self.converted(
+            info.get("printconv"), converted or value, "Print", info
+        )
+        conds = list(value.conds)
+        body: list[str] = []
+        for step in (converted, printed):
+            if step:
+                conds += step.conds
+                body += step.lets
+        add = f"out.add({text(info['name'])}, {raw})"
+        if converted:
+            clone = (
+                ".clone()" if printed and converted.kind in ("text", "value") else ""
+            )
+            add += f".set_value(value{clone})"
+        if printed:
+            add += (
+                ".set_print(printed)"
+                if printed.kind == "text"
+                else ".set_print(printed.to_string())"
+            )
+        body.append(f"{add};")
+        if info.get("unknown"):
+            conds.insert(0, "out.unknown")
+        if conds:
+            return [*lines, *collapse(" && ".join(conds), body)]
+        return [*lines, *body]
+
+    def read(
+        self, spec: str | None, default: str, offset: str, count: str | None = None
+    ) -> tuple[str, str, str] | None:
+        """(read expression, kind, byte length) of the value at `offset` of block `r`."""
+        name, inner = default, None
+        if spec is not None:
+            m = re.fullmatch(r"(\w+)(?:\[(.+)\])?", spec)
+            if m is None or m[1] not in FORMATS:
+                raise SystemExit(
+                    f"format {spec!r} has no reader yet, add one to makernotes/mod.rs"
+                )
+            name, inner = m[1], m[2]
+        inner = inner or count
+        width, kind, reader = FORMATS[name]
+        if inner is None:
+            if kind in ("text", "bytes"):
+                inner = "1"
+            else:
+                return f"r.{reader}({offset})", kind, str(width)
+        n = self.count(inner, offset)
+        if n is None:
+            return None
+        if kind == "text":
+            return f"r.text({offset}, {n})", "text", n
+        if kind == "bytes":
+            return f"r.bytes({offset}, {n})", "bytes", n
+        plural = {"int": "ints", "num": "nums", "rat": "rats"}[kind]
+        length = f"{n} * {width}" if re.fullmatch(r"\d+", n) else f"({n}) * {width}"
+        return f"r.values({offset}, {n}, {width}, Block::{reader})", plural, length
+
+    def count(self, expression: str, offset: str) -> str | None:
+        expression = expression.strip()
+        if expression.startswith("r.len()"):
+            return expression
+        if re.fullmatch(r"\d+|0x[0-9a-fA-F]+", expression):
+            return str(int(expression, 0))
+        if expression == "$size":
+            return f"r.len().saturating_sub({offset})"
+        if m := re.fullmatch(r"\$val\{(\d+)\}", expression):
+            return f"usize::try_from(v{m[1]}).unwrap_or(0)"
+        if m := re.fullmatch(
+            r"int\(\(\$val\{(\d+)\}\+15\)/16\)(?:\+(\d+))?", expression
+        ):
+            words = f"usize::try_from(v{m[1]}).unwrap_or(0).div_ceil(16)"
+            return f"{words} + {m[2]}" if m[2] else words
+        self.note("Count", expression)
+        return None
+
+    def call(self, table: str, block: str) -> list[str]:
+        target = self.tables.get(table)
+        if target is None or process(target) is None:
+            if target is not None:
+                self.note("Process", target.get("process_proc", ""))
+            return []
+        return [f"{self.names[table]}({block}, cx, out);"]
+
+    # tables
+
+    def ifd(self, name: str, table: dict[str, Any]) -> str:
+        arms = []
+        for tag_id in sorted(table["tags"], key=float):
+            if not re.fullmatch(r"\d+", tag_id):
+                continue
+            branches = []
+            for info in table["tags"][tag_id]:
+                condition = self.condition(
+                    info.get("condition"), "e.block.data()", "e.count"
+                )
+                if condition != "false":
+                    branches.append((condition, self.ifd_tag(info)))
+                if condition == "true":
+                    break
+            body = [*self.hoisted, *chain(branches, ["out.unknown(e);"])]
+            self.hoisted = []
+            arms.append(f"0x{int(tag_id):04x} => {{\n" + "\n".join(body) + "\n}")
+        return (
+            f"pub(super) fn {self.names[name]}(e: &Entry, cx: &mut Context, out: &mut Tags) {{\n"
+            "match e.id {\n" + "\n".join(arms) + "\n_ => out.unknown(e),\n}\n}\n"
+        )
+
+    def ifd_tag(self, info: dict[str, Any]) -> list[str]:
+        sub = (info.get("subdirectory") or {}).get("TagTable")
+        if sub:
+            return [] if info.get("unknown") else self.call(sub, "e.block")
+        if info.get("format"):
+            width = FORMATS[re.match(r"\w+", info["format"])[0]][0]
+            read = self.read(
+                info["format"],
+                "undef",
+                "0",
+                "r.len()" if width == 1 else f"r.len() / {width}",
+            )
+            if read is None:
+                return []
+            expression, kind, _ = read
+            value = Value("v", kind)
+            return [
+                "let r = e.block;",
+                *collapse(
+                    f"let Some(v) = {expression}",
+                    self.tag(info, value, raw_value("v", kind)),
+                ),
+            ]
+        kind = WRITABLE.get(info.get("writable", ""), "value")
+        value = Value("v", kind)
+        lines = self.tag(info, value, "e.value()")
+        if not re.search(r"\bv\b", "\n".join(lines)):
+            return lines
+        match kind:
+            case "int":
+                return collapse("let Some(v) = e.int()", lines)
+            case "text":
+                return ["let v = e.text();", *lines]
+            case _:
+                return ["let v = e.value();", *lines]
+
+    def binary(self, name: str, table: dict[str, Any]) -> str:
+        default = table.get("format", "int8u")
+        step = FORMATS[default][0]
+        first = int(table.get("first_entry", 0))
+        referenced = set(re.findall(r"\$val\{(\d+)\}", json.dumps(table["tags"])))
+        lines = []
+        for tag_id in sorted(table["tags"], key=float):
+            if not re.fullmatch(r"\d+", tag_id) or int(tag_id) < first:
+                continue
+            offset = int(tag_id) * step
+            infos = table["tags"][tag_id]
+            if tag_id in referenced:
+                reader = FORMATS[
+                    re.match(r"\w+", infos[0].get("format") or default)[0]
+                ][2]
+                lines.append(f"let v{tag_id} = r.{reader}({offset}).unwrap_or(0);")
+            branches = []
+            for info in infos:
+                condition = self.condition(
+                    info.get("condition"), f"r.rest({offset}).data()", "1"
+                )
+                if condition != "false":
+                    branches.append((condition, self.binary_tag(info, default, offset)))
+                if condition == "true":
+                    break
+            body = chain(branches, [])
+            if body:
+                lines += [f"// {', '.join(info['name'] for info in infos)}", *body]
+        return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
+
+    def binary_tag(self, info: dict[str, Any], default: str, offset: int) -> list[str]:
+        sub = (info.get("subdirectory") or {}).get("TagTable")
+        if sub:
+            return self.call(sub, f"r.rest({offset})")
+        read = self.read(info.get("format"), default, str(offset))
+        if read is None:
+            return []
+        expression, kind, _ = read
+        value = Value("v", kind)
+        return collapse(
+            f"let Some(v) = {expression}", self.tag(info, value, raw_value("v", kind))
+        )
+
+    def serial(self, name: str, table: dict[str, Any]) -> str:
+        default = table.get("format", "int8u")
+        lines = ["let mut at = 0;"]
+        last = max(int(key) for key in table["tags"] if re.fullmatch(r"\d+", key))
+        index = 0
+        while str(index) in table["tags"]:
+            infos = table["tags"][str(index)]
+            branches = []
+            for info in infos:
+                condition = self.condition(
+                    info.get("condition"), "r.rest(at).data()", "1"
+                )
+                if condition == "false":
+                    continue
+                spec = info.get("format")
+                read = self.read(
+                    "string[$size]" if spec == "string" else spec, default, "at"
+                )
+                if read is None:
+                    branches.append((condition, ["return;"]))
+                    break
+                expression, kind, length = read
+                var = f"v{index}"
+                body = [f"let Some({var}) = {expression} else {{ return }};"]
+                if index != last:
+                    body.append(f"at += {length};")
+                tag = self.tag(info, Value(var, kind), raw_value(var, kind))
+                if kind in ("ints", "nums", "rats", "text", "bytes"):
+                    tag = collapse(f"!{var}.is_empty()", tag)
+                branches.append((condition, body + tag))
+                if condition == "true":
+                    break
+            lines += [
+                f"// {', '.join(info['name'] for info in infos)}",
+                *chain(branches, ["return;"]),
+            ]
+            index += 1
+        return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
+
+    def imports(self, functions: list[str]) -> list[str]:
+        code = "\n".join(functions)
+        types = [
+            name
+            for name in ("Block", "Entry", "Tags")
+            if re.search(rf"\b{name}\b", code)
+        ]
+        calls = ["bits", "int", "label", "label_hex", "whole"]
+        return types + [
+            name for name in calls if re.search(rf"(?<![.\w]){name}\b(?=[(),])", code)
+        ]
+
+    def generate(self) -> str:
+        functions = []
+        for name in sorted(self.tables):
+            table = self.tables[name]
+            match process(table):
+                case "ifd":
+                    functions.append(self.ifd(name, table))
+                case "binary":
+                    functions.append(self.binary(name, table))
+                case "serial":
+                    functions.append(self.serial(name, table))
+        functions = reachable(functions, self.names[VENDORS[self.vendor]])
+        # a value is kept only when a reachable condition reads it
+        code = "\n".join(functions)
+        state = sorted(set(re.findall(r"cx\.state\.(\w+)\b(?!\s*=[^=])", code)))
+        stores = re.compile(r"^\s*cx\.state\.(\w+) = .*;\n", re.MULTILINE)
+        functions = [
+            finish(stores.sub(lambda m: m[0] if m[1] in state else "", f))
+            for f in functions
+        ]
+        code = "\n".join(functions)
+        lookups = [
+            part
+            for part in self.lookup_code
+            if re.search(rf"\b{part.split('(')[0][3:]}\b", code)
+        ]
+        patterns = sorted(
+            (static, regex, on)
+            for (regex, on), static in self.patterns.items()
+            if re.search(rf"\b{static}\b", code)
+        )
+        statics = []
+        for static, regex, on in patterns:
+            kind = "regex::Regex" if on == "model" else "regex::bytes::Regex"
+            statics.append(
+                f"static {static}: LazyLock<{kind}> =\n"
+                f'LazyLock::new(|| {kind}::new({text(regex)}).expect("generated pattern"));'
+            )
+        forced = "\n".join(f"LazyLock::force(&{static});" for static, _, _ in patterns)
+        numbers = [
+            name
+            for name in ("general", "perl")
+            if re.search(rf"\b{name}\(", code + "".join(lookups))
+        ]
+        fields = "\n".join(f"pub {name}: f64," for name in state)
+        return "\n".join(
+            [
+                "//! Generated by tools/gen_makernotes.py from ExifTool 13.64; do not edit.\n",
+                "use std::sync::LazyLock;\n" if statics else "",
+                "use super::*;",
+                "use crate::makernotes::convert::*;",
+                "use crate::makernotes::{" + ", ".join(self.imports(functions)) + "};",
+                f"use crate::number::{{{', '.join(numbers)}}};\n" if numbers else "",
+                "/// Values earlier tags keep for later conditions.",
+                f"#[derive(Default)]\npub(super) struct State {{\n{fields}\n}}\n",
+                *functions,
+                *lookups,
+                *statics,
+                "",
+                "#[cfg(test)]\n#[test]\nfn patterns_compile() {",
+                forced,
+                "}",
+            ]
+        )
 
 
 def main() -> None:
-    dump = subprocess.run(
-        ["perl", "-I", str(EXIFTOOL), str(CRATE / "tools/dump_tables.pl"), *ROOTS],
-        check=True,
-        capture_output=True,
-    )
-    tables = json.loads(dump.stdout)["tables"]
-    OUTPUT.write_text(generate(tables))
-    subprocess.run(["rustfmt", "--edition", "2024", str(OUTPUT)], check=True)
-    print(
-        f"{len(tables)} tables, {sum(unported.values())} unported uses of {len(unported)} snippets"
-    )
+    for vendor, root in VENDORS.items():
+        dump = subprocess.run(
+            ["perl", "-I", str(EXIFTOOL), str(CRATE / "tools/dump_tables.pl"), root],
+            check=True,
+            capture_output=True,
+        )
+        tables = json.loads(dump.stdout)["tables"]
+        output = CRATE / f"src/makernotes/{vendor}/tables.rs"
+        output.write_text(Generator(vendor, tables).generate())
+        subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
+        print(
+            f"{vendor}: {len(tables)} tables, {sum(unported.values())} unported uses of {len(unported)} snippets"
+        )
     if "--report" in sys.argv:
         for snippet, uses in unported.most_common():
             print(f"{uses:5} {snippet[:150]}")

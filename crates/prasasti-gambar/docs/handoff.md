@@ -324,21 +324,29 @@ conformance diff needs, so milestone 3 is built in three layers:
 - Done: step 1, and the read half of step 2. `makernotes-canon-numeric` and
   `makernotes-canon-display` match ExifTool for every `MakerNotes:` tag of
   `Canon.jpg`. The whole suite is 335 matched cases.
-- [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes
-  [src/makernotes/tables.rs](../src/makernotes/tables.rs). Regenerate it after
-  changing `PORTS`, `ROOTS` or the translations; `--report` lists unported
-  snippets by use count (Canon: 120 snippets, 488 uses).
-- Translated as data: lookup tables, `BITMASK`, `PrintHex`, formats and counts
-  including `$val{n}` sizes, and Make/Model/`$$valPt`/`$count` conditions as
-  regexes. Also `$$self{X}` state conditions, `$$self{X} = $count`,
-  `$val OP n ? undef : $val`, `$val * a / b + c` and `"prefix$val suffix"`.
-- Hand-ported in [convert.rs](../src/makernotes/convert.rs): one function per
-  snippet, keyed in `PORTS` by its whitespace-collapsed source.
+- [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes Rust code into
+  `src/makernotes/<vendor>/tables.rs`, never data for the runtime to
+  interpret:
+  - one function per tag table, `match e.id` for an IFD, fixed offsets for
+    binary data, sequential reads for Canon's serial data;
+  - one `fn name(value: i64) -> Option<&'static str>` per distinct lookup;
+  - conditions as `if`/let-chain expressions, model and byte patterns as
+    `LazyLock<Regex>` statics;
+  - the values ExifTool keeps in `$$self` as fields of a generated `State`;
+  - simple arithmetic, comparisons and `"$val mm"` written out as Rust.
+- Other Perl snippets map in `PORTS` to hand-written Rust:
+  [canon/mod.rs](../src/makernotes/canon/mod.rs) for Canon and
+  [convert.rs](../src/makernotes/convert.rs) for shared ones. An unported
+  snippet keeps the raw value; `--report` lists them (Canon: 106 snippets,
+  436 uses).
+- The generator keeps only functions reachable from the root table, and the
+  lookups, patterns and state fields they use, so clippy stays clean. A format
+  or count with no reader stops it with a message.
+- [makernotes/mod.rs](../src/makernotes/mod.rs) holds the hand-written
+  runtime: `Block` typed reads, IFD `Entry`, the `Tags` builder and the label
+  helpers.
 - Byte order is the EXIF one and only Canon is detected (`shortcut:` in
   `makernotes/mod.rs`). Values stored outside the maker note are skipped.
-- A format or count shape that has no Rust variant stops the generator with
-  a message. Add the variant then; unused variants were removed so clippy
-  stays clean.
 - Next: Canon relocation on write, then `MakerNotes.pm` detection and the
   other vendors.
 
