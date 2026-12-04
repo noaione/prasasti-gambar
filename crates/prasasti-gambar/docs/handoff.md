@@ -279,6 +279,47 @@ checks ran on macOS. The conformance folder has no Ruff configuration, so
 `ruff format` there falls back to 88 columns; the code follows the
 repository's 120.
 
+## milestone 3 in progress
+
+### approach
+
+ExifTool 13.64 reaches 813 tag tables and 16,545 tag ids from the EXIF tables,
+most of them maker notes. Their conversions use 1,074 distinct Perl snippets
+and their conditions 943 more (1,989 in all, 838 using regex, 2 needing
+lookahead). Canon alone has 115 tables, 2,252 tag ids and 141 conversion
+snippets. Hand ports do not scale to that, and running Perl at runtime would
+defeat a native library, so milestone 3 is built in three layers:
+
+1. **Tables as data.** [tools/dump_tables.pl](../tools/dump_tables.pl) loads
+   the pinned ExifTool and writes every table reachable from the given roots
+   as JSON: ids, names, formats, counts, conditions, lookup tables, flags,
+   sub-directories, and conversions as source text or `sub Package::Name`
+   for code references. A generator turns that into Rust catalog data.
+2. **A Perl-subset evaluator.** Conversions and conditions run through a
+   small interpreter for the subset the snippets use: scalars with Perl
+   numeric and string semantics, arithmetic, string interpolation, `sprintf`,
+   ternaries, comparisons, `my`/`if`/`return` statements, regex matches and
+   substitutions through the `regex` crate's byte API, and a registry of
+   ExifTool helpers (`PrintExposureTime`, `CanonEv`, `ConvertDateTime`, ...).
+   A snippet it cannot run keeps the raw value, as the XMP catalog does, and
+   the conformance diff shows which ones matter.
+3. **Carriers.** The maker-note framework (vendor detection from
+   `MakerNotes.pm`, byte order and offset base, relocation on write), then the
+   RAW containers on the TIFF and ISO BMFF handlers.
+
+### order
+
+1. Commit the dumper and the evaluator with a parse-coverage test over all
+   1,989 snippets.
+2. Maker-note framework with Canon: `Canon.jpg` reads match in both modes,
+   and an edit that resizes EXIF relocates the maker note byte for byte (this
+   also closes the first item in [deferred work](deferred.md)).
+3. The other vendors with upstream JPEG fixtures (Nikon, Olympus, Panasonic,
+   Pentax, FujiFilm, Sony and the rest), then the MakerNote JPEG corpus in
+   `sandbox/`.
+4. RAW containers with upstream fixtures: DNG, CR2, NEF, RW2, ORF, RAF, MRW,
+   CRW, CR3, X3F, IIQ, then the 34 native RAW captures.
+
 ## resume at milestone 3
 
 Everything milestone 2 left open is listed, with locations and completion
