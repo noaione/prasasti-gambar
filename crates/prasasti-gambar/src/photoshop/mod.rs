@@ -9,7 +9,7 @@ use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 
 use self::resource::{Out, resource};
 
-pub(crate) use write::{iptc_block, with_iptc};
+pub(crate) use write::{apply_digest, iptc_block, with_iptc, writes_digest};
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
 pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
@@ -76,6 +76,8 @@ pub(crate) fn resources(bytes: &[u8]) -> (Vec<Resource<'_>>, Option<String>) {
     (resources, None)
 }
 
+pub(crate) const STALE_IPTC_DIGEST: &str = "IPTCDigest is not current. XMP may be out of sync";
+
 pub(crate) fn md5(bytes: &[u8]) -> [u8; 16] {
     Md5::digest(bytes).into()
 }
@@ -130,7 +132,7 @@ pub(crate) fn extract(
     if let (Some(stored), Some(current)) = digests
         && stored != current
     {
-        warnings.push("IPTCDigest is not current. XMP may be out of sync".into());
+        warnings.push(STALE_IPTC_DIGEST.into());
     }
     warnings
 }

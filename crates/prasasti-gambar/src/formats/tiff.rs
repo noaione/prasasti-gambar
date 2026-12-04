@@ -112,6 +112,13 @@ pub(crate) fn read(
         warnings.splice(0..0, messages);
         output.tags.splice(at..at, found.tags);
     }
+    let digest = |group, name| output.get(&TagSelector::qualified(group, name));
+    if let Some(current) = digest(Group::File, "CurrentIPTCDigest")
+        && let Some(stored) = digest(Group::Photoshop, "IPTCDigest")
+        && stored.value() != current.value()
+    {
+        warnings.push(photoshop::STALE_IPTC_DIGEST.into());
+    }
     output.diagnostics.extend(
         warnings
             .into_iter()
@@ -162,6 +169,7 @@ pub(crate) fn rewrite(
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
     let mut iptc_edits = Vec::new();
+    let mut digest_edits = Vec::new();
     let mut icc_edits = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut exif_positions = Vec::new();
@@ -180,6 +188,8 @@ pub(crate) fn rewrite(
             exif_edits.push(edit.clone());
         } else if iptc::writes(selector) {
             iptc_edits.push((index, (selector, value)));
+        } else if photoshop::writes_digest(selector) {
+            digest_edits.push((index, (selector, value)));
         } else if icc::writes(selector) {
             icc_edits.push((index, (selector, value)));
         } else if xmp::writes(selector) {
@@ -205,11 +215,14 @@ pub(crate) fn rewrite(
         }
         save_outcomes(&mut outcomes, &xmp_edits, applied);
     }
+    let original_iptc = tiff.ifd0_entry(0x83bb);
+    let original_irb = tiff.ifd0_entry(0x8649);
+    let mut new_iptc = None;
+    let mut new_irb = None;
     if !iptc_edits.is_empty() {
-        let existing = tiff.ifd0_entry(0x83bb);
         let selected = values(&iptc_edits);
         let (block, mut applied) = iptc::apply(
-            existing,
+            original_iptc,
             &selected,
             options.iptc_time_offset_minutes,
             &mut warnings,
@@ -217,13 +230,9 @@ pub(crate) fn rewrite(
         if let Some(mut block) = block {
             // Photoshop and Nikon expect the field type to be LONG.
             block.resize(block.len().next_multiple_of(4), 0);
-            raw.push((
-                0x83bb,
-                exif::Kind::Long,
-                Some(block).filter(|b| !b.is_empty()),
-            ));
+            new_iptc = Some(block);
         }
-        if let Some(irb) = tiff.ifd0_entry(0x8649)
+        if let Some(irb) = original_irb
             && let Some(block) = photoshop::iptc_block(irb)?
         {
             let (replacement, nested) = iptc::apply(
@@ -233,18 +242,39 @@ pub(crate) fn rewrite(
                 &mut warnings,
             )?;
             if let Some(block) = replacement {
-                let irb = photoshop::with_iptc(irb, &block)?;
-                raw.push((
-                    0x8649,
-                    exif::Kind::Undefined,
-                    Some(irb).filter(|bytes| !bytes.is_empty()),
-                ));
+                new_irb = Some(photoshop::with_iptc(irb, &block)?);
             }
             for (applied, nested) in applied.iter_mut().zip(nested) {
                 *applied |= nested;
             }
         }
         save_outcomes(&mut outcomes, &iptc_edits, applied);
+    }
+    if !digest_edits.is_empty() {
+        let (digested, applied) = photoshop::apply_digest(
+            new_irb.as_deref().or(original_irb).unwrap_or_default(),
+            &values(&digest_edits),
+            original_iptc,
+            new_iptc.as_deref().or(original_iptc),
+        )?;
+        if digested.is_some() {
+            new_irb = digested;
+        }
+        save_outcomes(&mut outcomes, &digest_edits, applied);
+    }
+    if let Some(block) = new_iptc {
+        raw.push((
+            0x83bb,
+            exif::Kind::Long,
+            Some(block).filter(|bytes| !bytes.is_empty()),
+        ));
+    }
+    if let Some(irb) = new_irb {
+        raw.push((
+            0x8649,
+            tiff.ifd0_kind(0x8649).unwrap_or(exif::Kind::Byte),
+            Some(irb).filter(|bytes| !bytes.is_empty()),
+        ));
     }
     if !icc_edits.is_empty() {
         let present = tiff.ifd0_entry(0x8773).is_some();

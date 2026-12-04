@@ -1954,6 +1954,62 @@ def scenarios() -> list[Scenario]:
             [set_tag("Caption-Abstract", "Updated", "IPTC")],
         ),
         iptc_edit(
+            "iptc-digest-new",
+            "IPTC.jpg",
+            ["-IPTC:City=London", "-Photoshop:IPTCDigest=new"],
+            [
+                set_tag("City", "London", "IPTC"),
+                set_tag("IPTCDigest", "new", "Photoshop"),
+            ],
+        ),
+        iptc_edit(
+            "iptc-digest-old",
+            "IPTC.jpg",
+            ["-IPTC:City=London", "-Photoshop:IPTCDigest=old"],
+            [
+                set_tag("City", "London", "IPTC"),
+                set_tag("IPTCDigest", "old", "Photoshop"),
+            ],
+        ),
+        iptc_edit(
+            "iptc-digest-explicit",
+            BARE,
+            ["-Photoshop:IPTCDigest=0123456789abcdef0123456789abcdef"],
+            [set_tag("IPTCDigest", "0123456789abcdef0123456789abcdef", "Photoshop")],
+        ),
+        iptc_edit(
+            "iptc-digest-delete",
+            "IPTC.jpg",
+            ["-Photoshop:IPTCDigest="],
+            [remove_tag("IPTCDigest", "Photoshop")],
+            setup=["-Photoshop:IPTCDigest=new"],
+        ),
+        iptc_edit(
+            "iptc-digest-no-iptc",
+            BARE,
+            ["-Photoshop:IPTCDigest=new"],
+            [set_tag("IPTCDigest", "new", "Photoshop")],
+            expected="unchanged",
+        ),
+        tiff_edit(
+            "tiff-iptc-digest-new",
+            "ExifTool.tif",
+            ["-IPTC:City=Paris", "-Photoshop:IPTCDigest=new"],
+            [
+                set_tag("City", "Paris", "IPTC"),
+                set_tag("IPTCDigest", "new", "Photoshop"),
+            ],
+        ),
+        tiff_edit(
+            "tiff-iptc-digest-old",
+            "ExifTool.tif",
+            ["-IPTC:City=Paris", "-Photoshop:IPTCDigest=old"],
+            [
+                set_tag("City", "Paris", "IPTC"),
+                set_tag("IPTCDigest", "old", "Photoshop"),
+            ],
+        ),
+        iptc_edit(
             "iptc-charset-default",
             BARE,
             ["-IPTC:ObjectName=€ café ☕"],

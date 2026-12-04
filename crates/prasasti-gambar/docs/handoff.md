@@ -93,7 +93,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   records gain or lose the mandatory version dataset as the reference does.
   Text records default to Windows-1252 and honor the UTF-8 designation in
   `CodedCharacterSet`. Unsupported ISO 2022 shifts produce a diagnostic.
-  `IPTCDigest` is left alone, as ExifTool does unless asked for `new`.
+  JPEG and TIFF accept explicit `Photoshop:IPTCDigest` edits. The values
+  `new` and `old` hash the edited or original standard IPTC block. Ordinary
+  IPTC edits preserve the stored digest.
 - JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
   the stale-digest warning. Writes route each edit to EXIF first and IPTC
   second, create APP13 after JFIF APP0 and EXIF APP1, and split it into

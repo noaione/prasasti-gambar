@@ -1,8 +1,8 @@
 //! Rewrites the IPTC resource of an IRB stream. Like the reference, every
 //! other resource is re-emitted with its name and even padding.
 
-use super::{IPTC_RESOURCE, resources};
-use crate::Error;
+use super::{DIGEST_RESOURCE, IPTC_RESOURCE, md5, resources};
+use crate::{Error, Group, TagSelector, Value};
 
 /// Finds the IPTC block inside IRB data. Fails on a stream the reference
 /// would refuse to rewrite or on more than one IPTC resource.
@@ -54,6 +54,67 @@ pub(crate) fn with_iptc(irb: &[u8], iptc: &[u8]) -> Result<Vec<u8>, Error> {
         push(&mut out, b"8BIM", IPTC_RESOURCE, &[0, 0], iptc)?;
     }
     Ok(out)
+}
+
+pub(crate) fn writes_digest(selector: &TagSelector) -> bool {
+    selector.group.is_none_or(|group| group == Group::Photoshop)
+        && selector.name.eq_ignore_ascii_case("IPTCDigest")
+}
+
+/// Explicit digest edits leave the IPTC block alone and write the digest last.
+/// `old` and `new` refer to the original and edited standard IPTC blocks.
+pub(crate) fn apply_digest(
+    irb: &[u8],
+    edits: &[(&TagSelector, Option<&Value>)],
+    before: Option<&[u8]>,
+    after: Option<&[u8]>,
+) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
+    if edits.is_empty() {
+        return Ok((None, Vec::new()));
+    }
+    let (items, warning) = resources(irb);
+    if warning.is_some() {
+        return Err(Error::UnsafeRewrite("bad Photoshop IRB resource"));
+    }
+    let is_digest = |item: &super::Resource| item.kind == b"8BIM" && item.id == DIGEST_RESOURCE;
+    let present = items.iter().any(is_digest);
+    let checksum = |block: Option<&[u8]>| block.filter(|block| !block.is_empty()).map(md5);
+    let mut digest = None;
+    let mut applied = Vec::with_capacity(edits.len());
+    for (selector, value) in edits {
+        let invalid = || Error::InvalidValue {
+            tag: (*selector).clone(),
+            reason: "expected 'new', 'old' or 32 hexadecimal digits",
+        };
+        digest = match value {
+            None => None,
+            Some(Value::Text(value)) if value.eq_ignore_ascii_case("new") => checksum(after),
+            Some(Value::Text(value)) if value.eq_ignore_ascii_case("old") => checksum(before),
+            Some(Value::Text(value))
+                if value.len() == 32 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+            {
+                let mut raw = [0; 16];
+                for (index, byte) in raw.iter_mut().enumerate() {
+                    *byte = u8::from_str_radix(&value[index * 2..index * 2 + 2], 16)
+                        .map_err(|_| invalid())?;
+                }
+                Some(raw)
+            }
+            _ => return Err(invalid()),
+        };
+        applied.push(present || digest.is_some());
+    }
+    if !present && digest.is_none() {
+        return Ok((None, applied));
+    }
+    let mut out = Vec::with_capacity(irb.len());
+    for item in items.iter().filter(|item| !is_digest(item)) {
+        push(&mut out, item.kind, item.id, item.name, item.data)?;
+    }
+    if let Some(digest) = digest {
+        push(&mut out, b"8BIM", DIGEST_RESOURCE, &[0, 0], &digest)?;
+    }
+    Ok((Some(out), applied))
 }
 
 #[cfg(test)]

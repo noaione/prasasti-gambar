@@ -79,6 +79,7 @@ fn segments_for(marker: u8, id: &[u8], data: &[u8], numbered: bool) -> Vec<u8> {
 enum Family {
     Exif,
     Iptc,
+    Digest,
     Icc,
     Xmp,
     Trailer,
@@ -103,6 +104,8 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Ok(Family::Exif)
     } else if iptc::writes(selector) {
         Ok(Family::Iptc)
+    } else if photoshop::writes_digest(selector) {
+        Ok(Family::Digest)
     } else if icc::writes(selector) {
         Ok(Family::Icc)
     } else if xmp::writes(selector) {
@@ -199,9 +202,11 @@ pub(crate) fn rewrite(
 
     let iptc_edits: Vec<(&TagSelector, Option<&Value>)> =
         select(Family::Iptc).map(selector_and_value).collect();
+    let digest_edits: Vec<_> = select(Family::Digest).map(selector_and_value).collect();
     let mut new_irb = None;
     let mut iptc_applied = Vec::new();
-    if !iptc_edits.is_empty() {
+    let mut digest_applied = Vec::new();
+    if !iptc_edits.is_empty() || !digest_edits.is_empty() {
         if irbs.len() > 1 || old_irb {
             return Err(Error::UnsafeRewrite(
                 "multiple or legacy Photoshop segments",
@@ -217,8 +222,19 @@ pub(crate) fn rewrite(
         )?;
         iptc_applied = applied;
         new_irb = new_iptc
-            .map(|block| photoshop::with_iptc(irb.unwrap_or_default(), &block))
+            .as_deref()
+            .map(|block| photoshop::with_iptc(irb.unwrap_or_default(), block))
             .transpose()?;
+        let (digested, applied) = photoshop::apply_digest(
+            new_irb.as_deref().or(irb).unwrap_or_default(),
+            &digest_edits,
+            block,
+            new_iptc.as_deref().or(block),
+        )?;
+        if digested.is_some() {
+            new_irb = digested;
+        }
+        digest_applied = applied;
     }
 
     let (new_icc, icc_applied) = icc::apply(
@@ -246,9 +262,16 @@ pub(crate) fn rewrite(
         warnings.push(icc::DELETED_WARNING.to_owned());
     }
 
-    let (mut exif_outcomes, mut iptc_outcomes, mut icc_outcomes, mut xmp_outcomes) = (
+    let (
+        mut exif_outcomes,
+        mut iptc_outcomes,
+        mut digest_outcomes,
+        mut icc_outcomes,
+        mut xmp_outcomes,
+    ) = (
         exif_report.outcomes().iter().copied(),
         iptc_applied.into_iter(),
+        digest_applied.into_iter(),
         icc_applied.iter().copied(),
         xmp_applied.into_iter(),
     );
@@ -256,6 +279,7 @@ pub(crate) fn rewrite(
         let applied = match route {
             Family::Exif => exif_outcomes.next().map(|o| o == EditOutcome::Applied),
             Family::Iptc => iptc_outcomes.next(),
+            Family::Digest => digest_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => xmp_outcomes.next(),
             Family::Trailer | Family::Mpf => Some(false),

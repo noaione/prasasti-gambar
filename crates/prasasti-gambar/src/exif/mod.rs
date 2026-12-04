@@ -531,6 +531,10 @@ impl Exif<'_> {
         self.root.entry(id).map(|entry| entry.data.as_ref())
     }
 
+    pub(crate) fn ifd0_kind(&self, id: u16) -> Option<Kind> {
+        self.root.entry(id).map(|entry| entry.kind)
+    }
+
     pub(crate) fn tags(
         &self,
         base: u64,
