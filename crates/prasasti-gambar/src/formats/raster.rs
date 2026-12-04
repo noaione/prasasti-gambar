@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    fpx, miff, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, xcf,
+    fpx, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -27,6 +27,7 @@ pub(crate) enum Format {
     PhotoCd,
     Pmp,
     Raf,
+    Mrw,
     Pict(pict::Header),
     Qtif,
     Fpx,
@@ -59,6 +60,9 @@ pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Opti
 fn detect_head(head: &[u8]) -> Option<Format> {
     if head.starts_with(b"FUJIFILMCCD-RAW ") {
         return Some(Format::Raf);
+    }
+    if head.starts_with(b"\0MRM") {
+        return Some(Format::Mrw);
     }
     if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
         return Some(Format::Dpx);
@@ -146,6 +150,7 @@ pub(crate) fn read(
         Format::PhotoCd => photocd::read(input, options)?,
         Format::Pmp => pmp::read(input, options)?,
         Format::Raf => raf::read(input, options)?,
+        Format::Mrw => mrw::read(input, options)?,
         Format::Pict(header) => pict::read(header),
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,

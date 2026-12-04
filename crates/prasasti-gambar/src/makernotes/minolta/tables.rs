@@ -1120,7 +1120,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if cx.model == "DSLR-A100" {
                 is_info_a100(e.block.with_order(ByteOrder::Big), cx, out);
             } else if MODEL_0.is_match(cx.model) {
-                out.add("ImageStabilization", e.value());
+                let value = "On".to_owned();
+                out.add("ImageStabilization", e.value()).set_value(value);
             } else {
                 out.unknown(e);
             }

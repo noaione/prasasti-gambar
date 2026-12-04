@@ -72,6 +72,9 @@ pub(crate) enum Table {
     SonyPIC,
     SonyEricsson,
     SonySRF,
+    MinoltaRawPRD,
+    MinoltaRawWBG,
+    MinoltaRawRIF,
 }
 
 /// The first entry of the reference's list whose condition holds.

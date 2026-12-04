@@ -14,6 +14,7 @@ mod jvc;
 mod kodak;
 mod layout;
 mod minolta;
+mod minoltaraw;
 mod motorola;
 mod nikon;
 mod olympus;
@@ -98,6 +99,40 @@ pub(crate) fn extract(
         );
         preview(output, first, &layout, data, at);
     }
+}
+
+/// Reads a PRD, WBG or RIF segment of a Minolta MRW file; other segments
+/// are skipped.
+pub(crate) fn minolta_raw(
+    segment: &[u8],
+    data: &[u8],
+    parent: &Parent<'_>,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    let table = match segment {
+        b"\0PRD" => detect::Table::MinoltaRawPRD,
+        b"\0WBG" => detect::Table::MinoltaRawWBG,
+        b"\0RIF" => detect::Table::MinoltaRawRIF,
+        _ => return,
+    };
+    let layout = Layout {
+        start: 0,
+        base: 0,
+        order: ByteOrder::Big,
+        file: 0,
+        entry_based: false,
+        block: None,
+    };
+    vendors::read(
+        table,
+        data,
+        0,
+        &layout,
+        parent,
+        output,
+        options.unknown_tags,
+    );
 }
 
 /// The maker-note composites the reference builds after EXIF's.

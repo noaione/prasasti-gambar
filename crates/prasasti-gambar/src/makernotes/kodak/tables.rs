@@ -3,6 +3,7 @@
 use super::{month_day, stamp_mode, time_created};
 use crate::makernotes::convert::{exposure_time, plus_sign, print_parameter};
 use crate::makernotes::{Block, Tags, label, label_hex};
+use crate::number::perl;
 
 use crate::makernotes::Layout;
 use crate::makernotes::detect::Table;
@@ -179,10 +180,10 @@ pub(super) fn main(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISOSetting
     if let Some(v) = r.u16(94) {
-        let printed = if v == 0 {
+        let printed = if v as f64 == 0.0 {
             "Auto".to_owned()
         } else {
-            v.to_string()
+            perl(v as f64)
         };
         out.add("ISOSetting", v).set_print(printed);
     }

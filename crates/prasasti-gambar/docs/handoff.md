@@ -439,13 +439,18 @@ conformance diff needs, so milestone 3 is built in three layers:
   does; the FujiFilm InternalSerialNumber and WhiteBalanceFineTune prints are
   ported. M-RAW, FujiIFD and RAFData are not read and RAF writes are
   refused (deferred).
-- Next: the RAW containers with their own structure (MRW, CRW,
+- Minolta MRW reads match (`src/formats/mrw.rs`): the TTW segment is read
+  as a TIFF with no base, as the reference does, and PRD, WBG and RIF with
+  a generated `minoltaraw` vendor that `makernotes::minolta_raw` calls (the
+  generator now gives non-maker-note roots `Table` variants). The DOF
+  composite joins the deferred optics composites. MRW writes are refused.
+- Next: the RAW containers with their own structure (CRW,
   CR3, X3F; there is no upstream ORF fixture), then the 34 native RAW
   captures. The composites the DNG case excludes (LensID, Canon's and the
   derived optics ones) are shared with them.
-- Latest verification on macOS matched 427 standard conformance cases,
+- Latest verification on macOS matched 429 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 114 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 116 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

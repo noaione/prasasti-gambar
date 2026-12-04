@@ -544,10 +544,10 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0501 => {
             if let Some(v) = e.int() {
-                let printed = if v == 0 {
+                let printed = if v as f64 == 0.0 {
                     "Auto".to_owned()
                 } else {
-                    v.to_string()
+                    perl(v as f64)
                 };
                 out.add("WhiteBalanceTemperature", e.value())
                     .set_print(printed);

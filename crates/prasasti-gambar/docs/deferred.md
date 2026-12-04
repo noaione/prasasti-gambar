@@ -34,6 +34,7 @@ them first.
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |
 | A name present in several XMP namespaces is edited only in the first | `src/xmp/write.rs:46` | Same routing table | A fixture with the name in two namespaces matches |
 | Clearing all EXIF in a TIFF is refused | `src/exif/write.rs:90` | IFD0 is the image; the reference keeps the image tags | `-EXIF:All=` on `ExifTool.tif` matches |
+| Minolta MRW writes are refused | `src/formats/raster.rs` | MRW is read as a read-only format; the reference's `WriteMRW` rewrites the TTW TIFF and the segment list | An EXIF edit on `Minolta.mrw` matches the reference |
 | FujiFilm RAF writes are refused | `src/formats/raster.rs` | RAF is read as a read-only format; the reference's `WriteRAF` rewrites the JPEG preview and the header offsets | An EXIF edit on `FujiFilm.raf` matches the reference |
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
 | DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
@@ -74,7 +75,7 @@ Recorded separately from the milestone 2 gate.
   the raw value (`src/exif/interpret.rs` `comment`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID, Canon's and the derived optics composites
-  (FOV, CircleOfConfusion and others) are excluded by the RAW cases.
+  (FOV, CircleOfConfusion, DOF and others) are excluded by the RAW cases.
 - **Photoshop resources**: embedded ICC, EXIF and XMP resources are not decoded
   (`src/photoshop/resource.rs:199`).
 - **TIFF and precedence**: more IPTC and XMP precedence combinations.

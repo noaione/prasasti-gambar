@@ -41,6 +41,7 @@ DNG_DEFERRED = (
             "BlueBalance",
             "CFAPattern",
             "CircleOfConfusion",
+            "DOF",
             "DriveMode",
             "FOV",
             "Flash",
@@ -57,8 +58,15 @@ DNG_DEFERRED = (
         )
     ),
 )
-# camera RAW files read through the TIFF handler
-RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq", "Panasonic.rw2", "FujiFilm.raf")
+# camera RAW files with upstream fixtures
+RAW_FIXTURES = (
+    "CanonRaw.cr2",
+    "Nikon.nef",
+    "PhaseOne.iiq",
+    "Panasonic.rw2",
+    "FujiFilm.raf",
+    "Minolta.mrw",
+)
 # Most MakerNote composites are not built yet, so IPTC cases compare only
 # the composites derived from IPTC, plus EXIF's SubSec ones on readback
 IRB = (
@@ -200,6 +208,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "nef": ("NEF", "NEF"),
         "rw2": ("RW2", "RW2"),
         "raf": ("RAF", "RAF"),
+        "mrw": ("MRW", "MRW"),
         "iiq": ("IIQ", "IIQ"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),

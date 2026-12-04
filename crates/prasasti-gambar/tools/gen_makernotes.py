@@ -46,6 +46,8 @@ VENDORS = {
     "nikon": ["Nikon::Main", "Nikon::Type2"],
     "sony": ["Sony::Main"],
     "phaseone": ["PhaseOne::Main"],
+    # not maker notes: the segments of a Minolta MRW file
+    "minoltaraw": ["MinoltaRaw::PRD", "MinoltaRaw::WBG", "MinoltaRaw::RIF"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -312,10 +314,13 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     '$val ? $val : "Auto"': (
-        'if $I == 0 { "Auto".to_owned() } else { $I.to_string() }',
+        'if $N == 0.0 { "Auto".to_owned() } else { perl($N) }',
         "text",
     ),
     "Image::ExifTool::Olympus::PrintAFAreas($val)": ("af_areas(&$V)", "text"),
+    "Image::ExifTool::MinoltaRaw::ConvertWBMode($val)": ("wb_mode($I)", "text"),
+    # a block that exists only when the feature is on
+    '"On"': ('"On".to_owned()', "text"),
     'my @a=split(" ",$val); sprintf("%x %.2x",@a[0,2])': (
         "lens_id(&$V, false)",
         "text",
@@ -432,6 +437,10 @@ OTHER_PORTS = {
         # `sub { shift }`: an unlisted value prints as itself
         for name in ("VideoFrameRate", "ProgramISO", "ISOSelected")
     },
+    ("sub Image::ExifTool::MinoltaRaw::__ANON__", "ISOSetting"): (
+        "((2f64.powf(($N - 48.0) / 8.0) * 100.0 + 0.5) as i64).to_string()",
+        "text",
+    ),
 }
 ANONYMOUS_PORTS = {
     ("sub Image::ExifTool::Pentax::__ANON__", "AEMeteringSegments", "Print"): (
@@ -1057,6 +1066,9 @@ class Generator:
             if name:
                 value.conds.append(f"{name}.is_match({value.var}.as_bytes())")
                 return
+        # the flag is set up front (see `minolta_prd` in `generate`)
+        if source == '$$self{MinoltaPRD} = 1 if $$self{FILE_TYPE} eq "MRW"; $val':
+            return
         if store := STORE.fullmatch(source):
             if store["undef"]:
                 self.raw_conv({"code": "$val ? $val : undef"}, value)
@@ -2031,6 +2043,10 @@ class Generator:
             if state == ["maker_note_sigma_ver"]:
                 initial_state = "State { maker_note_sigma_ver: note_version(data) }"
             code += "\nnote_version(data)"
+        if state == ["minolta_prd"]:
+            # PRD sets the flag in MRW files, the only ones these tables are
+            # read from; each segment is read with its own context
+            initial_state = "State { minolta_prd: 1.0 }"
         context = ["model: &'a str,"] if "cx.model" in code else []
         keys = "cx.keys" in code
         offsets = "cx.offsets" in code
@@ -2241,6 +2257,11 @@ class Detector:
         forced = "\n".join(
             f"LazyLock::force(&{static});" for static in sorted(self.patterns.values())
         )
+        # roots the vendor folders read that no maker note leads to
+        for roots in VENDORS.values():
+            for root in roots:
+                if self.variant(f"Image::ExifTool::{root}") not in tables:
+                    tables.append(self.variant(f"Image::ExifTool::{root}"))
         variants = "\n".join(f"{name}," for name in tables)
         if arms[-1] != "})":
             arms.append("None")
