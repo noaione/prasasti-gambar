@@ -240,8 +240,10 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   FotoStation, PhotoMechanic, Vivo and Samsung metadata, and the IPTC in an
   MIE trailer's `Meta` group. It uses the XMP
   directory to locate Google trailer payloads.
-- The writer edits IPTC in AFCP, FotoStation and MIE (adding it to an MIE
-  `Meta` group like the reference), moves AFCP entries and
+- The writer edits IPTC in AFCP, FotoStation and MIE. [The MIE
+  writer](../src/formats/jpeg/mie.rs) rewrites the trailer on every write
+  like the reference: it creates `Meta` and IPTC when missing, drops free
+  space, clears group lengths and recompresses compressed data. It moves AFCP entries and
   updates absolute offsets in Samsung QDIO audio records. The reader walks
   through recognized MIE and Canon VRD boundaries to reach earlier trailers.
 - `Group::Trailer` and the name `All` select the complete tail for deletion.
