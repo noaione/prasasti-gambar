@@ -283,6 +283,21 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) {
             tag.converted = Some(Value::Text(pattern.0.into()));
             tag.display = Some(pattern.1.into());
         }
+        (Group::ExifIfd, 0xa302) => {
+            if let Some(bytes) = tag.stored.as_deref()
+                && let Some(values) = cfa_pattern(bytes, order)
+            {
+                tag.display = Some(print_cfa_pattern(&values));
+                tag.converted = Some(Value::Text(
+                    values
+                        .iter()
+                        .map(u16::to_string)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                ));
+            }
+        }
+        (Group::Ifd0, 0x9216) => tag.display = Some(tag.raw.to_string().replace(' ', ".")),
         (_, 0xc612 | 0xc613) => tag.display = Some(tag.raw.to_string().replace(' ', ".")),
         // Format string: the reference reads these as text whatever the field type
         (_, 0xc615 | 0xc68b) => {
@@ -405,29 +420,80 @@ fn ycbcr_subsampling(value: &str) -> Option<&'static str> {
     })
 }
 
-fn comment(bytes: &[u8], order: ByteOrder) -> Option<String> {
-    if let Some(bytes) = bytes
-        .strip_prefix(b"ASCII\0\0\0")
-        .or_else(|| bytes.strip_prefix(&[0; 8]))
-    {
-        return Some(text(bytes));
+/// The reference's DecodeCFAPattern: repeat width and height, then one
+/// colour per cell. A size that overruns the data is tried byte-swapped.
+fn cfa_pattern(bytes: &[u8], order: ByteOrder) -> Option<Vec<u16>> {
+    let (size, cells) = bytes.split_at_checked(4)?;
+    let mut values = vec![order.u16(&size[..2]), order.u16(&size[2..])];
+    let fits =
+        |values: &[u16]| 2 + usize::from(values[0]) * usize::from(values[1]) <= 2 + cells.len();
+    if !fits(&values) {
+        let swapped = [values[0].swap_bytes(), values[1].swap_bytes()];
+        if fits(&swapped) {
+            values = swapped.to_vec();
+        }
     }
-    let bytes = bytes.strip_prefix(b"UNICODE\0")?;
-    let (order, bytes) = if let Some(bytes) = bytes.strip_prefix(&[0xfe, 0xff]) {
-        (ByteOrder::Big, bytes)
-    } else if let Some(bytes) = bytes.strip_prefix(&[0xff, 0xfe]) {
-        (ByteOrder::Little, bytes)
-    } else {
-        (order, bytes)
+    values.extend(cells.iter().map(|&cell| u16::from(cell)));
+    Some(values)
+}
+
+/// The reference's PrintCFAPattern.
+fn print_cfa_pattern(values: &[u16]) -> String {
+    const COLOURS: [&str; 7] = ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"];
+    let [width, height, cells @ ..] = values else {
+        return "<truncated data>".into();
     };
-    let units = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|item| order.u16(item))
-        .take_while(|unit| *unit != 0)
-        .collect::<Vec<_>>();
-    Some(String::from_utf16_lossy(&units))
+    if *width == 0 || *height == 0 {
+        return "<zero pattern size>".into();
+    }
+    let (width, count) = (
+        usize::from(*width),
+        usize::from(*width) * usize::from(*height),
+    );
+    if count > cells.len() {
+        return "<invalid pattern size>".into();
+    }
+    let rows: Vec<String> = cells[..count]
+        .chunks(width)
+        .map(|row| {
+            row.iter()
+                .map(|&cell| COLOURS.get(usize::from(cell)).copied().unwrap_or("Unknown"))
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .collect();
+    format!("[{}]", rows.join("]["))
+}
+
+/// The reference's ConvertExifText: an 8-byte encoding header, then text
+/// with trailing blanks removed. Headers padded with spaces are accepted.
+fn comment(bytes: &[u8], order: ByteOrder) -> Option<String> {
+    let (id, rest) = bytes.split_at_checked(8)?;
+    let after = id.strip_prefix(b"ASCII").unwrap_or(id);
+    let text = if after.first() == Some(&0) || after.iter().all(|byte| matches!(byte, 0 | b' ')) {
+        text(rest)
+    } else if id.starts_with(b"UNICODE") && matches!(id[7], 0 | b' ') {
+        let (order, rest) = if let Some(rest) = rest.strip_prefix(&[0xfe, 0xff]) {
+            (ByteOrder::Big, rest)
+        } else if let Some(rest) = rest.strip_prefix(&[0xff, 0xfe]) {
+            (ByteOrder::Little, rest)
+        } else {
+            (order, rest)
+        };
+        let units = rest
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|item| order.u16(item))
+            .take_while(|unit| *unit != 0)
+            .collect::<Vec<_>>();
+        String::from_utf16_lossy(&units)
+    } else {
+        // shortcut: JIS text and unknown headers keep the raw value, port the
+        // reference's JIS decoder when a fixture needs it
+        return None;
+    };
+    Some(text.trim_end_matches(' ').to_owned())
 }
 
 fn triple(value: &Value) -> Option<[f64; 3]> {
@@ -529,11 +595,60 @@ fn label(group: Group, id: u16, value: u64) -> Option<String> {
             &[
                 (1, "Uncompressed"),
                 (2, "CCITT 1D"),
+                (3, "T4/Group 3 Fax"),
+                (4, "T6/Group 4 Fax"),
                 (5, "LZW"),
                 (6, "JPEG (old-style)"),
                 (7, "JPEG"),
                 (8, "Adobe Deflate"),
+                (9, "JBIG B&W or VC-5"),
+                (10, "JBIG Color"),
+                (99, "JPEG"),
+                (262, "Kodak 262"),
+                (32766, "NeXt or Sony ARW Compressed 2"),
+                (32767, "Sony ARW Compressed"),
+                (32769, "Packed RAW"),
+                (32770, "Samsung SRW Compressed"),
+                (32771, "CCIRLEW"),
+                (32772, "Samsung SRW Compressed 2"),
                 (32773, "PackBits"),
+                (32809, "Thunderscan"),
+                (32867, "Kodak KDC Compressed"),
+                (32895, "IT8CTPAD"),
+                (32896, "IT8LW"),
+                (32897, "IT8MP"),
+                (32898, "IT8BL"),
+                (32908, "PixarFilm"),
+                (32909, "PixarLog"),
+                (32946, "Deflate"),
+                (32947, "DCS"),
+                (33003, "Aperio JPEG 2000 YCbCr"),
+                (33005, "Aperio JPEG 2000 RGB"),
+                (34661, "JBIG"),
+                (34676, "SGILog"),
+                (34677, "SGILog24"),
+                (34712, "JPEG 2000"),
+                (34713, "Nikon NEF Compressed"),
+                (34715, "JBIG2 TIFF FX"),
+                (34718, "Microsoft Document Imaging (MDI) Binary Level Codec"),
+                (
+                    34719,
+                    "Microsoft Document Imaging (MDI) Progressive Transform Codec",
+                ),
+                (34720, "Microsoft Document Imaging (MDI) Vector"),
+                (34887, "ESRI Lerc"),
+                (34892, "Lossy JPEG"),
+                (34925, "LZMA2"),
+                (34926, "Zstd (old)"),
+                (34927, "WebP (old)"),
+                (34933, "PNG"),
+                (34934, "JPEG XR"),
+                (50000, "Zstd"),
+                (50001, "WebP"),
+                (50002, "JPEG XL (old)"),
+                (52546, "JPEG XL"),
+                (65000, "Kodak DCR Compressed"),
+                (65535, "Pentax PEF Compressed"),
             ],
         ),
         (Group::Ifd0 | Group::Ifd1, 0x0112) => lookup(
@@ -708,6 +823,50 @@ fn lookup(value: u64, table: &[(u64, &'static str)]) -> Option<&'static str> {
         .map(|(_, label)| *label)
 }
 
+/// The reference's subSecConv: sub-seconds after the time unless it already
+/// has some, then the zone unless the date already has one.
+fn sub_sec_date(date: &str, sub_sec: Option<String>, offset: Option<String>) -> Option<String> {
+    let mut value = None;
+    if let Some(digits) = sub_sec.as_deref().map(|text| {
+        text.chars()
+            .take_while(char::is_ascii_digit)
+            .collect::<String>()
+    }) && !digits.is_empty()
+    {
+        // the first " hh:mm:ss" not already followed by a fraction
+        let bytes = date.as_bytes();
+        let time = (0..bytes.len()).find(|&at| {
+            let pattern = b" dd:dd:dd";
+            bytes.get(at..at + 9).is_some_and(|window| {
+                window.iter().zip(pattern).all(|(byte, want)| match want {
+                    b'd' => byte.is_ascii_digit(),
+                    want => byte == want,
+                })
+            }) && !(bytes.get(at + 9) == Some(&b'.')
+                && bytes.get(at + 10).is_some_and(u8::is_ascii_digit))
+        });
+        value = time.map(|at| format!("{}.{digits}{}", &date[..at + 9], &date[at + 9..]));
+    }
+    if let Some(offset) = offset
+        && !date.contains(['-', '+'])
+        && let Some((sign, rest)) = offset.split_at_checked(1)
+        && matches!(sign, "+" | "-")
+        && let Some((hours, minutes)) = rest.split_once(':')
+        && (1..=2).contains(&hours.len())
+        && hours.bytes().all(|byte| byte.is_ascii_digit())
+        && minutes.len() >= 2
+        && minutes[..2].bytes().all(|byte| byte.is_ascii_digit())
+    {
+        let hours: u32 = hours.parse().ok()?;
+        value = Some(format!(
+            "{}{sign}{hours:02}:{}",
+            value.as_deref().unwrap_or(date),
+            &minutes[..2]
+        ));
+    }
+    value
+}
+
 pub(crate) fn composites(output: &mut Metadata) {
     let thumbnails: Vec<_> = output
         .tags
@@ -811,6 +970,35 @@ pub(crate) fn composites(output: &mut Metadata) {
         tag.display = Some(shutter.display_value());
         tags.push(tag);
     }
+    // the reference's SubSec composites, in its alphabetical order: the date with its sub-seconds and
+    // time zone, when it has either
+    let exif = |name| {
+        [Group::ExifIfd, Group::Ifd0, Group::SubIfd, Group::Ifd1]
+            .into_iter()
+            .find_map(|group| get(group, name))
+            .map(|tag| tag.value().to_string())
+    };
+    for (name, date, sub_sec, offset) in [
+        (
+            "SubSecCreateDate",
+            "CreateDate",
+            "SubSecTimeDigitized",
+            "OffsetTimeDigitized",
+        ),
+        (
+            "SubSecDateTimeOriginal",
+            "DateTimeOriginal",
+            "SubSecTimeOriginal",
+            "OffsetTimeOriginal",
+        ),
+        ("SubSecModifyDate", "ModifyDate", "SubSecTime", "OffsetTime"),
+    ] {
+        if let Some(value) =
+            exif(date).and_then(|date| sub_sec_date(&date, exif(sub_sec), exif(offset)))
+        {
+            tags.push(Tag::new(group, name, value.into()));
+        }
+    }
     // shortcut: the reference also rebuilds an uncompressed reduced-resolution
     // IFD as ThumbnailTIFF or PreviewTIFF, port RebuildTIFF when a case needs it
     tags.extend(thumbnails);
@@ -844,4 +1032,31 @@ pub(crate) fn composites(output: &mut Metadata) {
         tags.push(tag);
     }
     output.tags.extend(tags);
+    crate::makernotes::composites(output);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sub_sec_dates_follow_the_reference() {
+        let some = |text: &str| Some(text.to_owned());
+        let date = "2004:06:09 16:02:35";
+        assert_eq!(
+            sub_sec_date(date, some("00"), None).as_deref(),
+            Some("2004:06:09 16:02:35.00")
+        );
+        assert_eq!(
+            sub_sec_date(date, some("5"), some("+9:00")).as_deref(),
+            Some("2004:06:09 16:02:35.5+09:00")
+        );
+        // a fraction or zone already present is kept
+        assert_eq!(sub_sec_date("2004:06:09 16:02:35.1", some("7"), None), None);
+        assert_eq!(
+            sub_sec_date("2004:06:09 16:02:35+01:00", None, some("+02:00")),
+            None
+        );
+        assert_eq!(sub_sec_date(date, some("  "), None), None);
+    }
 }

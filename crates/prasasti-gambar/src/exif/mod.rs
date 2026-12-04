@@ -28,9 +28,10 @@ struct Directory<'a> {
     entries: Vec<Entry<'a>>,
     next: Option<Box<Directory<'a>>>,
     thumbnail: Option<Cow<'a, [u8]>>,
-    /// In a TIFF file, a reduced-resolution JPEG image whose strip the
-    /// reference names as a preview, and its bytes once loaded.
-    preview: Option<(u64, usize)>,
+    /// In a TIFF file, a reduced-resolution JPEG image the reference names
+    /// as a preview: its offset, size and offset tag (0x0111 for a strip,
+    /// 0x0201 for a JPEG pointer), and its bytes once loaded.
+    preview: Option<(u64, usize, u16)>,
     preview_data: Option<Cow<'a, [u8]>>,
 }
 
@@ -49,11 +50,21 @@ impl<'a> Directory<'a> {
 
     /// The reference's name for this directory's JPEG preview.
     fn preview_name(&self) -> Option<&'static str> {
-        self.preview?;
-        Some(if self.location.as_deref() == Some("SubIFD2") {
-            "JpgFromRaw"
+        let (_, _, tag) = self.preview?;
+        let raw = match tag {
+            0x0111 => self.location.as_deref() == Some("SubIFD2"),
+            _ => self.group == Group::SubIfd || self.location.as_deref() == Some("IFD2"),
+        };
+        Some(if raw { "JpgFromRaw" } else { "PreviewImage" })
+    }
+
+    /// The offset and length tags of the preview.
+    fn preview_tags(&self) -> Option<(u16, u16)> {
+        let (_, _, tag) = self.preview?;
+        Some(if tag == 0x0111 {
+            (0x0111, 0x0117)
         } else {
-            "PreviewImage"
+            (0x0201, 0x0202)
         })
     }
 
@@ -61,7 +72,7 @@ impl<'a> Directory<'a> {
         &mut self,
         bytes: &mut F,
     ) {
-        if let Some((offset, size)) = self.preview {
+        if let Some((offset, size, _)) = self.preview {
             // a preview that does not fit the budget is skipped, not an error
             self.preview_data = bytes(offset, size).ok();
         }
@@ -135,11 +146,8 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
     fn sub_ifd(&mut self, offset: u64) -> Result<Directory<'a>, Error> {
         let number = self.sub_ifd_count;
         self.sub_ifd_count += 1;
-        let mut directory = self.directory(Group::SubIfd, offset)?;
-        if number != 0 {
-            directory.location = Some(format!("SubIFD{number}").into());
-        }
-        Ok(directory)
+        let location = (number != 0).then(|| format!("SubIFD{number}").into());
+        self.directory(Group::SubIfd, offset, location)
     }
 
     /// An offset field: four bytes, or eight in BigTIFF.
@@ -156,7 +164,12 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         }
     }
 
-    fn directory(&mut self, group: Group, offset: u64) -> Result<Directory<'a>, Error> {
+    fn directory(
+        &mut self,
+        group: Group,
+        offset: u64,
+        location: Option<Box<str>>,
+    ) -> Result<Directory<'a>, Error> {
         if offset < 8 || self.visited.len() >= MAX_IFDS || !self.visited.insert(offset) {
             return Err(Error::InvalidExif("invalid or repeated directory offset"));
         }
@@ -173,6 +186,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         };
         let fields = (self.bytes)(offset, head + width * count + link)?;
         let mut directory = Directory::new(group);
+        directory.location = location;
         for (index, raw) in fields[head..head + width * count]
             .chunks_exact(width)
             .enumerate()
@@ -221,7 +235,8 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                     .integer(self.order)
                     .ok_or(Error::InvalidExif("invalid subdirectory pointer"))?;
                 if child_offset != 0 {
-                    entry.child = Some(Box::new(self.directory(child_group, child_offset)?));
+                    entry.child =
+                        Some(Box::new(self.directory(child_group, child_offset, None)?));
                 }
             }
             if id == 0x014a && matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
@@ -245,6 +260,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         }
 
         if group == Group::Ifd1
+            && directory.location.is_none()
             && let (Some(offset), Some(size)) = (
                 directory
                     .entry(0x0201)
@@ -271,11 +287,24 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
             Some("TIFF" | "DNG") => integer(0x0103) == Some(7) && integer(0x00fe) != Some(0),
             _ => false,
         };
-        if preview
-            && let (Some(offset), Some(size)) = (integer(0x0111), integer(0x0117))
+        // and the JPEG pointer of the first SubIFD, IFD2, or IFD0 of a Sony RAW
+        let pointer = self.tiff_type.is_some()
+            && match group {
+                Group::SubIfd => directory.location.is_none(),
+                Group::Ifd1 => directory.location.as_deref() == Some("IFD2"),
+                Group::Ifd0 => matches!(self.tiff_type, Some("ARW" | "SR2")),
+                _ => false,
+            };
+        let pair = if preview {
+            Some((0x0111, 0x0117))
+        } else {
+            pointer.then_some((0x0201, 0x0202))
+        };
+        if let Some((start, length)) = pair
+            && let (Some(offset), Some(size)) = (integer(start), integer(length))
             && let Ok(size) = usize::try_from(size)
         {
-            directory.preview = Some((offset, size));
+            directory.preview = Some((offset, size, start));
         }
 
         let next = self.link(&fields[head + width * count..]);
@@ -284,12 +313,9 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                 Group::Ifd0 | Group::Ifd1 => {
                     self.chain += 1;
                     let number = self.chain;
-                    let mut next = self.directory(Group::Ifd1, next)?;
                     // the reference numbers the IFDs after IFD1 in its group
-                    if number > 1 {
-                        next.location = Some(format!("IFD{number}").into());
-                    }
-                    next
+                    let location = (number > 1).then(|| format!("IFD{number}").into());
+                    self.directory(Group::Ifd1, next, location)?
                 }
                 Group::SubIfd => self.sub_ifd(next)?,
                 _ => {
@@ -366,7 +392,7 @@ impl<'a> Exif<'a> {
         } else {
             order.u32(&header[4..]).into()
         };
-        let mut root = parser.directory(Group::Ifd0, root_offset)?;
+        let mut root = parser.directory(Group::Ifd0, root_offset, None)?;
         // after the directories, so previews never starve them of the budget
         root.load_previews(&mut parser.bytes);
         Ok(Self {
@@ -581,9 +607,14 @@ fn collect_tags(
                 options,
             );
         }
-        let name = match (directory.preview_name(), entry.id) {
-            (Some(preview), 0x0111) => Some(format!("{preview}Start")),
-            (Some(preview), 0x0117) => Some(format!("{preview}Length")),
+        let tags = directory.preview_tags();
+        let name = match (directory.preview_name(), tags) {
+            (Some(preview), Some((start, _))) if entry.id == start => {
+                Some(format!("{preview}Start"))
+            }
+            (Some(preview), Some((_, length))) if entry.id == length => {
+                Some(format!("{preview}Length"))
+            }
             _ => catalog::by_id(directory.group, entry.id).map(str::to_owned),
         };
         let name = match name {
@@ -597,7 +628,7 @@ fn collect_tags(
         tag.location = directory.location.clone();
         tag.stored = Some(entry.data.to_vec());
         if (directory.group == Group::Ifd1 && entry.id == 0x0201
-            || directory.preview.is_some() && entry.id == 0x0111)
+            || tags.is_some_and(|(start, _)| entry.id == start))
             && let Some(offset) = tag.raw_value().as_u64()
         {
             tag.converted = base.checked_add(offset).map(Value::Unsigned);

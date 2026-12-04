@@ -7,10 +7,10 @@ use super::{
     half_press_time, lens_code, manufacture_date, metering_display, pentax_date_code, pentax_ev,
     pentax_firmware, pentax_time_code, relist, shutter_count, time_display,
 };
-use crate::Value;
 use crate::makernotes::convert::{compensation_display, exposure_time, integers, word_string};
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -3194,9 +3194,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0205 => {
             if e.count < 25 {
-                camera_settings(e.block, cx, out);
+                camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
             } else {
-                camera_settings_unknown(e.block, cx, out);
+                camera_settings_unknown(e.block.with_order(ByteOrder::Big), cx, out);
             }
         }
         0x0206 => {
@@ -3291,7 +3291,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             camera_info(e.block, cx, out);
         }
         0x0216 => {
-            battery_info(e.block, cx, out);
+            battery_info(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x021b => {
             if out.unknown {
@@ -3311,7 +3311,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x021f => {
-            af_info(e.block, cx, out);
+            af_info(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x0220 => {
             if out.unknown {
@@ -3349,7 +3349,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("SerialNumber", v.as_str());
         }
         0x022a => {
-            filter_info(e.block, cx, out);
+            if MODEL_26.is_match(out.make) {
+                filter_info(e.block.with_order(ByteOrder::Little), cx, out);
+            } else {
+                filter_info(e.block.with_order(ByteOrder::Big), cx, out);
+            }
         }
         0x022b => {
             if MODEL_0.is_match(cx.model) {
@@ -6274,6 +6278,8 @@ static MODEL_23: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"(\*ist|GX-1[LS])"#).expect("generated pattern"));
 static MODEL_24: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("(K100D|K110D)").expect("generated pattern"));
+static MODEL_26: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^RICOH").expect("generated pattern"));
 static MODEL_27: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"K-(01|3|30|5|50|500)\b"#).expect("generated pattern"));
 static MODEL_28: LazyLock<regex::Regex> =
@@ -6320,6 +6326,7 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_22);
     LazyLock::force(&MODEL_23);
     LazyLock::force(&MODEL_24);
+    LazyLock::force(&MODEL_26);
     LazyLock::force(&MODEL_27);
     LazyLock::force(&MODEL_28);
     LazyLock::force(&MODEL_3);

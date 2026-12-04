@@ -95,14 +95,50 @@ pub(crate) fn extract(
             output,
             options.unknown_tags,
         );
-        preview(output, first, &layout);
+        preview(output, first, &layout, data, at);
     }
+}
+
+/// The maker-note composites the reference builds after EXIF's.
+pub(crate) fn composites(output: &mut Metadata) {
+    let find = |group: &str, name: &str| {
+        output.tags.iter().find(|tag| {
+            tag.group == Group::MakerNotes
+                && tag.location.as_deref() == Some(group)
+                && tag.name() == name
+        })
+    };
+    let mut tags = Vec::new();
+    if let Some(mode) = find("Nikon", "FocusMode") {
+        let manual = mode
+            .value()
+            .to_string()
+            .get(..6)
+            .is_some_and(|word| word.eq_ignore_ascii_case("manual"));
+        let mut tag = Tag::new(
+            Group::Composite,
+            "AutoFocus",
+            Value::Unsigned(u64::from(!manual)),
+        );
+        tag.display = Some(if manual { "Off" } else { "On" }.into());
+        tags.push(tag);
+    }
+    if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
+        let mut tag = Tag::new(
+            Group::Composite,
+            "LensSpec",
+            format!("{} {}", lens.value(), kind.value()).into(),
+        );
+        tag.display = Some(format!("{} {}", lens.display_value(), kind.display_value()));
+        tags.push(tag);
+    }
+    output.tags.extend(tags);
 }
 
 /// The reference's Composite PreviewImage from a maker note's start and
 /// length, in their group; it comes after every other tag, so it replaces
 /// a PreviewImage of the note itself.
-fn preview(output: &mut Metadata, first: usize, layout: &Layout) {
+fn preview(output: &mut Metadata, first: usize, layout: &Layout, note: &[u8], at: u64) {
     let tags = &output.tags[first..];
     let find = |name: &str| tags.iter().rev().find(|tag| tag.name() == name);
     let (Some(start), Some(length)) = (find("PreviewImageStart"), find("PreviewImageLength"))
@@ -118,10 +154,13 @@ fn preview(output: &mut Metadata, first: usize, layout: &Layout) {
         .rev()
         .find(|tag| tag.name() == "PreviewImageStart")
         .and_then(|tag| tag.location.clone());
-    let Some(block) = layout.block else {
-        return;
+    // without the TIFF block (a streamed TIFF file), only an image inside
+    // the note itself can be read
+    let (block, origin) = match layout.block {
+        Some(block) => (block, 0),
+        None => (note, at as i64),
     };
-    let Some(image) = usize::try_from(start as i64 - layout.file)
+    let Some(image) = usize::try_from(start as i64 - layout.file - origin)
         .ok()
         .and_then(|at| block.get(at..at.checked_add(usize::try_from(length).ok()?)?))
     else {
@@ -280,6 +319,11 @@ impl<'a> Block<'a> {
             .map(|bytes| f64::from(f32::from_bits(self.order.u32(bytes))))
     }
 
+    pub fn f64(&self, at: usize) -> Option<f64> {
+        self.at::<8>(at)
+            .map(|bytes| f64::from_bits(self.order.u64(bytes)))
+    }
+
     pub fn rational32u(&self, at: usize) -> Option<Rational> {
         Some(Rational::new(self.u16(at)?, self.u16(at + 2)?))
     }
@@ -319,6 +363,11 @@ impl<'a> Block<'a> {
 
     pub fn data(&self) -> &'a [u8] {
         self.data
+    }
+
+    /// The same bytes read in a subdirectory's fixed byte order.
+    pub fn with_order(&self, order: ByteOrder) -> Block<'a> {
+        Self::new(self.data, order)
     }
 }
 

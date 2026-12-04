@@ -7,13 +7,13 @@ use super::{
     lens_id, manometer, manometer_display, panorama_mode, sensor_temperature, setting_range,
     special_mode, stabilization, text_info, zoom_display,
 };
-use crate::Value;
 use crate::makernotes::convert::{
     distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
     print_parameter,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -1367,12 +1367,12 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0001 => {
             out.with_group("Minolta", |out| {
-                minolta_camera_settings(e.block, cx, out);
+                minolta_camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
             });
         }
         0x0003 => {
             out.with_group("Minolta", |out| {
-                minolta_camera_settings(e.block, cx, out);
+                minolta_camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
             });
         }
         0x0040 => {

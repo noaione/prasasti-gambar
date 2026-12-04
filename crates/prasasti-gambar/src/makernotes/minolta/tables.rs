@@ -2,13 +2,13 @@
 
 use std::sync::LazyLock;
 
-use crate::Value;
 use crate::makernotes::convert::{
     compensation_display, distance_display, exposure_time, minolta_white_balance, packed_date,
     print_fraction, print_parameter,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, label, whole};
 use crate::number::perl;
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -1097,28 +1097,28 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("MakerNoteVersion", e.value());
         }
         0x0001 => {
-            camera_settings(e.block, cx, out);
+            camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x0003 => {
             if cx.model != "DiMAGE X31" {
-                camera_settings(e.block, cx, out);
+                camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
             } else {
                 out.unknown(e);
             }
         }
         0x0004 => {
-            camera_settings7_d(e.block, cx, out);
+            camera_settings7_d(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x0010 => {
             if cx.model == "DSLR-A100" {
-                camera_info_a100(e.block, cx, out);
+                camera_info_a100(e.block.with_order(ByteOrder::Little), cx, out);
             } else {
                 out.unknown(e);
             }
         }
         0x0018 => {
             if cx.model == "DSLR-A100" {
-                is_info_a100(e.block, cx, out);
+                is_info_a100(e.block.with_order(ByteOrder::Big), cx, out);
             } else if MODEL_0.is_match(cx.model) {
                 out.add("ImageStabilization", e.value());
             } else {
@@ -1127,7 +1127,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0020 => {
             if cx.model == "DSLR-A100" {
-                wb_info_a100(e.block, cx, out);
+                wb_info_a100(e.block.with_order(ByteOrder::Big), cx, out);
             } else {
                 out.unknown(e);
             }
@@ -1247,9 +1247,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0114 => {
             if MODEL_4.is_match(cx.model) {
-                camera_settings5_d(e.block, cx, out);
+                camera_settings5_d(e.block.with_order(ByteOrder::Big), cx, out);
             } else if cx.model == "DSLR-A100" {
-                camera_settings_a100(e.block, cx, out);
+                camera_settings_a100(e.block.with_order(ByteOrder::Big), cx, out);
             } else {
                 out.unknown(e);
             }

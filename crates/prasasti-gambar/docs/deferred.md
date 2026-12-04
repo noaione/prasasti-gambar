@@ -68,6 +68,11 @@ Recorded separately from the milestone 2 gate.
   - Structure edits are not supported.
   - Comparison gaps: `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`, `XMP9.xmp`, PLUS
     `MediaSummaryCode`.
+- **EXIF text**: JIS-encoded `UserComment` and unknown text headers keep
+  the raw value (`src/exif/interpret.rs` `comment`).
+- **Composites**: of the maker-note composites only Nikon's AutoFocus and
+  LensSpec exist; LensID, Canon's and the derived optics composites
+  (FOV, CircleOfConfusion and others) are excluded by the RAW cases.
 - **Photoshop resources**: embedded ICC, EXIF and XMP resources are not decoded
   (`src/photoshop/resource.rs:199`).
 - **TIFF and precedence**: more IPTC and XMP precedence combinations.

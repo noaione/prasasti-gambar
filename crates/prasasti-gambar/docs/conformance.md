@@ -148,8 +148,8 @@ The `iptc-*` edits cover replacement in place, list replacement, appended
 datasets, creation of APP13 with and without existing EXIF, removal, an
 absent removal, date, time and digit conversions, and a combined EXIF and
 IPTC plan. Their preservation check also skips the Photoshop APP13 segment.
-Readback compares only the composites derived from IPTC because MakerNote
-and SubSec composites are not built yet.
+Readback compares the composites derived from IPTC and the SubSec ones;
+most MakerNote composites are not built yet.
 
 Each edit compares the full output digest and grouped numeric readback.
 Independent checks compare JPEG scan bytes and unrelated header segments,

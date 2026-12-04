@@ -52,6 +52,7 @@ const IMAGE: &[Definition] = &[
     (0x87af, "GeoTiffDirectory", Short),
     (0x87b0, "GeoTiffDoubleParams", Double),
     (0x87b1, "GeoTiffAsciiParams", Ascii),
+    (0x9216, "TIFF-EPStandardID", Byte),
     (0xbc01, "PixelFormat", Byte),
     (0xbc02, "Transformation", Long),
     (0xbc03, "Uncompressed", Byte),

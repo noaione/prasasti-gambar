@@ -57,6 +57,7 @@ DETECT = "Image::ExifTool::MakerNotes::Main"
 PORTS: dict[str, tuple[str, str]] = {
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
     'sprintf("%.2f", $val)': ('format!("{:.2}", $N)', "text"),
+    'sprintf("%.4f", $val)': ('format!("{:.4}", $N)', "text"),
     "5 * 2**($val/24)": ("5.0 * 2.0_f64.powf($N / 24.0)", "num"),
     '$val ? sprintf("%.2f m",$val) : "inf"': ("focus_display($N)", "text"),
     "0.01 * 10**($val/40)": ("0.01 * 10.0_f64.powf($N / 40.0)", "num"),
@@ -225,6 +226,10 @@ PORTS: dict[str, tuple[str, str]] = {
     ),
     "$val=~s/(\\S+) (\\S+)/$1 m, $2 ft/; $val": ("manometer_display(&$V)", "text"),
     'my @a=split(" ",$val); $_ /= 10 foreach @a; "@a"': ("manometer(&$V)", "text"),
+    'sprintf("%.2f %.2f %.2f",split(" ",$val))': (
+        'numbers(&$V).into_iter().chain([0.0; 3]).take(3).map(|n| format!("{n:.2}")).collect::<Vec<_>>().join(" ")',
+        "text",
+    ),
     "my ($a,$b) = split ' ',$val; return 'Off' unless $a; my %a = ( 1 => 'Left to Right', 2 => 'Right to Left', 3 => 'Bottom to Top', 4 => 'Top to Bottom', ); return(($a{$a} || \"Unknown ($a)\") . ', Shot ' . $b);": (
         "panorama_mode(&$V)",
         "text",
@@ -614,6 +619,10 @@ def process(table: dict[str, Any]) -> str | None:
         return "custom"
     if proc.endswith("PLIST::ProcessBinaryPLIST"):
         return "plist"
+    if proc.endswith("Nikon::ProcessNikonCaptureOffsets"):
+        return "offsets"
+    if proc.endswith("NikonCapture::ProcessNikonCapture"):
+        return "capture"
     return None
 
 
@@ -663,7 +672,7 @@ def reachable(functions: list[str], roots: list[str]) -> list[str]:
     }
     seen, queue = set(roots), list(roots)
     while queue:
-        for called in re.findall(r"\b(\w+)\((?:r\.|e\.|&sub\b)", by_name[queue.pop()]):
+        for called in re.findall(r"\b(\w+)\((?:r\b|e\.|&sub\b)", by_name[queue.pop()]):
             if called in by_name and called not in seen:
                 seen.add(called)
                 queue.append(called)
@@ -1290,6 +1299,7 @@ class Generator:
         self, table: str, block: str, sub: dict[str, Any] | None = None
     ) -> list[str]:
         target = self.tables.get(table)
+        original = block
         if (
             self.vendor == "olympus"
             and table.endswith("::Olympus::TextInfo")
@@ -1334,10 +1344,22 @@ class Generator:
                 )
             if start := re.fullmatch(r"\$valuePtr ?\+ ?(\d+)", sub.get("Start", "")):
                 block = f"{block}.rest({start[1]})"
+            if order := {"BigEndian": "Big", "LittleEndian": "Little"}.get(
+                sub.get("ByteOrder") or ""
+            ):
+                block = f"{block}.with_order(ByteOrder::{order})"
         read = [f"{self.names[table]}({block}, cx, out);"]
         group = target.get("groups", {}).get("1")
         if group and group != self.group:
             read = [f"out.with_group({text(group)}, |out| {{", *read, "});"]
+        validate = (sub or {}).get("Validate")
+        if validate and (m := re.fullmatch(r"\$val =~ /((?:\\.|[^/])*)/", validate)):
+            read = collapse(
+                f"{self.pattern('(?s-u)' + m[1], 'bytes')}.is_match({original}.data())",
+                read,
+            )
+        elif validate:
+            self.note("Validate", f"{table} {validate}")
         return read
 
     def sub_ifd(self, table: str, block: str, sub: dict[str, Any]) -> list[str]:
@@ -1670,6 +1692,89 @@ class Generator:
             lines += ["_ => {}", "}", "at += 2;", "}"]
         return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
 
+    def offsets(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessNikonCaptureOffsets: a count, then 12-byte
+        records holding a 32-bit tag ID and a 32-bit value."""
+        arms = []
+        for tag_id in sorted(table["tags"], key=float):
+            info = table["tags"][tag_id][0]
+            body = self.tag(info, Value("v", "int"), raw_value("v", "int"))
+            arms.append(f"{tag_id} => {{\n" + "\n".join(body) + "\n}")
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "let Some(count) = r.u16(0) else { return };",
+                "let count = count as usize;",
+                "if count == 0 || count * 12 + 2 > r.len() { return; }",
+                "for index in 0..count {",
+                "let at = 2 + 12 * index;",
+                "let (Some(id), Some(v)) = (r.u32(at), r.u32(at + 4)) else { return };",
+                "match id {",
+                *arms,
+                "_ => {}",
+                "}",
+                "}",
+                "}\n",
+            ]
+        )
+
+    def capture(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessNikonCapture: little-endian 22-byte record
+        headers with a 32-bit tag ID and, at 18, the value size plus 4."""
+        arms = []
+        for tag_id in sorted(table["tags"], key=float):
+            if not re.fullmatch(r"\d+", tag_id):
+                continue
+            info = table["tags"][tag_id][0]
+            sub = (info.get("subdirectory") or {}).get("TagTable")
+            if sub:
+                body = self.call(sub, "r")
+            else:
+                spec = info.get("format") or info.get("writable")
+                if spec in ("string", "undef"):
+                    spec = f"{spec}[r.len()]"
+                if not spec:
+                    # an unnamed format is read by its size, as the reference does
+                    body = []
+                    for size, reader in ((1, "u8"), (2, "u16"), (4, "u32")):
+                        tag = self.tag(info, Value("v", "int"), raw_value("v", "int"))
+                        body += [
+                            f"if r.len() == {size} && let Some(v) = r.{reader}(0) {{",
+                            *tag,
+                            "}",
+                        ]
+                else:
+                    read = self.read(spec, "int8u", "0")
+                    if read is None:
+                        continue
+                    expression, kind, _ = read
+                    body = collapse(
+                        f"let Some(v) = {expression}",
+                        self.tag(info, Value("v", kind), raw_value("v", kind)),
+                    )
+            if body:
+                arms.append(f"{int(tag_id)} => {{\n" + "\n".join(body) + "\n}")
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "let data = r.data();",
+                "let mut at = 22;",
+                "while at + 22 < data.len() {",
+                "let r = Block::new(&data[at..], ByteOrder::Little);",
+                "let (Some(id), Some(size)) = (r.u32(0), r.u32(18)) else { return };",
+                "at += 22;",
+                "let Some(size) = usize::try_from(size - 4).ok().filter(|size| at + size <= data.len()) else { return };",
+                "let r = Block::new(&data[at..at + size], ByteOrder::Little);",
+                "match id {",
+                *arms,
+                "_ => {}",
+                "}",
+                "at += size;",
+                "}",
+                "}\n",
+            ]
+        )
+
     def uses(self, code: str) -> list[str]:
         """`use` lines for the hand-written ports and types the code calls."""
         called = lambda names: [
@@ -1717,6 +1822,10 @@ class Generator:
                     functions.append(self.custom(name, table))
                 case "plist":
                     functions.append(self.plist(name, table))
+                case "offsets":
+                    functions.append(self.offsets(name, table))
+                case "capture":
+                    functions.append(self.capture(name, table))
         functions = reachable(functions, [self.names[root] for root in self.roots])
         # a value is kept only when a reachable condition reads it
         code = "\n".join(functions)

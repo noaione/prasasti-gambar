@@ -8,7 +8,7 @@ use super::{
     version_value,
 };
 use crate::makernotes::convert::{
-    compensation_display, exposure_time, plus_sign, print_fraction, word_string,
+    compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_string,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::{ByteOrder, Value};
@@ -779,6 +779,32 @@ pub(super) fn barometer_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(6) {
         let printed = format!("{} m", v);
         out.add("Altitude", v).set_print(printed);
+    }
+}
+
+pub(super) fn capture_offsets(r: Block, _cx: &mut Context, out: &mut Tags) {
+    let Some(count) = r.u16(0) else { return };
+    let count = count as usize;
+    if count == 0 || count * 12 + 2 > r.len() {
+        return;
+    }
+    for index in 0..count {
+        let at = 2 + 12 * index;
+        let (Some(id), Some(v)) = (r.u32(at), r.u32(at + 4)) else {
+            return;
+        };
+        match id {
+            1 => {
+                out.add("IFD0_Offset", v);
+            }
+            2 => {
+                out.add("PreviewIFD_Offset", v);
+            }
+            3 => {
+                out.add("SubIFD_Offset", v);
+            }
+            _ => {}
+        }
     }
 }
 
@@ -2579,7 +2605,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0014 => {
             if e.format() == "undef" && e.count == 2560 {
-                color_balance_a(e.block, cx, out);
+                color_balance_a(e.block.with_order(ByteOrder::Big), cx, out);
             } else if BYTES_7.is_match(e.block.data()) {
                 color_balance_b(e.block, cx, out);
             } else if BYTES_8.is_match(e.block.data()) {
@@ -2668,7 +2694,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             world_time(e.block, cx, out);
         }
         0x0025 => {
-            iso_info(e.block, cx, out);
+            iso_info(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x002a => {
             if let Some(v) = e.int() {
@@ -2680,10 +2706,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             distort_info(e.block, cx, out);
         }
         0x002c => {
-            unknown_info(e.block, cx, out);
+            unknown_info(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x0032 => {
-            unknown_info2(e.block, cx, out);
+            unknown_info2(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x0034 => {
             if let Some(v) = e.int() {
@@ -2772,7 +2798,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0088 => {
-            af_info(e.block, cx, out);
+            if MODEL_12.is_match(cx.model) {
+                af_info(e.block.with_order(ByteOrder::Big), cx, out);
+            } else {
+                af_info(e.block.with_order(ByteOrder::Little), cx, out);
+            }
         }
         0x0089 => {
             if let Some(v) = e.int() {
@@ -2915,7 +2945,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     shot_info(r.rest(0), cx, out);
                 }
             } else {
-                shot_info(e.block, cx, out);
+                shot_info(e.block.with_order(ByteOrder::Big), cx, out);
             }
         }
         0x0092 => {
@@ -3118,8 +3148,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("AFResponse", v.as_str()).set_print(printed);
         }
         0x00b0 => {
-            if BYTES_40.is_match(e.block.data()) || BYTES_50.is_match(e.block.data()) {
+            if BYTES_40.is_match(e.block.data()) {
                 multi_exposure(e.block, cx, out);
+            } else if BYTES_50.is_match(e.block.data()) {
+                multi_exposure(e.block.with_order(ByteOrder::Little), cx, out);
             } else if BYTES_62.is_match(e.block.data()) {
                 multi_exposure2(e.block, cx, out);
             } else {
@@ -3157,7 +3189,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x00b8 => {
-            file_info(e.block, cx, out);
+            file_info(e.block.with_order(ByteOrder::Big), cx, out);
         }
         0x00b9 => {
             af_tune(e.block, cx, out);
@@ -3177,12 +3209,20 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             barometer_info(e.block, cx, out);
         }
         0x0e00 => {}
-        0x0e01 => {}
+        0x0e01 => {
+            out.with_group("NikonCapture", |out| {
+                nikon_capture_main(e.block, cx, out);
+            });
+        }
         0x0e09 => {
             let v = e.text();
             out.add("NikonCaptureVersion", v.as_str());
         }
-        0x0e0e => {}
+        0x0e0e => {
+            if BYTES_40.is_match(e.block.data()) {
+                capture_offsets(e.block.rest(4), cx, out);
+            }
+        }
         0x0e10 => {
             out.with_group("NikonScan", |out| {
                 for sub in e.pointed_ifd() {
@@ -3195,7 +3235,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0e1d => {}
         0x0e1e => {
-            capture_output(e.block, cx, out);
+            if BYTES_40.is_match(e.block.data()) {
+                capture_output(e.block, cx, out);
+            }
         }
         0x0e22 => {
             let v = e.value();
@@ -3639,7 +3681,15 @@ pub(super) fn scan(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0051 => {
-            out.add("ColorGain", e.value());
+            let v = e.value();
+            let printed = numbers(&v)
+                .into_iter()
+                .chain([0.0; 3])
+                .take(3)
+                .map(|n| format!("{n:.2}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            out.add("ColorGain", e.value()).set_print(printed);
         }
         0x0060 => {
             if let Some(v) = e.int() {
@@ -4326,6 +4376,601 @@ pub(super) fn world_time(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3) {
         let printed = label(date_display_format(v), v);
         out.add("DateDisplayFormat", v).set_print(printed);
+    }
+}
+
+pub(super) fn nikon_capture_brightness(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // BrightnessAdj
+    if let Some(v) = r.f64(0) {
+        let value = v * 50.0;
+        out.add("BrightnessAdj", v).set_value(value);
+    }
+    // EnhanceDarkTones
+    if let Some(v) = r.u8(8) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("EnhanceDarkTones", v).set_print(printed);
+    }
+}
+
+pub(super) fn nikon_capture_color_boost(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // ColorBoostType
+    if let Some(v) = r.u8(0) {
+        let printed = label(color_boost_type(v), v);
+        out.add("ColorBoostType", v).set_print(printed);
+    }
+    // ColorBoostLevel
+    if let Some(v) = r.u32(1) {
+        out.add("ColorBoostLevel", v);
+    }
+}
+
+pub(super) fn nikon_capture_crop_data(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // CropLeft
+    if let Some(v) = r.f64(30) {
+        let value = v / 2.0;
+        out.add("CropLeft", v).set_value(value);
+    }
+    // CropTop
+    if let Some(v) = r.f64(38) {
+        let value = v / 2.0;
+        out.add("CropTop", v).set_value(value);
+    }
+    // CropRight
+    if let Some(v) = r.f64(46) {
+        let value = v / 2.0;
+        out.add("CropRight", v).set_value(value);
+    }
+    // CropBottom
+    if let Some(v) = r.f64(54) {
+        let value = v / 2.0;
+        out.add("CropBottom", v).set_value(value);
+    }
+    // CropOutputWidthInches
+    if let Some(v) = r.f64(142) {
+        out.add("CropOutputWidthInches", v);
+    }
+    // CropOutputHeightInches
+    if let Some(v) = r.f64(150) {
+        out.add("CropOutputHeightInches", v);
+    }
+    // CropScaledResolution
+    if let Some(v) = r.f64(158) {
+        out.add("CropScaledResolution", v);
+    }
+    // CropSourceResolution
+    if let Some(v) = r.f64(174) {
+        let value = v / 2.0;
+        out.add("CropSourceResolution", v).set_value(value);
+    }
+    // CropOutputResolution
+    if let Some(v) = r.f64(182) {
+        out.add("CropOutputResolution", v);
+    }
+    // CropOutputScale
+    if let Some(v) = r.f64(190) {
+        out.add("CropOutputScale", v);
+    }
+    // CropOutputWidth
+    if let Some(v) = r.f64(198) {
+        out.add("CropOutputWidth", v);
+    }
+    // CropOutputHeight
+    if let Some(v) = r.f64(206) {
+        out.add("CropOutputHeight", v);
+    }
+    // CropOutputPixels
+    if let Some(v) = r.f64(214) {
+        out.add("CropOutputPixels", v);
+    }
+}
+
+pub(super) fn nikon_capture_d_lighting_hq(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // D-LightingHQShadow
+    if let Some(v) = r.u32(0) {
+        out.add("D-LightingHQShadow", v);
+    }
+    // D-LightingHQHighlight
+    if let Some(v) = r.u32(4) {
+        out.add("D-LightingHQHighlight", v);
+    }
+    // D-LightingHQColorBoost
+    if let Some(v) = r.u32(8) {
+        out.add("D-LightingHQColorBoost", v);
+    }
+}
+
+pub(super) fn nikon_capture_d_lighting_hs(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // D-LightingHSAdjustment
+    if let Some(v) = r.u32(0) {
+        out.add("D-LightingHSAdjustment", v);
+    }
+    // D-LightingHSColorBoost
+    if let Some(v) = r.u32(4) {
+        out.add("D-LightingHSColorBoost", v);
+    }
+}
+
+pub(super) fn nikon_capture_exposure(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // ExposureAdj
+    if let Some(v) = r.i16(0) {
+        let value = v as f64 / 100.0;
+        out.add("ExposureAdj", v).set_value(value);
+    }
+    // ExposureAdj2
+    if let Some(v) = r.f64(18) {
+        let printed = format!("{:.4}", v);
+        out.add("ExposureAdj2", v).set_print(printed);
+    }
+    // ActiveD-Lighting
+    if let Some(v) = r.u8(36) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("ActiveD-Lighting", v).set_print(printed);
+    }
+    // ActiveD-LightingMode
+    if let Some(v) = r.u8(37) {
+        let printed = label(active_d_lighting_mode(v), v);
+        out.add("ActiveD-LightingMode", v).set_print(printed);
+    }
+}
+
+pub(super) fn nikon_capture_highlight_data(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // ShadowProtection
+    if let Some(v) = r.i8(0) {
+        out.add("ShadowProtection", v);
+    }
+    // SaturationAdj
+    if let Some(v) = r.i8(1) {
+        out.add("SaturationAdj", v);
+    }
+    // HighlightProtection
+    if let Some(v) = r.i8(6) {
+        out.add("HighlightProtection", v);
+    }
+}
+
+pub(super) fn nikon_capture_main(r: Block, cx: &mut Context, out: &mut Tags) {
+    let data = r.data();
+    let mut at = 22;
+    while at + 22 < data.len() {
+        let r = Block::new(&data[at..], ByteOrder::Little);
+        let (Some(id), Some(size)) = (r.u32(0), r.u32(18)) else {
+            return;
+        };
+        at += 22;
+        let Some(size) = usize::try_from(size - 4)
+            .ok()
+            .filter(|size| at + size <= data.len())
+        else {
+            return;
+        };
+        let r = Block::new(&data[at..at + size], ByteOrder::Little);
+        match id {
+            9103454 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("LCHEditor", v).set_print(printed);
+                }
+            }
+            138025509 => {
+                if let Some(v) = r.bytes(0, r.len()) {
+                    out.add("HistogramXML", Value::Bytes(v.to_vec()));
+                }
+            }
+            210313803 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("ColorAberrationControl", v).set_print(printed);
+                }
+            }
+            292547105 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_highlight_data(r, cx, out);
+                });
+            }
+            561376120 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("D-LightingHQ", v).set_print(printed);
+                }
+            }
+            801145905 => {
+                if let Some(v) = r.f64(0) {
+                    out.add("StraightenAngle", v);
+                }
+            }
+            927085536 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_crop_data(r, cx, out);
+                });
+            }
+            969168556 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_picture_ctrl(r, cx, out);
+                });
+            }
+            1023177670 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_red_eye_data(r, cx, out);
+                });
+            }
+            1024680516 => {
+                if let Some(v) = r.text(0, r.len()) {
+                    out.add("EditVersionName", v.as_str());
+                }
+            }
+            1097044422 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("QuickFix", v).set_print(printed);
+                }
+            }
+            1453671008 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_exposure(r, cx, out);
+                });
+            }
+            1594785059 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("ColorBooster", v).set_print(printed);
+                }
+            }
+            1785607862 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(contrast_detect_af_in_focus(v), v);
+                    out.add("D-LightingHQSelected", v).set_print(printed);
+                }
+            }
+            1966984128 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("NoiseReduction", v).set_print(printed);
+                }
+            }
+            1990472192 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("UnsharpMask", v).set_print(printed);
+                }
+            }
+            1990472193 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("Curves", v).set_print(printed);
+                }
+            }
+            1990472194 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("ColorBalanceAdj", v).set_print(printed);
+                }
+            }
+            1990472195 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("AdvancedRaw", v).set_print(printed);
+                }
+            }
+            1990472196 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("WhiteBalanceAdj", v).set_print(printed);
+                }
+            }
+            1990472197 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("VignetteControl", v).set_print(printed);
+                }
+            }
+            1990472198 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(contrast_detect_af_in_focus(v), v);
+                    out.add("FlipHorizontal", v).set_print(printed);
+                }
+            }
+            1990472199 => {
+                if let Some(v) = r.u16(0) {
+                    out.add("Rotation", v);
+                }
+            }
+            2220397620 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_brightness(r, cx, out);
+                });
+            }
+            2299524497 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_d_lighting_hq(r, cx, out);
+                });
+            }
+            2456753120 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_noise_reduction(r, cx, out);
+                });
+            }
+            2875116126 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("PhotoEffects", v).set_print(printed);
+                }
+            }
+            2892748224 => {
+                if let Some(v) = r.i16(0) {
+                    out.add("VignetteControlIntensity", v);
+                }
+            }
+            2956480030 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_photo_effects(r, cx, out);
+                });
+            }
+            3113853807 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_color_boost(r, cx, out);
+                });
+            }
+            3208408096 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_wb_adj_data(r, cx, out);
+                });
+            }
+            3461698730 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("D-LightingHS", v).set_print(printed);
+                }
+            }
+            3793173575 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("PictureControl", v).set_print(printed);
+                }
+            }
+            3816506167 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_d_lighting_hs(r, cx, out);
+                });
+            }
+            3828044129 => {
+                out.with_group("NikonCapture", |out| {
+                    nikon_capture_unsharp_data(r, cx, out);
+                });
+            }
+            3915716657 => {
+                if let Some(v) = r.bytes(0, r.len()) {
+                    out.add("PhotoEffectHistoryXML", Value::Bytes(v.to_vec()));
+                }
+            }
+            4264076367 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("AutoRedEye", v).set_print(printed);
+                }
+            }
+            4265884229 => {
+                if let Some(v) = r.u8(0) {
+                    let printed = label(flash_commander_mode(v), v);
+                    out.add("ImageDustOff", v).set_print(printed);
+                }
+            }
+            _ => {}
+        }
+        at += size;
+    }
+}
+
+pub(super) fn nikon_capture_noise_reduction(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // EdgeNoiseReduction
+    if let Some(v) = r.u8(4) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("EdgeNoiseReduction", v).set_print(printed);
+    }
+    // ColorMoireReductionMode
+    if let Some(v) = r.u8(5) {
+        let printed = label(color_moire_reduction_mode(v), v);
+        out.add("ColorMoireReductionMode", v).set_print(printed);
+    }
+    // NoiseReductionIntensity
+    if let Some(v) = r.u32(9) {
+        out.add("NoiseReductionIntensity", v);
+    }
+    // NoiseReductionSharpness
+    if let Some(v) = r.u32(13) {
+        out.add("NoiseReductionSharpness", v);
+    }
+    // NoiseReductionMethod
+    if let Some(v) = r.u16(17) {
+        let printed = label(noise_reduction_method(v), v);
+        out.add("NoiseReductionMethod", v).set_print(printed);
+    }
+    // ColorMoireReduction
+    if let Some(v) = r.u8(21) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("ColorMoireReduction", v).set_print(printed);
+    }
+    // NoiseReduction
+    if let Some(v) = r.u8(23) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("NoiseReduction", v).set_print(printed);
+    }
+    // ColorNoiseReductionIntensity
+    if let Some(v) = r.u32(24) {
+        out.add("ColorNoiseReductionIntensity", v);
+    }
+    // ColorNoiseReductionSharpness
+    if let Some(v) = r.u32(28) {
+        out.add("ColorNoiseReductionSharpness", v);
+    }
+}
+
+pub(super) fn nikon_capture_photo_effects(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // PhotoEffectsType
+    if let Some(v) = r.u8(0) {
+        let printed = label(photo_effects_type(v), v);
+        out.add("PhotoEffectsType", v).set_print(printed);
+    }
+    // PhotoEffectsRed
+    if let Some(v) = r.i16(4) {
+        out.add("PhotoEffectsRed", v);
+    }
+    // PhotoEffectsGreen
+    if let Some(v) = r.i16(6) {
+        out.add("PhotoEffectsGreen", v);
+    }
+    // PhotoEffectsBlue
+    if let Some(v) = r.i16(8) {
+        out.add("PhotoEffectsBlue", v);
+    }
+}
+
+pub(super) fn nikon_capture_picture_ctrl(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // PictureControlActive
+    if let Some(v) = r.u8(0) {
+        let printed = label(flash_commander_mode(v), v);
+        out.add("PictureControlActive", v).set_print(printed);
+    }
+    // PictureControlMode
+    if let Some(v) = r.text(19, 16) {
+        out.add("PictureControlMode", v.as_str());
+    }
+    // QuickAdjust
+    if let Some(v) = r.u8(42) {
+        let value = v as f64 - 128.0;
+        out.add("QuickAdjust", v).set_value(value);
+    }
+    // SharpeningAdj
+    if let Some(v) = r.u8(43) {
+        out.add("SharpeningAdj", v);
+    }
+    // ContrastAdj
+    if let Some(v) = r.u8(44) {
+        out.add("ContrastAdj", v);
+    }
+    // BrightnessAdj
+    if let Some(v) = r.u8(45) {
+        out.add("BrightnessAdj", v);
+    }
+    // SaturationAdj
+    if let Some(v) = r.u8(46) {
+        out.add("SaturationAdj", v);
+    }
+    // HueAdj
+    if let Some(v) = r.u8(47) {
+        let value = v as f64 - 128.0;
+        out.add("HueAdj", v).set_value(value);
+    }
+}
+
+pub(super) fn nikon_capture_red_eye_data(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // RedEyeCorrection
+    if let Some(v) = r.u8(0) {
+        let printed = label(red_eye_correction(v), v);
+        out.add("RedEyeCorrection", v).set_print(printed);
+    }
+}
+
+pub(super) fn nikon_capture_unsharp_data(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // UnsharpCount
+    if let Some(v) = r.u8(0) {
+        out.add("UnsharpCount", v);
+    }
+    // Unsharp1Color
+    if let Some(v) = r.u16(19) {
+        let printed = label(unsharp1_color(v), v);
+        out.add("Unsharp1Color", v).set_print(printed);
+    }
+    // Unsharp1Intensity
+    if let Some(v) = r.u16(23) {
+        out.add("Unsharp1Intensity", v);
+    }
+    // Unsharp1HaloWidth
+    if let Some(v) = r.u16(25) {
+        out.add("Unsharp1HaloWidth", v);
+    }
+    // Unsharp1Threshold
+    if let Some(v) = r.u8(27) {
+        out.add("Unsharp1Threshold", v);
+    }
+    // Unsharp2Color
+    if let Some(v) = r.u16(46) {
+        let printed = label(unsharp1_color(v), v);
+        out.add("Unsharp2Color", v).set_print(printed);
+    }
+    // Unsharp2Intensity
+    if let Some(v) = r.u16(50) {
+        out.add("Unsharp2Intensity", v);
+    }
+    // Unsharp2HaloWidth
+    if let Some(v) = r.u16(52) {
+        out.add("Unsharp2HaloWidth", v);
+    }
+    // Unsharp2Threshold
+    if let Some(v) = r.u8(54) {
+        out.add("Unsharp2Threshold", v);
+    }
+    // Unsharp3Color
+    if let Some(v) = r.u16(73) {
+        let printed = label(unsharp1_color(v), v);
+        out.add("Unsharp3Color", v).set_print(printed);
+    }
+    // Unsharp3Intensity
+    if let Some(v) = r.u16(77) {
+        out.add("Unsharp3Intensity", v);
+    }
+    // Unsharp3HaloWidth
+    if let Some(v) = r.u16(79) {
+        out.add("Unsharp3HaloWidth", v);
+    }
+    // Unsharp3Threshold
+    if let Some(v) = r.u8(81) {
+        out.add("Unsharp3Threshold", v);
+    }
+    // Unsharp4Color
+    if let Some(v) = r.u16(100) {
+        let printed = label(unsharp1_color(v), v);
+        out.add("Unsharp4Color", v).set_print(printed);
+    }
+    // Unsharp4Intensity
+    if let Some(v) = r.u16(104) {
+        out.add("Unsharp4Intensity", v);
+    }
+    // Unsharp4HaloWidth
+    if let Some(v) = r.u16(106) {
+        out.add("Unsharp4HaloWidth", v);
+    }
+    // Unsharp4Threshold
+    if let Some(v) = r.u8(108) {
+        out.add("Unsharp4Threshold", v);
+    }
+}
+
+pub(super) fn nikon_capture_wb_adj_data(r: Block, _cx: &mut Context, out: &mut Tags) {
+    // WBAdjRedBalance
+    if let Some(v) = r.f64(0) {
+        out.add("WBAdjRedBalance", v);
+    }
+    // WBAdjBlueBalance
+    if let Some(v) = r.f64(8) {
+        out.add("WBAdjBlueBalance", v);
+    }
+    // WBAdjMode
+    if let Some(v) = r.u8(16) {
+        let printed = label(wb_adj_mode(v), v);
+        out.add("WBAdjMode", v).set_print(printed);
+    }
+    // WBAdjLighting
+    if let Some(v) = r.u16(20) {
+        let printed = label(wb_adj_lighting(v), v);
+        out.add("WBAdjLighting", v).set_print(printed);
+    }
+    // WBAdjTemperature
+    if let Some(v) = r.u16(24) {
+        out.add("WBAdjTemperature", v);
+    }
+    // WBAdjTint
+    if let Some(v) = r.i32(37) {
+        out.add("WBAdjTint", v);
     }
 }
 
@@ -9168,12 +9813,116 @@ fn date_display_format(value: i64) -> Option<&'static str> {
     })
 }
 
+fn color_boost_type(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Nature",
+        1 => "People",
+        _ => return None,
+    })
+}
+
+fn active_d_lighting_mode(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Unchanged",
+        1 => "Off",
+        2 => "Low",
+        3 => "Normal",
+        4 => "High",
+        6 => "Extra High",
+        7 => "Extra High 1",
+        8 => "Extra High 2",
+        _ => return None,
+    })
+}
+
 fn color_moire_reduction_mode(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Low",
         2 => "Medium",
         3 => "High",
+        _ => return None,
+    })
+}
+
+fn noise_reduction_method(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Faster",
+        1 => "Better Quality",
+        2 => "Better Quality 2013",
+        _ => return None,
+    })
+}
+
+fn photo_effects_type(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "None",
+        1 => "B&W",
+        2 => "Sepia",
+        3 => "Tinted",
+        _ => return None,
+    })
+}
+
+fn red_eye_correction(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
+        1 => "Automatic",
+        2 => "Click on Eyes",
+        _ => return None,
+    })
+}
+
+fn unsharp1_color(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "RGB",
+        1 => "Red",
+        2 => "Green",
+        3 => "Blue",
+        4 => "Yellow",
+        5 => "Magenta",
+        6 => "Cyan",
+        _ => return None,
+    })
+}
+
+fn wb_adj_mode(value: i64) -> Option<&'static str> {
+    Some(match value {
+        1 => "Use Gray Point",
+        2 => "Recorded Value",
+        3 => "Use Temperature",
+        4 => "Calculate Automatically",
+        5 => "Auto2",
+        6 => "Underwater",
+        7 => "Auto1",
+        _ => return None,
+    })
+}
+
+fn wb_adj_lighting(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "None",
+        256 => "Incandescent",
+        512 => "Daylight (direct sunlight)",
+        513 => "Daylight (shade)",
+        514 => "Daylight (cloudy)",
+        768 => "Standard Fluorescent (warm white)",
+        769 => "Standard Fluorescent (3700K)",
+        770 => "Standard Fluorescent (cool white)",
+        771 => "Standard Fluorescent (5000K)",
+        772 => "Standard Fluorescent (daylight)",
+        773 => "Standard Fluorescent (high temperature mercury vapor)",
+        1024 => "High Color Rendering Fluorescent (warm white)",
+        1025 => "High Color Rendering Fluorescent (3700K)",
+        1026 => "High Color Rendering Fluorescent (cool white)",
+        1027 => "High Color Rendering Fluorescent (5000K)",
+        1028 => "High Color Rendering Fluorescent (daylight)",
+        1280 => "Flash",
+        1281 => "Flash (FL-G1 filter)",
+        1282 => "Flash (FL-G2 filter)",
+        1283 => "Flash (TN-A1 filter)",
+        1284 => "Flash (TN-A2 filter)",
+        1536 => "Sodium Vapor Lamps",
         _ => return None,
     })
 }
@@ -11253,6 +12002,8 @@ static MODEL_0: LazyLock<regex::Regex> = LazyLock::new(|| {
 static MODEL_1: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(?i)^NIKON (Z 5|Z 6|Z 6_2|D780)\b"#).expect("generated pattern")
 });
+static MODEL_12: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("(?i)^NIKON D").expect("generated pattern"));
 static MODEL_2: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"(?i)^NIKON (Z 7|Z 7_2)\b"#).expect("generated pattern"));
 static MODEL_3: LazyLock<regex::Regex> =
@@ -11346,6 +12097,7 @@ fn patterns_compile() {
     LazyLock::force(&BYTES_9);
     LazyLock::force(&MODEL_0);
     LazyLock::force(&MODEL_1);
+    LazyLock::force(&MODEL_12);
     LazyLock::force(&MODEL_2);
     LazyLock::force(&MODEL_3);
     LazyLock::force(&MODEL_4);

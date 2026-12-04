@@ -3,9 +3,9 @@
 use std::sync::LazyLock;
 
 use super::{af_point_position, firmware_date, metres, object_distance};
-use crate::Value;
 use crate::makernotes::{Block, Entry, Tags, label};
 use crate::number::perl;
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -441,9 +441,9 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x2089 => {
             if BYTES_1.is_match(e.block.data()) {
-                face_info1(e.block, cx, out);
+                face_info1(e.block.with_order(ByteOrder::Big), cx, out);
             } else if BYTES_2.is_match(e.block.data()) {
-                face_info2(e.block, cx, out);
+                face_info2(e.block.with_order(ByteOrder::Little), cx, out);
             } else {
                 if out.unknown {
                     out.add("FaceInfoUnknown", e.value());

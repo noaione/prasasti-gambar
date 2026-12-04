@@ -409,12 +409,21 @@ conformance diff needs, so milestone 3 is built in three layers:
   data after the TIFF structure, and give a relocated Canon maker note the
   gap after its IFD that `GetMakerNoteOffset` expects (6 bytes for the
   20D and 350D).
-- Next: the other RAW containers with upstream fixtures (NEF, RW2, ORF,
-  RAF, MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The
-  composites the DNG case excludes are shared with them.
-- Latest verification on macOS matched 415 standard conformance cases,
+- NEF reads match. The JPEG pointer (0x201/0x202) of the first SubIFD and
+  IFD2 is JpgFromRaw, and of a Sony IFD0 PreviewImage. EXIF gained
+  TIFF-EPStandardID, the full compression table, CFAPattern decoding and the
+  reference's UserComment header and blank trimming. The generator honours a
+  subdirectory's `ByteOrder` and `Validate` for binary tables, and ports
+  `ProcessNikonCaptureOffsets` and `ProcessNikonCapture`. A maker-note
+  preview inside the note is read from a streamed TIFF file. The SubSec
+  composites and Nikon's AutoFocus and LensSpec are built.
+- Next: the other RAW containers with upstream fixtures (RW2, ORF, RAF,
+  MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The composites
+  the DNG case excludes (LensID, Canon's and the derived optics ones) are
+  shared with them.
+- Latest verification on macOS matched 417 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 108 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 109 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

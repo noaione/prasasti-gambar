@@ -2,10 +2,10 @@
 
 use std::sync::LazyLock;
 
-use crate::Value;
 use crate::makernotes::convert::{compensation_display, plus_sign};
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -1804,18 +1804,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
     match e.id {
         0x0010 => {
             if e.count == 368 || e.count == 5478 {
-                camera_info(e.block, cx, out);
+                camera_info(e.block.with_order(ByteOrder::Big), cx, out);
             } else if e.count == 5506 || e.count == 6118 {
-                camera_info2(e.block, cx, out);
+                camera_info2(e.block.with_order(ByteOrder::Little), cx, out);
             } else if e.count == 15360 {
-                camera_info3(e.block, cx, out);
+                camera_info3(e.block.with_order(ByteOrder::Little), cx, out);
             } else {
                 camera_info_unknown(e.block, cx, out);
             }
         }
         0x0020 => {
             if e.count == 19154 || e.count == 19148 {
-                focus_info(e.block, cx, out);
+                focus_info(e.block.with_order(ByteOrder::Little), cx, out);
             }
         }
         0x0102 => {
@@ -1841,13 +1841,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0114 => {
             if e.count == 280 || e.count == 364 {
-                camera_settings(e.block, cx, out);
+                camera_settings(e.block.with_order(ByteOrder::Big), cx, out);
             } else if e.count == 332 {
-                camera_settings2(e.block, cx, out);
+                camera_settings2(e.block.with_order(ByteOrder::Big), cx, out);
             } else if e.count == 1536 || e.count == 2048 {
-                camera_settings3(e.block, cx, out);
+                camera_settings3(e.block.with_order(ByteOrder::Little), cx, out);
             } else {
-                camera_settings_unknown(e.block, cx, out);
+                camera_settings_unknown(e.block.with_order(ByteOrder::Big), cx, out);
             }
         }
         0x0115 => {
@@ -1860,7 +1860,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0116 => {
             if MODEL_5.is_match(cx.model) {
-                extra_info(e.block, cx, out);
+                extra_info(e.block.with_order(ByteOrder::Big), cx, out);
             } else if MODEL_21.is_match(cx.model) {
                 extra_info2(e.block, cx, out);
             } else {

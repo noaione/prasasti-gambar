@@ -58,9 +58,9 @@ DNG_DEFERRED = (
     ),
 )
 # camera RAW files read through the TIFF handler
-RAW_FIXTURES = ("CanonRaw.cr2",)
-# MakerNote and SubSec composites are not built yet, so IPTC cases compare
-# only the composites derived from IPTC
+RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef")
+# Most MakerNote composites are not built yet, so IPTC cases compare only
+# the composites derived from IPTC, plus EXIF's SubSec ones on readback
 IRB = (
     "File:",
     "IPTC:",
@@ -74,7 +74,7 @@ IRB = (
 # not read yet, and its IPTC3 sits in trailers behind a Vivo trailer that the
 # reference finds by scanning
 TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:", "File:Comment")
-IRB_READBACK = (*IRB, "EXIF:", "JFIF:")
+IRB_READBACK = (*IRB, "EXIF:", "JFIF:", "Composite:SubSec")
 IRB_DEFAULT = (
     "Keywords",
     "Urgency",
