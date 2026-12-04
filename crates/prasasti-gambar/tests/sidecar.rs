@@ -483,3 +483,22 @@ fn cleans_unknown_xmp_names_and_pads_lang_alt_lists() {
         &Value::List(vec![Value::from(""), Value::from("B")])
     );
 }
+
+#[test]
+fn names_repaired_iptc_core_tags_by_their_group() {
+    let packet = b"<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:Iptc4xmpCore=\"http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/\">
+<Iptc4xmpCore:Scene>011100</Iptc4xmpCore:Scene>
+</rdf:Description></rdf:RDF></x:xmpmeta>";
+    let scene = TagSelector::qualified(Group::Xmp, "Scene");
+    let plan = EditPlan::from([Edit::set(
+        scene,
+        Value::List(vec![Value::from("011100"), Value::from("011200")]),
+    )]);
+    let mut updated = Vec::new();
+    let report = rewrite(&mut Cursor::new(packet), &mut updated, &plan, &options()).unwrap();
+    // the reference's warning for `-XMP-iptcCore:Scene+=011200`
+    assert_eq!(
+        report.warnings(),
+        ["[minor] Fixed incorrect list type for XMP-iptcCore:Scene"]
+    );
+}

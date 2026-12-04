@@ -1098,11 +1098,8 @@ fn repair_path(
     } else {
         "list type"
     };
-    let group = catalog::TABLE_PREFIXES
-        .iter()
-        .find(|(table, _)| *table == entry.0)
-        .map_or(entry.0, |(_, prefix)| prefix);
-    let tag = format!("XMP-{group}:{}", entry.2);
+    // the family 1 group is the table name, not the XML prefix
+    let tag = format!("XMP-{}:{}", entry.0, entry.2);
     let matches: Vec<_> = std::iter::once(first).chain(matches).collect();
     let mut destinations = std::collections::HashSet::new();
     if matches.iter().any(|(old, fixed)| {
