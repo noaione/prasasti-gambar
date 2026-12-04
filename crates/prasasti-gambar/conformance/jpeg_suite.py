@@ -61,6 +61,7 @@ MAKER_NOTE_SAMPLES = (
     "GE.jpg",
     "FLIR.jpg",
     "Apple.jpg",
+    "Panasonic.jpg",
 )
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"

@@ -13,6 +13,7 @@ mod ge;
 mod jvc;
 mod layout;
 mod motorola;
+mod panasonic;
 mod plist;
 mod ricoh;
 mod sanyo;

@@ -37,6 +37,7 @@ VENDORS = {
     "ge": ["GE::Main"],
     "flir": ["FLIR::Main"],
     "apple": ["Apple::Main"],
+    "panasonic": ["Panasonic::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -114,6 +115,23 @@ PORTS: dict[str, tuple[str, str]] = {
     ),
     "my @a = split ' ', $val; sprintf('%.2f - %.2f m', $a[0] <= $a[1] ? @a : reverse @a);": (
         "distance_range(&$V)",
+        "text",
+    ),
+    r'$val=~/[\0-\x2f]/ ? join(" ",unpack("C*",$val)) : $val': (
+        "firmware_version(e.block.data())",
+        "text",
+    ),
+    r"return $val unless $val=~/^([A-Z][0-9A-Z]{2})(\d{2})(\d{2})(\d{2})(\d{4})/; "
+    'my $yr = $2 + ($2 < 70 ? 2000 : 1900); return "($1) $yr:$3:$4 no. $5";': (
+        "serial_number(&$V.to_string())",
+        "text",
+    ),
+}
+
+# The dumper gives anonymous subs in a package the same name.
+ANONYMOUS_PORTS = {
+    ("sub Image::ExifTool::Panasonic::__ANON__", "TimeSincePowerOn", "Print"): (
+        "elapsed_time($N)",
         "text",
     ),
 }
@@ -487,7 +505,10 @@ class Generator:
         if code is None:
             return "true"
         kept = set(self.state)
-        result = self.translate(squash(code), data, count)
+        expression = "\n".join(
+            line for line in code.splitlines() if not line.lstrip().startswith("#")
+        )
+        result = self.translate(squash(expression), data, count)
         if result is None:
             self.state = kept
             self.note("Cond", code)
@@ -691,8 +712,16 @@ class Generator:
             return Value(target, "text", lets=[f"let {target} = {expression};"])
         source = squash(conv["code"])
         forms = views(value.var, value.kind)
-        if source in PORTS:
-            template, out = PORTS[source]
+        if source == "$val=~tr/ /./; $val" and value.kind in ("text", "ints"):
+            expression = (
+                f"{value.var}.replace(' ', \".\")"
+                if value.kind == "text"
+                else f'{value.var}.iter().map(i64::to_string).collect::<Vec<_>>().join(".")'
+            )
+            return Value(target, "text", lets=[f"let {target} = {expression};"])
+        port = PORTS.get(source) or ANONYMOUS_PORTS.get((source, info["name"], phase))
+        if port:
+            template, out = port
             expression = self.port(template, value)
             if expression and out.startswith("opt-"):
                 return Value(
