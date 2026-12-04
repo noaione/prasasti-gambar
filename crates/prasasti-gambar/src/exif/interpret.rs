@@ -868,12 +868,22 @@ fn sub_sec_date(date: &str, sub_sec: Option<String>, offset: Option<String>) -> 
 }
 
 pub(crate) fn composites(output: &mut Metadata) {
-    let thumbnails: Vec<_> = output
+    let mut thumbnails: Vec<_> = output
         .tags
         .extract_if(.., |tag| {
             tag.group == Group::Ifd1 && tag.name() == "ThumbnailImage"
         })
         .collect();
+    // the rebuilt TIFF images are composites too, found while building
+    // ThumbnailTIFF, which sorts after ThumbnailImage
+    let mut rebuilt: Vec<_> = output
+        .tags
+        .extract_if(.., |tag| {
+            matches!(tag.name(), "PreviewTIFF" | "ThumbnailTIFF")
+        })
+        .collect();
+    rebuilt.sort_by_key(|tag| tag.name() == "ThumbnailTIFF");
+    thumbnails.extend(rebuilt);
     let get = |group, name| output.get(&TagSelector::qualified(group, name));
     let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
     let aperture = get(Group::ExifIfd, "FNumber").or_else(|| get(Group::ExifIfd, "ApertureValue"));
@@ -999,8 +1009,6 @@ pub(crate) fn composites(output: &mut Metadata) {
             tags.push(Tag::new(group, name, value.into()));
         }
     }
-    // shortcut: the reference also rebuilds an uncompressed reduced-resolution
-    // IFD as ThumbnailTIFF or PreviewTIFF, port RebuildTIFF when a case needs it
     tags.extend(thumbnails);
     for (name, coordinate) in [("GPSLatitude", &latitude), ("GPSLongitude", &longitude)] {
         if let Some((value, display)) = coordinate {

@@ -417,13 +417,19 @@ conformance diff needs, so milestone 3 is built in three layers:
   `ProcessNikonCaptureOffsets` and `ProcessNikonCapture`. A maker-note
   preview inside the note is read from a streamed TIFF file. The SubSec
   composites and Nikon's AutoFocus and LensSpec are built.
-- Next: the other RAW containers with upstream fixtures (RW2, ORF, RAF,
-  MRW, CRW, CR3, X3F, IIQ), then the 34 native RAW captures. The composites
-  the DNG case excludes (LensID, Canon's and the derived optics ones) are
-  shared with them.
-- Latest verification on macOS matched 417 standard conformance cases,
+- Phase One IIQ reads match: a generated `phaseone` vendor ports
+  `ProcessPhaseOne` (16- and 12-byte entries, the format guessed from the
+  entry and the int32s float heuristic). EXIF reads `Rating` and
+  `RatingPercent`. `RebuildTIFF` and `GenerateTIFF` are ported, so
+  ThumbnailTIFF and PreviewTIFF are built byte for byte (DNG and IIQ binary
+  cases), and ThumbnailTIFF is no longer excluded from the DNG case.
+- Next: the RAW containers with their own structure (RW2, RAF, MRW, CRW,
+  CR3, X3F; there is no upstream ORF fixture), then the 34 native RAW
+  captures. The composites the DNG case excludes (LensID, Canon's and the
+  derived optics ones) are shared with them.
+- Latest verification on macOS matched 422 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 109 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 112 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

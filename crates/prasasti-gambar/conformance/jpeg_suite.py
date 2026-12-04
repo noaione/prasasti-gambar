@@ -34,7 +34,6 @@ DEFERRED = ("Composite:FocalLength35efl",)
 # and lens composites, are not built yet
 DNG_DEFERRED = (
     *DEFERRED,
-    "EXIF:IFD0:ThumbnailTIFF",
     *(
         f"Composite:{name}"
         for name in (
@@ -58,7 +57,7 @@ DNG_DEFERRED = (
     ),
 )
 # camera RAW files read through the TIFF handler
-RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef")
+RAW_FIXTURES = ("CanonRaw.cr2", "Nikon.nef", "PhaseOne.iiq")
 # Most MakerNote composites are not built yet, so IPTC cases compare only
 # the composites derived from IPTC, plus EXIF's SubSec ones on readback
 IRB = (
@@ -199,6 +198,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "cr2": ("CR2", "CR2"),
         "nef": ("NEF", "NEF"),
         "rw2": ("RW2", "RW2"),
+        "iiq": ("IIQ", "IIQ"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
         "png": ("PNG", "PNG"),
@@ -954,6 +954,21 @@ def scenarios() -> list[Scenario]:
         scenario_read(
             "makernotes-olympuse1-preview",
             "OlympusE1.jpg",
+            "binary",
+            selector={"name": "PreviewImage", "group": "MakerNotes"},
+        ),
+        *[
+            scenario_read(
+                f"raw-{Path(sample).stem.lower()}-thumbnail-tiff",
+                sample,
+                "binary",
+                selector={"name": "ThumbnailTIFF"},
+            )
+            for sample in ("DNG.dng", "PhaseOne.iiq")
+        ],
+        scenario_read(
+            "raw-nikon-preview",
+            "Nikon.nef",
             "binary",
             selector={"name": "PreviewImage", "group": "MakerNotes"},
         ),

@@ -43,6 +43,8 @@ const IMAGE: &[Definition] = &[
     (0x0212, "YCbCrSubSampling", Short),
     (0x0213, "YCbCrPositioning", Short),
     (0x0214, "ReferenceBlackWhite", Rational),
+    (0x4746, "Rating", Short),
+    (0x4749, "RatingPercent", Short),
     (0x828d, "CFARepeatPatternDim", Short),
     (0x828e, "CFAPattern2", Byte),
     (0x8298, "Copyright", Ascii),

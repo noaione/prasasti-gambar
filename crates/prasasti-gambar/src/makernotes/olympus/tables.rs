@@ -1523,9 +1523,15 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1000 => {
             if let Some(v) = e.rational() {
-                let printed = exposure_time(v.as_f64());
+                let value = if v.as_f64().abs() < 100.0 {
+                    2.0_f64.powf(-v.as_f64())
+                } else {
+                    0.0
+                };
+                let printed = exposure_time(value);
                 out.add("ShutterSpeedValue", e.value())
                     .set_priority(0)
+                    .set_value(value)
                     .set_print(printed);
             }
         }
@@ -1534,9 +1540,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1002 => {
             if let Some(v) = e.rational() {
-                let printed = format!("{:.1}", v.as_f64());
+                let value = 2.0_f64.powf(v.as_f64() / 2.0);
+                let printed = format!("{:.1}", value);
                 out.add("ApertureValue", e.value())
                     .set_priority(0)
+                    .set_value(value)
                     .set_print(printed);
             }
         }

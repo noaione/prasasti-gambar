@@ -45,6 +45,7 @@ VENDORS = {
     "pentax": ["Pentax::Main", "Pentax::Type2"],
     "nikon": ["Nikon::Main", "Nikon::Type2"],
     "sony": ["Sony::Main"],
+    "phaseone": ["PhaseOne::Main"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -58,6 +59,21 @@ PORTS: dict[str, tuple[str, str]] = {
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
     'sprintf("%.2f", $val)': ('format!("{:.2}", $N)', "text"),
     'sprintf("%.4f", $val)': ('format!("{:.4}", $N)', "text"),
+    "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    "2 ** ($val / 2)": ("2.0_f64.powf($N / 2.0)", "num"),
+    "abs($val)<100 ? 2**(-$val) : 0": (
+        "if $N.abs() < 100.0 { 2.0_f64.powf(-$N) } else { 0.0 }",
+        "num",
+    ),
+    'sprintf("%.2f C",$val)': ('format!("{:.2} C", $N)', "text"),
+    "my @a = map { sprintf('%.3f', $_) } split ' ', $val; return \"@a\";": (
+        'numbers(&Value::from($V.clone())).iter().map(|n| format!("{n:.3}")).collect::<Vec<_>>().join(" ")',
+        "text",
+    ),
+    'my @a=split " ",$val;join " ", map { sprintf("%.5g",$_) } @a': (
+        'numbers(&Value::from($V.clone())).iter().map(|n| general(*n, 5)).collect::<Vec<_>>().join(" ")',
+        "text",
+    ),
     "5 * 2**($val/24)": ("5.0 * 2.0_f64.powf($N / 24.0)", "num"),
     '$val ? sprintf("%.2f m",$val) : "inf"': ("focus_display($N)", "text"),
     "0.01 * 10**($val/40)": ("0.01 * 10.0_f64.powf($N / 40.0)", "num"),
@@ -623,6 +639,8 @@ def process(table: dict[str, Any]) -> str | None:
         return "offsets"
     if proc.endswith("NikonCapture::ProcessNikonCapture"):
         return "capture"
+    if proc.endswith("PhaseOne::ProcessPhaseOne"):
+        return "phaseone"
     return None
 
 
@@ -1130,6 +1148,9 @@ class Generator:
                 return None
             return Value(target, "text", lets=[f"let {target} = {expression};"])
         source = squash(conv["code"])
+        if source == "$self->ConvertDateTime($val)":
+            # without a DateFormat option the reference prints the value as is
+            return None
         forms = views(value.var, value.kind)
         if prefix := re.fullmatch(r"\$val =~ s/([A-Za-z]+:)\\s\*//, \$val", source):
             call = f"strip_field(&{value.var}.to_string(), {text(prefix[1])})"
@@ -1224,6 +1245,8 @@ class Generator:
                 raw = "Value::Bytes(e.binary())"
             elif value.kind == "bytes":
                 raw = f"Value::Bytes({value.var}.to_vec())"
+            elif value.kind == "value":
+                raw = f"Value::Bytes({value.var}.to_string().into_bytes())"
             else:
                 raw = f"Value::Bytes(Value::from({raw}).to_string().into_bytes())"
         add = f"out.add({text(info['name'])}, {raw})"
@@ -1775,6 +1798,91 @@ class Generator:
             ]
         )
 
+    def phaseone(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessPhaseOne: a header naming the byte order and
+        the directory, then entries of a tag ID, (in 16-byte entries) a format
+        size, a value size and the value or its offset."""
+        size = int(table["vars"]["ENTRY_SIZE"])
+        header = (
+            '(data.starts_with(b"IIII") && &data[5..8] == b"waR" || data.starts_with(b"MMMMRaw"))'
+            if size == 16
+            else 'matches!(&data[..8], b"IIII\\x01\\0\\0\\0" | b"MMMM\\0\\0\\0\\x01")'
+        )
+        arms = []
+        for tag_id in sorted(table["tags"], key=float):
+            if not re.fullmatch(r"\d+", tag_id):
+                continue
+            info = table["tags"][tag_id][0]
+            sub = (info.get("subdirectory") or {}).get("TagTable")
+            spec = info.get("format")
+            if sub:
+                body = self.call(sub, "r")
+            elif spec:
+                width = FORMATS[spec][0]
+                # the reference sizes every value by its entry; a print
+                # conversion that splits it needs the whole list
+                splits = "split" in json.dumps(info.get("printconv") or {})
+                if spec in ("string", "undef") or "count" in info or splits:
+                    spec = (
+                        f"{spec}[r.len()]"
+                        if width == 1
+                        else f"{spec}[r.len() / {width}]"
+                    )
+                read = self.read(spec, "int8u", "0")
+                if read is None:
+                    continue
+                expression, kind, _ = read
+                body = collapse(
+                    f"let Some(v) = {expression}",
+                    self.tag(info, Value("v", kind), raw_value("v", kind)),
+                )
+            elif info.get("printconv") or info.get("valueconv"):
+                body = collapse(
+                    "let Some(v) = int(&value)",
+                    self.tag(info, Value("v", "int"), "v"),
+                )
+            else:
+                body = self.tag(info, Value("value", "value"), "value")
+            if body:
+                arms.append(f"{tag_id} => {{\n" + "\n".join(body) + "\n}")
+        dynamic = any("value" in re.findall(r"\w+", arm) for arm in arms)
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "let data = r.data();",
+                f"if data.len() < 12 || !({header}) {{ return; }}",
+                'let order = if data.starts_with(b"II") { ByteOrder::Little } else { ByteOrder::Big };',
+                "let note = Block::new(data, order);",
+                "let Some(ifd) = note.u32(8).and_then(|ifd| usize::try_from(ifd).ok()) else { return };",
+                "if ifd + 8 > data.len() { return; }",
+                "let Some(count) = note.u32(ifd).and_then(|count| usize::try_from(count).ok()) else { return };",
+                f"if !(2..=300).contains(&count) || ifd + 8 + {size} * count > data.len() {{ return; }}",
+                "for index in 0..count {",
+                f"let entry = ifd + 8 + {size} * index;",
+                f"let (Some(id), Some(size)) = (note.u32(entry), note.u32(entry + {size - 8})) else {{ return }};",
+                f"let format = {'phase_one_format(note.u32(entry + 4))' if size == 16 else 'if size % 4 != 0 { "undef" } else { "int32s" }'};",
+                f"let mut at = entry + {size - 4};",
+                "if size > 4 {",
+                "if size > 0x7fff_ffff { return; }",
+                "let Some(offset) = note.u32(at).and_then(|offset| usize::try_from(offset).ok()) else { return };",
+                "at = offset;",
+                "}",
+                "let Some(value) = data.get(at..).and_then(|rest| rest.get(..size as usize)) else { return };",
+                "let r = Block::new(value, order);",
+                *(
+                    ["let value = phase_one_value(r, format);"]
+                    if dynamic
+                    else ["let _ = format;"]
+                ),
+                "match id {",
+                *arms,
+                "_ => {}",
+                "}",
+                "}",
+                "}\n",
+            ]
+        )
+
     def uses(self, code: str) -> list[str]:
         """`use` lines for the hand-written ports and types the code calls."""
         called = lambda names: [
@@ -1826,6 +1934,8 @@ class Generator:
                     functions.append(self.offsets(name, table))
                 case "capture":
                     functions.append(self.capture(name, table))
+                case "phaseone":
+                    functions.append(self.phaseone(name, table))
         functions = reachable(functions, [self.names[root] for root in self.roots])
         # a value is kept only when a reachable condition reads it
         code = "\n".join(functions)

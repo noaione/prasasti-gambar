@@ -8,7 +8,7 @@ use super::{
 use crate::Value;
 use crate::makernotes::convert::{
     decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_fraction,
-    print_parameter,
+    print_parameter, unix_time,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, label, label_hex, whole};
 use crate::number::{general, perl};
@@ -870,13 +870,15 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u32(1114)
         && v != 0
     {
-        out.add("TimeStamp1", v);
+        let value = unix_time(v as f64);
+        out.add("TimeStamp1", v).set_value(value);
     }
     // TimeStamp
     if let Some(v) = r.u32(1118)
         && v != 0
     {
-        out.add("TimeStamp", v);
+        let value = unix_time(v as f64);
+        out.add("TimeStamp", v).set_value(value);
     }
 }
 
@@ -1971,7 +1973,8 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(284)
         && v != 0
     {
-        out.add("TimeStamp", v);
+        let value = unix_time(v as f64);
+        out.add("TimeStamp", v).set_value(value);
     }
 }
 
@@ -3420,7 +3423,8 @@ pub(super) fn camera_info_r50_v(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(2123)
         && v != 0
     {
-        out.add("PowerOnTime", v);
+        let value = unix_time(v as f64);
+        out.add("PowerOnTime", v).set_value(value);
     }
 }
 
@@ -3429,7 +3433,8 @@ pub(super) fn camera_info_r5m2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(2123)
         && v != 0
     {
-        out.add("PowerOnTime", v);
+        let value = unix_time(v as f64);
+        out.add("PowerOnTime", v).set_value(value);
     }
     // FormatFileNumber
     if let Some(v) = r.u16(2145)
@@ -3510,7 +3515,8 @@ pub(super) fn camera_info_r6m3(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(2123)
         && v != 0
     {
-        out.add("PowerOnTime", v);
+        let value = unix_time(v as f64);
+        out.add("PowerOnTime", v).set_value(value);
     }
     // ImageCount
     if let Some(v) = r.u16(2157) {

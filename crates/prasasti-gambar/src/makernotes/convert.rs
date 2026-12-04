@@ -114,6 +114,11 @@ pub(super) fn numbers(value: &Value) -> Vec<f64> {
     }
 }
 
+/// `ConvertUnixTime` in UTC with whole seconds.
+pub(super) fn unix_time(seconds: f64) -> String {
+    crate::number::unix_time(seconds)
+}
+
 /// `PrintExposureTime`: fractions of a second below 0.25 s.
 pub(super) fn exposure_time(seconds: f64) -> String {
     crate::xmp::print_exposure_time(seconds)

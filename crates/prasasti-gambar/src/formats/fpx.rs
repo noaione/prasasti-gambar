@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::io::{Read, Seek};
 
 use super::blocks::{self, Family};
+use crate::number::unix_time;
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 
 const SIGNATURE: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
@@ -500,41 +501,6 @@ fn utf16(bytes: &[u8], order: ByteOrder) -> String {
         .map(|pair| order.u16(pair))
         .collect();
     String::from_utf16_lossy(&units)
-}
-
-/// The reference's `ConvertUnixTime` with whole seconds.
-fn unix_time(seconds: f64) -> String {
-    if seconds == 0.0 {
-        return "0000:00:00 00:00:00".into();
-    }
-    let mut whole = seconds.floor();
-    let fraction = seconds - whole;
-    // `%.0f` rounds half to even
-    if fraction > 0.5 {
-        whole += 1.0;
-    }
-    let days = (whole / 86400.0).floor() as i64;
-    let rest = whole as i64 - days * 86400;
-    let (year, month, day) = civil(days);
-    format!(
-        "{year:4}:{month:02}:{day:02} {:02}:{:02}:{:02}",
-        rest / 3600,
-        rest / 60 % 60,
-        rest % 60
-    )
-}
-
-/// Days since 1970-01-01 to a proleptic Gregorian date.
-fn civil(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
 fn time_span(seconds: f64) -> String {

@@ -19,6 +19,7 @@ mod nikon;
 mod olympus;
 mod panasonic;
 mod pentax;
+mod phaseone;
 mod plist;
 mod ricoh;
 mod sanyo;

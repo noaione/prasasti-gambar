@@ -4,6 +4,7 @@ mod field;
 mod geotiff;
 mod geotiff_catalog;
 mod interpret;
+mod rebuild;
 mod write;
 
 use std::borrow::Cow;
@@ -33,6 +34,9 @@ struct Directory<'a> {
     /// 0x0201 for a JPEG pointer), and its bytes once loaded.
     preview: Option<(u64, usize, u16)>,
     preview_data: Option<Cow<'a, [u8]>>,
+    /// An uncompressed reduced-resolution image rebuilt as a TIFF file, and
+    /// its name (ThumbnailTIFF or PreviewTIFF).
+    rebuilt: Option<(&'static str, Vec<u8>)>,
 }
 
 impl<'a> Directory<'a> {
@@ -45,6 +49,7 @@ impl<'a> Directory<'a> {
             thumbnail: None,
             preview: None,
             preview_data: None,
+            rebuilt: None,
         }
     }
 
@@ -71,21 +76,41 @@ impl<'a> Directory<'a> {
     fn load_previews<F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>>(
         &mut self,
         bytes: &mut F,
+        order: ByteOrder,
+        thumbnail: &mut bool,
     ) {
         if let Some((offset, size, _)) = self.preview {
             // a preview that does not fit the budget is skipped, not an error
             self.preview_data = bytes(offset, size).ok();
         }
+        if let Some((strips, fields, width)) = rebuild::plan(&self.entries, order) {
+            let mut image = Vec::new();
+            let loaded = strips.iter().all(|&(offset, size)| {
+                bytes(offset, size)
+                    .map(|strip| image.extend_from_slice(&strip))
+                    .is_ok()
+            });
+            if loaded {
+                // the first small one is the thumbnail, any other a preview
+                let name = if *thumbnail || width > 256 {
+                    "PreviewTIFF"
+                } else {
+                    *thumbnail = true;
+                    "ThumbnailTIFF"
+                };
+                self.rebuilt = Some((name, rebuild::generate(&fields, &image, order)));
+            }
+        }
         for entry in &mut self.entries {
             if let Some(child) = &mut entry.child {
-                child.load_previews(bytes);
+                child.load_previews(bytes, order, thumbnail);
             }
             for (_, child) in &mut entry.sub_ifds {
-                child.load_previews(bytes);
+                child.load_previews(bytes, order, thumbnail);
             }
         }
         if let Some(next) = &mut self.next {
-            next.load_previews(bytes);
+            next.load_previews(bytes, order, thumbnail);
         }
     }
 
@@ -394,7 +419,7 @@ impl<'a> Exif<'a> {
         };
         let mut root = parser.directory(Group::Ifd0, root_offset, None)?;
         // after the directories, so previews never starve them of the budget
-        root.load_previews(&mut parser.bytes);
+        root.load_previews(&mut parser.bytes, order, &mut false);
         Ok(Self {
             order,
             big,
@@ -653,6 +678,11 @@ fn collect_tags(
             image[0] = 0xff;
         }
         let mut tag = Tag::new(directory.group, name, Value::Bytes(image));
+        tag.location = directory.location.clone();
+        output.tags.push(tag);
+    }
+    if let Some((name, image)) = &directory.rebuilt {
+        let mut tag = Tag::new(directory.group, *name, Value::Bytes(image.clone()));
         tag.location = directory.location.clone();
         output.tags.push(tag);
     }

@@ -3,7 +3,7 @@
 use super::detect::Table;
 use super::{
     Layout, Parent, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, kodak, minolta, motorola,
-    nikon, olympus, panasonic, pentax, ricoh, sanyo, sigma, sony,
+    nikon, olympus, panasonic, pentax, phaseone, ricoh, sanyo, sigma, sony,
 };
 use crate::Metadata;
 
@@ -162,6 +162,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "Sony", &parent.make, unknown),
+        ),
+        Table::PhaseOneMain => phaseone::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "PhaseOne", &parent.make, unknown),
         ),
         // shortcut: vendors without a folder are detected and skipped
         _ => {}
