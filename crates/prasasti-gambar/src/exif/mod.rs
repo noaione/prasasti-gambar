@@ -24,6 +24,21 @@ pub(crate) use write::{apply, apply_embedded, apply_file, avoided, writes};
 
 const MAX_IFDS: usize = 32;
 const MAX_FIELD_BYTES: usize = 4 * u16::MAX as usize;
+/// Offset and byte-count fields for image data copied separately on a rewrite.
+const IMAGE_FIELDS: &[(u16, u16)] = &[
+    (0x0111, 0x0117),
+    (0x0144, 0x0145),
+    (0xbcc0, 0xbcc1),
+    (0xbcc2, 0xbcc3),
+];
+
+fn image_values(entry: &Entry<'_>, order: ByteOrder) -> Option<Vec<u64>> {
+    match entry.kind.decode(&entry.data, order) {
+        Value::List(items) => items.iter().map(Value::as_u64).collect(),
+        Value::Bytes(_) => None,
+        item => Some(vec![item.as_u64()?]),
+    }
+}
 
 struct Directory<'a> {
     group: Group,
@@ -449,17 +464,17 @@ impl<'a> Exif<'a> {
 /// Returns the file length and the end of the furthest structure read.
 pub(crate) fn open_tiff(
     input: &mut (impl Read + Seek),
-    mut budget: u64,
+    budget: &mut u64,
     tiff_type: &'static str,
 ) -> Result<(Exif<'static>, u64, u64), Error> {
     let len = input.seek(SeekFrom::End(0))?;
     let mut end = 0;
-    let field_limit = usize::try_from(budget).unwrap_or(usize::MAX);
+    let field_limit = usize::try_from(*budget).unwrap_or(usize::MAX);
     let source = |offset: u64, size: usize| {
         if offset.checked_add(size as u64).is_none_or(|end| end > len) {
             return Err(Error::InvalidExif("offset outside the TIFF file"));
         }
-        budget = budget
+        *budget = budget
             .checked_sub(size as u64)
             .ok_or(Error::LimitExceeded("TIFF metadata bytes"))?;
         end = end.max(offset + size as u64);
@@ -470,6 +485,42 @@ pub(crate) fn open_tiff(
     };
     let exif = Exif::parse_source(source, field_limit, 0, Some(tiff_type), Group::Ifd0)?;
     Ok((exif, len, end))
+}
+
+impl Exif<'_> {
+    /// Bounds trailer discovery by every strip, tile and JPEG image in the TIFF.
+    pub(crate) fn image_end(&self, start: u64) -> Option<u64> {
+        fn end(directory: &Directory<'_>, order: ByteOrder, mut at: u64) -> Option<u64> {
+            if matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
+                for &(offsets, counts) in IMAGE_FIELDS.iter().chain(&[(0x0201, 0x0202)]) {
+                    let Some(offsets) = directory.entry(offsets) else {
+                        continue;
+                    };
+                    let starts = image_values(offsets, order)?;
+                    let sizes = image_values(directory.entry(counts)?, order)?;
+                    if starts.len() != sizes.len() {
+                        return None;
+                    }
+                    for (offset, size) in starts.into_iter().zip(sizes) {
+                        at = at.max(offset.checked_add(size)?);
+                    }
+                }
+            }
+            for entry in &directory.entries {
+                if let Some(child) = &entry.child {
+                    at = end(child, order, at)?;
+                }
+                for (_, child) in &entry.sub_ifds {
+                    at = end(child, order, at)?;
+                }
+            }
+            if let Some(next) = &directory.next {
+                at = end(next, order, at)?;
+            }
+            Some(at)
+        }
+        end(&self.root, self.order, start)
+    }
 }
 
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop

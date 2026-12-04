@@ -371,3 +371,60 @@ fn rejects_jpeg_xr_with_an_out_of_bounds_alpha_plane() {
     ));
     assert!(output.is_empty());
 }
+
+#[test]
+fn rewrites_tiff_afcp_and_fotostation_trailers() {
+    use metagambar::{Edit, Group};
+
+    // A one-pixel TIFF with an odd strip, unknown suffix bytes and AFCP and
+    // FotoStation trailers from the reference fixtures. The expected files
+    // are complete ExifTool 13.64 rewrites.
+    let source = include_bytes!("data/tiff-trailers.tif");
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    for (edit, expected) in [
+        (
+            Edit::set(city.clone(), "New"),
+            include_bytes!("data/tiff-trailers-city.tif").as_slice(),
+        ),
+        (
+            Edit::remove(city.clone()),
+            include_bytes!("data/tiff-trailers-no-city.tif").as_slice(),
+        ),
+        (
+            Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Test name"),
+            include_bytes!("data/tiff-trailers-artist.tif").as_slice(),
+        ),
+        (
+            Edit::remove(TagSelector::qualified(Group::Iptc, "ExpirationTime")),
+            source.as_slice(),
+        ),
+    ] {
+        assert_eq!(edited(source, [edit]), expected);
+    }
+
+    let info = read_bytes(
+        include_bytes!("data/tiff-trailers-city.tif"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let cities: Vec<_> = info
+        .select(&city)
+        .map(|tag| (tag.location(), tag.display_value()))
+        .collect();
+    assert_eq!(
+        cities,
+        [
+            ("IPTC", "New".into()),
+            ("IPTC2", "New".into()),
+            ("IPTC3", "New".into()),
+        ]
+    );
+
+    // If image data spans the suffix, its contents cannot be trailers.
+    let mut within_strip = source.to_vec();
+    let strip_count = u32::try_from(within_strip.len() - 122).unwrap();
+    within_strip[114..118].copy_from_slice(&strip_count.to_le_bytes());
+    let info = read_bytes(&within_strip, &ReadOptions::default()).unwrap();
+    assert!(info.get(&city).is_none());
+    assert_eq!(edited(&within_strip, [Edit::remove(city)]), within_strip);
+}

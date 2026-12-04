@@ -64,9 +64,9 @@ Recorded separately from the milestone 2 gate.
   (`src/formats/crw.rs` `vrd`).
 - **TIFF and precedence**: more IPTC and XMP precedence combinations.
   IFDs after IFD1 are numbered IFD2, IFD3 and so on as the reference does.
-- **TIFF trailers**: unknown data after the TIFF structure is copied, but
-  trailers the reference identifies there (AFCP and others) are not rewritten
-  (`src/formats/tiff.rs` `copy_trailer`).
+- **TIFF trailers**: AFCP offsets and AFCP and FotoStation IPTC edits match
+  on standalone and stacked trailers. More trailer formats and layouts
+  listed for JPEG below still need TIFF fixtures where applicable.
 
 ## 3. carrier variant depth
 

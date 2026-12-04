@@ -7,7 +7,7 @@ use std::io::{Read, Seek, SeekFrom};
 use crate::{Edit, Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Kind {
+enum Kind {
     /// AXS File Concatenation Protocol; its directory holds absolute offsets.
     Afcp,
     FotoStation,
@@ -19,10 +19,41 @@ pub(super) enum Kind {
 
 const VIVO_FOOTER: &[u8] = b"\xff\xff\xff\xff\x1b*9HWfu\x84\x93\xa2\xb1";
 
-pub(super) struct Trailer {
-    pub kind: Kind,
+pub(in crate::formats) struct Trailer {
+    kind: Kind,
     pub start: u64,
     pub end: u64,
+}
+
+impl Trailer {
+    pub(in crate::formats) fn needs_rewrite(&self, iptc: bool) -> bool {
+        matches!(self.kind, Kind::Afcp | Kind::Samsung) || (self.kind == Kind::FotoStation && iptc)
+    }
+
+    pub(in crate::formats) fn rebuild(
+        &self,
+        data: &[u8],
+        destination: u64,
+        edits: &[IptcEdit<'_>],
+        applied: &mut [bool],
+        offset_minutes: Option<i16>,
+        warnings: &mut Vec<String>,
+    ) -> Result<Vec<u8>, Error> {
+        match self.kind {
+            Kind::Afcp => afcp_at(
+                data,
+                self.start,
+                destination,
+                edits,
+                applied,
+                offset_minutes,
+                warnings,
+            ),
+            Kind::Samsung => samsung_at(data, destination),
+            Kind::FotoStation => foto_edit(data, edits, applied, offset_minutes, warnings),
+            _ => unreachable!("check whether the trailer needs rewriting"),
+        }
+    }
 }
 
 fn read_at(input: &mut (impl Read + Seek), at: u64, len: usize) -> Result<Vec<u8>, Error> {
@@ -34,7 +65,7 @@ fn read_at(input: &mut (impl Read + Seek), at: u64, len: usize) -> Result<Vec<u8
 
 /// The known trailers between `first` (the end of the image) and `end`,
 /// last first. Scanning stops at data it does not recognize.
-pub(super) fn scan(
+pub(in crate::formats) fn scan(
     input: &mut (impl Read + Seek),
     first: u64,
     end: u64,
@@ -217,7 +248,7 @@ fn samsung(data: &[u8]) -> Option<Samsung<'_>> {
     }
 }
 
-pub(super) fn samsung_at(data: &[u8], start: u64) -> Result<Vec<u8>, Error> {
+fn samsung_at(data: &[u8], start: u64) -> Result<Vec<u8>, Error> {
     let invalid = || Error::UnsafeRewrite("a malformed Samsung trailer");
     let info = samsung(data).ok_or_else(invalid)?;
     let mut output = data.to_vec();
@@ -319,7 +350,7 @@ fn edit_iptc<'a>(
 }
 
 /// AFCP directory entries hold absolute offsets to their data.
-pub(super) fn afcp_at(
+fn afcp_at(
     data: &[u8],
     start: u64,
     new_start: u64,
@@ -406,7 +437,7 @@ fn foto_records(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
     Some(records)
 }
 
-pub(super) fn foto_edit(
+fn foto_edit(
     data: &[u8],
     edits: &[IptcEdit<'_>],
     applied: &mut [bool],
@@ -439,7 +470,7 @@ pub(super) fn foto_edit(
 
 /// Reads the tags of the trailers `scan` found. `iptc_count` numbers IPTC
 /// outside APP13 as the reference's `IPTC2`, `IPTC3`, ...
-pub(super) fn extract(
+pub(in crate::formats) fn extract(
     input: &mut (impl Read + Seek),
     trailers: &[Trailer],
     output: &mut Metadata,

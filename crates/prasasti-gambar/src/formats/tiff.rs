@@ -2,7 +2,9 @@
 //! Photoshop resources and an ICC profile.
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::ops::Range;
 
+use super::{blocks, jpeg::trailer};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -64,7 +66,8 @@ pub(crate) fn read(
     options: &ReadOptions,
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
-    let (tiff, _, _) = exif::open_tiff(input, options.max_metadata_bytes, tiff_type(extension))?;
+    let mut budget = options.max_metadata_bytes;
+    let (tiff, len, end) = exif::open_tiff(input, &mut budget, tiff_type(extension))?;
     let mut output = Metadata::default();
     let kind = tiff.tiff_type.unwrap_or("TIFF");
     let (kind, mime) = if tiff.big {
@@ -119,6 +122,27 @@ pub(crate) fn read(
     {
         warnings.push(photoshop::STALE_IPTC_DIGEST.into());
     }
+    if kind == "TIFF"
+        && let Some(end) = tiff.image_end(end).filter(|&end| end <= len)
+    {
+        let trailers = trailer::scan(input, end, len)?;
+        let mut iptc_count = output
+            .tags
+            .iter()
+            .filter(|tag| tag.group() == Group::Iptc)
+            .filter_map(|tag| tag.location().strip_prefix("IPTC")?.parse::<usize>().ok())
+            .max()
+            .unwrap_or(1)
+            .saturating_sub(1);
+        warnings.extend(trailer::extract(
+            input,
+            &trailers,
+            &mut output,
+            &mut iptc_count,
+            &mut budget,
+            options.unknown_tags,
+        )?);
+    }
     output.diagnostics.extend(
         warnings
             .into_iter()
@@ -156,8 +180,8 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    let (tiff, len, mut tiff_end) =
-        exif::open_tiff(input, ReadOptions::default().max_metadata_bytes, "TIFF")?;
+    let mut budget = ReadOptions::default().max_metadata_bytes;
+    let (tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF")?;
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
     // offset and a JpgFromRaw with full EXIF; port WriteJpgFromRaw and
     // PatchRawDataOffset to rewrite one
@@ -312,6 +336,17 @@ pub(crate) fn rewrite(
         }
         save_outcomes(&mut outcomes, &icc_edits, applied);
     }
+    let trailers = if tiff.tiff_type == Some("TIFF")
+        && !tiff.big
+        && tiff.hdp_version.is_none()
+        && tiff.ifd0_entry(0xc612).is_none()
+        && let Some(end) = tiff.image_end(tiff_end).filter(|&end| end <= len)
+    {
+        tiff_end = end;
+        trailer::scan(input, end, len)?
+    } else {
+        Vec::new()
+    };
     let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
@@ -319,61 +354,124 @@ pub(crate) fn rewrite(
             outcomes[index] = *outcome;
         }
     }
-    let report = WriteReport { outcomes, warnings };
-    let Some(file) = file else {
+    let mut report = WriteReport { outcomes, warnings };
+    if file.is_none() && (iptc_edits.is_empty() || trailers.is_empty()) {
         copy(input, output, 0, len)?;
         return Ok(report);
-    };
-    let mut bytes = file.bytes;
-    let mut offset = bytes.len() as u64;
+    }
+    let first = trailers.last().map_or(len, |found| found.start);
+    let mut offset = tiff_end;
     let mut pieces = Vec::new();
-    for (at, kind, starts, sizes) in &file.image {
-        for (index, (&start, &size)) in starts.iter().zip(sizes).enumerate() {
-            if start.checked_add(size).is_none_or(|end| end > len) {
-                return Err(Error::InvalidExif("image data outside the file"));
+    let mut header = None;
+    if let Some(file) = file {
+        let mut bytes = file.bytes;
+        offset = bytes.len() as u64;
+        for (at, kind, starts, sizes) in &file.image {
+            for (index, (&start, &size)) in starts.iter().zip(sizes).enumerate() {
+                if start.checked_add(size).is_none_or(|end| end > first) {
+                    return Err(Error::InvalidExif("image data outside the file"));
+                }
+                let pad = !offset.is_multiple_of(2);
+                offset = offset
+                    .checked_add(u64::from(pad))
+                    .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
+                let field = match kind {
+                    exif::Kind::Short => u16::try_from(offset)
+                        .map(|offset| file.order.put16(offset).to_vec())
+                        .map_err(|_| Error::UnsafeRewrite("image data beyond a SHORT offset"))?,
+                    _ => u32::try_from(offset)
+                        .map(|offset| file.order.put32(offset).to_vec())
+                        .map_err(|_| Error::LimitExceeded("TIFF file bytes"))?,
+                };
+                let position = at + index * field.len();
+                bytes[position..position + field.len()].copy_from_slice(&field);
+                offset = offset
+                    .checked_add(size)
+                    .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
+                pieces.push((start, size, pad));
+                tiff_end = tiff_end.max(start + size);
             }
-            let pad = !offset.is_multiple_of(2);
-            offset = offset
-                .checked_add(u64::from(pad))
-                .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
-            let field = match kind {
-                exif::Kind::Short => u16::try_from(offset)
-                    .map(|offset| file.order.put16(offset).to_vec())
-                    .map_err(|_| Error::UnsafeRewrite("image data beyond a SHORT offset"))?,
-                _ => u32::try_from(offset)
-                    .map(|offset| file.order.put32(offset).to_vec())
-                    .map_err(|_| Error::LimitExceeded("TIFF file bytes"))?,
-            };
-            let position = at + index * field.len();
-            bytes[position..position + field.len()].copy_from_slice(&field);
-            offset = offset
-                .checked_add(size)
-                .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
-            pieces.push((start, size, pad));
-            tiff_end = tiff_end.max(start + size);
+        }
+        header = Some(bytes);
+    }
+    let prefix = trailer_prefix(input, tiff_end, first)?;
+    // The reference word-aligns the end of TIFF image data before a trailer.
+    let pad_trailer = !trailers.is_empty() && !offset.is_multiple_of(2);
+    offset = offset
+        .checked_add(u64::from(pad_trailer))
+        .and_then(|offset| offset.checked_add(prefix.end - prefix.start))
+        .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
+
+    let selected: Vec<_> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
+    let mut applied = vec![false; selected.len()];
+    let mut replacements = Vec::new();
+    for found in trailers.iter().rev() {
+        let range = found.start..found.end;
+        let original_len = range.end - range.start;
+        let change = if found.needs_rewrite(!selected.is_empty()) {
+            let data = blocks::bytes(input, range.clone(), &mut budget)?;
+            Some(found.rebuild(
+                &data,
+                offset,
+                &selected,
+                &mut applied,
+                options.iptc_time_offset_minutes,
+                &mut report.warnings,
+            )?)
+        } else {
+            None
+        };
+        offset = offset
+            .checked_add(
+                change
+                    .as_ref()
+                    .map_or(original_len, |bytes| bytes.len() as u64),
+            )
+            .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
+        replacements.push((range, change));
+    }
+    for ((index, _), applied) in iptc_edits.into_iter().zip(applied) {
+        if applied {
+            report.outcomes[index] = EditOutcome::Applied;
         }
     }
-    output.write_all(&bytes)?;
+    if !report.changed() {
+        copy(input, output, 0, len)?;
+        return Ok(report);
+    }
+
+    if let Some(bytes) = header {
+        output.write_all(&bytes)?;
+    } else {
+        copy(input, output, 0, tiff_end)?;
+    }
     for (start, size, pad) in pieces {
         if pad {
             output.write_all(&[0])?;
         }
         copy(input, output, start, size)?;
     }
-    // shortcut: trailers the reference identifies after a TIFF (AFCP and
-    // others) are copied as unknown data, not rewritten
-    copy_trailer(input, output, tiff_end, len)?;
+    if pad_trailer {
+        output.write_all(&[0])?;
+    }
+    copy(input, output, prefix.start, prefix.end - prefix.start)?;
+    for (range, changes) in replacements {
+        if let Some(bytes) = changes {
+            output.write_all(&bytes)?;
+        } else {
+            copy(input, output, range.start, range.end - range.start)?;
+        }
+    }
     Ok(report)
 }
 
 /// The reference keeps unknown data after the TIFF structure when it holds
 /// anything but zero bytes, skipping one zero byte that pads an odd end.
-fn copy_trailer(
+fn trailer_prefix(
     input: &mut (impl Read + Seek),
-    output: &mut impl Write,
     start: u64,
     len: u64,
-) -> Result<(), Error> {
+) -> Result<Range<u64>, Error> {
     let mut start = start;
     if start % 2 == 1 && start < len {
         let mut byte = [0];
@@ -382,7 +480,7 @@ fn copy_trailer(
         start += u64::from(byte[0] == 0);
     }
     if start >= len {
-        return Ok(());
+        return Ok(len..len);
     }
     input.seek(SeekFrom::Start(start))?;
     let mut chunk = vec![0; 64 * 1024];
@@ -391,11 +489,11 @@ fn copy_trailer(
         let size = chunk.len().min(usize::try_from(left).unwrap_or(usize::MAX));
         input.read_exact(&mut chunk[..size])?;
         if chunk[..size].iter().any(|&byte| byte != 0) {
-            return copy(input, output, start, len - start);
+            return Ok(start..len);
         }
         left -= size as u64;
     }
-    Ok(())
+    Ok(len..len)
 }
 
 fn copy(

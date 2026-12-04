@@ -666,12 +666,7 @@ fn write_directory(
     let image_ids: &[(u16, u16)] = if layout.image.is_some()
         && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
     {
-        &[
-            (0x0111, 0x0117),
-            (0x0144, 0x0145),
-            (0xbcc0, 0xbcc1),
-            (0xbcc2, 0xbcc3),
-        ]
+        super::IMAGE_FIELDS
     } else {
         &[]
     };
@@ -748,13 +743,7 @@ fn write_directory(
             position + 8
         };
         if let Some((_, counts)) = image_ids.iter().find(|(offsets, _)| *offsets == entry.id) {
-            let values = |entry: &Entry<'_>| -> Option<Vec<u64>> {
-                match entry.kind.decode(&entry.data, order) {
-                    Value::List(items) => items.iter().map(Value::as_u64).collect(),
-                    Value::Bytes(_) => None,
-                    item => Some(vec![item.as_u64()?]),
-                }
-            };
+            let values = |entry: &Entry<'_>| super::image_values(entry, order);
             let sizes = directory
                 .entries
                 .iter()

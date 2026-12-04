@@ -539,9 +539,7 @@ pub(crate) fn rewrite(
     let mut trailer_applied = vec![false; iptc_edits.len()];
     let mut budget = crate::ReadOptions::default().max_metadata_bytes;
     for found in trailers.iter().rev() {
-        if !matches!(found.kind, trailer::Kind::Afcp | trailer::Kind::Samsung)
-            && (found.kind != trailer::Kind::FotoStation || iptc_edits.is_empty())
-        {
+        if !found.needs_rewrite(!iptc_edits.is_empty()) {
             continue;
         }
         let old = crate::formats::blocks::bytes(input, found.start..found.end, &mut budget)?;
@@ -549,27 +547,14 @@ pub(crate) fn rewrite(
             .start
             .checked_add_signed(shift + moved)
             .ok_or(Error::InvalidJpeg("trailer offset"))?;
-        let rebuilt = if found.kind == trailer::Kind::Afcp {
-            trailer::afcp_at(
-                &old,
-                found.start,
-                new_start,
-                &iptc_edits,
-                &mut trailer_applied,
-                options.iptc_time_offset_minutes,
-                &mut report.warnings,
-            )?
-        } else if found.kind == trailer::Kind::Samsung {
-            trailer::samsung_at(&old, new_start)?
-        } else {
-            trailer::foto_edit(
-                &old,
-                &iptc_edits,
-                &mut trailer_applied,
-                options.iptc_time_offset_minutes,
-                &mut report.warnings,
-            )?
-        };
+        let rebuilt = found.rebuild(
+            &old,
+            new_start,
+            &iptc_edits,
+            &mut trailer_applied,
+            options.iptc_time_offset_minutes,
+            &mut report.warnings,
+        )?;
         moved += rebuilt.len() as i64 - old.len() as i64;
         if rebuilt != old {
             splices.push((found.start, found.end, rebuilt));

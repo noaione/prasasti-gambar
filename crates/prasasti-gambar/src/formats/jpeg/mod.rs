@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 mod mpf;
-mod trailer;
+pub(super) mod trailer;
 mod write;
 
 use crate::{exif, icc, iptc, photoshop, xmp};
