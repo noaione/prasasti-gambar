@@ -47,6 +47,8 @@ pub(crate) enum Order {
     Big,
     /// The EXIF order, unless the IFD's entry count reads better swapped.
     Guess,
+    /// Scan the first 32 bytes for a TIFF header or IFD.
+    Scan,
 }
 
 /// A located maker-note IFD.
@@ -78,6 +80,67 @@ pub(super) fn guess_order(data: &[u8], order: ByteOrder) -> Option<ByteOrder> {
     })
 }
 
+/// LocateIFD handles maker notes with variable headers and byte order.
+fn scan_ifd(data: &[u8], parent_order: ByteOrder) -> Option<(usize, ByteOrder, Option<usize>)> {
+    for start in (0..=32).step_by(2) {
+        let candidate = data.get(start..)?;
+        if candidate.len() < 14 {
+            break;
+        }
+        let header_order = match &candidate[..4] {
+            b"II\x2a\0" => Some(ByteOrder::Little),
+            b"MM\0\x2a" => Some(ByteOrder::Big),
+            _ => None,
+        };
+        if let Some(order) = header_order {
+            let pointer = usize::try_from(order.u32(&candidate[4..8])).ok()?;
+            if (8..=candidate.len() - 14).contains(&pointer) {
+                return Some((start + pointer, order, Some(start)));
+            }
+        }
+        let order = guess_order(candidate, parent_order)?;
+        let count = usize::from(order.u16(candidate));
+        if !(1..=255).contains(&count) {
+            continue;
+        }
+        let end = 2 + count * 12;
+        let Some(fields) = candidate.get(2..end) else {
+            continue;
+        };
+        if candidate.len() - end < 4 && (candidate.len() - end) % 2 != 0 {
+            continue;
+        }
+        // shortcut: the scanner handles standard fields and zero padding.
+        // Vendor-specific repairs belong with the samples that require them.
+        if fields
+            .as_chunks::<12>()
+            .0
+            .iter()
+            .enumerate()
+            .all(|(index, field)| {
+                let format = order.u16(&field[2..]);
+                let length = order.u32(&field[4..]) as usize;
+                if index != 0 && format == 0 && length == 0 {
+                    return true;
+                }
+                let Some(kind) = crate::exif::Kind::from_id(format).filter(|_| format <= 13) else {
+                    return false;
+                };
+                if length >= 0x1000000 {
+                    return false;
+                }
+                let bytes = length * kind.width();
+                count != 1
+                    || bytes <= 4
+                    || (bytes <= candidate.len() && order.u32(&field[8..]) <= 0x10000)
+            })
+        {
+            return Some((start, order, None));
+        }
+    }
+    None
+}
+
 impl Note {
     /// Locates the IFD of the note `data`, found at TIFF offset `at`.
     pub fn locate<'a>(
@@ -88,11 +151,19 @@ impl Note {
         exif: ByteOrder,
         parent: &Parent<'a>,
     ) -> Option<Layout<'a>> {
+        let mut start = self.start;
+        let mut tiff_header = None;
         let order = match self.order {
             Order::Parent => exif,
             Order::Little => ByteOrder::Little,
             Order::Big => ByteOrder::Big,
             Order::Guess => guess_order(data.get(self.start..)?, exif)?,
+            Order::Scan => {
+                let (ifd, order, header) = scan_ifd(data.get(self.start..)?, exif)?;
+                start += ifd;
+                tiff_header = header.map(|offset| self.start + offset);
+                order
+            }
         };
         let note = i64::try_from(at).ok()?;
         let base = match self.base {
@@ -101,7 +172,7 @@ impl Note {
             Base::Fixed(offset) => offset,
             Base::File => -i64::try_from(tiff).ok()?,
         };
-        let mut start = self.start;
+        let base = tiff_header.map_or(base, |offset| note + offset as i64);
         if let Some(pointer) = self.offset_pt {
             let offset = order.u32(data.get(pointer..pointer + 4)?);
             start = start.checked_add(usize::try_from(offset).ok()?)?;
@@ -117,7 +188,7 @@ impl Note {
             entry_based: self.entry_based,
             block: parent.block,
         };
-        if !self.keep_base {
+        if !self.keep_base && tiff_header.is_none() {
             self.fix_base(data, note, &parent.make, &parent.model, &mut layout);
         }
         Some(layout)

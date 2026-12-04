@@ -357,6 +357,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   entry's condition on Make, Model and the note's leading bytes, and where
   its IFD starts, what its offsets count from and its byte order. The
   reference's guess for an `Unknown` byte order is in `Note::locate`.
+  Entries using `ProcessUnknown` scan for an IFD or TIFF header, including the
+  Pentax AOC header. Pentax tag conversion and read parity are still open.
   Code-block conditions are written out in `DETECT_CONDITIONS`.
 - [makernotes/layout.rs](../src/makernotes/layout.rs) ports `FixBase`
   (value-block gaps, entry-based offsets, the Canon footer) and
@@ -379,6 +381,9 @@ conformance diff needs, so milestone 3 is built in three layers:
   `VENDORS` entry with its own folder and a conformance case on its
   `t/images` sample. The broader MakerNote corpus, additional Kodak
   layouts and RAW containers follow.
+- Latest verification on macOS matched 372 standard conformance cases and
+  five optional Brotli cases against ExifTool 13.64. All 102 Rust tests and
+  four harness tests passed.
 
 ## resume at milestone 3
 

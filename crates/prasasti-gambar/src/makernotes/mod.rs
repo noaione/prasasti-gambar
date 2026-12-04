@@ -644,6 +644,40 @@ mod tests {
     }
 
     #[test]
+    fn locates_an_ifd_after_a_variable_maker_note_header() {
+        let parent = Parent {
+            make: "PENTAX Corporation".into(),
+            model: "PENTAX K10D".into(),
+            block: None,
+        };
+        let mut data = b"AOC\0MM\0\x01\0\x01\0\x03\0\0\0\x01\0\x07\0\0".to_vec();
+        let detected = detect::detect(&data, &parent.make, &parent.model).unwrap();
+        assert_eq!(detected.table, Some(Table::PentaxMain));
+        let layout = detected
+            .locate(&data, 100, 30, ByteOrder::Little, &parent)
+            .unwrap();
+        assert_eq!((layout.start, layout.base), (6, 0));
+        assert!(matches!(layout.order, ByteOrder::Big));
+        assert_eq!(entries(&data, 100, layout)[0].int(), Some(7));
+
+        data[11] = 14;
+        assert!(
+            detected
+                .locate(&data, 100, 30, ByteOrder::Little, &parent)
+                .is_none()
+        );
+
+        let mut with_tiff = b"AOC\0II\x2a\0\x08\0\0\0".to_vec();
+        with_tiff.extend(note(8));
+        let layout = detected
+            .locate(&with_tiff, 100, 30, ByteOrder::Big, &parent)
+            .unwrap();
+        assert_eq!((layout.start, layout.base), (12, 104));
+        assert!(matches!(layout.order, ByteOrder::Little));
+        assert_eq!(entries(&with_tiff, 100, layout)[0].block.u16(6), Some(4));
+    }
+
+    #[test]
     fn refuses_what_cannot_move() {
         let order = ByteOrder::Little;
         assert!(relocate(&note(100), 100, 136, order, "NIKON").is_none());

@@ -1526,6 +1526,10 @@ class Detector:
             if table and self.variant(table) not in tables:
                 tables.append(self.variant(table))
             order = sub.get("ByteOrder")
+            if sub.get("ProcessProc", "").endswith(
+                ("::ProcessUnknown", "::ProcessUnknownOrPreview")
+            ):
+                order = "Scan"
             offset_pt = sub.get("OffsetPt")
             fields = [
                 f"table: {f'Some(Table::{self.variant(table)})' if table else 'None'},",
