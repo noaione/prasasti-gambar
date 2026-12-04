@@ -57,10 +57,11 @@ together before expanding the public surface.
 
 ## current state
 
-Milestones 0 and 1 are complete. Every still-image format named in milestone 2
-has a native handler and a verified reference case. The carrier coverage and
-remaining parts of the completion gate are recorded in the
-[implementation handoff](handoff.md).
+Milestones 0, 1 and 2 are complete. Every still-image format in milestone 2 has
+a native handler, and every writable carrier passes the create, replace,
+delete and no-op matrix for each metadata family the reference writes there.
+Variant depth and open namespace and tag coverage are recorded separately in
+the [implementation handoff](handoff.md). Milestone 3 is next.
 
 ## references
 

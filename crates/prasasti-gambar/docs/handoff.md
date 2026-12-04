@@ -77,7 +77,7 @@ data relocation, and raw-value oracle comparisons are still incomplete.
 Thumbnail editing and path-level backup or timestamp policy also remain
 open. Keep the JPEG cases' recorded scopes when reporting parity.
 
-## milestone 2 in progress
+## milestone 2 complete
 
 ### done: JPEG APP13 Photoshop resources and IPTC
 
@@ -192,10 +192,23 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ### still-image carrier coverage
 
 The checks below compare complete output bytes where the reference outcome is
-deterministic. More variant and operation cases are still needed before
-marking the milestone 2 gate complete.
+deterministic, and every write also checks that the carrier's image payload
+is unchanged.
 
-| Carrier | Verified operations | Remaining carrier coverage |
+The gate is met by the `matrix-*` cases. Every writable still-image carrier
+(PNG, WebP, GIF, JP2, boxed JXL, HEIC, SlimHEIF AVIF and FLIF, with JPEG and
+TIFF covered by their own suites) creates, replaces and deletes each metadata
+family the reference writes there, and runs a no-op. Where the reference
+refuses or ignores a family (ICC on HEIC and JXL, JP2 profile deletion,
+SlimHEIF profile replacement), the case asserts that outcome. A setup step
+lets the reference prepare a family the upstream fixture lacks, and both
+sides start from the same prepared bytes. HEIF payloads compare per
+`iloc` item, so metadata placed in a shared `mdat` does not hide image changes.
+
+The right-hand column lists variant depth that is not part of the gate. It
+moves to the coverage matrix and the release audit.
+
+| Carrier | Verified operations | Follow-up variants (not gating) |
 | --- | --- | --- |
 | JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and valid Google gain-map extraction and preservation. | More Google semantics and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. BigTIFF read and write refusal. | More IFD layouts and relocations. |
@@ -257,15 +270,19 @@ executable where the extension inventory and format-specific behavior differ.
 
 ### latest verification
 
-The ExifTool 13.64 differential suite matched 255 standard cases and five
-additional JXL Brotli cases with IO::Compress::Brotli 0.023.
-The crate passed 72 Rust tests and the harness passed four Python tests.
-Rust formatting and Clippy passed, along with Ruff lint, formatting for the
-changed Python files, and Pyrefly. These checks ran on macOS.
+The ExifTool 13.64 differential suite matched 333 standard cases, 78 of
+them in the carrier matrix, and five additional JXL Brotli cases with
+IO::Compress::Brotli 0.023 on `PERL5LIB`.
+The crate passed 74 Rust tests and the harness passed four Python tests.
+Rust formatting and Clippy passed, along with Ruff lint and Pyrefly. These
+checks ran on macOS. The conformance folder has no Ruff configuration, so
+`ruff format` there falls back to 88 columns; the code follows the
+repository's 120.
 
-## resume at milestone 2
+## resume at milestone 3
 
-Use the coverage table to add the remaining carrier cases and keep the full
-byte and payload comparisons enabled. Run the adapter and crate tests as
-described in the [conformance guide](conformance.md). Leave Camera RAW expansion
-for milestone 3.
+Start Camera RAW and MakerNotes on top of the TIFF and ISO BMFF handlers.
+Keep the full byte, payload and matrix comparisons enabled, and add a matrix
+carrier row when a RAW format advertises writes. The shared tag gaps above
+stay open alongside that work. Run the adapter and crate tests as described in
+the [conformance guide](conformance.md).
