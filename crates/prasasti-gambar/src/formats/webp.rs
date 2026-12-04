@@ -1,5 +1,6 @@
 //! WebP RIFF chunks. Pixel chunks are skipped on reads and copied on writes.
 
+use std::borrow::Cow;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
@@ -279,12 +280,12 @@ pub(crate) fn read(
     Ok(output)
 }
 
-enum Piece {
+enum Piece<'a> {
     Copy(Range<u64>),
-    Chunk([u8; 4], Vec<u8>),
+    Chunk([u8; 4], Cow<'a, [u8]>),
 }
 
-impl Piece {
+impl Piece<'_> {
     fn len(&self) -> u64 {
         match self {
             Self::Copy(range) => range.end - range.start,
@@ -321,36 +322,82 @@ pub(crate) fn rewrite(
 ) -> Result<WriteReport, Error> {
     let (chunks, len) = scan(input)?;
     let mut budget = ReadOptions::default().max_metadata_bytes;
+    let families = [Family::Exif, Family::Icc, Family::Xmp];
+    let slot = |family| {
+        families
+            .iter()
+            .position(|&entry| entry == family)
+            .expect("WebP metadata family")
+    };
+    let matching = chunks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, chunk)| chunk.family().map(|family| (index, family)));
+    let mut counts = [0; 3];
+    let mut last = [None; 3];
+    for (index, family) in matching.clone() {
+        counts[slot(family)] += 1;
+        last[slot(family)] = Some(index);
+    }
     let mut exif_prefix = false;
-    let (mut changes, report) = blocks::rewrite(
+    let mut initial_warnings = Vec::new();
+    let clears_exif = edits.iter().any(|edit| matches!(edit, Edit::ClearExif));
+    let clears_icc = edits
+        .iter()
+        .rev()
+        .find(|edit| Family::Icc.writes(edit))
+        .is_some_and(|edit| matches!(edit, Edit::Remove(_)));
+    let (mut changes, mut report) = blocks::rewrite_repeated(
         edits,
-        &[Family::Exif, Family::Icc, Family::Xmp],
+        &families,
         options,
         true,
         crate::xmp::Carrier::Embedded,
-        |family| {
-            let mut found = chunks.iter().filter(|chunk| chunk.family() == Some(family));
-            let Some(chunk) = found.next() else {
-                return Ok(None);
-            };
-            if found.next().is_some() {
-                return Err(Error::UnsafeRewrite("duplicate WebP metadata chunks"));
+        matching,
+        |index, family| {
+            let chunk = &chunks[index];
+            if counts[slot(family)] > 1
+                && last[slot(family)] == Some(index)
+                && !(family == Family::Icc && clears_icc)
+            {
+                let name = String::from_utf8_lossy(&chunk.id);
+                initial_warnings.push(format!("Duplicate '{name}' chunk"));
             }
             let mut data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
-            if family == Family::Exif && data.starts_with(b"Exif\0\0") {
-                exif_prefix = true;
-                data.drain(..6);
+            if family == Family::Exif {
+                let prefixed = data.starts_with(b"Exif\0\0");
+                if last[slot(family)] == Some(index) {
+                    exif_prefix = prefixed && (counts[slot(family)] < 2 || !clears_exif);
+                }
+                if prefixed {
+                    let warning = "[minor] Improper EXIF header";
+                    if counts[slot(family)] > 1
+                        && !clears_exif
+                        && !initial_warnings.iter().any(|message| message == warning)
+                    {
+                        initial_warnings.push(warning.into());
+                    }
+                    data.drain(..6);
+                }
             }
-            Ok(Some(data))
+            Ok(data)
         },
     )?;
+    report.warnings.splice(..0, initial_warnings);
+    // ExifTool's second pass uses the last edited block for all its occurrences.
+    changes.retain(|(family, index, _)| *index == last[slot(*family)]);
+    for (edit, outcome) in edits.iter().zip(&mut report.outcomes) {
+        if !changes.iter().any(|(family, ..)| family.writes(edit)) {
+            *outcome = crate::EditOutcome::Absent;
+        }
+    }
     if !report.changed() {
         Piece::Copy(0..len).write(input, output)?;
         return Ok(report);
     }
-    let take = |changes: &mut Vec<(Family, Vec<u8>)>, family| {
-        let index = changes.iter().position(|(kind, _)| *kind == family)?;
-        Some(changes.remove(index).1)
+    let take = |changes: &mut Vec<blocks::ChunkChange>, family| {
+        let index = changes.iter().position(|(kind, ..)| *kind == family)?;
+        Some(changes.remove(index).2)
     };
     let mut new_exif = take(&mut changes, Family::Exif);
     if exif_prefix
@@ -359,8 +406,8 @@ pub(crate) fn rewrite(
     {
         data.splice(..0, *b"Exif\0\0");
     }
-    let mut new_xmp = take(&mut changes, Family::Xmp);
-    let mut new_icc = take(&mut changes, Family::Icc);
+    let new_xmp = take(&mut changes, Family::Xmp);
+    let new_icc = take(&mut changes, Family::Icc);
     let has = |family, new: &Option<Vec<u8>>| {
         new.as_ref().map_or_else(
             || chunks.iter().any(|chunk| chunk.family() == Some(family)),
@@ -401,32 +448,30 @@ pub(crate) fn rewrite(
             return Err(Error::InvalidContainer("truncated VP8X chunk"));
         }
         extended[0] = extended[0] & !0x2c | flags;
-        pieces.push(Piece::Chunk(*b"VP8X", extended));
+        pieces.push(Piece::Chunk(*b"VP8X", Cow::Owned(extended)));
     }
-    fn add(pieces: &mut Vec<Piece>, id: [u8; 4], data: Option<Vec<u8>>) {
+    fn add<'a>(pieces: &mut Vec<Piece<'a>>, id: [u8; 4], data: Option<&'a [u8]>) {
         if let Some(data) = data.filter(|data| !data.is_empty()) {
-            pieces.push(Piece::Chunk(id, data));
+            pieces.push(Piece::Chunk(id, Cow::Borrowed(data)));
         }
     }
-    let icc_changed = new_icc.is_some();
-    add(&mut pieces, *b"ICCP", new_icc.take());
-    let has_exif = chunks
-        .iter()
-        .any(|chunk| chunk.family() == Some(Family::Exif));
+    add(&mut pieces, *b"ICCP", new_icc.as_deref());
+    let mut add_exif = last[slot(Family::Exif)].is_none();
     for chunk in &chunks {
         match &chunk.id {
             b"VP8X" => continue,
-            b"ICCP" if icc_changed => continue,
+            b"ICCP" if new_icc.is_some() => continue,
             b"EXIF" if new_exif.is_some() => {
-                add(&mut pieces, *b"EXIF", new_exif.take());
+                add(&mut pieces, *b"EXIF", new_exif.as_deref());
                 continue;
             }
             b"XMP " | b"XMP\0" => {
-                if !has_exif {
-                    add(&mut pieces, *b"EXIF", new_exif.take());
+                if add_exif {
+                    add(&mut pieces, *b"EXIF", new_exif.as_deref());
+                    add_exif = false;
                 }
                 if new_xmp.is_some() {
-                    add(&mut pieces, *b"XMP ", new_xmp.take());
+                    add(&mut pieces, *b"XMP ", new_xmp.as_deref());
                     continue;
                 }
             }
@@ -434,8 +479,14 @@ pub(crate) fn rewrite(
         }
         pieces.push(Piece::Copy(chunk.span()));
     }
-    add(&mut pieces, *b"EXIF", new_exif);
-    add(&mut pieces, *b"XMP ", new_xmp);
+    if add_exif {
+        add(&mut pieces, *b"EXIF", new_exif.as_deref());
+    }
+    if last[slot(Family::Xmp)].is_none() {
+        add(&mut pieces, *b"XMP ", new_xmp.as_deref());
+    }
+    // The reference can count the dry-run chunks even when its final pass
+    // emits a different number or size. Derive RIFF length from the actual output.
     let size = u32::try_from(4 + pieces.iter().map(Piece::len).sum::<u64>())
         .map_err(|_| Error::LimitExceeded("WebP RIFF bytes"))?;
     output.write_all(b"RIFF")?;

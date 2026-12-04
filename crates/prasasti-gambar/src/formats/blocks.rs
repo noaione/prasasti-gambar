@@ -287,6 +287,7 @@ pub(super) fn rewrite_repeated(
     edits: &[Edit],
     families: &[Family],
     options: &WriteOptions,
+    webp_exif: bool,
     xmp_carrier: xmp::Carrier,
     chunks: impl Iterator<Item = (usize, Family)>,
     mut read: impl FnMut(usize, Family) -> Result<Vec<u8>, Error>,
@@ -324,7 +325,7 @@ pub(super) fn rewrite_repeated(
             if nth == 0 { &[] } else { &secondary },
             families,
             options,
-            false,
+            webp_exif,
             xmp_carrier,
             |family| at(family).map(|index| read(index, family)).transpose(),
         )?;

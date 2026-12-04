@@ -267,6 +267,7 @@ pub(crate) fn rewrite(
         edits,
         &FAMILIES.map(|(family, _)| family),
         options,
+        false,
         xmp::Carrier::ReadOnly,
         chunks,
         |index, family| {

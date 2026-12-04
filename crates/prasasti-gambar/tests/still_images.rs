@@ -692,3 +692,58 @@ fn gif_refuses_to_emit_xmp_containing_a_nul() {
     ));
     assert!(output.is_empty());
 }
+
+#[test]
+fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
+    let source = include_bytes!("data/dup-metadata.webp");
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let profile = TagSelector::named("ICC_Profile");
+    for (edit, expected, warning) in [
+        (
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new"),
+            include_bytes!("data/dup-metadata-title.webp").as_slice(),
+            "Duplicate 'XMP ' chunk",
+        ),
+        (
+            Edit::set(
+                profile.clone(),
+                metagambar::Value::Bytes(include_bytes!("data/structured.icc").to_vec()),
+            ),
+            include_bytes!("data/dup-metadata-one-icc.webp").as_slice(),
+            "Duplicate 'ICCP' chunk",
+        ),
+        (
+            Edit::remove(profile),
+            include_bytes!("data/dup-metadata-no-icc.webp").as_slice(),
+            "ICC_Profile deleted. Image colors may be affected",
+        ),
+        (
+            Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "new"),
+            include_bytes!("data/dup-metadata-artist.webp").as_slice(),
+            "Duplicate 'EXIF' chunk",
+        ),
+        (
+            Edit::ClearExif,
+            include_bytes!("data/dup-metadata-no-exif.webp").as_slice(),
+            "Duplicate 'EXIF' chunk",
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert_eq!(report.warnings(), [warning]);
+        assert_eq!(&output[..4], &expected[..4]);
+        assert_eq!(&output[8..], &expected[8..]);
+        assert_eq!(
+            u32::from_le_bytes(output[4..8].try_into().unwrap()) as usize + 8,
+            output.len()
+        );
+        read_bytes(&output, &metagambar::ReadOptions::default()).unwrap();
+    }
+}

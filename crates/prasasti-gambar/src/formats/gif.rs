@@ -394,6 +394,7 @@ pub(crate) fn rewrite(
         &shared,
         &[Family::Xmp, Family::Icc],
         options,
+        false,
         xmp::Carrier::Embedded,
         chunks,
         |index, _| payload(input, &gif.blocks[index], &mut budget),
