@@ -100,10 +100,12 @@ impl Family {
     }
 
     pub(super) fn writes(self, edit: &Edit) -> bool {
-        let selector = match edit {
-            Edit::ClearExif => return self == Self::Exif,
-            Edit::Set(selector, _) | Edit::Remove(selector) => selector,
+        let Some(selector) = edit.selector() else {
+            return self == Self::Exif;
         };
+        if edit.on_items() {
+            return self == Self::Iptc && iptc::writes(selector);
+        }
         match self {
             Self::Exif => exif::writes(selector),
             Self::Iptc => iptc::writes(selector),
@@ -138,7 +140,10 @@ pub(super) fn rewrite(
                     Edit::ClearExif => Ok(None),
                     // deleting a known tag this carrier cannot hold is a no-op in the reference
                     Edit::Remove(_) if ALL.iter().any(|family| family.writes(edit)) => Ok(None),
-                    Edit::Set(selector, _) | Edit::Remove(selector) => {
+                    Edit::Set(selector, _)
+                    | Edit::Remove(selector)
+                    | Edit::AddItems(selector, _)
+                    | Edit::RemoveItems(selector, _) => {
                         Err(Error::UnsupportedTag(selector.clone()))
                     }
                 }
@@ -174,6 +179,7 @@ pub(super) fn rewrite(
         let values = selected.iter().map(|&index| match &edits[index] {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
+            Edit::AddItems(..) | Edit::RemoveItems(..) => unreachable!("routed to IPTC"),
             Edit::ClearExif => unreachable!("routed to EXIF"),
         });
         let (replacement, applied) = match family {
@@ -191,7 +197,10 @@ pub(super) fn rewrite(
             Family::Iptc => {
                 let (data, applied) = iptc::apply(
                     before.as_deref(),
-                    &values.collect::<Vec<_>>(),
+                    &selected
+                        .iter()
+                        .map(|&index| &edits[index])
+                        .collect::<Vec<_>>(),
                     options.iptc_time_offset_minutes,
                     &mut report.warnings,
                 )?;

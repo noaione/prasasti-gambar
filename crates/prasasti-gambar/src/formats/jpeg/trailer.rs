@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::io::{Read, Seek, SeekFrom};
 
-use crate::{Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
+use crate::{Edit, Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Kind {
@@ -271,7 +271,7 @@ fn samsung_tags(data: &[u8], output: &mut Metadata) {
     }
 }
 
-type IptcEdit<'a> = (&'a TagSelector, Option<&'a Value>);
+type IptcEdit<'a> = &'a Edit;
 type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
 
 fn afcp_entries(data: &[u8], start: u64) -> Option<Vec<AfcpEntry<'_>>> {

@@ -211,6 +211,9 @@ fn edit(
                 target.entries.push(Entry::owned(id, kind, bytes));
                 true
             }
+            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
+                return Err(Error::UnsupportedTag(selector.clone()));
+            }
             Edit::Remove(selector) => {
                 let (group, id, _) = resolve(selector)?;
                 tiff.as_mut()

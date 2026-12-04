@@ -170,6 +170,13 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
 pub enum Edit {
     Set(TagSelector, Value),
     Remove(TagSelector),
+    /// Appends items to a list, keeping the existing ones (the reference's
+    /// `-TAG+=VALUE`). IPTC only.
+    AddItems(TagSelector, Value),
+    /// Removes the existing items equal to the value, or a single-value tag
+    /// holding it (`-TAG-=VALUE`). A `Set` of the same tag then fills the
+    /// place of the first removed item and does not create the tag. IPTC only.
+    RemoveItems(TagSelector, Value),
     /// Removes EXIF. In a standalone classic TIFF image, only ExifIFD directories
     /// are removed because the image itself is stored in the other IFDs.
     ClearExif,
@@ -182,6 +189,30 @@ impl Edit {
 
     pub fn remove(tag: TagSelector) -> Self {
         Self::Remove(tag)
+    }
+
+    pub fn add_items(tag: TagSelector, value: impl Into<Value>) -> Self {
+        Self::AddItems(tag, value.into())
+    }
+
+    pub fn remove_items(tag: TagSelector, value: impl Into<Value>) -> Self {
+        Self::RemoveItems(tag, value.into())
+    }
+
+    /// The tag an edit names; `None` for `ClearExif`.
+    pub(crate) fn selector(&self) -> Option<&TagSelector> {
+        match self {
+            Self::Set(selector, _)
+            | Self::Remove(selector)
+            | Self::AddItems(selector, _)
+            | Self::RemoveItems(selector, _) => Some(selector),
+            Self::ClearExif => None,
+        }
+    }
+
+    /// Whether the edit adds or removes single list items.
+    pub(crate) fn on_items(&self) -> bool {
+        matches!(self, Self::AddItems(..) | Self::RemoveItems(..))
     }
 
     /// Copies the selected tag's decoded storage value into a new edit.

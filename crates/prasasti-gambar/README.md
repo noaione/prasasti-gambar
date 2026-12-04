@@ -35,7 +35,10 @@ Use separate input and output files when editing. The writer preserves JPEG
 scan bytes and unrelated segments for supported edits. IPTC edits rewrite the
 Photoshop APP13 segment and keep its other resources; like ExifTool, they do
 not update `IPTCDigest`. List datasets such as `Keywords` take a
-`Value::List`, and a time without a zone offset is written as UTC. Set
+`Value::List`, and a time without a zone offset is written as UTC.
+`Edit::add_items` appends items and keeps the existing ones (ExifTool's
+`-TAG+=VALUE`); `Edit::remove_items` removes the items equal to a value, or
+a single-value dataset holding it (`-TAG-=VALUE`). Both are IPTC only. Set
 `ICC_Profile` to `Value::Bytes` to embed a profile, or remove it to delete
 the profile. XMP edits name the tag with `Group::Xmp`; a list tag takes
 `Value::List`, a lang-alt tag takes a language suffix such as `Title-fr`,

@@ -89,10 +89,16 @@ enum Family {
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
 /// the ICC profile block, then XMP.
 fn route(edit: &Edit) -> Result<Family, Error> {
-    let selector = match edit {
-        Edit::ClearExif => return Ok(Family::Exif),
-        Edit::Set(selector, _) | Edit::Remove(selector) => selector,
+    let Some(selector) = edit.selector() else {
+        return Ok(Family::Exif);
     };
+    if edit.on_items() {
+        return if iptc::writes(selector) {
+            Ok(Family::Iptc)
+        } else {
+            Err(Error::UnsupportedTag(selector.clone()))
+        };
+    }
     if matches!(edit, Edit::Remove(_)) && selector.name.eq_ignore_ascii_case("All") {
         match selector.group {
             Some(Group::Mpf) => return Ok(Family::Mpf),
@@ -198,8 +204,7 @@ pub(crate) fn rewrite(
     let before = existing.as_ref().map(|(_, bytes)| &bytes[EXIF_ID.len()..]);
     let (replacement, exif_report) = exif::apply(before, &exif_edits, options, density)?;
 
-    let iptc_edits: Vec<(&TagSelector, Option<&Value>)> =
-        select(Family::Iptc).map(selector_and_value).collect();
+    let iptc_edits: Vec<&Edit> = select(Family::Iptc).collect();
     let digest_edits: Vec<_> = select(Family::Digest).map(selector_and_value).collect();
     let mut new_irb = None;
     let mut iptc_applied = Vec::new();
@@ -694,6 +699,7 @@ fn selector_and_value(edit: &Edit) -> (&TagSelector, Option<&Value>) {
     match edit {
         Edit::Set(selector, value) => (selector, Some(value)),
         Edit::Remove(selector) => (selector, None),
+        Edit::AddItems(..) | Edit::RemoveItems(..) => unreachable!("routed to IPTC"),
         Edit::ClearExif => unreachable!("routed to EXIF"),
     }
 }

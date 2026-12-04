@@ -178,6 +178,13 @@ pub(crate) fn rewrite(
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
+            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
+                if !iptc::writes(selector) {
+                    return Err(Error::UnsupportedTag(selector.clone()));
+                }
+                iptc_edits.push((index, edit));
+                continue;
+            }
             Edit::ClearExif => {
                 exif_positions.push(index);
                 exif_edits.push(edit.clone());
@@ -193,7 +200,7 @@ pub(crate) fn rewrite(
             exif_positions.push(index);
             exif_edits.push(edit.clone());
         } else if iptc::writes(selector) {
-            iptc_edits.push((index, (selector, value)));
+            iptc_edits.push((index, edit));
         } else if photoshop::writes_digest(selector) {
             digest_edits.push((index, (selector, value)));
         } else if icc::writes(selector) {
@@ -228,7 +235,7 @@ pub(crate) fn rewrite(
     let mut new_iptc = None;
     let mut new_irb = None;
     if !iptc_edits.is_empty() {
-        let selected = values(&iptc_edits);
+        let selected: Vec<&Edit> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
         let (block, mut applied) = iptc::apply(
             original_iptc,
             &selected,
@@ -256,7 +263,11 @@ pub(crate) fn rewrite(
                 *applied |= nested;
             }
         }
-        save_outcomes(&mut outcomes, &iptc_edits, applied);
+        for ((index, _), applied) in iptc_edits.iter().zip(applied) {
+            if applied {
+                outcomes[*index] = EditOutcome::Applied;
+            }
+        }
     }
     if !digest_edits.is_empty() {
         let (digested, applied) = photoshop::apply_digest(

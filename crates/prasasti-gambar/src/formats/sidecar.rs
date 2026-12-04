@@ -156,6 +156,9 @@ pub(crate) fn rewrite(
         match edit {
             Edit::Set(selector, value) => selected.push((selector, Some(value))),
             Edit::Remove(selector) => selected.push((selector, None)),
+            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
+                return Err(Error::UnsupportedTag(selector.clone()));
+            }
             // an XMP file has no EXIF to clear
             Edit::ClearExif => {}
         }
@@ -262,6 +265,9 @@ pub(crate) fn rewrite_icc(
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
+            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
+                return Err(Error::UnsupportedTag(selector.clone()));
+            }
             Edit::ClearExif => continue,
         };
         if !crate::icc::writes(selector) {

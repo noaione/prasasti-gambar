@@ -98,6 +98,14 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   IPTC edits preserve the stored digest. Writers accept display labels for
   enumerated IPTC values and the Photo Mechanic preferences string. IPTC
   date and time fields accept `now`.
+- `Edit::AddItems` and `Edit::RemoveItems` port the reference's `+=` and `-=`
+  through a per-dataset state like its new-value hash: a set after an item
+  edit adds to the new values instead of replacing them, `+=` keeps every
+  existing item, `-=` removes matching items (compared after charset
+  decoding), a set then fills the first removed position, and `-=` on a
+  single-value dataset stops it from being created. `+=` on a single value
+  and `-=` on dates and times are shifts in the reference and are refused.
+  The `iptc-list-items-*` cases cover them.
 - JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
   the stale-digest warning. Writes route each edit to EXIF first and IPTC
   second, create APP13 after JFIF APP0 and EXIF APP1, and split it into

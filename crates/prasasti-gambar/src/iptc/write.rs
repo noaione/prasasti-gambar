@@ -14,7 +14,7 @@ use jiff::{
 use super::catalog::{Dataset, Format, by_name, dataset, inverse_print, is_date, is_time};
 use super::charset::{Charset, DESIGNATION, written_designation};
 use super::{fields, warn};
-use crate::{Error, Group, TagSelector, Value};
+use crate::{Edit, Error, Group, TagSelector, Value};
 
 /// Whether the selector names an IPTC dataset this writer can store.
 pub(crate) fn writes(selector: &TagSelector) -> bool {
@@ -281,16 +281,42 @@ impl Writer<'_> {
 
     /// Mirrors the reference's queued-tag rule for a dataset it has not
     /// written yet at the end of its record.
-    fn queued(&mut self, key: (u8, u8), values: &[Vec<u8>], list: bool) {
+    fn queued(&mut self, key: (u8, u8), change: &Change) {
         let found = self.found.get(&key).copied().unwrap_or(0);
         let set = if found & DELETED != 0 {
             found & CREATED == 0
+        } else if change.list {
+            true
         } else {
-            (list || found == 0) && !values.is_empty()
+            found == 0 && !change.no_create
         };
         if set {
-            self.write(key, values);
+            self.write(key, &change.values);
         }
+    }
+
+    /// Whether an existing item goes: every item unless only some values
+    /// are removed, compared as the reference compares the read value.
+    fn removes(&mut self, key: (u8, u8), data: &[u8], change: &Change) -> bool {
+        let Some(only) = &change.only else {
+            return true;
+        };
+        if only.is_empty() {
+            return false;
+        }
+        let &(_, _, _, format, ..) = dataset(key.0, key.1).expect("known dataset");
+        let read = match format {
+            // string values lose the NUL padding some writers add
+            Format::Text if (2..7).contains(&key.0) => {
+                let mut charset = self.charset;
+                charset
+                    .decode(super::trim_nul(data), &mut Vec::new())
+                    .into_bytes()
+            }
+            Format::Text | Format::Digits => super::trim_nul(data).to_vec(),
+            _ => data.to_vec(),
+        };
+        only.contains(&read)
     }
 
     fn finish_record(&mut self) {
@@ -325,13 +351,26 @@ impl Writer<'_> {
     }
 }
 
-type Change = (Vec<Vec<u8>>, bool);
+/// The reference's new-value state of one dataset.
+#[derive(Default)]
+struct Change {
+    /// values to write
+    values: Vec<Vec<u8>>,
+    /// `None` replaces every existing item; otherwise only the items equal
+    /// to one of these go (empty after an add, which keeps them all)
+    only: Option<Vec<Vec<u8>>>,
+    /// a single-value dataset with items to remove is not created
+    no_create: bool,
+    list: bool,
+    /// the edits of this dataset, for their outcomes
+    edits: Vec<usize>,
+}
 
 /// Applies IPTC edits. Returns the new block when anything changed, and the
 /// applied flag of each edit.
 pub(crate) fn apply(
     existing: Option<&[u8]>,
-    edits: &[(&TagSelector, Option<&Value>)],
+    edits: &[&Edit],
     offset_minutes: Option<i16>,
     warnings: &mut Vec<String>,
 ) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
@@ -340,20 +379,32 @@ pub(crate) fn apply(
     if warning.is_some() {
         return Err(Error::UnsafeRewrite("unrecognized data in IPTC"));
     }
-    let present = |record: u8, id: u8| {
-        datasets
-            .iter()
-            .any(|item| (item.record, item.id) == (record, id))
-    };
 
-    // later edits of the same dataset replace earlier ones
+    // like the reference's new-value hash: a later set replaces earlier
+    // values unless items were added or removed, which keeps them
     let mut changes: BTreeMap<(u8, u8), Change> = BTreeMap::new();
-    let mut applied = Vec::with_capacity(edits.len());
     let mut now = None;
-    for (selector, value) in edits {
+    for (index, edit) in edits.iter().enumerate() {
+        let (selector, value) = match edit {
+            Edit::Set(selector, value)
+            | Edit::AddItems(selector, value)
+            | Edit::RemoveItems(selector, value) => (selector, Some(value)),
+            Edit::Remove(selector) => (selector, None),
+            Edit::ClearExif => unreachable!("routed to EXIF"),
+        };
         let entry =
-            by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag((*selector).clone()))?;
+            by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
         let &(record, id, _, _, list, ..) = entry;
+        if matches!(edit, Edit::AddItems(..)) && !list {
+            // the reference shifts numbers here and warns for text
+            return Err(invalid(selector, "items can only be added to a list"));
+        }
+        // every date and time dataset is shiftable in the reference
+        if matches!(edit, Edit::RemoveItems(..)) && (is_date(record, id) || is_time(record, id)) {
+            // shortcut: the reference shifts a single date or time by the
+            // value here; port Shift.pl to support it
+            return Err(invalid(selector, "date and time shifts are not supported"));
+        }
         let current = match value {
             Some(Value::Text(text))
                 if text.eq_ignore_ascii_case("now")
@@ -369,7 +420,7 @@ pub(crate) fn apply(
             }
             _ => None,
         };
-        let values = match current.as_ref().or(*value) {
+        let values: Vec<Vec<u8>> = match current.as_ref().or(value) {
             None => Vec::new(),
             Some(Value::List(items)) if list => items
                 .iter()
@@ -378,13 +429,31 @@ pub(crate) fn apply(
             Some(Value::List(_)) => return Err(invalid(selector, "the dataset takes one value")),
             Some(value) => vec![encode(selector, entry, value, offset_minutes, warnings)?],
         };
-        applied.push(!values.is_empty() || present(record, id));
-        changes.insert((record, id), (values, list));
+        let change = changes.entry((record, id)).or_default();
+        change.list = list;
+        change.edits.push(index);
+        match edit {
+            Edit::Remove(_) => {
+                let edits = std::mem::take(&mut change.edits);
+                *change = Change {
+                    list,
+                    edits,
+                    ..Change::default()
+                };
+            }
+            Edit::Set(..) if change.only.is_none() => change.values = values,
+            Edit::Set(..) => change.values.extend(values),
+            Edit::AddItems(..) => {
+                change.only.get_or_insert_default();
+                change.values.extend(values);
+            }
+            Edit::RemoveItems(..) => {
+                change.only.get_or_insert_default().extend(values);
+                change.no_create |= !list;
+            }
+            Edit::ClearExif => unreachable!("routed to EXIF"),
+        }
     }
-    if !applied.contains(&true) {
-        return Ok((None, applied));
-    }
-
     let mut queue: Vec<(u8, u8)> = changes.keys().copied().collect();
     let mut writer = Writer {
         out: Vec::with_capacity(block.len()),
@@ -411,8 +480,7 @@ pub(crate) fn apply(
                     break;
                 }
                 queue.remove(0);
-                let (values, list) = &changes[&next];
-                writer.queued(next, values, *list);
+                writer.queued(next, &changes[&next]);
             }
             let Some(record) = record else { break };
             writer.start_record(record);
@@ -423,7 +491,9 @@ pub(crate) fn apply(
         if *flags == 0 {
             *flags = EXISTED;
         }
-        if let Some((values, _)) = changes.get(&key) {
+        if let Some(change) = changes.get(&key)
+            && writer.removes(key, item.data, change)
+        {
             *writer.flags(key) |= DELETED;
             if writer.all_mandatory > 0 {
                 writer.all_mandatory += 1;
@@ -432,7 +502,7 @@ pub(crate) fn apply(
             if writer.found[&key] & CREATED == 0
                 && queue.first().is_some_and(|next| next.0 == key.0)
             {
-                writer.write(key, values);
+                writer.write(key, &change.values);
             }
             continue;
         }
@@ -443,6 +513,17 @@ pub(crate) fn apply(
             writer.charset = Charset::from_designation(super::trim_nul(item.data));
         }
         writer.out.extend(item.raw);
+    }
+    // an edit applied when its dataset lost or gained an item
+    let mut applied = vec![false; edits.len()];
+    for (key, change) in &changes {
+        let flags = writer.found.get(key).copied().unwrap_or(0);
+        for index in &change.edits {
+            applied[*index] = flags & (DELETED | CREATED) != 0;
+        }
+    }
+    if !applied.contains(&true) {
+        return Ok((None, applied));
     }
     Ok((Some(writer.out), applied))
 }
@@ -467,8 +548,13 @@ mod tests {
     fn creates_record_with_mandatory_version_last() {
         let keywords = set("Keywords");
         let value = Value::from("new");
-        let (block, applied) =
-            apply(None, &[(&keywords, Some(&value))], None, &mut Vec::new()).unwrap();
+        let (block, applied) = apply(
+            None,
+            &[&Edit::set(keywords.clone(), value.clone())],
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
         assert_eq!(applied, [true]);
         assert_eq!(
             names(&block.unwrap()),
@@ -495,7 +581,10 @@ mod tests {
         let me = Value::from("me");
         let (out, _) = apply(
             Some(&block),
-            &[(&keywords, Some(&list)), (&contact, Some(&me))],
+            &[
+                &Edit::set(keywords.clone(), list.clone()),
+                &Edit::set(contact.clone(), me.clone()),
+            ],
             None,
             &mut Vec::new(),
         )
@@ -524,12 +613,23 @@ mod tests {
         block.extend(header(2, 5, 1));
         block.push(b'x');
         let name = set("ObjectName");
-        let (out, applied) = apply(Some(&block), &[(&name, None)], None, &mut Vec::new()).unwrap();
+        let (out, applied) = apply(
+            Some(&block),
+            &[&Edit::remove(name.clone())],
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
         assert_eq!(applied, [true]);
         assert!(out.unwrap().is_empty());
         let absent = set("City");
-        let (out, applied) =
-            apply(Some(&block), &[(&absent, None)], None, &mut Vec::new()).unwrap();
+        let (out, applied) = apply(
+            Some(&block),
+            &[&Edit::remove(absent.clone())],
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
         assert_eq!((out, applied), (None, vec![false]));
     }
 
@@ -541,7 +641,10 @@ mod tests {
         let before = Timestamp::now().as_second();
         let (block, _) = apply(
             None,
-            &[(&date, Some(&now)), (&time, Some(&now))],
+            &[
+                &Edit::set(date.clone(), now.clone()),
+                &Edit::set(time.clone(), now.clone()),
+            ],
             None,
             &mut Vec::new(),
         )
@@ -580,11 +683,93 @@ mod tests {
         let category = set("Category");
         let (block, _) = apply(
             None,
-            &[(&category, Some(&"abcd".into()))],
+            &[&Edit::set(category.clone(), Value::from("abcd"))],
             None,
             &mut Vec::new(),
         )
         .unwrap();
         assert_eq!(names(&block.unwrap())[0], (15, b"abc".to_vec()));
+    }
+
+    /// Keywords `a` (Latin-1 `café` when `latin`) and `b`, then City `old`.
+    fn keywords_and_city(latin: bool) -> Vec<u8> {
+        let mut block = Vec::new();
+        for (id, data) in [
+            (0u8, &b"\0\x04"[..]),
+            (25, if latin { b"caf\xe9" } else { b"a" }),
+            (25, b"b"),
+            (90, b"old"),
+        ] {
+            block.extend(header(2, id, data.len()));
+            block.extend(data);
+        }
+        block
+    }
+
+    fn run(block: &[u8], edits: &[Edit]) -> (Vec<(u8, Vec<u8>)>, Vec<bool>) {
+        let edits: Vec<&Edit> = edits.iter().collect();
+        let (out, applied) = apply(Some(block), &edits, None, &mut Vec::new()).unwrap();
+        (names(&out.unwrap_or_else(|| block.to_vec())), applied)
+    }
+
+    #[test]
+    fn adds_and_removes_list_items_as_the_reference() {
+        let (keywords, city) = (set("Keywords"), set("City"));
+        let add = |value: &str| Edit::add_items(keywords.clone(), value);
+        let drop = |value: &str| Edit::remove_items(keywords.clone(), value);
+        let ids = |out: Vec<(u8, Vec<u8>)>| -> Vec<(u8, String)> {
+            out.into_iter()
+                .skip(1)
+                .map(|(id, data)| (id, String::from_utf8_lossy(&data).into_owned()))
+                .collect()
+        };
+        let block = keywords_and_city(false);
+        let k = |text: &str| (25, text.to_owned());
+        let c = |text: &str| (90, text.to_owned());
+        // each result below is what ExifTool 13.55 writes for the same arguments;
+        // added items go to the end of the record
+        let (out, applied) = run(&block, &[add("a")]);
+        assert_eq!(
+            (ids(out), applied),
+            (vec![k("a"), k("b"), c("old"), k("a")], vec![true])
+        );
+        let (out, _) = run(&block, &[drop("a"), Edit::set(keywords.clone(), "new")]);
+        assert_eq!(ids(out), [k("new"), k("b"), c("old")]);
+        let (out, _) = run(&block, &[drop("z"), Edit::set(keywords.clone(), "new")]);
+        assert_eq!(ids(out), [k("a"), k("b"), c("old"), k("new")]);
+        let (out, _) = run(&block, &[add("y"), Edit::set(keywords.clone(), "x")]);
+        assert_eq!(ids(out), [k("a"), k("b"), c("old"), k("y"), k("x")]);
+        let (out, _) = run(&block, &[Edit::remove(keywords.clone()), add("y")]);
+        assert_eq!(ids(out), [k("a"), k("b"), c("old"), k("y")]);
+        // no match, matching is case-sensitive: nothing to write
+        let (_, applied) = run(&block, &[drop("A")]);
+        assert_eq!(applied, [false]);
+        // a single value goes only when it matches, and is then not created
+        let (out, _) = run(&block, &[Edit::remove_items(city.clone(), "old")]);
+        assert_eq!(ids(out), [k("a"), k("b")]);
+        let other = [
+            Edit::remove_items(city.clone(), "other"),
+            Edit::set(city.clone(), "new"),
+        ];
+        assert_eq!(run(&block, &other).1, [false, false]);
+        // Latin-1 items compare by their text
+        let (out, _) = run(&keywords_and_city(true), &[drop("caf\u{e9}")]);
+        assert_eq!(ids(out), [k("b"), c("old")]);
+    }
+
+    #[test]
+    fn refuses_item_edits_the_reference_treats_as_shifts() {
+        let block = keywords_and_city(false);
+        let edits = [
+            Edit::add_items(set("City"), "x"),
+            Edit::remove_items(set("DateCreated"), "2020:01:02"),
+        ];
+        for edit in &edits {
+            let result = apply(Some(&block), &[edit], None, &mut Vec::new());
+            assert!(
+                matches!(result, Err(Error::InvalidValue { .. })),
+                "{edit:?}"
+            );
+        }
     }
 }

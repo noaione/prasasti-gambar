@@ -749,6 +749,14 @@ def remove_tag(name: str, group: str | None = None) -> dict[str, Any]:
     return {"edit": "remove", "name": name, "group": group}
 
 
+def add_items(name: str, value: Any, group: str | None = None) -> dict[str, Any]:
+    return {"edit": "add", "name": name, "value": value, "group": group}
+
+
+def remove_items(name: str, value: Any, group: str | None = None) -> dict[str, Any]:
+    return {"edit": "delete", "name": name, "value": value, "group": group}
+
+
 EMBED_ICC = (
     [f"-ICC_Profile<={ICC_FILE}"],
     [set_tag("ICC_Profile", {"file": ICC_FILE})],
@@ -1293,6 +1301,51 @@ def scenarios() -> list[Scenario]:
             [remove_tag("City"), set_tag("Keywords", "new")],
             include=("IPTC:", "XMP:"),
             setup=["-IPTC:City=i", "-XMP-photoshop:City=x", "-XMP-pdf:Keywords=old"],
+        ),
+        # `+=` keeps the existing items, `-=` removes matching ones and a set
+        # then takes the place of the first removed item
+        iptc_edit(
+            "iptc-list-items-add-remove",
+            BARE,
+            ["-IPTC:Keywords+=c", "-IPTC:Keywords-=a", "-IPTC:City-=old"],
+            [
+                add_items("Keywords", "c", "IPTC"),
+                remove_items("Keywords", "a", "IPTC"),
+                remove_items("City", "old", "IPTC"),
+            ],
+            setup=["-IPTC:Keywords=a", "-IPTC:Keywords=b", "-IPTC:City=old"],
+        ),
+        iptc_edit(
+            "iptc-list-items-replace",
+            BARE,
+            [
+                "-IPTC:Keywords-=b",
+                "-IPTC:Keywords=new",
+                "-IPTC:City-=other",
+                "-IPTC:City=x",
+            ],
+            [
+                remove_items("Keywords", "b", "IPTC"),
+                set_tag("Keywords", "new", "IPTC"),
+                remove_items("City", "other", "IPTC"),
+                set_tag("City", "x", "IPTC"),
+            ],
+            setup=[
+                "-IPTC:Keywords=a",
+                "-IPTC:Keywords=b",
+                "-IPTC:Keywords=c",
+                "-IPTC:City=old",
+            ],
+        ),
+        iptc_edit(
+            "iptc-list-items-latin1",
+            BARE,
+            ["-IPTC:Keywords-=caf\u00e9", "-IPTC:Keywords+=th\u00e9"],
+            [
+                remove_items("Keywords", "caf\u00e9", "IPTC"),
+                add_items("Keywords", "th\u00e9", "IPTC"),
+            ],
+            setup=["-IPTC:Keywords=caf\u00e9", "-IPTC:Keywords=b"],
         ),
         # Rating is Avoid in EXIF: XMP is created, EXIF only edited
         scenario_edit(

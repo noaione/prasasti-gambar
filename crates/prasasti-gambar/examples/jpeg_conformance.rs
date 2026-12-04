@@ -76,6 +76,15 @@ fn parse_edit(input: &Json) -> Result<Edit, Box<dyn Error>> {
     match text(input, "edit")? {
         "set" => Ok(Edit::set(selector(input)?, parse_value(&input["value"])?)),
         "remove" => Ok(Edit::remove(selector(input)?)),
+        // the reference's `-TAG+=VALUE` and `-TAG-=VALUE`
+        "add" => Ok(Edit::add_items(
+            selector(input)?,
+            parse_value(&input["value"])?,
+        )),
+        "delete" => Ok(Edit::remove_items(
+            selector(input)?,
+            parse_value(&input["value"])?,
+        )),
         "clear" => Ok(Edit::ClearExif),
         "copy" => {
             let path = text(input, "source")?;

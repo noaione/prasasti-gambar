@@ -124,11 +124,11 @@ pub(crate) fn rewrite(
     let mut header = scan(input, ReadOptions::default().max_metadata_bytes)?;
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     for (edit, outcome) in edits.iter().zip(&mut outcomes) {
-        let selector = match edit {
-            Edit::ClearExif => continue,
-            Edit::Set(selector, _) | Edit::Remove(selector) => selector,
+        let Some(selector) = edit.selector() else {
+            continue;
         };
-        if selector.group.is_some_and(|group| group != Group::File)
+        if edit.on_items()
+            || selector.group.is_some_and(|group| group != Group::File)
             || !selector.name.eq_ignore_ascii_case("Comment")
         {
             return Err(Error::UnsupportedTag(selector.clone()));
