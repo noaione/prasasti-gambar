@@ -104,7 +104,13 @@ impl Family {
             return self == Self::Exif;
         };
         if edit.on_items() {
-            return self == Self::Iptc && iptc::writes(selector);
+            return match self {
+                Self::Iptc => iptc::writes(selector),
+                Self::Xmp => {
+                    !iptc::writes(selector) && !exif::writes(selector) && xmp::writes(selector)
+                }
+                _ => false,
+            };
         }
         match self {
             Self::Exif => exif::writes(selector),
@@ -182,8 +188,8 @@ pub(super) fn rewrite_secondary(
     for &family in families {
         // XMP also takes the copies of names that EXIF or IPTC took
         // (whether it does, whether XMP may only edit an existing tag)
-        let shadow = |index: usize| match &edits[index] {
-            Edit::Set(selector, _) | Edit::Remove(selector)
+        let shadow = |index: usize| match edits[index].selector() {
+            Some(selector)
                 if family == Family::Xmp
                     && matches!(routes[index], Some(Family::Exif | Family::Iptc))
                     && families.contains(&Family::Xmp)
@@ -255,7 +261,10 @@ pub(super) fn rewrite_secondary(
             Family::Xmp => {
                 let (packet, applied) = xmp::apply(
                     before.as_deref(),
-                    &values.collect::<Vec<_>>(),
+                    &selected
+                        .iter()
+                        .map(|&index| &edits[index])
+                        .collect::<Vec<_>>(),
                     &edit_only,
                     &xmp::toolkit(options),
                     xmp_carrier,

@@ -2382,6 +2382,73 @@ def scenarios() -> list[Scenario]:
             ["-XMP:Contributor="],
             [remove_tag("Contributor", "XMP")],
         ),
+        # item edits: `+=` appends, `-=` removes matching values, and a set
+        # after `-=` takes the first removed place (a list without a match
+        # gets it appended, a single value is left alone)
+        *(
+            xmp_edit(
+                f"xmp-items-{name}",
+                filename,
+                [
+                    "-XMP:Subject+=d",
+                    "-XMP:Subject-=a",
+                    "-XMP:Format-=x",
+                    "-XMP:Creator+=me",
+                    "-XMP:Rating-=3",
+                    "-XMP:Rating=4",
+                    "-XMP:Title-=q",
+                    "-XMP:Title=n",
+                ],
+                [
+                    add_items("Subject", "d", "XMP"),
+                    remove_items("Subject", "a", "XMP"),
+                    remove_items("Format", "x", "XMP"),
+                    add_items("Creator", "me", "XMP"),
+                    remove_items("Rating", "3", "XMP"),
+                    set_tag("Rating", "4", "XMP"),
+                    remove_items("Title", "q", "XMP"),
+                    set_tag("Title", "n", "XMP"),
+                ],
+                setup=[
+                    "-XMP:Subject=a",
+                    "-XMP:Subject=b",
+                    "-XMP:Format=x",
+                    "-XMP:Rating=3",
+                    "-XMP:Title=t",
+                ],
+            )
+            for name, filename in (("jpeg", BARE), ("tiff", "ExifTool.tif"))
+        ),
+        xmp_edit(
+            "xmp-items-replace-sidecar",
+            "XMP.xmp",
+            [
+                "-XMP:Subject-=nope",
+                "-XMP:Subject=z",
+                "-XMP:City-=Kingston",
+                "-XMP:City=x",
+            ],
+            [
+                remove_items("Subject", "nope", "XMP"),
+                set_tag("Subject", "z", "XMP"),
+                remove_items("City", "Kingston", "XMP"),
+                set_tag("City", "x", "XMP"),
+            ],
+        ),
+        # an item edit of a name IPTC takes also edits an existing XMP copy
+        scenario_edit(
+            "xmp-items-iptc-shadow",
+            BARE,
+            ["-City-=old", "-Keywords+=k"],
+            [remove_items("City", "old"), add_items("Keywords", "k")],
+            include=("IPTC:", "XMP:"),
+            setup=[
+                "-IPTC:City=old",
+                "-XMP-photoshop:City=old",
+                "-IPTC:Keywords=a",
+                "-XMP-pdf:Keywords=a",
+            ],
+        ),
         xmp_edit(
             "xmp-sidecar-noop",
             "XMP.xmp",

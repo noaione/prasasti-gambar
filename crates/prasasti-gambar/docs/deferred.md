@@ -42,7 +42,9 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - XMP and EXIF take no item edits yet.
+  - EXIF takes no item edits yet, and XMP refuses `+=` on numbers and
+    dates and `-=` on dates, which the reference applies as shifts
+    (`src/xmp/write.rs` `apply`).
 - **XMP**
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).

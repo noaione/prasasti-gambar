@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use md5::Digest;
 
-use super::parse::{Event, Parser};
+use super::parse::{Event, Parser, unescape};
 use super::{Entry, Kind, List, catalog, decode, lookup};
-use crate::{Error, Group, TagSelector, Value};
+use crate::{Edit, Error, Group, TagSelector, Value};
 
 const AVOID: u8 = 1;
 const NOT_WRITABLE: u8 = 2;
@@ -839,7 +839,11 @@ fn sort_paths(a: &str, b: &str) -> std::cmp::Ordering {
 /// One tag's edit: its target and new values (`None` removes).
 struct Change {
     target: Target,
+    /// The escaped values to write.
     values: Option<Vec<String>>,
+    /// `None` replaces every value; otherwise only the unescaped values
+    /// listed go, and an empty list adds without replacing anything.
+    only: Option<Vec<String>>,
     edits: Vec<usize>,
     /// Edit the tag only where it already exists, as the reference does for
     /// the same name in namespaces other than the preferred one.
@@ -890,7 +894,7 @@ pub(crate) enum Carrier {
 /// false) change only tags that already exist.
 pub(crate) fn apply(
     existing: Option<&[u8]>,
-    edits: &[(&TagSelector, Option<&Value>)],
+    edits: &[&Edit],
     edit_only: &[bool],
     toolkit: &str,
     carrier: Carrier,
@@ -916,11 +920,36 @@ pub(crate) fn apply(
 
     // the last edit of a tag wins; outcomes are shared by its edits
     let mut changes: Vec<Change> = Vec::new();
-    for (index, (selector, value)) in edits.iter().enumerate() {
-        let primary =
-            resolve(selector).ok_or_else(|| Error::UnsupportedTag((*selector).clone()))?;
-        let others = related(&primary);
+    for (index, edit) in edits.iter().enumerate() {
+        let (selector, value) = match edit {
+            Edit::Set(selector, value)
+            | Edit::AddItems(selector, value)
+            | Edit::RemoveItems(selector, value) => (selector, Some(value)),
+            Edit::Remove(selector) => (selector, None),
+            Edit::ClearExif => unreachable!("routed to EXIF"),
+        };
+        let primary = resolve(selector).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
+        // a single value takes `+=` as a shift and a date `-=` too
+        let entry = primary.entry;
+        let shifts = entry.4 == List::Single
+            && (matches!(edit, Edit::AddItems(..))
+                || (matches!(edit, Edit::RemoveItems(..)) && entry.3 == Kind::Date));
         let first = edit_only.get(index).copied().unwrap_or(false);
+        // a copy of a name another family took is only edited where it can be
+        if shifts && first {
+            continue;
+        }
+        if shifts {
+            if matches!(entry.3, Kind::Str | Kind::LangAlt | Kind::Boolean) {
+                return Err(Error::InvalidValue {
+                    tag: selector.clone(),
+                    reason: "the shift value is not a number",
+                });
+            }
+            // shortcut: numeric and date shifts are refused, until XMP shifts are ported
+            return Err(Error::UnsupportedTag(selector.clone()));
+        }
+        let others = related(&primary);
         let targets =
             std::iter::once((primary, first)).chain(others.into_iter().map(|t| (t, true)));
         for (target, edit_only) in targets {
@@ -934,12 +963,10 @@ pub(crate) fn apply(
                     items
                         .into_iter()
                         .map(|item| {
-                            check(entry.3, item)
-                                .map(|text| escape(&text))
-                                .map_err(|reason| Error::InvalidValue {
-                                    tag: (*selector).clone(),
-                                    reason,
-                                })
+                            check(entry.3, item).map_err(|reason| Error::InvalidValue {
+                                tag: selector.clone(),
+                                reason,
+                            })
                         })
                         .collect::<Result<Vec<_>, _>>()
                 })
@@ -953,17 +980,43 @@ pub(crate) fn apply(
             let key = |change: &Change| {
                 std::ptr::eq(change.target.entry, entry) && change.target.lang == target.lang
             };
-            if let Some(change) = changes.iter_mut().find(|change| key(change)) {
-                change.values = values;
-                change.edits.push(index);
-                change.edit_only &= edit_only;
-            } else {
-                changes.push(Change {
-                    target,
-                    values,
-                    edits: vec![index],
-                    edit_only,
-                });
+            let at = match changes.iter().position(key) {
+                Some(at) => {
+                    changes[at].edit_only &= edit_only;
+                    at
+                }
+                None => {
+                    changes.push(Change {
+                        target,
+                        values: None,
+                        only: None,
+                        edits: Vec::new(),
+                        edit_only,
+                    });
+                    changes.len() - 1
+                }
+            };
+            let change = &mut changes[at];
+            change.edits.push(index);
+            let escaped =
+                || -> Vec<String> { values.iter().flatten().map(|text| escape(text)).collect() };
+            // like the reference's new-value hash: a later set replaces
+            // earlier values unless items were added or removed
+            match edit {
+                Edit::Remove(_) => {
+                    change.values = None;
+                    change.only = None;
+                }
+                Edit::Set(..) if change.only.is_none() => change.values = Some(escaped()),
+                Edit::Set(..) | Edit::AddItems(..) => {
+                    change.only.get_or_insert_default();
+                    change.values.get_or_insert_default().extend(escaped());
+                }
+                Edit::RemoveItems(..) => change
+                    .only
+                    .get_or_insert_default()
+                    .extend(values.into_iter().flatten()),
+                Edit::ClearExif => unreachable!("routed to EXIF"),
             }
         }
     }
@@ -1176,7 +1229,10 @@ fn apply_one(
     let mut attrs: BTreeMap<String, String> = BTreeMap::new();
     let mut deleted = false;
     let mut added: Option<(usize, usize)> = None;
-    let mut overwrite = true;
+    // the reference's IsOverwriting: `None` for every value, else the values
+    // that go (none at all when items are only added)
+    let only = change.only.as_deref();
+    let mut overwrite = only.is_none();
     let existed = capture.contains_key(&path);
     if change.edit_only && !existed && !capture.keys().any(|key| same_but_indices(&path, key)) {
         return false;
@@ -1197,11 +1253,19 @@ fn apply_one(
             vec![path.clone()]
         };
         let mut lang_pattern: Option<String> = None;
+        // adding items alone keeps every existing one
+        let matching = if only.is_some_and(<[String]>::is_empty) {
+            Vec::new()
+        } else {
+            matching
+        };
         for found in matching {
-            let Some((_, found_attrs)) = capture.get(&found) else {
+            let Some((found_value, found_attrs)) = capture.get(&found) else {
                 continue;
             };
-            let found_attrs = found_attrs.clone();
+            let (found_value, found_attrs) = (unescape(found_value), found_attrs.clone());
+            let goes =
+                |overwrite: bool| overwrite || only.is_some_and(|only| only.contains(&found_value));
             if lang_alt {
                 let lang = found_attrs
                     .get("xml:lang")
@@ -1211,11 +1275,22 @@ fn apply_one(
                     .trim_end_matches(|c: char| c.is_ascii_digit())
                     .to_owned();
                 if lang_pattern.as_deref() != Some(base.as_str()) {
+                    // another structure starts over with the requested overwrite
+                    overwrite = only.is_none();
                     lang_pattern = Some(base.clone());
                 }
                 langs_here.push((base.clone(), lang.clone(), true));
                 if add_lang.is_none() {
                     add_lang = Some(change.values.is_some());
+                }
+                if !overwrite {
+                    if lang != new_lang {
+                        continue;
+                    }
+                    add_lang = Some(goes(false));
+                    if add_lang == Some(false) {
+                        continue;
+                    }
                 }
                 if lang == "x-default" && lang_code.is_none() {
                     del_lang = true;
@@ -1230,6 +1305,8 @@ fn apply_one(
                 {
                     here.2 = false;
                 }
+            } else if !goes(overwrite) {
+                continue;
             }
             if del_paths.is_empty() {
                 attrs = found_attrs;
@@ -1433,13 +1510,12 @@ mod tests {
 
     #[test]
     fn creates_a_packet() {
-        let title = TagSelector::named("Title");
-        let subject = TagSelector::named("Subject");
+        let title = Edit::set(TagSelector::named("Title"), "T");
         let list = Value::List(vec!["a".into(), "b&c".into()]);
-        let value = Value::from("T");
+        let subject = Edit::set(TagSelector::named("Subject"), list);
         let (packet, applied) = apply(
             None,
-            &[(&title, Some(&value)), (&subject, Some(&list))],
+            &[&title, &subject],
             &[],
             "tk",
             Carrier::Segment(65504),

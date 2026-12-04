@@ -178,12 +178,14 @@ pub enum Edit {
     Remove(TagSelector),
     /// Appends items to a list, keeping the existing ones (the reference's
     /// `-TAG+=VALUE`). For a single IPTC value, adds a number or shifts a date
-    /// or time. IPTC only.
+    /// or time. IPTC and XMP lists; not EXIF or XMP shifts yet.
     AddItems(TagSelector, Value),
     /// Removes the existing items equal to the value, or a single-value tag
     /// holding it (`-TAG-=VALUE`). A `Set` of the same tag then fills the
-    /// place of the first removed item and does not create the tag. For a
-    /// single IPTC date or time, subtracts the shift instead. IPTC only.
+    /// place of the first removed item; it creates a missing XMP tag but not
+    /// a missing IPTC one. For a
+    /// single IPTC date or time, subtracts the shift instead. IPTC and XMP,
+    /// not EXIF or XMP date shifts yet.
     RemoveItems(TagSelector, Value),
     /// Removes EXIF. In a standalone classic TIFF image, only ExifIFD directories
     /// are removed because the image itself is stored in the other IFDs.

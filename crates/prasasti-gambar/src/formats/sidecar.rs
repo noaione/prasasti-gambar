@@ -151,18 +151,11 @@ pub(crate) fn rewrite(
         }
         None => None,
     };
-    let mut selected = Vec::new();
-    for edit in edits {
-        match edit {
-            Edit::Set(selector, value) => selected.push((selector, Some(value))),
-            Edit::Remove(selector) => selected.push((selector, None)),
-            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
-                return Err(Error::UnsupportedTag(selector.clone()));
-            }
-            // an XMP file has no EXIF to clear
-            Edit::ClearExif => {}
-        }
-    }
+    // an XMP file has no EXIF to clear
+    let selected: Vec<&Edit> = edits
+        .iter()
+        .filter(|edit| !matches!(edit, Edit::ClearExif))
+        .collect();
     let mut warnings = Vec::new();
     let (rewritten, applied) = xmp::apply(
         existing.as_deref(),

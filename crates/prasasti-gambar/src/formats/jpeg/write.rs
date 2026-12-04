@@ -120,8 +120,11 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         return Ok(Family::Exif);
     };
     if edit.on_items() {
+        // shortcut: EXIF takes no item edits, until its shifts are ported
         return if iptc::writes(selector) {
             Ok(Family::Iptc)
+        } else if !exif::writes(selector) && xmp::writes(selector) {
+            Ok(Family::Xmp)
         } else {
             Err(Error::UnsupportedTag(selector.clone()))
         };
@@ -324,18 +327,16 @@ pub(crate) fn rewrite(
         .filter(|(_, route)| **route == Family::Xmp)
         .map(|(index, _)| (index, false))
         .chain((routes.iter().enumerate()).filter_map(|(index, route)| {
-            let (Edit::Set(selector, _) | Edit::Remove(selector)) = &edits[index] else {
-                return None;
-            };
+            let selector = edits[index].selector()?;
             (matches!(route, Family::Exif | Family::Iptc) && xmp::shadows(selector))
                 .then(|| (index, !exif::avoided(selector)))
         }))
         .collect();
     // the last edit of a tag wins, so keep the edit order
     xmp_indices.sort_by_key(|(index, _)| *index);
-    let xmp_edits: Vec<(&TagSelector, Option<&Value>)> = xmp_indices
+    let xmp_edits: Vec<&Edit> = xmp_indices
         .iter()
-        .map(|(index, _)| selector_and_value(&edits[*index]))
+        .map(|(index, _)| &edits[*index])
         .collect();
     let edit_only: Vec<bool> = xmp_indices.iter().map(|(_, only)| *only).collect();
     let mut new_xmp = None;

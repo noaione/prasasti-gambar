@@ -202,11 +202,19 @@ pub(crate) fn rewrite(
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
-            Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
-                if !iptc::writes(selector) {
+            Edit::AddItems(selector, value) | Edit::RemoveItems(selector, value) => {
+                if iptc::writes(selector) {
+                    iptc_edits.push((index, edit));
+                    if xmp::shadows(selector) {
+                        xmp_edits.push((index, (selector, Some(value))));
+                        xmp_edit_only.push(!exif::avoided(selector));
+                    }
+                } else if !exif::writes(selector) && xmp::writes(selector) {
+                    xmp_edits.push((index, (selector, Some(value))));
+                    xmp_edit_only.push(false);
+                } else {
                     return Err(Error::UnsupportedTag(selector.clone()));
                 }
-                iptc_edits.push((index, edit));
                 continue;
             }
             Edit::ClearExif => {
@@ -242,7 +250,10 @@ pub(crate) fn rewrite(
         let existing = tiff.ifd0_entry(0x02bc);
         let (packet, applied) = xmp::apply(
             existing,
-            &values(&xmp_edits),
+            &xmp_edits
+                .iter()
+                .map(|(index, _)| &edits[*index])
+                .collect::<Vec<_>>(),
             &xmp_edit_only,
             &xmp::toolkit(options),
             xmp::Carrier::Embedded,
