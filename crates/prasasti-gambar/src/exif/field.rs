@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use crate::{ByteOrder, Rational, Value};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u16)]
 pub(crate) enum Kind {
     Byte = 1,

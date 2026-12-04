@@ -46,10 +46,11 @@ fn apply_block(
     let mut tiff = existing
         .map(|bytes| Exif::parse(bytes, Group::Ifd0))
         .transpose()?;
+    let rule = Mandatory::new(tiff.as_ref(), edits, density);
     let report = edit(&mut tiff, edits, options, density, limit, false)?;
     let replacement = if report.changed()
         && let Some(mut tiff) = tiff
-        && !prune_empty(&mut tiff.root)
+        && !prune_empty(&mut tiff.root, Some(&rule), tiff.order)
     {
         let mut layout = Layout::segment(tiff.order);
         layout.limit = limit;
@@ -95,6 +96,7 @@ pub(crate) fn apply_file(
     {
         return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
     }
+    let rule = Mandatory::new(Some(&tiff), edits, None);
     let mut tiff = Some(tiff);
     let report = edit(&mut tiff, edits, options, None, usize::MAX, true)?;
     if !report.changed() && raw.is_empty() {
@@ -120,7 +122,7 @@ pub(crate) fn apply_file(
     if tiff.big {
         return Err(Error::UnsafeRewrite("BigTIFF writes"));
     }
-    if prune_empty(&mut tiff.root) {
+    if prune_empty(&mut tiff.root, Some(&rule), tiff.order) {
         return Err(Error::UnsafeRewrite(
             "deleting all metadata from a TIFF file",
         ));
@@ -255,15 +257,146 @@ fn clear_exif_ifds(directory: &mut Directory<'_>) -> bool {
     changed
 }
 
-fn prune_empty(directory: &mut Directory<'_>) -> bool {
+/// The reference's rule for directories left with only mandatory tags
+/// (`WriteExif.pl` `$allMandatory`): such a directory goes when it lost an
+/// entry or is new, has no next IFD and no edit set one of those tags.
+struct Mandatory {
+    /// each directory's entry count and whether a next IFD followed it
+    before: Vec<(Group, usize, bool)>,
+    /// tags an edit sets, with their value before it; one written with a
+    /// new value keeps its directory, one set to the same value does not
+    explicit: Vec<(Group, u16, Option<Vec<u8>>)>,
+    density: Option<Density>,
+}
+
+impl Mandatory {
+    fn new(tiff: Option<&Exif<'_>>, edits: &[Edit], density: Option<Density>) -> Self {
+        fn walk(directory: &Directory<'_>, out: &mut Vec<(Group, usize, bool)>) {
+            out.push((
+                directory.group,
+                directory.entries.len(),
+                directory.next.is_some(),
+            ));
+            for child in directory
+                .entries
+                .iter()
+                .filter_map(|entry| entry.child.as_deref())
+            {
+                walk(child, out);
+            }
+            if let Some(next) = &directory.next {
+                walk(next, out);
+            }
+        }
+        let mut before = Vec::new();
+        if let Some(tiff) = tiff {
+            walk(&tiff.root, &mut before);
+        }
+        let old = |group: Group, id: u16| {
+            let root = &tiff?.root;
+            let directory = match group {
+                Group::Ifd0 => Some(root),
+                Group::Ifd1 => root.next.as_deref(),
+                Group::ExifIfd => root.entry(0x8769)?.child.as_deref(),
+                Group::Gps => root.entry(0x8825)?.child.as_deref(),
+                Group::InteropIfd => root
+                    .entry(0x8769)?
+                    .child
+                    .as_deref()?
+                    .entry(0xa005)?
+                    .child
+                    .as_deref(),
+                _ => None,
+            }?;
+            directory.entry(id).map(|entry| entry.data.to_vec())
+        };
+        let explicit = edits
+            .iter()
+            .filter_map(|edit| match edit {
+                Edit::Set(selector, _) => resolve(selector)
+                    .ok()
+                    .map(|(group, id, _)| (group, id, old(group, id))),
+                _ => None,
+            })
+            .collect();
+        Self {
+            before,
+            explicit,
+            density,
+        }
+    }
+
+    /// The mandatory tags of a directory with the values the reference
+    /// writes; IFD0 takes its resolution from JFIF when there is one.
+    fn defaults(&self, group: Group, order: ByteOrder) -> Vec<Entry<'static>> {
+        match group {
+            Group::Ifd0 => {
+                let mut entries = vec![short(0x0213, 1, order)];
+                if let Some(density) = self.density {
+                    entries.extend([
+                        resolution(0x011a, density.x, order),
+                        resolution(0x011b, density.y, order),
+                        short(0x0128, u16::from(density.unit) + 1, order),
+                    ]);
+                }
+                entries
+            }
+            Group::Ifd1 => vec![
+                short(0x0103, 6, order),
+                resolution(0x011a, 72, order),
+                resolution(0x011b, 72, order),
+                short(0x0128, 2, order),
+            ],
+            Group::ExifIfd => vec![
+                data(0x9000, Kind::Undefined, b"0232"),
+                data(0x9101, Kind::Undefined, &[1, 2, 3, 0]),
+                short(0xa001, 65535, order),
+            ],
+            Group::Gps => vec![data(0, Kind::Byte, &[2, 3, 0, 0])],
+            Group::InteropIfd => vec![data(0x0002, Kind::Undefined, b"0100")],
+            _ => Vec::new(),
+        }
+    }
+
+    fn only_mandatory(&self, directory: &Directory<'_>, order: ByteOrder) -> bool {
+        let group = directory.group;
+        let (count, had_next) = self
+            .before
+            .iter()
+            .find(|(seen, ..)| *seen == group)
+            .map_or((0, false), |(_, count, next)| (*count, *next));
+        let defaults = self.defaults(group, order);
+        !defaults.is_empty()
+            && !had_next
+            && directory.next.is_none()
+            && (directory.entries.len() < count || count == 0)
+            && directory.entries.iter().all(|entry| {
+                !self.explicit.iter().any(|(seen, id, old)| {
+                    *seen == group && *id == entry.id && old.as_deref() != Some(&entry.data[..])
+                }) && defaults.iter().any(|default| {
+                    default.id == entry.id
+                        && default.kind == entry.kind
+                        && default.data == entry.data
+                })
+            })
+    }
+}
+
+fn prune_empty(directory: &mut Directory<'_>, rule: Option<&Mandatory>, order: ByteOrder) -> bool {
     if let Some(next) = &mut directory.next
-        && prune_empty(next)
+        && prune_empty(next, rule, order)
     {
         directory.next = None;
     }
-    directory
-        .entries
-        .retain_mut(|entry| entry.child.as_mut().is_none_or(|child| !prune_empty(child)));
+    directory.entries.retain_mut(|entry| {
+        entry
+            .child
+            .as_mut()
+            .is_none_or(|child| !prune_empty(child, rule, order))
+    });
+    if rule.is_some_and(|rule| rule.only_mandatory(directory, order)) {
+        directory.entries.clear();
+    }
     directory.entries.is_empty() && directory.next.is_none()
 }
 

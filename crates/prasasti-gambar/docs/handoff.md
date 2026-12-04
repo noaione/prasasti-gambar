@@ -178,6 +178,11 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - The suite reads eight sidecar fixtures and edits two, byte-identical;
   `tests/sidecar.rs` compares a created sidecar with the reference's.
 - XMP-exif APEX conversions and `PrintExposureTime` are ported.
+- EXIF writes drop a directory left with only mandatory tags at their
+  default values, as the reference's `$allMandatory` does: it must have lost
+  an entry or be new, have had no next IFD, and no edit may have changed one
+  of those tags. IFD0 counts JFIF's resolution as mandatory. An emptied
+  ExifIFD or GPS directory takes its pointer with it, so IFD0 can follow.
 - EXIF text (`UserComment`, `GPSProcessingMethod`, `GPSAreaInformation`)
   follows the reference's `ConvertExifText`: JIS X 0208 through a table that
   [tools/gen_jis.py](../tools/gen_jis.py) generates from `Charset/JIS.pm`,

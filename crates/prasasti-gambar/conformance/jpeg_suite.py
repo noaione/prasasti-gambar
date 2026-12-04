@@ -1284,6 +1284,33 @@ def scenarios() -> list[Scenario]:
             exclude=(*TRAILER_IPTC, "MPF:MPImage2:PreviewImage"),
             setup=["-MIE:All="],
         ),
+        # a directory left with only mandatory tags at their defaults goes,
+        # and IFD0 with it once nothing else is left
+        scenario_edit(
+            "exif-delete-leaves-mandatory",
+            BARE,
+            ["-ExposureTime=", "-GPSLatitude=", "-GPSLatitudeRef="],
+            [
+                remove_tag("ExposureTime"),
+                remove_tag("GPSLatitude"),
+                remove_tag("GPSLatitudeRef"),
+            ],
+            include=("EXIF:",),
+            setup=[
+                "-Artist=a",
+                "-ExposureTime=0.01",
+                "-GPSLatitude=1",
+                "-GPSLatitudeRef=N",
+            ],
+        ),
+        scenario_edit(
+            "exif-delete-leaves-nothing",
+            BARE,
+            ["-Artist=", "-ExposureTime="],
+            [remove_tag("Artist"), remove_tag("ExposureTime")],
+            include=("EXIF:",),
+            setup=["-Artist=a", "-ExposureTime=0.01"],
+        ),
         # a name without a group reaches every writable copy: EXIF or IPTC
         # create it, an existing XMP tag is edited too
         scenario_edit(
