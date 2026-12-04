@@ -1276,6 +1276,33 @@ def scenarios() -> list[Scenario]:
             exclude=(*TRAILER_IPTC, "MPF:MPImage2:PreviewImage"),
             setup=["-MIE:All="],
         ),
+        # a name without a group reaches every writable copy: EXIF or IPTC
+        # create it, an existing XMP tag is edited too
+        scenario_edit(
+            "shared-name-edits-xmp",
+            BARE,
+            ["-Artist=new", "-Orientation#=3"],
+            [set_tag("Artist", "new"), set_tag("Orientation", 3)],
+            include=("EXIF:", "XMP:"),
+            setup=["-XMP-tiff:Artist=old", "-XMP-tiff:Orientation#=6"],
+        ),
+        iptc_edit(
+            "shared-name-deletes-xmp",
+            BARE,
+            ["-City=", "-Keywords=new"],
+            [remove_tag("City"), set_tag("Keywords", "new")],
+            include=("IPTC:", "XMP:"),
+            setup=["-IPTC:City=i", "-XMP-photoshop:City=x", "-XMP-pdf:Keywords=old"],
+        ),
+        # Rating is Avoid in EXIF: XMP is created, EXIF only edited
+        scenario_edit(
+            "shared-name-rating-prefers-xmp",
+            BARE,
+            ["-Rating=3", "-RatingPercent=40"],
+            [set_tag("Rating", 3), set_tag("RatingPercent", 40)],
+            include=("EXIF:", "XMP:"),
+            setup=["-EXIF:Rating=1"],
+        ),
         *(
             scenario_read(
                 f"xmp-sidecar-{stem.lower()}-{mode}",

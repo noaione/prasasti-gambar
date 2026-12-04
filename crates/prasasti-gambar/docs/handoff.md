@@ -153,6 +153,12 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   sets the reference's own name so output bytes compare.
 - The suite has 14 XMP edits, all byte-identical to ExifTool, including list,
   lang-alt, extended-XMP rewrite and extended-XMP creation cases.
+- A name without a group that EXIF or IPTC takes also edits its XMP copies
+  when they exist (`xmp::shadows`), in JPEG, TIFF and the block carriers.
+  `Rating` and `RatingPercent` are `Avoid` in EXIF: XMP creates them and EXIF
+  only edits an existing tag (`exif::avoided`). The other names the reference
+  prefers in XMP (`Lens`, `Converter`, `Brightness`, ...) have no EXIF writer
+  here, so they already go to XMP. The `shared-name-*` cases cover JPEG.
 
 ### done: XMP sidecar files
 

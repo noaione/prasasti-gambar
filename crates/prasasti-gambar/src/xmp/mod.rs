@@ -12,7 +12,7 @@ use crate::{Group, Metadata, Tag, Value};
 
 use self::parse::{Event, Parser, Property};
 
-pub(crate) use write::{Carrier, apply, writes};
+pub(crate) use write::{Carrier, apply, shadows, writes};
 
 /// The `x:xmptk` value a rewrite writes.
 pub(crate) fn toolkit(options: &crate::WriteOptions) -> String {

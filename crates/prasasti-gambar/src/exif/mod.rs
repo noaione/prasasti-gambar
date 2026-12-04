@@ -19,7 +19,7 @@ use self::field::Entry;
 
 pub(crate) use field::Kind;
 pub(crate) use interpret::{composites, lens_info};
-pub(crate) use write::{apply, apply_embedded, apply_file, writes};
+pub(crate) use write::{apply, apply_embedded, apply_file, avoided, writes};
 
 const MAX_IFDS: usize = 32;
 const MAX_FIELD_BYTES: usize = 4 * u16::MAX as usize;

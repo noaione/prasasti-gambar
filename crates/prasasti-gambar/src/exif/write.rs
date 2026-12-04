@@ -166,6 +166,16 @@ fn edit(
             Edit::ClearExif => tiff.take().is_some(),
             Edit::Set(selector, value) => {
                 let (group, id, kind) = resolve(selector)?;
+                // both avoided names are IFD0 tags
+                if avoided(selector)
+                    && !tiff
+                        .as_ref()
+                        .is_some_and(|tiff| tiff.root.entry(id).is_some())
+                {
+                    // the reference creates the XMP tag instead
+                    report.outcomes.push(EditOutcome::Absent);
+                    continue;
+                }
                 let tiff = tiff.get_or_insert_with(|| fresh(options.new_exif_byte_order, density));
                 let bytes = if matches!(id, 0x87af..=0x87b1)
                     && let Value::Bytes(bytes) = value
@@ -297,6 +307,15 @@ fn validate_value(
         }
     }
     Ok(())
+}
+
+/// Names whose EXIF tags the reference marks `Avoid`: without a group it
+/// creates them in XMP and only edits an EXIF copy that already exists.
+pub(crate) fn avoided(selector: &TagSelector) -> bool {
+    selector.group.is_none()
+        && ["Rating", "RatingPercent"]
+            .iter()
+            .any(|name| selector.name.eq_ignore_ascii_case(name))
 }
 
 /// Whether the selector names an EXIF tag this writer can store.

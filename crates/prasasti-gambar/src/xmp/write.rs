@@ -73,6 +73,13 @@ pub(crate) fn writes(selector: &TagSelector) -> bool {
     resolve(selector).is_some()
 }
 
+/// Whether an edit of a name without a group that EXIF or IPTC takes also
+/// reaches the XMP tag of that name, as every writable copy does in the
+/// reference. Whether XMP may create it is up to the caller.
+pub(crate) fn shadows(selector: &TagSelector) -> bool {
+    selector.group.is_none() && writes(selector)
+}
+
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
@@ -879,10 +886,12 @@ pub(crate) enum Carrier {
 
 /// Applies XMP edits to an existing packet, or creates one. Returns the new
 /// packet (empty to remove the segment) when anything changed, and which
-/// edits applied.
+/// edits applied. The edits flagged in `edit_only` (missing entries mean
+/// false) change only tags that already exist.
 pub(crate) fn apply(
     existing: Option<&[u8]>,
     edits: &[(&TagSelector, Option<&Value>)],
+    edit_only: &[bool],
     toolkit: &str,
     carrier: Carrier,
     warnings: &mut Vec<String>,
@@ -911,8 +920,9 @@ pub(crate) fn apply(
         let primary =
             resolve(selector).ok_or_else(|| Error::UnsupportedTag((*selector).clone()))?;
         let others = related(&primary);
+        let first = edit_only.get(index).copied().unwrap_or(false);
         let targets =
-            std::iter::once((primary, false)).chain(others.into_iter().map(|t| (t, true)));
+            std::iter::once((primary, first)).chain(others.into_iter().map(|t| (t, true)));
         for (target, edit_only) in targets {
             let entry = target.entry;
             let values = value
@@ -1430,6 +1440,7 @@ mod tests {
         let (packet, applied) = apply(
             None,
             &[(&title, Some(&value)), (&subject, Some(&list))],
+            &[],
             "tk",
             Carrier::Segment(65504),
             &mut Vec::new(),

@@ -1033,6 +1033,9 @@ pub(crate) fn rewrite(
             }
             continue;
         }
+        // shortcut: a PNG text name without a group leaves its EXIF and XMP
+        // copies alone; the reference edits them when they exist, which
+        // needs an edit-only EXIF write
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector.group.is_none_or(|group| group == Group::Png)
             && let Some((key, _)) = TEXT_KEYS

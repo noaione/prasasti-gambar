@@ -109,8 +109,6 @@ fn route(edit: &Edit) -> Result<Family, Error> {
     } else if icc::writes(selector) {
         Ok(Family::Icc)
     } else if xmp::writes(selector) {
-        // shortcut: a name that EXIF or IPTC also writes is not edited in
-        // XMP too, as the reference does when the XMP tag already exists
         Ok(Family::Xmp)
     } else {
         Err(Error::UnsupportedTag(selector.clone()))
@@ -241,8 +239,25 @@ pub(crate) fn rewrite(
         !icc_segments.is_empty(),
         select(Family::Icc).map(selector_and_value),
     )?;
-    let xmp_edits: Vec<(&TagSelector, Option<&Value>)> =
-        select(Family::Xmp).map(selector_and_value).collect();
+    // XMP edits, then the XMP copies of names EXIF or IPTC took
+    let mut xmp_indices: Vec<(usize, bool)> = (routes.iter().enumerate())
+        .filter(|(_, route)| **route == Family::Xmp)
+        .map(|(index, _)| (index, false))
+        .chain((routes.iter().enumerate()).filter_map(|(index, route)| {
+            let (Edit::Set(selector, _) | Edit::Remove(selector)) = &edits[index] else {
+                return None;
+            };
+            (matches!(route, Family::Exif | Family::Iptc) && xmp::shadows(selector))
+                .then(|| (index, !exif::avoided(selector)))
+        }))
+        .collect();
+    // the last edit of a tag wins, so keep the edit order
+    xmp_indices.sort_by_key(|(index, _)| *index);
+    let xmp_edits: Vec<(&TagSelector, Option<&Value>)> = xmp_indices
+        .iter()
+        .map(|(index, _)| selector_and_value(&edits[*index]))
+        .collect();
+    let edit_only: Vec<bool> = xmp_indices.iter().map(|(_, only)| *only).collect();
     let mut new_xmp = None;
     let mut xmp_applied = Vec::new();
     if !xmp_edits.is_empty() {
@@ -251,6 +266,7 @@ pub(crate) fn rewrite(
         let (packet, applied) = xmp::apply(
             existing.as_deref(),
             &xmp_edits,
+            &edit_only,
             &toolkit,
             xmp::Carrier::Segment(MAX_SEGMENT_DATA - XMP_ID.len()),
             &mut warnings,
@@ -262,29 +278,27 @@ pub(crate) fn rewrite(
         warnings.push(icc::DELETED_WARNING.to_owned());
     }
 
-    let (
-        mut exif_outcomes,
-        mut iptc_outcomes,
-        mut digest_outcomes,
-        mut icc_outcomes,
-        mut xmp_outcomes,
-    ) = (
+    let (mut exif_outcomes, mut iptc_outcomes, mut digest_outcomes, mut icc_outcomes) = (
         exif_report.outcomes().iter().copied(),
         iptc_applied.into_iter(),
         digest_applied.into_iter(),
         icc_applied.iter().copied(),
-        xmp_applied.into_iter(),
     );
-    for route in &routes {
+    let mut applied_xmp = vec![false; edits.len()];
+    for ((index, _), applied) in xmp_indices.iter().zip(&xmp_applied) {
+        applied_xmp[*index] |= applied;
+    }
+    for (route, xmp_done) in routes.iter().zip(applied_xmp) {
         let applied = match route {
             Family::Exif => exif_outcomes.next().map(|o| o == EditOutcome::Applied),
             Family::Iptc => iptc_outcomes.next(),
             Family::Digest => digest_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
-            Family::Xmp => xmp_outcomes.next(),
+            Family::Xmp => Some(false),
             Family::Trailer | Family::Mpf => Some(false),
         }
-        .expect("one outcome per routed edit");
+        .expect("one outcome per routed edit")
+            || xmp_done;
         outcomes.push(if applied {
             EditOutcome::Applied
         } else {

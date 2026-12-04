@@ -147,10 +147,25 @@ pub(super) fn rewrite(
         .collect::<Result<Vec<_>, _>>()?;
     let mut changes = Vec::new();
     for &family in families {
-        let selected: Vec<_> = routes
+        // XMP also takes the copies of names that EXIF or IPTC took
+        // (whether it does, whether XMP may only edit an existing tag)
+        let shadow = |index: usize| match &edits[index] {
+            Edit::Set(selector, _) | Edit::Remove(selector)
+                if family == Family::Xmp
+                    && matches!(routes[index], Some(Family::Exif | Family::Iptc))
+                    && families.contains(&Family::Xmp)
+                    && xmp::shadows(selector) =>
+            {
+                Some(!exif::avoided(selector))
+            }
+            _ => None,
+        };
+        let selected: Vec<_> = (0..edits.len())
+            .filter(|&index| routes[index] == Some(family) || shadow(index).is_some())
+            .collect();
+        let edit_only: Vec<bool> = selected
             .iter()
-            .enumerate()
-            .filter_map(|(index, route)| (*route == Some(family)).then_some(index))
+            .map(|&index| shadow(index).unwrap_or(false))
             .collect();
         if selected.is_empty() {
             continue;
@@ -194,6 +209,7 @@ pub(super) fn rewrite(
                 let (packet, applied) = xmp::apply(
                     before.as_deref(),
                     &values.collect::<Vec<_>>(),
+                    &edit_only,
                     &xmp::toolkit(options),
                     xmp_carrier,
                     &mut report.warnings,

@@ -164,6 +164,7 @@ pub(crate) fn rewrite(
     let (rewritten, applied) = xmp::apply(
         existing.as_deref(),
         &selected,
+        &[],
         &xmp::toolkit(options),
         xmp::Carrier::File,
         &mut warnings,

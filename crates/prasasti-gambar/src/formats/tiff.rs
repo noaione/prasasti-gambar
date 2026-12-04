@@ -168,6 +168,7 @@ pub(crate) fn rewrite(
     }
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
+    let mut xmp_edit_only = Vec::new();
     let mut iptc_edits = Vec::new();
     let mut digest_edits = Vec::new();
     let mut icc_edits = Vec::new();
@@ -183,6 +184,11 @@ pub(crate) fn rewrite(
                 continue;
             }
         };
+        let shared = exif::writes(selector) || iptc::writes(selector);
+        if shared && xmp::shadows(selector) {
+            xmp_edits.push((index, (selector, value)));
+            xmp_edit_only.push(!exif::avoided(selector));
+        }
         if exif::writes(selector) {
             exif_positions.push(index);
             exif_edits.push(edit.clone());
@@ -194,6 +200,7 @@ pub(crate) fn rewrite(
             icc_edits.push((index, (selector, value)));
         } else if xmp::writes(selector) {
             xmp_edits.push((index, (selector, value)));
+            xmp_edit_only.push(false);
         } else {
             return Err(Error::UnsupportedTag(selector.clone()));
         }
@@ -205,6 +212,7 @@ pub(crate) fn rewrite(
         let (packet, applied) = xmp::apply(
             existing,
             &values(&xmp_edits),
+            &xmp_edit_only,
             &xmp::toolkit(options),
             xmp::Carrier::Embedded,
             &mut warnings,
@@ -295,7 +303,10 @@ pub(crate) fn rewrite(
     }
     let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
-        outcomes[index] = *outcome;
+        // the edit may already have applied to the XMP copy
+        if *outcome == EditOutcome::Applied {
+            outcomes[index] = *outcome;
+        }
     }
     let report = WriteReport { outcomes, warnings };
     let Some(file) = file else {

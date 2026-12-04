@@ -38,11 +38,8 @@ fn reads_bigtiff_directories() {
     assert!(output.is_empty());
 }
 
-#[test]
-fn edits_move_every_strip() {
-    use metagambar::{Edit, EditPlan, rewrite};
-    use std::io::Cursor;
-
+/// A little-endian TIFF with two strips, "abc" and "de", after IFD0.
+fn two_strip_tiff() -> Vec<u8> {
     // little-endian TIFF, IFD0 at 8 with two strips stored after it
     let entry = |tag: u16, kind: u16, count: u32, value: u32| {
         [
@@ -63,7 +60,58 @@ fn edits_move_every_strip() {
     data.extend(58u32.to_le_bytes());
     data.extend(61u32.to_le_bytes());
     data.extend(b"abcde");
+    data
+}
 
+fn edited<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]) -> Vec<u8> {
+    let mut out = Vec::new();
+    metagambar::rewrite(
+        &mut std::io::Cursor::new(data),
+        &mut out,
+        &metagambar::EditPlan::from(edits),
+        &Default::default(),
+    )
+    .unwrap();
+    out
+}
+
+#[test]
+fn shared_names_reach_existing_xmp_copies() {
+    use metagambar::{Edit, Group};
+
+    let xmp = |name| TagSelector::qualified(Group::Xmp, name);
+    let text = |data: &[u8], selector: &TagSelector| {
+        let info = read_bytes(data, &ReadOptions::default()).unwrap();
+        info.get(selector).map(|tag| tag.value().clone())
+    };
+    // like the reference: EXIF creates Artist and the XMP copy follows;
+    // Rating is created in XMP and EXIF is left without one
+    let data = edited(&two_strip_tiff(), [Edit::set(xmp("Artist"), "old")]);
+    let data = edited(
+        &data,
+        [
+            Edit::set(TagSelector::named("Artist"), "new"),
+            Edit::set(TagSelector::named("Rating"), 3u32),
+        ],
+    );
+    assert_eq!(text(&data, &xmp("Artist")), Some(Value::from("new")));
+    assert_eq!(
+        text(&data, &TagSelector::qualified(Group::Ifd0, "Artist")),
+        Some(Value::from("new"))
+    );
+    assert!(text(&data, &xmp("Rating")).is_some());
+    assert_eq!(
+        text(&data, &TagSelector::qualified(Group::Ifd0, "Rating")),
+        None
+    );
+}
+
+#[test]
+fn edits_move_every_strip() {
+    use metagambar::{Edit, EditPlan, rewrite};
+    use std::io::Cursor;
+
+    let data = two_strip_tiff();
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "Me")]);
     let mut out = Vec::new();
     rewrite(
