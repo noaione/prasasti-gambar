@@ -276,3 +276,29 @@ fn repairs_simple_xmp_property_paths_when_editing() {
         }
     }
 }
+
+#[test]
+fn decodes_xmp_properties_declared_as_base64() {
+    let packet = include_bytes!("data/typed-base64.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let get = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Xmp, name))
+            .unwrap()
+    };
+    assert_eq!(get("Plain").value(), &Value::from("hello"));
+    assert_eq!(get("Rational").value().as_f64(), Some(2.4));
+    assert_eq!(get("Fallback").value(), &Value::from("A?B"));
+    assert_eq!(
+        get("Binary").binary_value().unwrap(),
+        Some(b"A\0B".as_slice())
+    );
+    assert_eq!(
+        get("CompatText").binary_value().unwrap(),
+        Some(b"cable".as_slice())
+    );
+    assert_eq!(
+        get("Long").binary_value().unwrap(),
+        Some([b'a'; 101].as_slice())
+    );
+}

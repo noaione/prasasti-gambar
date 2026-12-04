@@ -104,6 +104,26 @@ fn decode_base64(text: &str) -> Vec<u8> {
     out
 }
 
+/// Binary XML properties may hold a short printable value that the reference
+/// treats as text. The legacy compatibility set also includes x, 0 and c.
+fn base64_is_binary(data: &[u8]) -> bool {
+    data.len() > 100
+        || data
+            .iter()
+            .any(|byte| matches!(byte, 0..=8 | 11 | 14..=31 | b'x' | b'0' | b'c'))
+}
+
+fn base64_text(data: &[u8]) -> String {
+    let mut text = String::new();
+    for chunk in data.utf8_chunks() {
+        text.push_str(chunk.valid());
+        if !chunk.invalid().is_empty() {
+            text.push('?');
+        }
+    }
+    text_value(&text)
+}
+
 /// The reference's `ExifTime`.
 fn exif_time(value: &str) -> String {
     let mut time = value.replace(' ', ":");
@@ -676,22 +696,34 @@ impl Builder<'_> {
         let lang = lang
             .filter(|lang| !lang.eq_ignore_ascii_case("x-default") && kind == Some(Kind::LangAlt))
             .map(|lang| standard_lang(&lang.replace('_', "-")));
-        // shortcut: rdf:datatype base64 values are kept as text
-        let value = text_value(&property.value);
-        // unknown tags get the reference's automatic conversion
-        let unknown = entry.is_none();
-        let raw = if unknown || kind == Some(Kind::Rational) {
-            convert_rational(&value)
-        } else {
-            None
-        }
-        .unwrap_or_else(|| {
-            let date = (unknown || kind == Some(Kind::Date))
-                .then(|| convert_date(&value, unknown))
-                .flatten();
-            Value::Text(date.unwrap_or(value))
-        });
+        let encoded = property
+            .attrs
+            .get("rdf:datatype")
+            .filter(|encoding| encoding.contains("base64"))
+            .map(|_| decode_base64(&property.value));
+        let raw = match encoded {
+            Some(bytes) if base64_is_binary(&bytes) => Value::Bytes(bytes),
+            text => {
+                let value = text
+                    .as_deref()
+                    .map_or_else(|| text_value(&property.value), base64_text);
+                // Unknown tags get the reference's automatic conversion.
+                let unknown = entry.is_none();
+                if unknown || kind == Some(Kind::Rational) {
+                    convert_rational(&value)
+                } else {
+                    None
+                }
+                .unwrap_or_else(|| {
+                    let date = (unknown || kind == Some(Kind::Date))
+                        .then(|| convert_date(&value, unknown))
+                        .flatten();
+                    Value::Text(date.unwrap_or(value))
+                })
+            }
+        };
         let raw = match (value_code, raw) {
+            (_, raw @ Value::Bytes(_)) => raw,
             (Convert::Vocabulary, Value::Text(text)) => {
                 Value::Text(text.replacen("http://ns.useplus.org/ldf/vocab/", "", 1))
             }

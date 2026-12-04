@@ -50,7 +50,6 @@ Recorded separately from the milestone 2 gate.
     (`src/xmp/mod.rs:59`).
   - Unknown fields of known structures are named from the field
     (`src/xmp/mod.rs:658`).
-  - `rdf:datatype` base64 values stay text (`src/xmp/mod.rs:677`).
   - `XMP-exifEX:LensSpecification` keeps its fractions; it joins the list
     before `ConvertRationalList`.
   - Namespace URIs that differ only by version are not matched
