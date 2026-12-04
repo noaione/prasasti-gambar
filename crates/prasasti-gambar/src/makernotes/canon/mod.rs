@@ -5,9 +5,9 @@ mod tables;
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;
 
-use super::{Tags, entries};
+use super::{Layout, Tags, entries};
+use crate::Value;
 use crate::number::perl;
-use crate::{ByteOrder, Value};
 
 /// What the generated readers see while reading one maker note.
 pub(super) struct Context<'a> {
@@ -15,12 +15,12 @@ pub(super) struct Context<'a> {
     state: tables::State,
 }
 
-pub(super) fn read(data: &[u8], at: u64, order: ByteOrder, model: &str, out: &mut Tags) {
+pub(super) fn read(data: &[u8], at: u64, layout: &Layout, model: &str, out: &mut Tags) {
     let mut cx = Context {
         model,
         state: tables::State::default(),
     };
-    for entry in entries(data, at, order) {
+    for entry in entries(data, at, layout) {
         tables::main(&entry, &mut cx, out);
     }
 }

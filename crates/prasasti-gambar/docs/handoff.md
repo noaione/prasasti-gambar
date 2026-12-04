@@ -351,7 +351,16 @@ conformance diff needs, so milestone 3 is built in three layers:
   shifts its out-of-line offsets and writes the reference's TIFF-style
   footer, as `makernotes-canon-relocate` checks. Other vendors' notes and
   values outside the note still refuse the rewrite.
-- Next: `MakerNotes.pm` detection and the other vendors.
+- `src/makernotes/detect.rs` is generated from `MakerNotes::Main`: each
+  entry's condition on Make, Model and the note's leading bytes, and where
+  its IFD starts, what its offsets count from and its byte order. The
+  reference's guess for an `Unknown` byte order is in `Note::locate`.
+  Code-block conditions are written out in `DETECT_CONDITIONS`.
+- Not applied yet (`shortcut:` in `makernotes/mod.rs`): `FixBase`,
+  `FixOffsets`, `EntryBased`, `Validate`, the OlympusCAMER and
+  MakerNoteSigmaVer flags, and the `MakerNoteByteOrder` tag.
+- Next: the other vendors, each a `VENDORS` entry with its own folder and a
+  conformance case on its `t/images` sample.
 
 ## resume at milestone 3
 

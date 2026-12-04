@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CRATE = ROOT / "crates/metagambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 VENDORS = {"canon": "Image::ExifTool::Canon::Main"}
+DETECT = "Image::ExifTool::MakerNotes::Main"
 
 # Value kinds in the generated code: int (i64), num (f64), rat (Rational),
 # text (String), bytes (&[u8]), ints/nums/rats (Vec) and value (Value, an
@@ -917,7 +918,173 @@ class Generator:
         )
 
 
+# MakerNotes::Main entries whose condition is Perl code or reads a capture,
+# written out by hand as plain conditions
+DETECT_CONDITIONS = {
+    "MakerNotePhaseOne": r"$$valPt =~ /^(IIII.waR|MMMMRaw.)/s",
+    # shortcut: MakerNoteSigmaVer is not kept, keep it when Sigma is read
+    "MakerNoteSigma": r"$$self{Make}=~/^(SIGMA|FOVEON)/i",
+    "MakerNoteReconyxHyperFire": r"$$valPt =~ /^\x01\xf1[\x02\x03]\x00/ or "
+    r'($$valPt =~ /^\x01\xf1/ and $$self{Make} eq "RECONYX")',
+}
+BYTE_ORDERS = {"Unknown": "Guess", "LittleEndian": "Little", "Little-endian": "Little"}
+
+
+class Detector:
+    """Writes detect.rs: which maker-note table a note is and where it starts."""
+
+    def __init__(self, entries: list[dict[str, Any]]) -> None:
+        self.entries = entries
+        self.patterns: dict[tuple[str, str], str] = {}
+
+    def pattern(self, regex: str, on: str) -> str:
+        regex = re.sub(r"\\0(?![0-7])", r"\\x00", regex)
+        regex = re.sub(
+            r"\\([1-7][0-7]{0,2})", lambda m: f"\\x{int(m[1], 8):02x}", regex
+        )
+        key = (regex, on)
+        if key not in self.patterns:
+            self.patterns[key] = f"{on.upper()}_{len(self.patterns)}"
+        return self.patterns[key]
+
+    def translate(self, code: str) -> str:
+        code = code.strip()
+        while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
+            code = code[1:-1].strip()
+        for words, joiner in ((("or",), " || "), (("and",), " && ")):
+            if parts := split_top(code, words):
+                return "(" + joiner.join(self.translate(part) for part in parts) + ")"
+        regex = r"(=~|!~) ?(?:/((?:\\.|[^/])*)/|m\{(.*)\})([is]*)"
+        if m := re.fullmatch(rf"\$\$self\{{(Make|Model)\}} ?{regex}", code):
+            flags = "(?i)" if "i" in m[5] else ""
+            name = self.pattern(flags + (m[3] or m[4]), m[1].lower())
+            return f"{'' if m[2] == '=~' else '!'}{name}.is_match({m[1].lower()})"
+        if m := re.fullmatch(rf"\$\$valPt ?{regex}", code):
+            flags = "(?s-u)" if "s" in m[4] else "(?-u)"
+            name = self.pattern(flags + (m[2] or m[3]), "note")
+            return f"{'' if m[1] == '=~' else '!'}{name}.is_match(note)"
+        if m := re.fullmatch(
+            r"(uc )?\$\$self\{(Make|Model)\} ?(eq|ne) ?[\"']([^\"']*)[\"']", code
+        ):
+            op = "==" if m[3] == "eq" else "!="
+            if m[1]:
+                return f"{'' if op == '==' else '!'}{m[2].lower()}.eq_ignore_ascii_case({text(m[4])})"
+            return f"{m[2].lower()} {op} {text(m[4])}"
+        if re.fullmatch(r"\$\$self\{OlympusCAMER\} ?= ?1", code):
+            # shortcut: the OlympusCAMER flag is not kept, keep it when Olympus is read
+            return "true"
+        if code == "$$self{TIFF_TYPE} eq 'SRW'":
+            # only JPEG and TIFF EXIF reach maker notes so far, never SRW
+            return "false"
+        raise SystemExit(f"maker-note condition without a translation: {code}")
+
+    def condition(self, entry: dict[str, Any]) -> str:
+        code = DETECT_CONDITIONS.get(entry["name"], entry.get("condition"))
+        if code is None:
+            return "true"
+        code = squash(re.sub(r"#[^\n]*", "", code))
+        # the reference also refuses MM and II with a second condition
+        code = code.replace("(?!MM|II)", "")
+        result = self.translate(code)
+        if result.startswith("(") and result.endswith(")") and balanced(result[1:-1]):
+            result = result[1:-1]
+        return result
+
+    @staticmethod
+    def variant(table: str) -> str:
+        return table.removeprefix("Image::ExifTool::").replace("::", "")
+
+    @staticmethod
+    def offset(expression: str | None, variable: str) -> int:
+        if expression is None:
+            return 0
+        if m := re.fullmatch(rf"\{variable} ?(?:([+-]) ?(\d+))?", expression.strip()):
+            return int(m[2] or 0) * (-1 if m[1] == "-" else 1)
+        raise SystemExit(f"maker-note {variable} without a translation: {expression}")
+
+    def base(self, expression: str | None) -> str:
+        if expression is None or expression == "0":
+            return "Base::Parent"
+        if expression == "-$base":
+            return "Base::File"
+        if re.fullmatch(r"\d+", expression):
+            return f"Base::Fixed({expression})"
+        return f"Base::Start({self.offset(expression, '$start')})"
+
+    def generate(self) -> str:
+        arms, tables = [], []
+        for entry in self.entries:
+            sub = entry.get("subdirectory") or {}
+            table = sub.get("TagTable")
+            if table and self.variant(table) not in tables:
+                tables.append(self.variant(table))
+            order = sub.get("ByteOrder")
+            offset_pt = sub.get("OffsetPt")
+            fields = [
+                f"table: {f'Some(Table::{self.variant(table)})' if table else 'None'},",
+                f"start: {self.offset(sub.get('Start'), '$valuePtr')},",
+                f"base: {self.base(sub.get('Base'))},",
+                f"order: Order::{BYTE_ORDERS.get(order, order.removesuffix('Endian')) if order else 'Parent'},",
+                f"offset_pt: {f'Some({self.offset(offset_pt, chr(36) + "valuePtr")})' if offset_pt else 'None'},",
+            ]
+            condition = self.condition(entry)
+            if condition == "true":
+                # the last entry takes every note the others did not
+                arms += [f"// {entry['name']}", "Some(Note {", *fields, "})"]
+                break
+            body = ["return Some(Note {", *fields, "});"]
+            arms += [f"// {entry['name']}", *collapse(condition, body)]
+        statics = []
+        for (regex, on), static in sorted(
+            self.patterns.items(), key=lambda item: item[1]
+        ):
+            kind = "regex::bytes::Regex" if on == "note" else "regex::Regex"
+            statics.append(
+                f"static {static}: LazyLock<{kind}> =\n"
+                f'LazyLock::new(|| {kind}::new({text(regex)}).expect("generated pattern"));'
+            )
+        forced = "\n".join(
+            f"LazyLock::force(&{static});" for static in sorted(self.patterns.values())
+        )
+        variants = "\n".join(f"{name}," for name in tables)
+        if arms[-1] != "})":
+            arms.append("None")
+        return "\n".join(
+            [
+                "//! Generated by tools/gen_makernotes.py from ExifTool 13.64's",
+                "//! MakerNotes::Main; do not edit.\n",
+                "use std::sync::LazyLock;\n",
+                "use super::{Base, Note, Order};\n",
+                "/// The tag table a maker note is read with.",
+                f"#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub(crate) enum Table {{\n{variants}\n}}\n",
+                "/// The first entry of the reference's list whose condition holds.",
+                "pub(super) fn detect(note: &[u8], make: &str, model: &str) -> Option<Note> {",
+                *arms,
+                "}\n",
+                *statics,
+                "",
+                "#[cfg(test)]\n#[test]\nfn patterns_compile() {",
+                forced,
+                "}",
+            ]
+        )
+
+
 def main() -> None:
+    dump = subprocess.run(
+        [
+            "perl",
+            "-I",
+            str(EXIFTOOL),
+            str(CRATE / "tools/dump_tables.pl"),
+            "@" + DETECT,
+        ],
+        check=True,
+        capture_output=True,
+    )
+    output = CRATE / "src/makernotes/detect.rs"
+    output.write_text(Detector(json.loads(dump.stdout)["lists"][DETECT]).generate())
+    subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
     for vendor, root in VENDORS.items():
         dump = subprocess.run(
             ["perl", "-I", str(EXIFTOOL), str(CRATE / "tools/dump_tables.pl"), root],

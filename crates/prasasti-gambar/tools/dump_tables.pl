@@ -5,7 +5,9 @@
 #       Image::ExifTool::Canon::Main > canon.json
 #
 # Every table reachable through SubDirectory entries from the named roots is
-# included. Perl code cannot be translated here: string conversions are kept
+# included. A root starting with `@` names a list of conditional entries, as
+# @Image::ExifTool::MakerNotes::Main, which is dumped under `lists` without
+# following its subdirectories. Perl code cannot be translated here: string conversions are kept
 # as source text and code references by their function name, so the Rust side
 # can map each one it has ported and keep the raw value for the rest.
 use strict;
@@ -60,7 +62,7 @@ sub tag_info {
     return { name => "$info" } unless ref $info eq 'HASH';
     my %out = (name => $$info{Name});
     for my $key (qw(Format Count Condition Writable Groups Unknown Hidden
-                    Binary Flags Priority Avoid Permanent List Mask BitShift
+                    Binary Flags Priority Avoid Permanent List Mask BitShift NotIFD
                     DataMember RawConvInv ValueConvInv PrintConvInv Notes)) {
         next unless exists $$info{$key};
         my $value = $$info{$key};
@@ -118,8 +120,21 @@ sub dump_table {
 }
 
 my @roots = @ARGV or die "usage: dump_tables.pl TABLE...\n";
-push @queue, @roots;
+my %lists;
+for my $root (@roots) {
+    if ($root =~ /^\@(.*)/) {
+        no strict 'refs';
+        my $name = $1;
+        (my $module = $name) =~ s/::[^:]+$//;
+        eval "require $module; 1" or die "cannot load $module: $@";
+        my @kept = @queue;
+        $lists{$name} = [ map { tag_info($_) } @{$name} ];
+        @queue = @kept;
+    } else {
+        push @queue, $root;
+    }
+}
 while (my $name = shift @queue) {
     eval { dump_table($name); 1 } or warn "skipped $name: $@";
 }
-print JSON::PP->new->canonical->pretty->encode({ roots => \@roots, tables => \%tables });
+print JSON::PP->new->canonical->pretty->encode({ roots => \@roots, tables => \%tables, lists => \%lists });

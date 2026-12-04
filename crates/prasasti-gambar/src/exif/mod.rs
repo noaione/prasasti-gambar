@@ -434,13 +434,12 @@ fn collect_tags(
         // the reference lists the maker note where its entry is, so its
         // group comes before InteropIFD's
         if directory.group == Group::ExifIfd && entry.id == 0x927c {
-            let [make, model] = camera;
             crate::makernotes::extract(
                 &entry.data,
                 entry.offset,
+                base,
                 order,
-                make,
-                model,
+                camera,
                 output,
                 options,
             );
