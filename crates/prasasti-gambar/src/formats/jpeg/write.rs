@@ -54,6 +54,35 @@ fn insertion(segments: &[Segment], classes: &[Option<Class>], new: Class) -> u64
         )
 }
 
+/// Writes TIFF data over as many EXIF APP1 segments as it needs, like the
+/// reference's `WriteMultiSegment`: a continuation never starts with a TIFF
+/// header, which would read as a separate EXIF block. Returns the segments
+/// and their count.
+fn exif_segments_for(tiff: &[u8]) -> (Vec<u8>, usize) {
+    let room = MAX_SEGMENT_DATA - EXIF_ID.len();
+    let mut out = Vec::with_capacity(tiff.len() + 10);
+    let (mut at, mut count) = (0, 0);
+    loop {
+        let mut size = tiff.len() - at;
+        if size > room {
+            size = room;
+            if at + room + 4 <= tiff.len() && super::is_tiff(&tiff[at + room..]) {
+                size -= 1;
+            }
+        }
+        let length = u16::try_from(2 + EXIF_ID.len() + size).expect("fits one segment");
+        out.extend([0xff, 0xe1]);
+        out.extend(length.to_be_bytes());
+        out.extend(EXIF_ID);
+        out.extend(&tiff[at..at + size]);
+        at += size;
+        count += 1;
+        if at >= tiff.len() {
+            return (out, count);
+        }
+    }
+}
+
 /// Writes `data` over as many segments as it needs, each with `id`.
 fn segments_for(marker: u8, id: &[u8], data: &[u8], numbered: bool) -> Vec<u8> {
     let room = MAX_SEGMENT_DATA - id.len() - if numbered { 2 } else { 0 };
@@ -129,9 +158,11 @@ pub(crate) fn rewrite(
 ) -> Result<WriteReport, Error> {
     let (segments, file_len, _) = header(input)?;
     let mut classes = Vec::with_capacity(segments.len());
-    let mut existing = None;
+    // every EXIF block, which the reference edits each of: (first segment
+    // index, last segment index, `Exif\0\0` and the TIFF data joined from
+    // the continuation segments that follow without a TIFF header)
+    let mut exif_segments: Vec<(usize, usize, Vec<u8>)> = Vec::new();
     let mut density = None;
-    let mut multiple_exif = false;
     // MPF indexes, whose image offsets count from inside the segment
     let mut mpf_segments = Vec::new();
     // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
@@ -159,13 +190,15 @@ pub(crate) fn rewrite(
                     });
                 }
             }
-            0xe1 if bytes.starts_with(EXIF_ID) => {
-                if existing.is_some() {
-                    multiple_exif = true;
-                } else {
-                    existing = Some((part, bytes));
+            0xe1 if bytes.starts_with(EXIF_ID) => match exif_segments.last_mut() {
+                Some((_, last, joined))
+                    if *last + 1 == index && !super::is_tiff(&bytes[EXIF_ID.len()..]) =>
+                {
+                    *last = index;
+                    joined.extend_from_slice(&bytes[EXIF_ID.len()..]);
                 }
-            }
+                _ => exif_segments.push((index, index, bytes)),
+            },
             0xe2 if bytes.starts_with(b"MPF\0") => {
                 mpf_segments.push(index);
             }
@@ -201,8 +234,46 @@ pub(crate) fn rewrite(
     let mut warnings = Vec::new();
 
     let exif_edits: Vec<Edit> = select(Family::Exif).cloned().collect();
-    let before = existing.as_ref().map(|(_, bytes)| &bytes[EXIF_ID.len()..]);
-    let (replacement, exif_report) = exif::apply(before, &exif_edits, options, density)?;
+    let clear_exif = exif_edits
+        .iter()
+        .any(|edit| matches!(edit, Edit::ClearExif));
+    if !exif_edits.is_empty() && !clear_exif {
+        if exif_segments.iter().any(|(first, last, _)| first != last) {
+            warnings.push("[minor] File contains multi-segment EXIF".to_owned());
+        }
+        if exif_segments.len() > 1 {
+            warnings.push("Multiple APP1 EXIF records".to_owned());
+        }
+    }
+    // (segment, replacement or `None` to delete) for each changed segment;
+    // after clearing EXIF only the first one is created again
+    let mut exif_changes = Vec::new();
+    let mut exif_applied = vec![false; exif_edits.len()];
+    let targets: Vec<Option<&(usize, usize, Vec<u8>)>> = if exif_segments.is_empty() {
+        vec![None]
+    } else {
+        exif_segments.iter().map(Some).collect()
+    };
+    for (number, target) in targets.into_iter().enumerate() {
+        let before = target.map(|(_, _, bytes)| &bytes[EXIF_ID.len()..]);
+        let range = target.map(|(first, last, _)| (*first, *last));
+        if clear_exif && number > 0 {
+            exif_changes.push((range, None));
+            continue;
+        }
+        let (replacement, report) = exif::apply(before, &exif_edits, options, density)?;
+        if report.changed() {
+            exif_changes.push((range, replacement));
+        }
+        for (applied, outcome) in exif_applied.iter_mut().zip(report.outcomes()) {
+            *applied |= *outcome == EditOutcome::Applied;
+        }
+        for warning in report.warnings() {
+            if !warnings.contains(warning) {
+                warnings.push(warning.clone());
+            }
+        }
+    }
 
     let iptc_edits: Vec<&Edit> = select(Family::Iptc).collect();
     let digest_edits: Vec<_> = select(Family::Digest).map(selector_and_value).collect();
@@ -284,7 +355,7 @@ pub(crate) fn rewrite(
     }
 
     let (mut exif_outcomes, mut iptc_outcomes, mut digest_outcomes, mut icc_outcomes) = (
-        exif_report.outcomes().iter().copied(),
+        exif_applied.iter().copied(),
         iptc_applied.into_iter(),
         digest_applied.into_iter(),
         icc_applied.iter().copied(),
@@ -295,7 +366,7 @@ pub(crate) fn rewrite(
     }
     for (route, xmp_done) in routes.iter().zip(applied_xmp) {
         let applied = match route {
-            Family::Exif => exif_outcomes.next().map(|o| o == EditOutcome::Applied),
+            Family::Exif => exif_outcomes.next(),
             Family::Iptc => iptc_outcomes.next(),
             Family::Digest => digest_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
@@ -321,9 +392,6 @@ pub(crate) fn rewrite(
         io::copy(input, output)?;
         return Ok(report);
     }
-    if exif_report.changed() && multiple_exif {
-        return Err(Error::UnsafeRewrite("multiple EXIF segments"));
-    }
     let image_end = verify_scan(
         input,
         segments.last().expect("header ends at SOS or EOI"),
@@ -343,22 +411,27 @@ pub(crate) fn rewrite(
     };
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
-    if exif_report.changed() {
-        let mut bytes = Vec::new();
-        if let Some(tiff) = replacement {
-            let size =
-                u16::try_from(2 + EXIF_ID.len() + tiff.len()).map_err(|_| Error::ExifTooLarge)?;
-            bytes.extend([0xff, 0xe1]);
-            bytes.extend(size.to_be_bytes());
-            bytes.extend(EXIF_ID);
-            bytes.extend(tiff);
-        }
-        let (start, end) = existing.as_ref().map_or_else(
+    for (range, replacement) in exif_changes {
+        let bytes = replacement.map_or_else(Vec::new, |tiff| {
+            let (bytes, count) = exif_segments_for(&tiff);
+            if count > 1 {
+                let verb = if range.is_some() {
+                    "Writing"
+                } else {
+                    "Creating"
+                };
+                report
+                    .warnings
+                    .push(format!("[minor] {verb} multi-segment EXIF"));
+            }
+            bytes
+        });
+        let (start, end) = range.map_or_else(
             || {
                 let at = insertion(&segments, &classes, Class::Exif);
                 (at, at)
             },
-            |(part, _)| (part.start, part.data.end),
+            |(first, last)| (segments[first].start, segments[last].data.end),
         );
         splices.push((start, end, bytes));
     }
@@ -441,11 +514,12 @@ pub(crate) fn rewrite(
     // reference moves with them; this writer does not relocate them
     // shortcut: refused while EXIF has a maker note, until maker notes are written
     if trailer
-        && let Some((exif, bytes)) = &existing
-        && exif::has_maker_note(&bytes[EXIF_ID.len()..])
-        && splices
+        && let Some((first, ..)) = exif_segments
             .iter()
-            .any(|(start, end, bytes)| *start > exif.start && end - start != bytes.len() as u64)
+            .find(|(_, _, bytes)| exif::has_maker_note(&bytes[EXIF_ID.len()..]))
+        && splices.iter().any(|(start, end, bytes)| {
+            *start > segments[*first].start && end - start != bytes.len() as u64
+        })
     {
         return Err(Error::UnsafeRewrite(
             "a trailer that maker notes may point into",

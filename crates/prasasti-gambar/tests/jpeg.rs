@@ -142,18 +142,39 @@ fn malformed_exif_is_reported_and_rewrite_preflight_leaves_output_empty() {
         Err(Error::InvalidExif(_)),
     ));
     assert!(bytes.is_empty());
+}
 
-    let overlength = EditPlan::from([Edit::set(TagSelector::named("Artist"), "a".repeat(65535))]);
-    assert!(matches!(
-        rewrite(
-            &mut Cursor::new(JPEG),
-            &mut bytes,
-            &overlength,
-            &Default::default()
-        ),
-        Err(Error::ExifTooLarge),
-    ));
-    assert!(bytes.is_empty());
+#[test]
+fn writes_and_reads_multi_segment_exif() {
+    // too large for one APP1 segment: the reference continues it in a second
+    let artist = "a".repeat(65535);
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), artist.as_str())]);
+    let mut bytes = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(JPEG),
+        &mut bytes,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        report.warnings(),
+        [
+            "[minor] Writing large value for Artist",
+            "[minor] Creating multi-segment EXIF"
+        ]
+    );
+    let exif_segments = bytes
+        .windows(10)
+        .filter(|w| w[..2] == [0xff, 0xe1] && &w[4..] == b"Exif\0\0");
+    assert_eq!(exif_segments.count(), 2);
+    let info = read_bytes(&bytes, &Default::default()).unwrap();
+    assert_eq!(
+        info.diagnostics()[0].message,
+        "[minor] File contains multi-segment EXIF"
+    );
+    let read = info.get(&TagSelector::named("Artist")).unwrap().value();
+    assert_eq!(read, &Value::Text(artist));
 }
 
 #[test]
@@ -621,4 +642,52 @@ fn strips_and_adds_metadata_around_an_adobe_app14_segment() {
     expected.extend(adobe);
     expected.extend(&JPEG[2..]);
     assert_eq!(stage, expected);
+}
+
+#[test]
+fn edits_every_exif_segment_as_the_reference() {
+    // Artist in the first EXIF segment, Copyright in the second; the
+    // expected files are ExifTool's output for `-Artist=new` and `-Copyright=`
+    let original = include_bytes!("data/two-exif.jpg");
+    let edit = |edit: Edit| {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(original),
+            &mut output,
+            &EditPlan::from([edit]),
+            &Default::default(),
+        )
+        .unwrap();
+        (output, report)
+    };
+    let (output, report) = edit(Edit::set(TagSelector::named("Artist"), "new"));
+    assert_eq!(output, include_bytes!("data/two-exif-artist.jpg"));
+    assert_eq!(report.warnings(), ["Multiple APP1 EXIF records"]);
+    let (output, report) = edit(Edit::remove(TagSelector::named("Copyright")));
+    assert_eq!(output, include_bytes!("data/two-exif-no-copyright.jpg"));
+    assert_eq!(report.outcomes(), [EditOutcome::Applied]);
+}
+
+#[test]
+fn edits_split_exif_as_one_block() {
+    // the first IFD0 is split over two segments, the second has its own TIFF
+    // header; the expected file is ExifTool's output for `-Artist=x`
+    let mut output = Vec::new();
+    let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "x")]);
+    let original = include_bytes!("data/split-exif.jpg");
+    let report = rewrite(
+        &mut Cursor::new(original),
+        &mut output,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(output, include_bytes!("data/split-exif-artist.jpg"));
+    assert_eq!(
+        report.warnings(),
+        [
+            "[minor] File contains multi-segment EXIF",
+            "Multiple APP1 EXIF records"
+        ]
+    );
 }

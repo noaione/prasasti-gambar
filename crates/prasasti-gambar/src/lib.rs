@@ -51,7 +51,7 @@ impl fmt::Display for Error {
             Self::InvalidValue { tag, reason } => write!(f, "invalid value for {tag}: {reason}"),
             Self::LimitExceeded(resource) => write!(f, "limit exceeded for {resource}"),
             Self::UnsafeRewrite(reason) => write!(f, "cannot safely rewrite file: {reason}"),
-            Self::ExifTooLarge => f.write_str("EXIF exceeds the JPEG APP1 size limit"),
+            Self::ExifTooLarge => f.write_str("EXIF exceeds the 4 GiB TIFF offset limit"),
         }
     }
 }

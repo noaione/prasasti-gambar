@@ -6,8 +6,6 @@ use crate::{
 use super::field::{Entry, Kind};
 use super::{Directory, Exif, catalog};
 
-const MAX_TIFF_LENGTH: usize = u16::MAX as usize - 8;
-
 type EditResult = (Option<Vec<u8>>, WriteReport);
 
 pub(crate) fn apply(
@@ -16,7 +14,8 @@ pub(crate) fn apply(
     options: &WriteOptions,
     density: Option<Density>,
 ) -> Result<EditResult, Error> {
-    apply_block(existing, edits, options, density, MAX_TIFF_LENGTH, false)
+    // larger EXIF is written over several segments, as the reference does
+    apply_block(existing, edits, options, density, true, false)
 }
 
 pub(crate) fn apply_embedded(
@@ -25,7 +24,7 @@ pub(crate) fn apply_embedded(
     options: &WriteOptions,
     webp: bool,
 ) -> Result<EditResult, Error> {
-    apply_block(existing, edits, options, None, u32::MAX as usize, webp)
+    apply_block(existing, edits, options, None, false, webp)
 }
 
 fn apply_block(
@@ -33,7 +32,7 @@ fn apply_block(
     edits: &[Edit],
     options: &WriteOptions,
     density: Option<Density>,
-    limit: usize,
+    jpeg: bool,
     webp: bool,
 ) -> Result<EditResult, Error> {
     if edits.is_empty() {
@@ -47,13 +46,12 @@ fn apply_block(
         .map(|bytes| Exif::parse(bytes, Group::Ifd0))
         .transpose()?;
     let rule = Mandatory::new(tiff.as_ref(), edits, density);
-    let report = edit(&mut tiff, edits, options, density, limit, false)?;
+    let report = edit(&mut tiff, edits, options, density, jpeg, false)?;
     let replacement = if report.changed()
         && let Some(mut tiff) = tiff
         && !prune_empty(&mut tiff.root, Some(&rule), tiff.order)
     {
         let mut layout = Layout::segment(tiff.order);
-        layout.limit = limit;
         layout.webp = webp;
         Some(serialize(tiff, &mut layout)?)
     } else {
@@ -98,7 +96,7 @@ pub(crate) fn apply_file(
     }
     let rule = Mandatory::new(Some(&tiff), edits, None);
     let mut tiff = Some(tiff);
-    let report = edit(&mut tiff, edits, options, None, usize::MAX, true)?;
+    let report = edit(&mut tiff, edits, options, None, false, true)?;
     if !report.changed() && raw.is_empty() {
         return Ok((None, report));
     }
@@ -153,7 +151,7 @@ fn edit(
     edits: &[Edit],
     options: &WriteOptions,
     density: Option<Density>,
-    limit: usize,
+    jpeg: bool,
     whole_file: bool,
 ) -> Result<WriteReport, Error> {
     let mut report = WriteReport {
@@ -202,8 +200,16 @@ fn edit(
                         invalid_value(selector, "value does not fit the TIFF field type")
                     })?
                 };
-                if bytes.len() > limit {
+                if bytes.len() > u32::MAX as usize {
                     return Err(Error::ExifTooLarge);
+                }
+                // the reference's size for a value that cannot share a JPEG
+                // segment with the smallest EXIF around it
+                if jpeg && bytes.len() > 65436 {
+                    let name = catalog::by_id(group, id).unwrap_or(&selector.name);
+                    report
+                        .warnings
+                        .push(format!("[minor] Writing large value for {name}"));
                 }
                 validate_value(selector, group, id, kind, &bytes, tiff.order)?;
                 let byte_order = tiff.order;
@@ -592,7 +598,7 @@ impl Layout {
             order,
             make: String::new(),
             model: String::new(),
-            limit: MAX_TIFF_LENGTH,
+            limit: u32::MAX as usize,
             image: None,
             webp: false,
             last_ifd: 0,

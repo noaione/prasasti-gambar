@@ -301,6 +301,12 @@ fn frame(marker: u8, bytes: &[u8], output: &mut Metadata) {
     }
 }
 
+/// Whether EXIF data starts with a TIFF header; one that does not continues
+/// the EXIF segment before it (the reference's multi-segment EXIF).
+pub(super) fn is_tiff(data: &[u8]) -> bool {
+    data.starts_with(b"MM\0\x2a") || data.starts_with(b"II\x2a\0")
+}
+
 pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
@@ -320,7 +326,12 @@ pub(crate) fn read(
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
     };
+    // EXIF continuation segments already joined to the one before them
+    let mut joined = 0;
     for (index, part) in segments.iter().enumerate() {
+        if joined > index {
+            continue;
+        }
         if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xed | 0xfe) {
             budget = budget
                 .checked_sub(part.data.end - part.data.start)
@@ -365,18 +376,39 @@ pub(crate) fn read(
                             entry.1.insert(offset, chunk[40..].to_vec());
                         }
                     }
-                } else if let Some(bytes) = bytes.strip_prefix(EXIF_ID)
-                    && let Err(error) = exif::extract(
-                        bytes,
+                } else if let Some(first) = bytes.strip_prefix(EXIF_ID) {
+                    let mut tiff = first.to_vec();
+                    joined = index + 1;
+                    while let Some(next) = segments.get(joined).filter(|next| next.marker == 0xe1) {
+                        let more = next.bytes(input)?;
+                        let Some(more) = more.strip_prefix(EXIF_ID).filter(|more| !is_tiff(more))
+                        else {
+                            break;
+                        };
+                        if joined == index + 1 {
+                            warn(
+                                &mut output,
+                                part.start,
+                                "[minor] File contains multi-segment EXIF".into(),
+                            );
+                        }
+                        budget = budget
+                            .checked_sub(next.data.end - next.data.start)
+                            .ok_or(Error::LimitExceeded("JPEG metadata bytes"))?;
+                        tiff.extend_from_slice(more);
+                        joined += 1;
+                    }
+                    if let Err(error) = exif::extract(
+                        &tiff,
                         part.data.start + EXIF_ID.len() as u64,
                         &mut output,
                         options,
-                    )
-                {
-                    output.diagnostics.push(Diagnostic {
-                        offset: part.start,
-                        message: error.to_string(),
-                    });
+                    ) {
+                        output.diagnostics.push(Diagnostic {
+                            offset: part.start,
+                            message: error.to_string(),
+                        });
+                    }
                 }
             }
             0xe0 => {

@@ -106,6 +106,15 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   single-value dataset stops it from being created. `+=` on a single value
   and `-=` on dates and times are shifts in the reference and are refused.
   The `iptc-list-items-*` cases cover them.
+- A JPEG with several EXIF APP1 segments has the same EXIF edits applied to
+  each of them, with the reference's `Multiple APP1 EXIF records` warning;
+  clearing EXIF removes them all and creates the first one again when a tag
+  is also set. An EXIF APP1 that directly follows another and does not
+  start with a TIFF header continues it (the reference's multi-segment
+  EXIF): reads and writes join the run into one block, and EXIF larger than
+  one segment is written over several, never starting a continuation with
+  a TIFF header. The warnings follow the reference: `File contains`,
+  `Creating` or `Writing multi-segment EXIF` and `Writing large value for`.
 - JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
   the stale-digest warning. Writes route each edit to EXIF first and IPTC
   second, create APP13 after JFIF APP0 and EXIF APP1, and split it into
