@@ -2483,6 +2483,8 @@ def scenarios() -> list[Scenario]:
                     "-Make=Nikon",
                     "-Software-=other",
                     "-Software=new",
+                    "-GPSLatitude+=-0.6",
+                    "-ApertureValue+=1",
                 ],
                 [
                     add_items("ExposureTime", "0.01"),
@@ -2494,6 +2496,8 @@ def scenarios() -> list[Scenario]:
                     set_tag("Make", "Nikon"),
                     remove_items("Software", "other"),
                     set_tag("Software", "new"),
+                    add_items("GPSLatitude", "-0.6"),
+                    add_items("ApertureValue", "1"),
                 ],
                 include=("EXIF:", "XMP:"),
                 setup=[
@@ -2505,6 +2509,8 @@ def scenarios() -> list[Scenario]:
                     "-GPSTimeStamp=10:20:30",
                     "-Make=Canon",
                     "-Software=old",
+                    "-GPSLatitude=54.5",
+                    "-ApertureValue=4",
                 ],
             )
             for name, filename in (("jpeg", BARE), ("tiff", "ExifTool.tif"))

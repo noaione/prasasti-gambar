@@ -1,3 +1,7 @@
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::jpeg::Density;
 use crate::{
     ByteOrder, Edit, EditOutcome, Error, Group, TagSelector, Value, WriteOptions, WriteReport,
@@ -474,30 +478,34 @@ impl Plan<'_> {
             };
         };
         let name = catalog::by_id(group, id).unwrap_or(&self.selector.name);
-        let gps_time = (group, id) == (Group::Gps, 0x0007);
-        let shifted = match shift {
-            Shift::Time(shift) => {
-                let value = if gps_time {
-                    time_stamp(&old)
+        // the reference shifts the ValueConv value and converts it back
+        let (shifted, old) = match shift {
+            Shift::Time(shift) => (
+                crate::shift::time(&time_conv(group, id, &old), shift)
+                    .map(|shifted| time_conv_inv(group, id, shifted))
+                    .map_err(|error| format!("{error} when shifting {name}")),
+                old,
+            ),
+            Shift::Number(delta) => {
+                // a value that is not a number is tried through its ValueConv
+                let old = if crate::number::is_float(&old) {
+                    Some(old)
                 } else {
-                    old.clone()
+                    number_conv(group, id, &old).map(crate::number::perl)
                 };
-                crate::shift::time(&value, shift)
-                    .map(|shifted| {
-                        if gps_time {
-                            shifted.replace(':', " ")
-                        } else {
-                            shifted
-                        }
-                    })
-                    .map_err(|error| format!("{error} when shifting {name}"))
+                match old.filter(|old| crate::number::is_float(old)) {
+                    Some(old) => (
+                        number_conv(group, id, &old)
+                            .map(|number| number_conv_inv(group, id, number + delta))
+                            .ok_or_else(|| format!("Can't shift {name} (not a number)")),
+                        old,
+                    ),
+                    None => (
+                        Err(format!("Can't shift {name} (not a number)")),
+                        String::new(),
+                    ),
+                }
             }
-            Shift::Number(delta) => old
-                .parse::<f64>()
-                .ok()
-                .filter(|_| crate::number::is_float(&old))
-                .map(|number| crate::number::perl(number + delta))
-                .ok_or_else(|| format!("Can't shift {name} (not a number)")),
         };
         let shifted = match shifted {
             Ok(shifted) => shifted,
@@ -525,6 +533,99 @@ impl Plan<'_> {
             warnings,
         )
     }
+}
+
+/// The ValueConv of a date or time tag, before a shift.
+fn time_conv(group: Group, id: u16, raw: &str) -> String {
+    match (group, id) {
+        (Group::Gps, 0x0007) => time_stamp(raw),
+        // the reference's `ExifDate`
+        (Group::Gps, 0x001d) => {
+            static DATE: LazyLock<Regex> =
+                LazyLock::new(|| Regex::new(r"(\d{4})\D*(\d{2})\D*(\d{2})$").expect("valid regex"));
+            DATE.replace(raw, "$1:$2:$3").into_owned()
+        }
+        _ => raw.to_owned(),
+    }
+}
+
+/// The ValueConvInv of a date or time tag, after a shift.
+fn time_conv_inv(group: Group, id: u16, value: String) -> String {
+    if (group, id) == (Group::Gps, 0x0007) {
+        value.replace(':', " ")
+    } else {
+        value
+    }
+}
+
+/// The ValueConv of a number tag; `None` when it gives no number.
+fn number_conv(group: Group, id: u16, raw: &str) -> Option<f64> {
+    let number = || raw.parse::<f64>().ok();
+    match (group, id) {
+        // ShutterSpeedValue
+        (Group::ExifIfd, 0x9201) => Some(match number() {
+            Some(value) if crate::number::is_float(raw) && value.abs() < 100.0 => 2f64.powf(-value),
+            _ => 0.0,
+        }),
+        // ApertureValue, MaxApertureValue
+        (Group::ExifIfd, 0x9202 | 0x9205) => number().map(|value| 2f64.powf(value / 2.0)),
+        (Group::Gps, 0x0002 | 0x0004 | 0x0014 | 0x0016) => to_degrees(raw),
+        _ => number(),
+    }
+}
+
+/// The ValueConvInv of a number tag, in the form `ReadValue` gives.
+fn number_conv_inv(group: Group, id: u16, value: f64) -> String {
+    match (group, id) {
+        (Group::ExifIfd, 0x9201) if value > 0.0 => crate::number::perl(-value.ln() / 2f64.ln()),
+        (Group::ExifIfd, 0x9201) => "-100".into(),
+        (Group::ExifIfd, 0x9202 | 0x9205) if value > 0.0 => {
+            crate::number::perl(2.0 * value.ln() / 2f64.ln())
+        }
+        (Group::ExifIfd, 0x9202 | 0x9205) => "0".into(),
+        (Group::Gps, 0x0002 | 0x0004 | 0x0014 | 0x0016) => to_dms(value),
+        _ => crate::number::perl(value),
+    }
+}
+
+/// The reference's `ToDegrees` without a sign: up to three numbers as
+/// degrees, minutes and seconds.
+fn to_degrees(raw: &str) -> Option<f64> {
+    static WORD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\b(inf|undef)\b").expect("valid regex"));
+    static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]\d+)?").expect("valid regex")
+    });
+    if WORD.is_match(raw) {
+        return None;
+    }
+    let mut parts = NUMBER
+        .find_iter(raw)
+        .map(|part| part.as_str().parse::<f64>().unwrap_or(0.0));
+    let degrees = parts.next()?;
+    let (minutes, seconds) = (parts.next().unwrap_or(0.0), parts.next().unwrap_or(0.0));
+    Some((degrees + (minutes + seconds / 60.0) / 60.0).abs())
+}
+
+/// The reference's `ToDMS` for a stored value: degrees, minutes and seconds.
+fn to_dms(value: f64) -> String {
+    use crate::number::perl;
+    let value = value.abs();
+    let mut degrees = value.trunc();
+    let mut minutes = ((value - degrees) * 60.0).trunc();
+    let mut seconds = perl((value - degrees - minutes / 60.0) * 3600.0);
+    // round-off can leave 60 seconds, as in "72 59 60.00"
+    if let Ok(number) = seconds.parse::<f64>()
+        && number >= 60.0
+    {
+        seconds = perl(number - 60.0);
+        minutes += 1.0;
+        if minutes >= 60.0 {
+            minutes -= 60.0;
+            degrees += 1.0;
+        }
+    }
+    format!("{} {} {seconds}", perl(degrees), perl(minutes))
 }
 
 /// A shifted value in the form the field type encodes.
@@ -1132,7 +1233,16 @@ fn write_directory(
 
 #[cfg(test)]
 mod item_tests {
-    use super::time_stamp;
+    use super::{time_stamp, to_degrees, to_dms};
+
+    #[test]
+    fn gps_coordinates_convert_like_the_reference() {
+        assert_eq!(to_degrees("54 30 0"), Some(54.5));
+        assert_eq!(to_degrees("10 5 60"), Some(10.1));
+        assert_eq!(to_degrees("undef 1 2"), None);
+        assert_eq!(to_dms(55.5), "55 30 0");
+        assert_eq!(to_dms(-0.25), "0 15 0");
+    }
 
     #[test]
     fn gps_time_stamp_matches_the_reference() {

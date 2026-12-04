@@ -40,10 +40,6 @@ them first.
 
 Recorded separately from the milestone 2 gate.
 
-- **EXIF**
-  - Shifts of values the reference converts before shifting, such as
-    `GPSLatitude` (degrees, minutes, seconds), warn that the value is not
-    a number instead of shifting it (`src/exif/write.rs` `Plan::apply`).
 - **XMP**
   - Structure edits are open: setting, adding to and deleting fields inside
     structures and lists of structures (`-XMP-xxx:Struct={...}`,
