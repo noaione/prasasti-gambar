@@ -852,3 +852,54 @@ fn reads_quicktime_sample_description_child_atoms() {
         assert_eq!(tag.display_value(), display);
     }
 }
+
+#[test]
+fn edits_iptc_in_a_png_raw_photoshop_profile() {
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let set = Edit::set(city.clone(), "New");
+    let remove = Edit::remove(city);
+    let raw = include_bytes!("data/raw-photoshop.png").as_slice();
+    let no_city = include_bytes!("data/raw-photoshop-no-city.png").as_slice();
+
+    // The two-frame image is kept byte for byte outside the changed metadata.
+    // ExifTool adds a dedicated IPTC profile when it sets a value here.
+    for (input, edit, expected, warnings) in [
+        (
+            raw,
+            set.clone(),
+            include_bytes!("data/raw-photoshop-city.png").as_slice(),
+            &["[minor] Creating non-standard IPTC in PNG"][..],
+        ),
+        (
+            no_city,
+            set,
+            include_bytes!("data/raw-photoshop-insert-city.png").as_slice(),
+            &["[minor] Creating non-standard IPTC in PNG"],
+        ),
+        (raw, remove.clone(), no_city, &[]),
+        (
+            include_bytes!("data/raw-photoshop-and-iptc.png").as_slice(),
+            remove.clone(),
+            no_city,
+            &[],
+        ),
+        (
+            include_bytes!("data/raw-photoshop-iptc-only.png").as_slice(),
+            remove,
+            include_bytes!("data/animated.png").as_slice(),
+            &[],
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &EditPlan::from([edit]),
+            &WriteOptions::default(),
+        )
+        .unwrap();
+        assert!(report.changed());
+        assert_eq!(report.warnings(), warnings);
+        assert_eq!(output, expected);
+    }
+}

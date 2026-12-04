@@ -708,6 +708,7 @@ fn rewrite_profiles(
             b"APP1" => &[Family::Exif, Family::Xmp],
             b"xmp" => &[Family::Xmp],
             b"icc" | b"icm" => &[Family::Icc],
+            b"8bim" => &[Family::Iptc],
             _ => continue,
         };
         // an XMP profile also takes the copies of names EXIF or IPTC take
@@ -730,7 +731,15 @@ fn rewrite_profiles(
             .nth(1)
             .ok_or_else(invalid)?;
         let block = raw_profile(&text).ok_or_else(invalid)?;
-        let (family, prefix, body) = if let Some(data) = block.strip_prefix(EXIF_APP1) {
+        let irb = (raw_kind == b"8bim").then_some(block.as_slice());
+        let (family, prefix, body) = if let Some(irb) = irb {
+            // An existing Photoshop profile can acquire its first IPTC resource.
+            (
+                Family::Iptc,
+                &[][..],
+                photoshop::iptc_block(irb)?.unwrap_or_default(),
+            )
+        } else if let Some(data) = block.strip_prefix(EXIF_APP1) {
             (Family::Exif, EXIF_APP1, data)
         } else if let Some(data) = block.strip_prefix(XMP_APP1) {
             (Family::Xmp, XMP_APP1, data)
@@ -766,6 +775,11 @@ fn rewrite_profiles(
             }
         }
         for (_, block) in changes {
+            let block = if let Some(irb) = irb {
+                photoshop::with_iptc(irb, &block)?
+            } else {
+                block
+            };
             let bytes = if block.is_empty() {
                 Vec::new()
             } else {
