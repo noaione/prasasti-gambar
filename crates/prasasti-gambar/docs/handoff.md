@@ -84,7 +84,8 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - [photoshop/](../src/photoshop/mod.rs) splits IRB streams, decodes the
   documented non-unknown resources (resolution, print scale, slices, version,
   JPEG quality, URLs, digest, thumbnails) and rewrites the IPTC resource
-  while re-emitting the others with their names and padding.
+  while re-emitting the others with their names and padding. Embedded ICC,
+  EXIF and XMP resources are covered by `reads_nested_metadata_and_pascal_names`.
 - [iptc/](../src/iptc/mod.rs) reads records 1 and 2 with ExifTool's names,
   list merging, date/time conversions and print conversions, and writes them
   with a port of the reference merge: a replaced dataset keeps the position of

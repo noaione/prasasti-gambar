@@ -84,8 +84,6 @@ Recorded separately from the milestone 2 gate.
 - **CanonVRD**: of a CRW's VRD trailer only the XMP block is read; the
   Digital Photo Professional edit data is not decoded
   (`src/formats/crw.rs` `vrd`).
-- **Photoshop resources**: embedded ICC, EXIF and XMP resources are not decoded
-  (`src/photoshop/resource.rs:199`).
 - **TIFF and precedence**: more IPTC and XMP precedence combinations.
   IFDs after IFD1 are numbered IFD2, IFD3 and so on as the reference does.
 - **TIFF trailers**: unknown data after the TIFF structure is copied, but
