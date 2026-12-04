@@ -244,39 +244,108 @@ def scenario_edit(
 
 
 def iptc_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs)
+    return scenario_edit(
+        case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs
+    )
 
 
 def icc_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
     readback = ("File:", "ICC_Profile:", "ExifTool:Warning")
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="ICC_Profile", include=readback, **kwargs)
+    return scenario_edit(
+        case_id,
+        filename,
+        reference_args,
+        edits,
+        metadata="ICC_Profile",
+        include=readback,
+        **kwargs,
+    )
 
 
 def trailer_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
-    readback = ("File:", "EXIF:", "XMP:", "IPTC:", "AFCP:", "FotoStation:", "PhotoMechanic:", "ExifTool:Warning")
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="JPEG trailers", include=readback, **kwargs)
+    readback = (
+        "File:",
+        "EXIF:",
+        "XMP:",
+        "IPTC:",
+        "AFCP:",
+        "FotoStation:",
+        "PhotoMechanic:",
+        "ExifTool:Warning",
+    )
+    return scenario_edit(
+        case_id,
+        filename,
+        reference_args,
+        edits,
+        metadata="JPEG trailers",
+        include=readback,
+        **kwargs,
+    )
 
 
 def tiff_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="TIFF", include=TIFF_READ, **kwargs)
+    return scenario_edit(
+        case_id,
+        filename,
+        reference_args,
+        edits,
+        metadata="TIFF",
+        include=TIFF_READ,
+        **kwargs,
+    )
 
 
-WEBP_READ = ("File:", "RIFF:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+WEBP_READ = (
+    "File:",
+    "RIFF:",
+    "EXIF:",
+    "XMP:",
+    "ICC_Profile:",
+    "Composite:",
+    "ExifTool:Warning",
+)
 
 
 # The CLI JSON projection drops VP8 dimensions when VP8X has the same tag names.
 WEBP_EXCLUDE = (*DEFERRED, "RIFF:ImageWidth", "RIFF:ImageHeight")
 
 
-PNG_READ = ("File:", "PNG:", "EXIF:", "XMP:", "IPTC:", "ICC_Profile:", "Photoshop:", "Composite:", "ExifTool:Warning")
+PNG_READ = (
+    "File:",
+    "PNG:",
+    "EXIF:",
+    "XMP:",
+    "IPTC:",
+    "ICC_Profile:",
+    "Photoshop:",
+    "Composite:",
+    "ExifTool:Warning",
+)
 
 
 GIF_READ = ("File:", "GIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
@@ -339,47 +408,147 @@ RASTER_EXCLUDE = (
 FLIF_READ = ("File:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
 
 
-JP2_READ = ("File:", "Jpeg2000:", "EXIF:", "IPTC:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+JP2_READ = (
+    "File:",
+    "Jpeg2000:",
+    "EXIF:",
+    "IPTC:",
+    "XMP:",
+    "ICC_Profile:",
+    "Composite:",
+    "ExifTool:Warning",
+)
 
 
-HEIF_READ = ("File:", "QuickTime:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+HEIF_READ = (
+    "File:",
+    "QuickTime:",
+    "EXIF:",
+    "XMP:",
+    "ICC_Profile:",
+    "Composite:",
+    "ExifTool:Warning",
+)
 
 
 def heif_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="HEIF", include=HEIF_READ, **kwargs)
+    return scenario_edit(
+        case_id,
+        filename,
+        reference_args,
+        edits,
+        metadata="HEIF",
+        include=HEIF_READ,
+        **kwargs,
+    )
 
 
-def jp2_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
-    return scenario_edit(case_id, "Jpeg2000.jp2", reference_args, edits, metadata="JP2", include=JP2_READ, **kwargs)
+def jp2_edit(
+    case_id: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
+) -> Scenario:
+    return scenario_edit(
+        case_id,
+        "Jpeg2000.jp2",
+        reference_args,
+        edits,
+        metadata="JP2",
+        include=JP2_READ,
+        **kwargs,
+    )
 
 
-def gif_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
-    return scenario_edit(case_id, "GIF.gif", reference_args, edits, metadata="GIF", include=GIF_READ, **kwargs)
+def gif_edit(
+    case_id: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
+) -> Scenario:
+    return scenario_edit(
+        case_id,
+        "GIF.gif",
+        reference_args,
+        edits,
+        metadata="GIF",
+        include=GIF_READ,
+        **kwargs,
+    )
 
 
-def png_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
-    return scenario_edit(case_id, "PNG.png", reference_args, edits, metadata="PNG", include=PNG_READ, **kwargs)
+def png_edit(
+    case_id: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
+) -> Scenario:
+    return scenario_edit(
+        case_id,
+        "PNG.png",
+        reference_args,
+        edits,
+        metadata="PNG",
+        include=PNG_READ,
+        **kwargs,
+    )
 
 
-def webp_edit(case_id: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any) -> Scenario:
-    scenario = scenario_edit(case_id, "RIFF.webp", reference_args, edits, metadata="WebP", include=WEBP_READ, **kwargs)
+def webp_edit(
+    case_id: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
+) -> Scenario:
+    scenario = scenario_edit(
+        case_id,
+        "RIFF.webp",
+        reference_args,
+        edits,
+        metadata="WebP",
+        include=WEBP_READ,
+        **kwargs,
+    )
     scenario.exclude = WEBP_EXCLUDE
     return scenario
 
 
 def xmp_edit(
-    case_id: str, filename: str, reference_args: Sequence[str], edits: Sequence[dict[str, Any]], **kwargs: Any
+    case_id: str,
+    filename: str,
+    reference_args: Sequence[str],
+    edits: Sequence[dict[str, Any]],
+    **kwargs: Any,
 ) -> Scenario:
     readback = ("File:", "XMP:", "ExifTool:Warning")
-    return scenario_edit(case_id, filename, reference_args, edits, metadata="XMP", include=readback, **kwargs)
+    return scenario_edit(
+        case_id,
+        filename,
+        reference_args,
+        edits,
+        metadata="XMP",
+        include=readback,
+        **kwargs,
+    )
 
 
 # XMP2, XMP3, XMP5, XMP9 and the PLUS print conversions need reader
 # coverage that is still open (see the handoff)
-SIDECARS = (("XMP", "numeric"), ("XMP", "display"), ("XMP4", "numeric"), ("XMP4", "display"))
-SIDECARS += tuple((stem, mode) for stem in ("XMP6", "XMP7", "XMP8") for mode in ("numeric", "display"))
+SIDECARS = (
+    ("XMP", "numeric"),
+    ("XMP", "display"),
+    ("XMP4", "numeric"),
+    ("XMP4", "display"),
+)
+SIDECARS += tuple(
+    (stem, mode) for stem in ("XMP6", "XMP7", "XMP8") for mode in ("numeric", "display")
+)
 SIDECARS += (("PLUS", "numeric"),)
 
 TIFF_READ = (
@@ -409,19 +578,73 @@ def remove_tag(name: str, group: str | None = None) -> dict[str, Any]:
     return {"edit": "remove", "name": name, "group": group}
 
 
-EMBED_ICC = ([f"-ICC_Profile<={ICC_FILE}"], [set_tag("ICC_Profile", {"file": ICC_FILE})])
+EMBED_ICC = (
+    [f"-ICC_Profile<={ICC_FILE}"],
+    [set_tag("ICC_Profile", {"file": ICC_FILE})],
+)
 
 
 # writable still-image carriers: fixture, metadata label, readback tags, exclusions,
 # the families the reference writes there, and those the fixture already holds
-CARRIERS: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]], ...] = (
-    ("png", "PNG.png", "PNG", PNG_READ, DEFERRED, ("exif", "xmp", "iptc", "icc"), ("xmp",)),
-    ("webp", "RIFF.webp", "WebP", WEBP_READ, WEBP_EXCLUDE, ("exif", "xmp", "icc"), ("exif", "xmp")),
+CARRIERS: tuple[
+    tuple[
+        str,
+        str,
+        str,
+        tuple[str, ...],
+        tuple[str, ...],
+        tuple[str, ...],
+        tuple[str, ...],
+    ],
+    ...,
+] = (
+    (
+        "png",
+        "PNG.png",
+        "PNG",
+        PNG_READ,
+        DEFERRED,
+        ("exif", "xmp", "iptc", "icc"),
+        ("xmp",),
+    ),
+    (
+        "webp",
+        "RIFF.webp",
+        "WebP",
+        WEBP_READ,
+        WEBP_EXCLUDE,
+        ("exif", "xmp", "icc"),
+        ("exif", "xmp"),
+    ),
     ("gif", "GIF.gif", "GIF", GIF_READ, DEFERRED, ("xmp", "icc"), ("xmp", "icc")),
-    ("jp2", "Jpeg2000.jp2", "JP2", JP2_READ, DEFERRED, ("exif", "xmp", "iptc", "icc"), ("exif",)),
+    (
+        "jp2",
+        "Jpeg2000.jp2",
+        "JP2",
+        JP2_READ,
+        DEFERRED,
+        ("exif", "xmp", "iptc", "icc"),
+        ("exif",),
+    ),
     ("heic", "QuickTime.heic", "HEIF", HEIF_READ, DEFERRED, ("exif", "xmp"), ()),
-    ("avif", "Mini.avif", "HEIF", HEIF_READ, DEFERRED, ("exif", "xmp", "icc"), ("exif", "xmp", "icc")),
-    ("flif", "FLIF.flif", "FLIF", FLIF_READ, DEFERRED, ("exif", "xmp", "icc"), ("exif", "xmp", "icc")),
+    (
+        "avif",
+        "Mini.avif",
+        "HEIF",
+        HEIF_READ,
+        DEFERRED,
+        ("exif", "xmp", "icc"),
+        ("exif", "xmp", "icc"),
+    ),
+    (
+        "flif",
+        "FLIF.flif",
+        "FLIF",
+        FLIF_READ,
+        DEFERRED,
+        ("exif", "xmp", "icc"),
+        ("exif", "xmp", "icc"),
+    ),
 )
 
 # per family: arguments that add it, remove all of it, set it, and delete what the setup added
@@ -456,7 +679,10 @@ FAMILIES: dict[str, tuple[list[str], list[str], Step, Step]] = {
 
 # the reference embeds a JP2 colour profile but never removes one, and keeps a
 # SlimHEIF profile unless it is deleted
-MATRIX_EXPECTED = {"matrix-jp2-icc-delete": "unchanged", "matrix-avif-icc-replace": "unchanged"}
+MATRIX_EXPECTED = {
+    "matrix-jp2-icc-delete": "unchanged",
+    "matrix-avif-icc-replace": "unchanged",
+}
 
 # the XMP property each fixture already holds, for deletes without setup
 HELD_XMP = {
@@ -567,18 +793,36 @@ def scenarios() -> list[Scenario]:
     longitude = [122, 5, {"rational": [12, 5]}]
     date = "2026:01:02 03:04:05"
     return [
-        scenario_read("jpeg-bare-default", BARE, "default", include=(), exclude=("ExifToolVersion",)),
-        scenario_read("jpeg-exiftool-default-selected", COMBINED, "default", include=COMBINED_DEFAULT),
+        scenario_read(
+            "jpeg-bare-default",
+            BARE,
+            "default",
+            include=(),
+            exclude=("ExifToolVersion",),
+        ),
+        scenario_read(
+            "jpeg-exiftool-default-selected",
+            COMBINED,
+            "default",
+            include=COMBINED_DEFAULT,
+        ),
         scenario_read("jpeg-gps-default-selected", GPS, "default", include=GPS_DEFAULT),
         scenario_read("jpeg-gps-numeric", GPS, "jpeg-grouped-numeric"),
         scenario_read("jpeg-gps-display", GPS, "jpeg-grouped-display"),
-        scenario_read("jpeg-canon-numeric", "Canon.jpg", "jpeg-grouped-numeric", include=("File:", "EXIF:")),
+        scenario_read(
+            "jpeg-canon-numeric",
+            "Canon.jpg",
+            "jpeg-grouped-numeric",
+            include=("File:", "EXIF:"),
+        ),
         scenario_read(
             "jpeg-app0-thumbnail",
             COMBINED,
             "binary",
             selector={"name": "ThumbnailImage", "group": "JFXX"},
-            deferred_diagnostics=("Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",),
+            deferred_diagnostics=(
+                "Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",
+            ),
         ),
         *[
             scenario_read(
@@ -589,7 +833,16 @@ def scenarios() -> list[Scenario]:
                 metadata=f"{name.upper()} carrier",
             )
             for name, include in (
-                ("svg", ("File:", "SVG:", "XMP:", "JUMBF:SVG-c2pa:JUMBF", "ExifTool:Warning")),
+                (
+                    "svg",
+                    (
+                        "File:",
+                        "SVG:",
+                        "XMP:",
+                        "JUMBF:SVG-c2pa:JUMBF",
+                        "ExifTool:Warning",
+                    ),
+                ),
                 ("inx", ("File:", "XMP:", "ExifTool:Warning")),
                 ("xml", ("File:", "XMP:XMP-rdf:", "ExifTool:Warning")),
             )
@@ -613,10 +866,19 @@ def scenarios() -> list[Scenario]:
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
                 include=("XMP:", "ExifTool:Warning"),
-                exclude=(*DEFERRED, "ExifTool:Warning") if stem == "Google" else DEFERRED,
+                exclude=(*DEFERRED, "ExifTool:Warning")
+                if stem == "Google"
+                else DEFERRED,
                 metadata="XMP",
             )
-            for stem in ("XMP", "ExifTool", "ExtendedXMP", "MWG", "Google", "PhotoMechanic")
+            for stem in (
+                "XMP",
+                "ExifTool",
+                "ExtendedXMP",
+                "MWG",
+                "Google",
+                "PhotoMechanic",
+            )
             for mode in ("numeric", "display")
         ),
         *(
@@ -624,7 +886,13 @@ def scenarios() -> list[Scenario]:
                 f"jpeg-trailer-{stem.lower()}-{mode}",
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
-                include=("IPTC:", "AFCP:", "FotoStation:", "PhotoMechanic:", "ExifTool:Warning"),
+                include=(
+                    "IPTC:",
+                    "AFCP:",
+                    "FotoStation:",
+                    "PhotoMechanic:",
+                    "ExifTool:Warning",
+                ),
                 metadata="JPEG trailers",
             )
             for stem in ("AFCP", "FotoStation", "PhotoMechanic")
@@ -648,7 +916,14 @@ def scenarios() -> list[Scenario]:
             "jpeg-trailer-compound",
             "ExifTool.jpg",
             "jpeg-grouped-numeric",
-            include=("MakerNotes:Samsung:", "PhotoMechanic:", "FotoStation:", "AFCP:", "IPTC:IPTC2:", "IPTC:IPTC3:"),
+            include=(
+                "MakerNotes:Samsung:",
+                "PhotoMechanic:",
+                "FotoStation:",
+                "AFCP:",
+                "IPTC:IPTC2:",
+                "IPTC:IPTC3:",
+            ),
             metadata="JPEG compound trailers",
         ),
         *(
@@ -696,17 +971,48 @@ def scenarios() -> list[Scenario]:
             for mode in ("numeric", "display")
         ),
         scenario_read(
-            "jpeg-irb-default-selected", "IPTC.jpg", "default", include=IRB_DEFAULT, metadata="Photoshop/IPTC"
+            "jpeg-irb-default-selected",
+            "IPTC.jpg",
+            "default",
+            include=IRB_DEFAULT,
+            metadata="Photoshop/IPTC",
         ),
-        scenario_read("jpeg-ifd1-thumbnail", GPS, "binary", selector={"name": "ThumbnailImage", "group": "IFD1"}),
-        scenario_edit("jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]),
-        scenario_edit("jpeg-explicit-artist", GPS, ["-IFD0:Artist=Ada"], [set_tag("Artist", "Ada", "IFD0")]),
-        scenario_edit("jpeg-jfif-density", "IPTC.jpg", ["-EXIF:Artist=Ada"], [set_tag("Artist", "Ada", "IFD0")]),
-        scenario_edit("jpeg-create-exif-ifd", BARE, [f"-DateTimeOriginal={date}"], [set_tag("DateTimeOriginal", date)]),
+        scenario_read(
+            "jpeg-ifd1-thumbnail",
+            GPS,
+            "binary",
+            selector={"name": "ThumbnailImage", "group": "IFD1"},
+        ),
+        scenario_edit(
+            "jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]
+        ),
+        scenario_edit(
+            "jpeg-explicit-artist",
+            GPS,
+            ["-IFD0:Artist=Ada"],
+            [set_tag("Artist", "Ada", "IFD0")],
+        ),
+        scenario_edit(
+            "jpeg-jfif-density",
+            "IPTC.jpg",
+            ["-EXIF:Artist=Ada"],
+            [set_tag("Artist", "Ada", "IFD0")],
+        ),
+        scenario_edit(
+            "jpeg-create-exif-ifd",
+            BARE,
+            [f"-DateTimeOriginal={date}"],
+            [set_tag("DateTimeOriginal", date)],
+        ),
         scenario_edit(
             "jpeg-create-gps",
             BARE,
-            ["-GPSLatitude=37 25 19.2", "-GPSLatitudeRef=N", "-GPSLongitude=122 5 2.4", "-GPSLongitudeRef=W"],
+            [
+                "-GPSLatitude=37 25 19.2",
+                "-GPSLatitudeRef=N",
+                "-GPSLongitude=122 5 2.4",
+                "-GPSLongitudeRef=W",
+            ],
             [
                 set_tag("GPSLatitude", latitude),
                 set_tag("GPSLatitudeRef", "N"),
@@ -720,30 +1026,62 @@ def scenarios() -> list[Scenario]:
             ["-GPSLatitude=37 25 19.2", "-GPSLatitudeRef=N"],
             [set_tag("GPSLatitude", latitude), set_tag("GPSLatitudeRef", "N")],
         ),
-        scenario_edit("jpeg-orientation", GPS, ["-Orientation#=3"], [set_tag("Orientation", 3)]),
+        scenario_edit(
+            "jpeg-orientation", GPS, ["-Orientation#=3"], [set_tag("Orientation", 3)]
+        ),
         scenario_edit("jpeg-remove-artist", GPS, ["-Artist="], [remove_tag("Artist")]),
         scenario_edit("jpeg-remove-exif", GPS, ["-EXIF:all="], [{"edit": "clear"}]),
-        scenario_edit("jpeg-remove-absent", BARE, ["-EXIF:Artist="], [remove_tag("Artist")], expected="unchanged"),
         scenario_edit(
-            "jpeg-assign-same", GPS, ["-IFD0:Artist=Ian Britton"], [set_tag("Artist", "Ian Britton", "IFD0")]
+            "jpeg-remove-absent",
+            BARE,
+            ["-EXIF:Artist="],
+            [remove_tag("Artist")],
+            expected="unchanged",
         ),
-        iptc_edit("iptc-replace-city", "IPTC.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        scenario_edit(
+            "jpeg-assign-same",
+            GPS,
+            ["-IFD0:Artist=Ian Britton"],
+            [set_tag("Artist", "Ian Britton", "IFD0")],
+        ),
+        iptc_edit(
+            "iptc-replace-city",
+            "IPTC.jpg",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
         iptc_edit(
             "iptc-replace-list-and-append",
             GPS,
             ["-IPTC:Keywords=one", "-IPTC:Keywords=two", "-IPTC:Contact=me"],
-            [set_tag("Keywords", ["one", "two"], "IPTC"), set_tag("Contact", "me", "IPTC")],
+            [
+                set_tag("Keywords", ["one", "two"], "IPTC"),
+                set_tag("Contact", "me", "IPTC"),
+            ],
         ),
         iptc_edit("iptc-create", BARE, ["-Keywords=new"], [set_tag("Keywords", "new")]),
-        iptc_edit("iptc-create-after-exif", "Canon.jpg", ["-Keywords=new"], [set_tag("Keywords", "new")]),
+        iptc_edit(
+            "iptc-create-after-exif",
+            "Canon.jpg",
+            ["-Keywords=new"],
+            [set_tag("Keywords", "new")],
+        ),
         iptc_edit("iptc-remove", GPS, ["-IPTC:City="], [remove_tag("City", "IPTC")]),
         iptc_edit(
-            "iptc-remove-absent", "IPTC.jpg", ["-IPTC:Contact="], [remove_tag("Contact", "IPTC")], expected="unchanged"
+            "iptc-remove-absent",
+            "IPTC.jpg",
+            ["-IPTC:Contact="],
+            [remove_tag("Contact", "IPTC")],
+            expected="unchanged",
         ),
         iptc_edit(
             "iptc-date-time-digits",
             "IPTC.jpg",
-            ["-IPTC:DateCreated=2026:01:02", "-IPTC:TimeCreated=03:04:05+01:00", "-IPTC:Urgency=2"],
+            [
+                "-IPTC:DateCreated=2026:01:02",
+                "-IPTC:TimeCreated=03:04:05+01:00",
+                "-IPTC:Urgency=2",
+            ],
             [
                 set_tag("DateCreated", "2026:01:02", "IPTC"),
                 set_tag("TimeCreated", "03:04:05+01:00", "IPTC"),
@@ -756,19 +1094,39 @@ def scenarios() -> list[Scenario]:
             ["-IFD0:Artist=Ada", "-IPTC:By-line=Ada"],
             [set_tag("Artist", "Ada", "IFD0"), set_tag("By-line", "Ada", "IPTC")],
         ),
-        iptc_edit("iptc-mwg-headline", "MWG.jpg", ["-IPTC:Headline=New"], [set_tag("Headline", "New", "IPTC")]),
-        xmp_edit("xmp-create", BARE, ["-XMP:Title=New title"], [set_tag("Title", "New title", "XMP")]),
+        iptc_edit(
+            "iptc-mwg-headline",
+            "MWG.jpg",
+            ["-IPTC:Headline=New"],
+            [set_tag("Headline", "New", "IPTC")],
+        ),
+        xmp_edit(
+            "xmp-create",
+            BARE,
+            ["-XMP:Title=New title"],
+            [set_tag("Title", "New title", "XMP")],
+        ),
         xmp_edit(
             "xmp-create-mixed",
             GPS,
-            ["-XMP:Rating=3", "-XMP:Subject=one", "-XMP:Subject=two & three", "-XMP:CreateDate=2024:01:02 03:04:05"],
+            [
+                "-XMP:Rating=3",
+                "-XMP:Subject=one",
+                "-XMP:Subject=two & three",
+                "-XMP:CreateDate=2024:01:02 03:04:05",
+            ],
             [
                 set_tag("Rating", "3", "XMP"),
                 set_tag("Subject", ["one", "two & three"], "XMP"),
                 set_tag("CreateDate", "2024:01:02 03:04:05", "XMP"),
             ],
         ),
-        xmp_edit("xmp-replace", "XMP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        xmp_edit(
+            "xmp-replace",
+            "XMP.jpg",
+            ["-XMP:City=Toronto"],
+            [set_tag("City", "Toronto", "XMP")],
+        ),
         *[
             scenario_read(
                 f"webp-{mode}",
@@ -781,11 +1139,23 @@ def scenarios() -> list[Scenario]:
             for mode in ("numeric", "display")
         ],
         *[
-            scenario_read(f"png-{mode}", "PNG.png", f"jpeg-grouped-{mode}", include=PNG_READ, metadata="PNG")
+            scenario_read(
+                f"png-{mode}",
+                "PNG.png",
+                f"jpeg-grouped-{mode}",
+                include=PNG_READ,
+                metadata="PNG",
+            )
             for mode in ("numeric", "display")
         ],
         *[
-            scenario_read(f"netpbm-{mode}", "PPM.ppm", f"jpeg-grouped-{mode}", include=NETPBM_READ, metadata="Netpbm")
+            scenario_read(
+                f"netpbm-{mode}",
+                "PPM.ppm",
+                f"jpeg-grouped-{mode}",
+                include=NETPBM_READ,
+                metadata="Netpbm",
+            )
             for mode in ("numeric", "display")
         ],
         *[
@@ -799,7 +1169,12 @@ def scenarios() -> list[Scenario]:
                 expected=expected,
             )
             for action, args, edits, expected in (
-                ("replace", ["-File:Comment=One\nTwo"], [set_tag("Comment", "One\nTwo", "File")], "updated"),
+                (
+                    "replace",
+                    ["-File:Comment=One\nTwo"],
+                    [set_tag("Comment", "One\nTwo", "File")],
+                    "updated",
+                ),
                 ("remove", ["-Comment="], [remove_tag("Comment")], "updated"),
                 ("noop", ["-EXIF:All="], [{"edit": "clear"}], "unchanged"),
             )
@@ -843,21 +1218,48 @@ def scenarios() -> list[Scenario]:
             for filename in RASTER_FIXTURES
         ],
         *[
-            scenario_read(f"flif-{mode}", "FLIF.flif", f"jpeg-grouped-{mode}", include=FLIF_READ, metadata="FLIF")
+            scenario_read(
+                f"flif-{mode}",
+                "FLIF.flif",
+                f"jpeg-grouped-{mode}",
+                include=FLIF_READ,
+                metadata="FLIF",
+            )
             for mode in ("numeric", "display")
         ],
         *[
-            scenario_edit(f"flif-{action}", "FLIF.flif", args, edits, include=FLIF_READ, metadata="FLIF")
+            scenario_edit(
+                f"flif-{action}",
+                "FLIF.flif",
+                args,
+                edits,
+                include=FLIF_READ,
+                metadata="FLIF",
+            )
             for action, args, edits in (
-                ("exif-replace", ["-IFD0:Artist=Updated"], [set_tag("Artist", "Updated", "IFD0")]),
+                (
+                    "exif-replace",
+                    ["-IFD0:Artist=Updated"],
+                    [set_tag("Artist", "Updated", "IFD0")],
+                ),
                 ("exif-clear", ["-EXIF:All="], [{"edit": "clear"}]),
-                ("xmp-replace", ["-XMP:Creator=Updated"], [set_tag("Creator", ["Updated"], "XMP")]),
+                (
+                    "xmp-replace",
+                    ["-XMP:Creator=Updated"],
+                    [set_tag("Creator", ["Updated"], "XMP")],
+                ),
                 ("xmp-remove", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
                 ("icc-remove", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
             )
         ],
         *[
-            scenario_read(f"gif-{mode}", "GIF.gif", f"jpeg-grouped-{mode}", include=GIF_READ, metadata="GIF")
+            scenario_read(
+                f"gif-{mode}",
+                "GIF.gif",
+                f"jpeg-grouped-{mode}",
+                include=GIF_READ,
+                metadata="GIF",
+            )
             for mode in ("numeric", "display")
         ],
         *[
@@ -879,7 +1281,11 @@ def scenarios() -> list[Scenario]:
                 selector={"name": name, "group": "IFD0"},
                 metadata="GeoTIFF",
             )
-            for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")
+            for name in (
+                "GeoTiffDirectory",
+                "GeoTiffDoubleParams",
+                "GeoTiffAsciiParams",
+            )
         ],
         scenario_read(
             "jp2-xml-blocks",
@@ -890,7 +1296,11 @@ def scenarios() -> list[Scenario]:
         ),
         *[
             scenario_read(
-                f"jp2-xml-{mode}", "Jpeg2000.jp2", f"jpeg-duplicates-{mode}", include=("XML:",), metadata="JP2 XML"
+                f"jp2-xml-{mode}",
+                "Jpeg2000.jp2",
+                f"jpeg-duplicates-{mode}",
+                include=("XML:",),
+                metadata="JP2 XML",
             )
             for mode in ("numeric", "display")
         ],
@@ -925,7 +1335,9 @@ def scenarios() -> list[Scenario]:
                 name,
                 f"jpeg-grouped-{mode}",
                 include=JP2_READ,
-                exclude=(*DEFERRED, "File:Comment") if name.endswith(".j2c") else DEFERRED,
+                exclude=(*DEFERRED, "File:Comment")
+                if name.endswith(".j2c")
+                else DEFERRED,
                 metadata="JPEG 2000 or JPEG XL",
             )
             for name in ("Jpeg2000.jp2", "Jpeg2000.j2c", "JXL.jxl")
@@ -933,29 +1345,66 @@ def scenarios() -> list[Scenario]:
         ],
         *[
             scenario_read(
-                f"{Path(name).stem.lower()}-{mode}", name, f"jpeg-grouped-{mode}", include=HEIF_READ, metadata="HEIF"
+                f"{Path(name).stem.lower()}-{mode}",
+                name,
+                f"jpeg-grouped-{mode}",
+                include=HEIF_READ,
+                metadata="HEIF",
             )
             for name in ("QuickTime.heic", "Mini.avif")
             for mode in ("numeric", "display")
         ],
-        heif_edit("heif-exif-create", "QuickTime.heic", ["-Artist=A"], [set_tag("Artist", "A")]),
-        heif_edit("heif-xmp-create", "QuickTime.heic", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
+        heif_edit(
+            "heif-exif-create",
+            "QuickTime.heic",
+            ["-Artist=A"],
+            [set_tag("Artist", "A")],
+        ),
+        heif_edit(
+            "heif-xmp-create",
+            "QuickTime.heic",
+            ["-XMP:Title=Title"],
+            [set_tag("Title", "Title", "XMP")],
+        ),
         heif_edit(
             "heif-exif-xmp-create",
             "QuickTime.heic",
             ["-Artist=A", "-XMP:Title=A"],
             [set_tag("Artist", "A"), set_tag("Title", "A", "XMP")],
         ),
-        heif_edit("avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]),
-        heif_edit("avif-xmp-edit", "Mini.avif", ["-XMP:Title=Title"], [set_tag("Title", "Title", "XMP")]),
-        heif_edit("avif-xmp-delete", "Mini.avif", ["-XMP:Subject="], [remove_tag("Subject", "XMP")]),
-        heif_edit("avif-icc-delete", "Mini.avif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+        heif_edit(
+            "avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]
+        ),
+        heif_edit(
+            "avif-xmp-edit",
+            "Mini.avif",
+            ["-XMP:Title=Title"],
+            [set_tag("Title", "Title", "XMP")],
+        ),
+        heif_edit(
+            "avif-xmp-delete",
+            "Mini.avif",
+            ["-XMP:Subject="],
+            [remove_tag("Subject", "XMP")],
+        ),
+        heif_edit(
+            "avif-icc-delete",
+            "Mini.avif",
+            ["-ICC_Profile="],
+            [remove_tag("ICC_Profile")],
+        ),
         *[
             scenario_read(
                 f"jxl-boxed-{mode}",
                 "JXL2.jxl",
                 f"jpeg-grouped-{mode}",
-                include=("File:FileType", "File:FileTypeExtension", "File:MIMEType", "Jpeg2000:", "Composite:"),
+                include=(
+                    "File:FileType",
+                    "File:FileTypeExtension",
+                    "File:MIMEType",
+                    "Jpeg2000:",
+                    "Composite:",
+                ),
                 metadata="JPEG XL boxed codestream header",
             )
             for mode in ("numeric", "display")
@@ -969,27 +1418,58 @@ def scenarios() -> list[Scenario]:
             include=JP2_READ,
         ),
         jp2_edit("jp2-exif-edit", ["-Artist=Updated"], [set_tag("Artist", "Updated")]),
-        jp2_edit("jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]),
-        jp2_edit("jp2-iptc-create", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        jp2_edit(
+            "jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]
+        ),
+        jp2_edit(
+            "jp2-iptc-create",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
         jp2_edit("jp2-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
-        gif_edit("gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]),
+        gif_edit(
+            "gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]
+        ),
         gif_edit("gif-comment-delete", ["-Comment="], [remove_tag("Comment")]),
-        gif_edit("gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
+        gif_edit(
+            "gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]
+        ),
         gif_edit("gif-xmp-delete", ["-XMP:Title="], [remove_tag("Title", "XMP")]),
         gif_edit("gif-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
         gif_edit("gif-icc-delete", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
-        png_edit("png-comment-edit", ["-PNG:Comment=Updated"], [set_tag("Comment", "Updated", "PNG")]),
-        png_edit("png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
-        png_edit("png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
+        png_edit(
+            "png-comment-edit",
+            ["-PNG:Comment=Updated"],
+            [set_tag("Comment", "Updated", "PNG")],
+        ),
+        png_edit(
+            "png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]
+        ),
+        png_edit(
+            "png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]
+        ),
         png_edit("png-xmp-delete", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
         png_edit("png-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
-        png_edit("png-iptc-create", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
-        webp_edit("webp-exif-edit", ["-Artist=Somebody"], [set_tag("Artist", "Somebody")]),
-        webp_edit("webp-xmp-edit", ["-XMP:Title=Web image"], [set_tag("Title", "Web image", "XMP")]),
+        png_edit(
+            "png-iptc-create",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
+        webp_edit(
+            "webp-exif-edit", ["-Artist=Somebody"], [set_tag("Artist", "Somebody")]
+        ),
+        webp_edit(
+            "webp-xmp-edit",
+            ["-XMP:Title=Web image"],
+            [set_tag("Title", "Web image", "XMP")],
+        ),
         webp_edit("webp-xmp-delete", ["-XMP:Subject="], [remove_tag("Subject", "XMP")]),
         webp_edit("webp-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
         tiff_edit(
-            "tiff-set-artist", "ExifTool.tif", ["-EXIF:Artist=Somebody"], [set_tag("Artist", "Somebody", "IFD0")]
+            "tiff-set-artist",
+            "ExifTool.tif",
+            ["-EXIF:Artist=Somebody"],
+            [set_tag("Artist", "Somebody", "IFD0")],
         ),
         tiff_edit(
             "tiff-create-exif-gps",
@@ -997,69 +1477,200 @@ def scenarios() -> list[Scenario]:
             ["-ExposureTime=0.01", "-GPSLatitude=1", "-GPSLatitudeRef=N"],
             [
                 set_tag("ExposureTime", {"rational": [1, 100]}),
-                set_tag("GPSLatitude", [{"rational": [1, 1]}, {"rational": [0, 1]}, {"rational": [0, 1]}]),
+                set_tag(
+                    "GPSLatitude",
+                    [{"rational": [1, 1]}, {"rational": [0, 1]}, {"rational": [0, 1]}],
+                ),
                 set_tag("GPSLatitudeRef", "N"),
             ],
         ),
-        tiff_edit("tiff-remove-software", "ExifTool.tif", ["-EXIF:Software="], [remove_tag("Software", "IFD0")]),
-        tiff_edit("tiff-xmp-replace", "ExifTool.tif", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
-        tiff_edit("tiff-xmp-create", "GeoTiff.tif", ["-XMP:Title=Map"], [set_tag("Title", "Map", "XMP")]),
+        tiff_edit(
+            "tiff-remove-software",
+            "ExifTool.tif",
+            ["-EXIF:Software="],
+            [remove_tag("Software", "IFD0")],
+        ),
+        tiff_edit(
+            "tiff-xmp-replace",
+            "ExifTool.tif",
+            ["-XMP:City=Toronto"],
+            [set_tag("City", "Toronto", "XMP")],
+        ),
+        tiff_edit(
+            "tiff-xmp-create",
+            "GeoTiff.tif",
+            ["-XMP:Title=Map"],
+            [set_tag("Title", "Map", "XMP")],
+        ),
         tiff_edit(
             "tiff-xmp-and-exif",
             "ExifTool.tif",
             ["-XMP:Rating=3", "-EXIF:Artist=Both"],
             [set_tag("Rating", 3, "XMP"), set_tag("Artist", "Both", "IFD0")],
         ),
-        tiff_edit("tiff-iptc-replace", "ExifTool.tif", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
-        tiff_edit("tiff-iptc-create", "GeoTiff.tif", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
-        tiff_edit("tiff-iptc-delete", "ExifTool.tif", ["-IPTC:City="], [remove_tag("City", "IPTC")]),
+        tiff_edit(
+            "tiff-iptc-replace",
+            "ExifTool.tif",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
+        tiff_edit(
+            "tiff-iptc-create",
+            "GeoTiff.tif",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
+        tiff_edit(
+            "tiff-iptc-delete",
+            "ExifTool.tif",
+            ["-IPTC:City="],
+            [remove_tag("City", "IPTC")],
+        ),
         tiff_edit("tiff-icc-embed", "GeoTiff.tif", *EMBED_ICC, extra=[ICC_FILE]),
         tiff_edit("tiff-icc-replace", "ExifTool.tif", *EMBED_ICC, extra=[ICC_FILE]),
-        tiff_edit("tiff-icc-delete", "ExifTool.tif", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
+        tiff_edit(
+            "tiff-icc-delete",
+            "ExifTool.tif",
+            ["-ICC_Profile="],
+            [remove_tag("ICC_Profile")],
+        ),
         tiff_edit(
             "tiff-geotiff-copy",
             "ExifTool.tif",
-            [f"-{name}" for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")],
             [
-                set_tag(name, {"source_tag": {"path": "GeoTiff.tif", "name": name}}, "IFD0")
-                for name in ("GeoTiffDirectory", "GeoTiffDoubleParams", "GeoTiffAsciiParams")
+                f"-{name}"
+                for name in (
+                    "GeoTiffDirectory",
+                    "GeoTiffDoubleParams",
+                    "GeoTiffAsciiParams",
+                )
+            ],
+            [
+                set_tag(
+                    name, {"source_tag": {"path": "GeoTiff.tif", "name": name}}, "IFD0"
+                )
+                for name in (
+                    "GeoTiffDirectory",
+                    "GeoTiffDoubleParams",
+                    "GeoTiffAsciiParams",
+                )
             ],
             source="GeoTiff.tif",
         ),
-        tiff_edit("tiff-geotiff-artist", "GeoTiff.tif", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
-        tiff_edit("tiff-noop", "GeoTiff.tif", ["-EXIF:Artist="], [remove_tag("Artist", "IFD0")], expected="unchanged"),
+        tiff_edit(
+            "tiff-geotiff-artist",
+            "GeoTiff.tif",
+            ["-EXIF:Artist=A"],
+            [set_tag("Artist", "A", "IFD0")],
+        ),
+        tiff_edit(
+            "tiff-noop",
+            "GeoTiff.tif",
+            ["-EXIF:Artist="],
+            [remove_tag("Artist", "IFD0")],
+            expected="unchanged",
+        ),
         # the header grows, so the AFCP trailer moves and its offsets change
         trailer_edit(
-            "trailer-afcp-exif", "AFCP.jpg", ["-EXIF:Artist=Somebody"], [set_tag("Artist", "Somebody", "IFD0")]
+            "trailer-afcp-exif",
+            "AFCP.jpg",
+            ["-EXIF:Artist=Somebody"],
+            [set_tag("Artist", "Somebody", "IFD0")],
         ),
-        trailer_edit("trailer-afcp-xmp", "AFCP.jpg", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
         trailer_edit(
-            "trailer-fotostation-exif", "FotoStation.jpg", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]
+            "trailer-afcp-xmp",
+            "AFCP.jpg",
+            ["-XMP:City=Toronto"],
+            [set_tag("City", "Toronto", "XMP")],
         ),
-        trailer_edit("trailer-photomechanic-xmp", "PhotoMechanic.jpg", ["-XMP:City=X"], [set_tag("City", "X", "XMP")]),
-        trailer_edit("trailer-delete", "AFCP.jpg", ["-Trailer:All="], [remove_tag("All", "Trailer")]),
-        trailer_edit("trailer-afcp-iptc", "AFCP.jpg", ["-IPTC:City=Toronto"], [set_tag("City", "Toronto", "IPTC")]),
+        trailer_edit(
+            "trailer-fotostation-exif",
+            "FotoStation.jpg",
+            ["-EXIF:Artist=A"],
+            [set_tag("Artist", "A", "IFD0")],
+        ),
+        trailer_edit(
+            "trailer-photomechanic-xmp",
+            "PhotoMechanic.jpg",
+            ["-XMP:City=X"],
+            [set_tag("City", "X", "XMP")],
+        ),
+        trailer_edit(
+            "trailer-delete",
+            "AFCP.jpg",
+            ["-Trailer:All="],
+            [remove_tag("All", "Trailer")],
+        ),
+        trailer_edit(
+            "trailer-afcp-iptc",
+            "AFCP.jpg",
+            ["-IPTC:City=Toronto"],
+            [set_tag("City", "Toronto", "IPTC")],
+        ),
         trailer_edit(
             "trailer-fotostation-iptc",
             "FotoStation.jpg",
             ["-IPTC:Caption-Abstract=Updated"],
             [set_tag("Caption-Abstract", "Updated", "IPTC")],
         ),
-        xmp_edit("xmp-replace-list", "XMP.jpg", ["-XMP:Subject=only"], [set_tag("Subject", "only", "XMP")]),
-        xmp_edit("xmp-replace-lang", "XMP.jpg", ["-XMP:Title=Retitled"], [set_tag("Title", "Retitled", "XMP")]),
-        xmp_edit("xmp-add-lang", "XMP.jpg", ["-XMP:Title-fr=Titre"], [set_tag("Title-fr", "Titre", "XMP")]),
-        xmp_edit("xmp-remove", "XMP.jpg", ["-XMP:Headline="], [remove_tag("Headline", "XMP")]),
-        xmp_edit("xmp-remove-struct-sibling", "XMP.jpg", ["-XMP:Marked="], [remove_tag("Marked", "XMP")]),
-        xmp_edit("xmp-remove-absent", BARE, ["-XMP:Headline="], [remove_tag("Headline", "XMP")], expected="unchanged"),
-        xmp_edit("xmp-edit-mwg", "MWG.jpg", ["-XMP:Rating=5"], [set_tag("Rating", "5", "XMP")]),
-        xmp_edit("xmp-edit-extended", "ExtendedXMP.jpg", ["-XMP:Title=x"], [set_tag("Title", "x", "XMP")]),
+        xmp_edit(
+            "xmp-replace-list",
+            "XMP.jpg",
+            ["-XMP:Subject=only"],
+            [set_tag("Subject", "only", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-replace-lang",
+            "XMP.jpg",
+            ["-XMP:Title=Retitled"],
+            [set_tag("Title", "Retitled", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-add-lang",
+            "XMP.jpg",
+            ["-XMP:Title-fr=Titre"],
+            [set_tag("Title-fr", "Titre", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-remove", "XMP.jpg", ["-XMP:Headline="], [remove_tag("Headline", "XMP")]
+        ),
+        xmp_edit(
+            "xmp-remove-struct-sibling",
+            "XMP.jpg",
+            ["-XMP:Marked="],
+            [remove_tag("Marked", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-remove-absent",
+            BARE,
+            ["-XMP:Headline="],
+            [remove_tag("Headline", "XMP")],
+            expected="unchanged",
+        ),
+        xmp_edit(
+            "xmp-edit-mwg",
+            "MWG.jpg",
+            ["-XMP:Rating=5"],
+            [set_tag("Rating", "5", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-edit-extended",
+            "ExtendedXMP.jpg",
+            ["-XMP:Title=x"],
+            [set_tag("Title", "x", "XMP")],
+        ),
         xmp_edit(
             "xmp-create-extended",
             BARE,
             ["-XMP:Title=t", f"-XMP:Instructions={LONG_TEXT}"],
             [set_tag("Title", "t", "XMP"), set_tag("Instructions", LONG_TEXT, "XMP")],
         ),
-        xmp_edit("xmp-sidecar-replace", "XMP.xmp", ["-XMP:City=Toronto"], [set_tag("City", "Toronto", "XMP")]),
+        xmp_edit(
+            "xmp-sidecar-replace",
+            "XMP.xmp",
+            ["-XMP:City=Toronto"],
+            [set_tag("City", "Toronto", "XMP")],
+        ),
         xmp_edit(
             "xmp-sidecar-mixed",
             "XMP.xmp",
@@ -1071,15 +1682,32 @@ def scenarios() -> list[Scenario]:
                 set_tag("Rating", "2", "XMP"),
             ],
         ),
-        xmp_edit("xmp-sidecar-remove", "XMP4.xmp", ["-XMP:Contributor="], [remove_tag("Contributor", "XMP")]),
         xmp_edit(
-            "xmp-sidecar-noop", "XMP.xmp", ["-XMP:Headline="], [remove_tag("Headline", "XMP")], expected="unchanged"
+            "xmp-sidecar-remove",
+            "XMP4.xmp",
+            ["-XMP:Contributor="],
+            [remove_tag("Contributor", "XMP")],
+        ),
+        xmp_edit(
+            "xmp-sidecar-noop",
+            "XMP.xmp",
+            ["-XMP:Headline="],
+            [remove_tag("Headline", "XMP")],
+            expected="unchanged",
         ),
         icc_edit("icc-embed", BARE, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-embed-after-app13", GPS, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-replace", "XMP.jpg", *EMBED_ICC, extra=[ICC_FILE]),
-        icc_edit("icc-delete", "XMP.jpg", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
-        icc_edit("icc-delete-absent", BARE, ["-ICC_Profile="], [remove_tag("ICC_Profile")], expected="unchanged"),
+        icc_edit(
+            "icc-delete", "XMP.jpg", ["-ICC_Profile="], [remove_tag("ICC_Profile")]
+        ),
+        icc_edit(
+            "icc-delete-absent",
+            BARE,
+            ["-ICC_Profile="],
+            [remove_tag("ICC_Profile")],
+            expected="unchanged",
+        ),
         scenario_edit(
             "jpeg-copy-artist",
             BARE,
@@ -1115,7 +1743,9 @@ def structure_value(value: Any) -> Any:
     if isinstance(value, dict) and "list" in value:
         return [structure_value(item) for item in value["list"]]
     if isinstance(value, dict):
-        return {"fields": [[name, structure_value(item)] for name, item in value["fields"]]}
+        return {
+            "fields": [[name, structure_value(item)] for name, item in value["fields"]]
+        }
     if isinstance(value, float):
         return format(value, ".15g")
     return value
@@ -1123,7 +1753,9 @@ def structure_value(value: Any) -> Any:
 
 def selected(key: str, selectors: tuple[str, ...]) -> bool:
     # a selector ending with ":" matches a whole group prefix
-    return key in selectors or any(key.startswith(item) for item in selectors if item.endswith(":"))
+    return key in selectors or any(
+        key.startswith(item) for item in selectors if item.endswith(":")
+    )
 
 
 def duplicate_key(key: str) -> str:
@@ -1133,10 +1765,14 @@ def duplicate_key(key: str) -> str:
     return key
 
 
-def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = False) -> None:
+def project(
+    observation: dict[str, Any], scenario: Scenario, *, native: bool = False
+) -> None:
     if scenario.deferred_diagnostics:
         observation["diagnostics"] = [
-            line for line in observation["diagnostics"] if line not in scenario.deferred_diagnostics
+            line
+            for line in observation["diagnostics"]
+            if line not in scenario.deferred_diagnostics
         ]
     if observation.get("readback") is not None:
         project(observation["readback"], scenario, native=native)
@@ -1145,12 +1781,15 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
             [key, comparison_value(value) if native else value]
             for stored, value in observation["tags"]
             for key in (duplicate_key(stored),)
-            if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
+            if not selected(key, scenario.exclude)
+            and (not scenario.include or selected(key, scenario.include))
         ]
         if native and scenario.case["extension"] == "PSP":
             # ExifTool's default ASCII decoding substitutes '?' in these fields.
             for tag in observation["tags"]:
-                if tag[0] in ("EXIF:IFD0:Copyright", "PSP:Copyright") and isinstance(tag[1], str):
+                if tag[0] in ("EXIF:IFD0:Copyright", "PSP:Copyright") and isinstance(
+                    tag[1], str
+                ):
                     tag[1] = tag[1].encode("ascii", "replace").decode("ascii")
         if scenario.case["id"] in ("jp2-xml-numeric", "jp2-xml-display"):
             # The JSON reference serializes the extra copies after the main groups.
@@ -1178,7 +1817,10 @@ def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:
         icc = marker == 0xE2 and data.startswith(b"ICC_PROFILE\0", position + 4)
         xmp = marker == 0xE1 and any(
             data.startswith(header, position + 4)
-            for header in (b"http://ns.adobe.com/xap/1.0/\0", b"http://ns.adobe.com/xmp/extension/\0")
+            for header in (
+                b"http://ns.adobe.com/xap/1.0/\0",
+                b"http://ns.adobe.com/xmp/extension/\0",
+            )
         )
         if not (exif or irb or icc or xmp):
             output.extend(data[position:end])
@@ -1223,7 +1865,9 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     return tuple(
         data[start : start + size]
         for offset_tag, size_tag in ((0x111, 0x117), (0x144, 0x145))
-        for start, size in zip(values.get(offset_tag, ()), values.get(size_tag, ()), strict=True)
+        for start, size in zip(
+            values.get(offset_tag, ()), values.get(size_tag, ()), strict=True
+        )
     )
 
 
@@ -1279,7 +1923,9 @@ def heif_media(data: bytes) -> dict[int, bytes]:
             offset = number(iloc, at, offset_size)
             length = number(iloc, at + offset_size, length_size)
             at += offset_size + length_size
-            chunks.append(data[base + offset : base + offset + length] if method == 0 else b"")
+            chunks.append(
+                data[base + offset : base + offset + length] if method == 0 else b""
+            )
         if kinds.get(item) not in (b"Exif", b"mime"):
             media[item] = b"".join(chunks)
     return media
@@ -1317,7 +1963,11 @@ def mini_image_payload(data: bytes) -> tuple[bytes, bytes]:
 def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
     if data.startswith(b"\xff\x0a"):
         return (data,)
-    return tuple(body for kind, body in bmff_boxes(data) if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"))
+    return tuple(
+        body
+        for kind, body in bmff_boxes(data)
+        if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd")
+    )
 
 
 def flif_payload(data: bytes) -> bytes:
@@ -1359,7 +2009,9 @@ def gif_payload(data: bytes) -> tuple[bytes, ...]:
             position += 1 + data[position]
         position += 1
         app_id = data[start + 3 : start + 14]
-        if marker == 0x2C or (data[start + 1] != 0xFE and app_id not in (b"XMP DataXMP", b"ICCRGBG1012")):
+        if marker == 0x2C or (
+            data[start + 1] != 0xFE and app_id not in (b"XMP DataXMP", b"ICCRGBG1012")
+        ):
             payload.append(data[start:position])
     return (*payload, data[position:])
 
@@ -1392,28 +2044,45 @@ def webp_payload(data: bytes) -> tuple[bytes, ...]:
     return tuple(chunks)
 
 
-def invoke(adapter: Path, scratch: Path, **request: Any) -> subprocess.CompletedProcess[bytes]:
+def invoke(
+    adapter: Path, scratch: Path, **request: Any
+) -> subprocess.CompletedProcess[bytes]:
     process = subprocess.run(
-        [adapter], cwd=scratch, input=json.dumps(request).encode(), capture_output=True, timeout=30, check=False
+        [adapter],
+        cwd=scratch,
+        input=json.dumps(request).encode(),
+        capture_output=True,
+        timeout=30,
+        check=False,
     )
     if process.returncode != 0:
         raise ValueError(process.stderr.decode().strip())
     return process
 
 
-def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> dict[str, Any]:
+def candidate_observation(
+    scenario: Scenario, adapter: Path, scratch: Path
+) -> dict[str, Any]:
     case = scenario.case
     filename = Path(case["fixtures"][0]).name
     if case["operation"] == "read":
         process = invoke(
-            adapter, scratch, operation="read", path=filename, profile=case["profile"], selector=scenario.binary
+            adapter,
+            scratch,
+            operation="read",
+            path=filename,
+            profile=case["profile"],
+            selector=scenario.binary,
         )
         if scenario.binary is None:
             return json.loads(process.stdout)
         return {
             "outcome": "read",
             "diagnostics": process.stderr.decode().splitlines(),
-            "binary": {"bytes": len(process.stdout), "sha256": hashlib.sha256(process.stdout).hexdigest()},
+            "binary": {
+                "bytes": len(process.stdout),
+                "sha256": hashlib.sha256(process.stdout).hexdigest(),
+            },
         }
 
     target = scratch / filename
@@ -1431,7 +2100,13 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     if changed == "rejected":
         if staged.exists():
             raise ValueError("native writer produced output while rejecting an edit")
-        readback = invoke(adapter, scratch, operation="read", path=filename, profile=case["readback_profile"])
+        readback = invoke(
+            adapter,
+            scratch,
+            operation="read",
+            path=filename,
+            profile=case["readback_profile"],
+        )
         return {
             "outcome": "rejected",
             "diagnostics": process.stderr.decode().splitlines(),
@@ -1440,8 +2115,14 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         }
     original = target.read_bytes()
     result = staged.read_bytes()
-    trailer_changes = case["id"] in ("trailer-afcp-iptc", "trailer-fotostation-iptc", "trailer-delete")
-    if without_exif(original, trailer_changes=trailer_changes) != without_exif(result, trailer_changes=trailer_changes):
+    trailer_changes = case["id"] in (
+        "trailer-afcp-iptc",
+        "trailer-fotostation-iptc",
+        "trailer-delete",
+    )
+    if without_exif(original, trailer_changes=trailer_changes) != without_exif(
+        result, trailer_changes=trailer_changes
+    ):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
     if case["format"] == "TIFF" and tiff_payload(original) != tiff_payload(result):
         raise ValueError("native writer changed a TIFF image strip or tile")
@@ -1455,18 +2136,30 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed the upstream PPM fixture's raster")
     if case["extension"] == "FLIF" and flif_payload(original) != flif_payload(result):
         raise ValueError("native writer changed the FLIF image stream")
-    if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
+    if case["extension"] in ("JP2", "JXL") and boxed_codestream(
+        original
+    ) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
     if case["extension"] == "HEIC" and heif_media(original) != heif_media(result):
         raise ValueError("native writer changed the HEIF image media")
-    if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(result):
-        raise ValueError("native writer changed the SlimHEIF image or its codec configuration")
+    if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(
+        result
+    ):
+        raise ValueError(
+            "native writer changed the SlimHEIF image or its codec configuration"
+        )
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
         target.rename(target.with_name(f"{filename}_original"))
     staged.replace(target)
-    readback = invoke(adapter, scratch, operation="read", path=filename, profile=case["readback_profile"])
+    readback = invoke(
+        adapter,
+        scratch,
+        operation="read",
+        path=filename,
+        profile=case["readback_profile"],
+    )
     return {
         "outcome": "updated" if changed else "unchanged",
         "diagnostics": process.stderr.decode().splitlines(),
@@ -1479,7 +2172,11 @@ def brotli_cases() -> list[Scenario]:
     return [
         *[
             scenario_read(
-                f"jxl-brotli-{mode}", "JXL2.jxl", f"jpeg-grouped-{mode}", include=JP2_READ, metadata="JXL Brotli"
+                f"jxl-brotli-{mode}",
+                "JXL2.jxl",
+                f"jpeg-grouped-{mode}",
+                include=JP2_READ,
+                metadata="JXL Brotli",
             )
             for mode in ("numeric", "display")
         ],
@@ -1511,17 +2208,29 @@ def brotli_cases() -> list[Scenario]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.64")
+    parser = argparse.ArgumentParser(
+        description="Compare the native JPEG/EXIF slice with ExifTool 13.64"
+    )
     name = "jpeg_conformance.exe" if os.name == "nt" else "jpeg_conformance"
-    parser.add_argument("--adapter", type=Path, default=REPO / "target/debug/examples" / name)
+    parser.add_argument(
+        "--adapter", type=Path, default=REPO / "target/debug/examples" / name
+    )
     parser.add_argument("--reference", type=Path, default=REFERENCE)
     parser.add_argument("--output", type=Path, default=RESULTS / "jpeg")
-    parser.add_argument("--case", action="append", default=[], help="select a case ID, repeat for more")
-    parser.add_argument("--with-brotli", action="store_true", help="include cases requiring the Perl Brotli modules")
+    parser.add_argument(
+        "--case", action="append", default=[], help="select a case ID, repeat for more"
+    )
+    parser.add_argument(
+        "--with-brotli",
+        action="store_true",
+        help="include cases requiring the Perl Brotli modules",
+    )
     options = parser.parse_args()
     adapter = options.adapter.resolve()
     if not adapter.is_file():
-        parser.error("build the adapter with cargo build -p metagambar --example jpeg_conformance")
+        parser.error(
+            "build the adapter with cargo build -p metagambar --example jpeg_conformance"
+        )
     try:
         oracle = Oracle(options.reference)
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
@@ -1541,10 +2250,15 @@ def main() -> int:
             reference = capture_case(case, oracle, oracle.root, pins)
             reference["capability"]["include_tags"] = scenario.include
             reference["capability"]["exclude_tags"] = scenario.exclude
-            reference["capability"]["deferred_diagnostics"] = scenario.deferred_diagnostics
+            reference["capability"]["deferred_diagnostics"] = (
+                scenario.deferred_diagnostics
+            )
             reference_cases.append(reference)
             if reference["status"] != "captured":
-                print(f"{case['id']}: {reference['status']} {reference['detail']}", file=sys.stderr)
+                print(
+                    f"{case['id']}: {reference['status']} {reference['detail']}",
+                    file=sys.stderr,
+                )
                 continue
             project(reference["observation"], scenario)
             candidate = {key: reference[key] for key in ("id", "capability", "inputs")}
@@ -1555,10 +2269,17 @@ def main() -> int:
                     staged = scratch / source.name
                     shutil.copyfile(source, staged)
                     if digest(staged) != reference["inputs"][filename]:
-                        raise ValueError(f"candidate fixture changed after reference capture: {filename}")
+                        raise ValueError(
+                            f"candidate fixture changed after reference capture: {filename}"
+                        )
                 # the candidate starts from the reference's prepared file, so only the step under test differs
-                if "setup" in case and prepare(case, oracle, scratch) != reference["prepared"]:
-                    raise ValueError(f"setup produced a different file than at reference capture: {case['id']}")
+                if (
+                    "setup" in case
+                    and prepare(case, oracle, scratch) != reference["prepared"]
+                ):
+                    raise ValueError(
+                        f"setup produced a different file than at reference capture: {case['id']}"
+                    )
                 try:
                     observation = candidate_observation(scenario, adapter, scratch)
                     project(observation, scenario, native=True)
@@ -1578,7 +2299,9 @@ def main() -> int:
                 "cases": reference_cases,
             },
         )
-        write_json(candidate_path, {"schema_version": SCHEMA_VERSION, "cases": candidate_cases})
+        write_json(
+            candidate_path, {"schema_version": SCHEMA_VERSION, "cases": candidate_cases}
+        )
         return compare(reference_path, candidate_path)
     except (OSError, ReferenceError, ValueError) as exc:
         print(exc, file=sys.stderr)

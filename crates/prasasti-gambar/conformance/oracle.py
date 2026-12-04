@@ -47,14 +47,22 @@ def digest(path: Path) -> dict[str, int | str]:
 
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def decode_tags(payload: bytes) -> list[list[object]]:
     documents = json.loads(payload, object_pairs_hook=JsonObject)
-    if not isinstance(documents, list) or len(documents) != 1 or not isinstance(documents[0], JsonObject):
+    if (
+        not isinstance(documents, list)
+        or len(documents) != 1
+        or not isinstance(documents[0], JsonObject)
+    ):
         raise ReferenceError("expected one JSON document from ExifTool")
-    return [[key, encode_value(value)] for key, value in documents[0] if key != "SourceFile"]
+    return [
+        [key, encode_value(value)] for key, value in documents[0] if key != "SourceFile"
+    ]
 
 
 def encode_value(value: object) -> object:
@@ -72,12 +80,16 @@ def diagnostics(result: subprocess.CompletedProcess[bytes]) -> list[str]:
 def write_outcome(result: subprocess.CompletedProcess[bytes]) -> str:
     summary = result.stdout.decode("utf-8")
     if result.returncode == 0:
-        outcomes = re.findall(r"^\s*1 image files (created|updated|unchanged)$", summary, re.MULTILINE)
+        outcomes = re.findall(
+            r"^\s*1 image files (created|updated|unchanged)$", summary, re.MULTILINE
+        )
         if len(outcomes) == 1:
             return outcomes[0]
     if result.returncode == 1 and "files weren't updated due to errors" in summary:
         return "rejected"
-    raise ReferenceError(f"unexpected ExifTool write result ({result.returncode}): {summary.strip()}")
+    raise ReferenceError(
+        f"unexpected ExifTool write result ({result.returncode}): {summary.strip()}"
+    )
 
 
 class Oracle:
@@ -93,9 +105,13 @@ class Oracle:
         result = self.cli(("-ver",), self.root)
         version = result.stdout.decode("utf-8").strip()
         if result.returncode != 0 or version != VERSION:
-            raise ReferenceError(f"expected ExifTool {VERSION}, got {version or diagnostics(result)}")
+            raise ReferenceError(
+                f"expected ExifTool {VERSION}, got {version or diagnostics(result)}"
+            )
 
-    def run(self, args: Sequence[str | Path], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+    def run(
+        self, args: Sequence[str | Path], cwd: Path
+    ) -> subprocess.CompletedProcess[bytes]:
         try:
             return subprocess.run(
                 [self.perl, "-I", self.root / "lib", *args],
@@ -111,7 +127,9 @@ class Oracle:
     def cli(self, args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
         return self.run((self.executable, "-config", "", *args), cwd)
 
-    def read(self, profile: str, args: Sequence[str], cwd: Path) -> tuple[dict[str, object], dict[str, object]]:
+    def read(
+        self, profile: str, args: Sequence[str], cwd: Path
+    ) -> tuple[dict[str, object], dict[str, object]]:
         if profile == "binary":
             command = ("-b", *args)
         else:
@@ -129,16 +147,22 @@ class Oracle:
             if result.returncode != 0:
                 raise ReferenceError(f"binary capture failed: {diagnostics(result)}")
             observation["outcome"] = "read"
-            observation["binary"] = {"bytes": len(result.stdout), "sha256": hashlib.sha256(result.stdout).hexdigest()}
+            observation["binary"] = {
+                "bytes": len(result.stdout),
+                "sha256": hashlib.sha256(result.stdout).hexdigest(),
+            }
         else:
             tags = decode_tags(result.stdout)
             if result.returncode == 0:
                 observation["outcome"] = "read"
             elif result.returncode == 1 and any(
-                isinstance(key, str) and key.rsplit(":", 1)[-1] == "Error" for key, _ in tags
+                isinstance(key, str) and key.rsplit(":", 1)[-1] == "Error"
+                for key, _ in tags
             ):
                 observation["outcome"] = "rejected"
             else:
-                raise ReferenceError(f"unexpected ExifTool read result ({result.returncode}): {diagnostics(result)}")
+                raise ReferenceError(
+                    f"unexpected ExifTool read result ({result.returncode}): {diagnostics(result)}"
+                )
             observation["tags"] = tags
         return observation, evidence
