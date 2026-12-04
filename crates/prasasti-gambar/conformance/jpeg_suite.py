@@ -720,7 +720,7 @@ SIDECARS = tuple(
     for stem in ("XMP", "XMP2", "XMP3", "XMP4", "XMP5", "XMP6", "XMP7", "XMP8", "XMP9")
     for mode in ("numeric", "display")
 )
-SIDECARS += (("PLUS", "numeric"),)
+SIDECARS += (("PLUS", "numeric"), ("PLUS", "display"))
 
 TIFF_READ = (
     "File:",

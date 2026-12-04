@@ -6,7 +6,10 @@ mod parse;
 mod write;
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::fmt::Write;
+use std::sync::{LazyLock, OnceLock};
+
+use regex::Regex;
 
 use crate::{Group, Metadata, Tag, Value};
 
@@ -76,6 +79,7 @@ enum Print {
     Prefs,
     ExposureTime,
     LensInfo,
+    MediaSummary,
     NotPorted,
 }
 
@@ -170,7 +174,7 @@ fn fixed(value: &Value, decimals: usize) -> String {
 fn print(code: Print, value: &Value) -> Option<String> {
     let text = value.to_string();
     Some(match code {
-        Print::Same | Print::NotPorted => return None,
+        Print::Same | Print::MediaSummary | Print::NotPorted => return None,
         Print::Meters => format!("{text} m"),
         Print::MetersOrInf if matches!(text.as_str(), "inf" | "undef") => text,
         Print::MetersOrInf => format!("{text} m"),
@@ -205,6 +209,51 @@ fn print(code: Print, value: &Value) -> Option<String> {
             }
         }
     })
+}
+
+fn media_summary(text: &str, choices: &[(&str, &str)]) -> String {
+    static VERSION: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"V0*([0-9]+)([0-9]{2})$").expect("version pattern"));
+    static COUNT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"U0*([0-9]+)").expect("usage count pattern"));
+    static ITEM: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[0-9][A-Z]{3}").expect("usage item pattern"));
+    let text = text.to_uppercase();
+    let Some((version, count, code)) = text
+        .strip_prefix("|PLUS|")
+        .and_then(|rest| rest.split_once('|'))
+        .and_then(|(version, rest)| {
+            rest.split_once('|')
+                .map(|(count, code)| (version, count, code))
+        })
+    else {
+        return text;
+    };
+    let mut display = format!("PLUS {version}");
+    if let Some(parts) = VERSION.captures(version) {
+        write!(display, " (LDF Version {}.{})", &parts[1], &parts[2]).expect("writing to String");
+    }
+    write!(display, " {count}").expect("writing to String");
+    if let Some(parts) = COUNT.captures(count) {
+        write!(display, " ({} Media Usages:)", &parts[1]).expect("writing to String");
+    }
+    let cleaned = code.replace(
+        |c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == '|'),
+        "",
+    );
+    for item in ITEM.find_iter(&cleaned).map(|item| item.as_str()) {
+        if let Ok(index) = choices.binary_search_by_key(&item, |(key, _)| key) {
+            write!(display, " {item} ({})", choices[index].1).expect("writing to String");
+        } else if let [b'1', b'I', tens, units] = item.as_bytes() {
+            let count = 26 * u16::from(tens - b'A') + u16::from(units - b'A') + 1;
+            write!(display, "; {item} ({count} Usage Items:)").expect("writing to String");
+        } else if let [b'1', b'U', b'N', number] = item.as_bytes() {
+            write!(display, " (Usage Number {})", char::from(*number)).expect("writing to String");
+        } else {
+            write!(display, " {item}").expect("writing to String");
+        }
+    }
+    display
 }
 
 /// (namespace, tag ID, name, kind, list, print table index, value
@@ -947,13 +996,20 @@ fn convert(
     };
     let display = (conversion > 0).then(|| {
         let text = raw.to_string();
-        catalog::CONVERSIONS[usize::from(conversion) - 1]
+        let choices = catalog::CONVERSIONS[usize::from(conversion) - 1];
+        choices
             .iter()
             .find(|(key, _)| {
                 *key == text || (kind == Some(Kind::Boolean) && key.eq_ignore_ascii_case(&text))
             })
             .map_or_else(
-                || format!("Unknown ({text})"),
+                || {
+                    if print_code == Print::MediaSummary {
+                        media_summary(&text, choices)
+                    } else {
+                        format!("Unknown ({text})")
+                    }
+                },
                 |(_, shown)| (*shown).to_owned(),
             )
     });
@@ -1234,6 +1290,35 @@ mod tests {
             print(Print::Prefs, &Value::Text("0:0:0:-00001".into())).as_deref(),
             Some("Tagged:0, ColorClass:0, Rating:0, FrameNum:-00001")
         );
+    }
+
+    #[test]
+    fn formats_plus_media_summary_codes() {
+        for (raw, display) in [
+            (
+                "|plus|V0121|U001|1IAA1UNZ2B.OB9ZZZ|",
+                "PLUS V0121 (LDF Version 1.21) U001 (1 Media Usages:) 1IAA (1 Usage Item:) (Usage Number Z) 2BOB (Advertising|Periodicals|Magazine, Consumer|Printed) 9ZZZ",
+            ),
+            (
+                "|PLUS|LDFV000102|prefixU000suffix|1IBB1UNX2ACE",
+                "PLUS LDFV000102 (LDF Version 1.02) PREFIXU000SUFFIX (0 Media Usages:); 1IBB (28 Usage Items:) (Usage Number X) 2ACE (Advertising|Periodicals|Magazine, Consumer|Internet Website)",
+            ),
+            ("invalid plus code", "INVALID PLUS CODE"),
+            ("1IAA", "1 Usage Item:"),
+            ("1iaa", "1IAA"),
+        ] {
+            let value = Value::from(raw);
+            assert_eq!(
+                convert(
+                    value.clone(),
+                    Some(Kind::Str),
+                    77,
+                    Convert::Plain,
+                    Print::MediaSummary
+                ),
+                (value, Some(display.into())),
+            );
+        }
     }
 
     #[test]

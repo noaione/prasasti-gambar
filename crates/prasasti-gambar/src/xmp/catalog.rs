@@ -35867,7 +35867,7 @@ pub(super) const TAGS: &[Entry] = &[
         Single,
         77,
         Plain,
-        Same,
+        MediaSummary,
         0,
     ),
     (

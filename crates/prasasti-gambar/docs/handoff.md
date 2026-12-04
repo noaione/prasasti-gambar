@@ -332,7 +332,7 @@ executable where the extension inventory and format-specific behavior differ.
 - ICC structured `chrm`, `cicp`, `clrt` and `meta` elements. Both writers use
   whole ICC blocks for the covered image carriers.
 - XMP structure edits and the unported value and print conversions. PLUS
-  `MediaSummaryCode` remains a comparison gap.
+  `MediaSummaryCode` matches the upstream sidecar in numeric and display modes.
 - Additional IPTC and XMP precedence combinations, and the reference's handling of offset-bearing
   MakerNotes.
 

@@ -50,7 +50,6 @@ Recorded separately from the milestone 2 gate.
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:59`).
   - Structure edits, including repair of paths inside structures, are open.
-  - Comparison gap: PLUS `MediaSummaryCode` (a Perl print conversion).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID, Canon's and the derived optics composites
   (FOV, CircleOfConfusion, DOF and others) are excluded by the RAW cases.
