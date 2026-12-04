@@ -44,8 +44,6 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - Character sets: `CodedCharacterSet` is ignored and text decodes as UTF-8
-    or Latin-1 (`src/iptc/mod.rs:82`).
   - List add/remove, explicit `IPTCDigest` updates and inverse print
     conversions on write.
 - **ICC**

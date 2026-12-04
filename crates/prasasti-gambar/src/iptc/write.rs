@@ -11,7 +11,8 @@ use jiff::{
     tz::{AmbiguousOffset, TimeZone},
 };
 
-use super::catalog::{Dataset, Format, by_name, is_date, is_time};
+use super::catalog::{Dataset, Format, by_name, dataset, is_date, is_time};
+use super::charset::{Charset, DESIGNATION, written_designation};
 use super::fields;
 use crate::{Error, Group, TagSelector, Value};
 
@@ -186,8 +187,10 @@ fn encode(
                 text = time(&text, offset_minutes)
                     .ok_or_else(|| invalid(tag, "invalid time, use HH:MM:SS[+/-HH:MM]"))?;
             }
-            // the reference pads short strings with spaces and truncates long ones
-            Ok(truncate(format!("{text:<min$}"), max).into_bytes())
+            if (record, id) == DESIGNATION {
+                text = written_designation(&text);
+            }
+            Ok(text.into_bytes())
         }
         Format::Binary => match value {
             Value::Bytes(bytes) if bytes.len() <= max => Ok(bytes.clone()),
@@ -210,15 +213,17 @@ fn header(record: u8, id: u8, size: usize) -> Vec<u8> {
     out
 }
 
-struct Writer {
+struct Writer<'a> {
     out: Vec<u8>,
     found: HashMap<(u8, u8), u8>,
     last_record: Option<u8>,
     last_record_pos: usize,
     all_mandatory: u32,
+    charset: Charset,
+    warnings: &'a mut Vec<String>,
 }
 
-impl Writer {
+impl Writer<'_> {
     fn flags(&mut self, key: (u8, u8)) -> &mut u8 {
         self.found.entry(key).or_default()
     }
@@ -231,9 +236,34 @@ impl Writer {
         if self.all_mandatory > 0 && !is_mandatory(key) {
             self.all_mandatory = 0;
         }
+        let &(_, _, _, format, _, min, max) = dataset(key.0, key.1).expect("known dataset");
         for value in values {
-            self.out.extend(header(key.0, key.1, value.len()));
-            self.out.extend(value);
+            let bytes = if format == Format::Text {
+                let text = std::str::from_utf8(value).expect("IPTC edit text");
+                let mut bytes = if (2..7).contains(&key.0) {
+                    self.charset.encode(text, self.warnings)
+                } else {
+                    value.clone()
+                };
+                let min = min.max(bytes.len()).min(max);
+                if bytes.len() > max {
+                    let is_utf8 = !(2..7).contains(&key.0) || !self.charset.is_latin();
+                    bytes.truncate(max);
+                    if is_utf8 && let Err(error) = std::str::from_utf8(&bytes) {
+                        bytes[error.valid_up_to()..].fill(b'.');
+                    }
+                } else {
+                    bytes.resize(min, b' ');
+                }
+                if key == DESIGNATION {
+                    self.charset = Charset::from_designation(&bytes);
+                }
+                std::borrow::Cow::Owned(bytes)
+            } else {
+                std::borrow::Cow::Borrowed(value.as_slice())
+            };
+            self.out.extend(header(key.0, key.1, bytes.len()));
+            self.out.extend_from_slice(&bytes);
         }
     }
 
@@ -291,6 +321,7 @@ pub(crate) fn apply(
     existing: Option<&[u8]>,
     edits: &[(&TagSelector, Option<&Value>)],
     offset_minutes: Option<i16>,
+    warnings: &mut Vec<String>,
 ) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
     let block = existing.unwrap_or_default();
     let (datasets, warning) = fields(block);
@@ -333,6 +364,8 @@ pub(crate) fn apply(
         last_record: None,
         last_record_pos: 0,
         all_mandatory: 0,
+        charset: Charset::default(),
+        warnings,
     };
     for item in datasets.iter().map(Some).chain([None]) {
         let record = item.map(|item| item.record);
@@ -378,6 +411,9 @@ pub(crate) fn apply(
         if writer.all_mandatory > 0 && !is_mandatory(key) {
             writer.all_mandatory = 0;
         }
+        if key == DESIGNATION {
+            writer.charset = Charset::from_designation(super::trim_nul(item.data));
+        }
         writer.out.extend(item.raw);
     }
     Ok((Some(writer.out), applied))
@@ -403,7 +439,8 @@ mod tests {
     fn creates_record_with_mandatory_version_last() {
         let keywords = set("Keywords");
         let value = Value::from("new");
-        let (block, applied) = apply(None, &[(&keywords, Some(&value))], None).unwrap();
+        let (block, applied) =
+            apply(None, &[(&keywords, Some(&value))], None, &mut Vec::new()).unwrap();
         assert_eq!(applied, [true]);
         assert_eq!(
             names(&block.unwrap()),
@@ -432,6 +469,7 @@ mod tests {
             Some(&block),
             &[(&keywords, Some(&list)), (&contact, Some(&me))],
             None,
+            &mut Vec::new(),
         )
         .unwrap();
         let ids: Vec<_> = names(&out.unwrap())
@@ -458,11 +496,12 @@ mod tests {
         block.extend(header(2, 5, 1));
         block.push(b'x');
         let name = set("ObjectName");
-        let (out, applied) = apply(Some(&block), &[(&name, None)], None).unwrap();
+        let (out, applied) = apply(Some(&block), &[(&name, None)], None, &mut Vec::new()).unwrap();
         assert_eq!(applied, [true]);
         assert!(out.unwrap().is_empty());
         let absent = set("City");
-        let (out, applied) = apply(Some(&block), &[(&absent, None)], None).unwrap();
+        let (out, applied) =
+            apply(Some(&block), &[(&absent, None)], None, &mut Vec::new()).unwrap();
         assert_eq!((out, applied), (None, vec![false]));
     }
 
@@ -479,10 +518,14 @@ mod tests {
             encode(&set("Urgency"), urgency, &Value::Unsigned(5), None).unwrap(),
             b"5"
         );
-        let category = by_name("Category").unwrap();
-        assert_eq!(
-            encode(&set("Category"), category, &"abcd".into(), None).unwrap(),
-            b"abc"
-        );
+        let category = set("Category");
+        let (block, _) = apply(
+            None,
+            &[(&category, Some(&"abcd".into()))],
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(names(&block.unwrap())[0], (15, b"abc".to_vec()));
     }
 }

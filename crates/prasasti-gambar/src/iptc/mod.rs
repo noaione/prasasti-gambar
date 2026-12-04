@@ -1,12 +1,14 @@
 //! IPTC-IIM datasets (records 1 and 2), independent of the carrier.
 
 mod catalog;
+mod charset;
 mod write;
 
 use crate::{Group, Metadata, Tag, TagId, Value};
 
 use self::catalog::Format::{Digits, Int, Text};
 use self::catalog::{Format, dataset, display, is_date, is_time};
+use self::charset::{Charset, DESIGNATION, utf8};
 
 pub(crate) use write::{apply, writes};
 
@@ -68,23 +70,21 @@ fn convert(record: u8, id: u8, text: &str) -> Option<String> {
     }
 }
 
+fn trim_nul(data: &[u8]) -> &[u8] {
+    let end = data
+        .iter()
+        .rposition(|byte| *byte != 0)
+        .map_or(0, |i| i + 1);
+    &data[..end]
+}
+
 fn decode(format: Format, data: &[u8]) -> Value {
     match format {
         Int if data.len() <= 8 => Value::Unsigned(
             data.iter()
                 .fold(0, |value, byte| (value << 8) | u64::from(*byte)),
         ),
-        Text | Digits => {
-            let end = data
-                .iter()
-                .rposition(|byte| *byte != 0)
-                .map_or(0, |i| i + 1);
-            // shortcut: decodes as UTF-8 or Latin-1, ignores CodedCharacterSet
-            match std::str::from_utf8(&data[..end]) {
-                Ok(text) => Value::Text(text.to_owned()),
-                Err(_) => Value::Text(data[..end].iter().copied().map(char::from).collect()),
-            }
-        }
+        Text | Digits => Value::Text(utf8(trim_nul(data))),
         // the reference keeps an over-long integer as its bytes, which
         // read as text when they are printable
         Int if let Ok(text) = std::str::from_utf8(data)
@@ -167,23 +167,18 @@ fn unknown(field: &Field<'_>) -> Option<Tag> {
     let value = if matches!(data.len(), 1 | 2 | 4) && data.iter().any(|byte| *byte <= 8) {
         decode(Int, data)
     } else {
-        let mut text = String::new();
-        for chunk in data.utf8_chunks() {
-            text.extend(chunk.valid().chars().filter(|&ch| ch != '\0'));
-            if !chunk.invalid().is_empty() {
-                text.push('?');
-            }
-        }
-        Value::Text(text)
+        Value::Text(utf8(data).replace('\0', ""))
     };
     let mut tag = Tag::new(Group::Iptc, format!("IPTC_{table}_{}", field.id), value);
     tag.id = TagId::Iptc(field.record, field.id);
     Some(tag)
 }
 
-pub(crate) fn extract(bytes: &[u8], output: &mut Metadata, unknown_tags: bool) -> Option<String> {
+pub(crate) fn extract(bytes: &[u8], output: &mut Metadata, unknown_tags: bool) -> Vec<String> {
     let (fields, warning) = fields(bytes);
     let first = output.tags.len();
+    let mut warnings = Vec::new();
+    let mut charset = Charset::default();
     for field in fields {
         let Some(&(record, id, name, format, list, ..)) = dataset(field.record, field.id) else {
             if unknown_tags {
@@ -191,7 +186,14 @@ pub(crate) fn extract(bytes: &[u8], output: &mut Metadata, unknown_tags: bool) -
             }
             continue;
         };
-        let mut raw = decode(format, field.data);
+        let mut raw = if format == Text && (2..7).contains(&record) {
+            Value::Text(charset.decode(trim_nul(field.data), &mut warnings))
+        } else {
+            decode(format, field.data)
+        };
+        if (record, id) == DESIGNATION {
+            charset = Charset::from_designation(trim_nul(field.data));
+        }
         let converted = match &raw {
             Value::Text(text) => convert(record, id, text).map(Value::Text),
             _ => None,
@@ -216,11 +218,16 @@ pub(crate) fn extract(bytes: &[u8], output: &mut Metadata, unknown_tags: bool) -
         }
         let mut tag = Tag::new(Group::Iptc, name, raw);
         tag.id = TagId::Iptc(record, id);
-        tag.display = display(record, id, converted.as_ref().unwrap_or(&tag.raw));
+        tag.display = if (record, id) == DESIGNATION {
+            Some(charset::displayed_designation(&tag.raw.to_string()))
+        } else {
+            display(record, id, converted.as_ref().unwrap_or(&tag.raw))
+        };
         tag.converted = converted;
         output.tags.push(tag);
     }
-    warning
+    warnings.extend(warning);
+    warnings
 }
 
 #[cfg(test)]
@@ -251,7 +258,7 @@ mod tests {
         }
         block.extend([0; 3]);
         let mut metadata = Metadata::default();
-        assert_eq!(extract(&block, &mut metadata, false), None);
+        assert!(extract(&block, &mut metadata, false).is_empty());
         let values: Vec<_> = metadata
             .tags
             .iter()
@@ -269,10 +276,40 @@ mod tests {
     }
 
     #[test]
+    fn reads_declared_and_default_character_sets() {
+        let datasets = |declaration: Option<&[u8]>| {
+            let mut block = Vec::new();
+            if let Some(declaration) = declaration {
+                block.extend([0x1c, 1, 90, 0, u8::try_from(declaration.len()).unwrap()]);
+                block.extend(declaration);
+            }
+            block.extend(b"\x1c\x02\x05\0\x03\xc3\xa9\x80");
+            block
+        };
+        for (declaration, object_name, warning) in [
+            (None, "Ã©€", None),
+            (Some(charset::UTF8.as_bytes()), "é?", None),
+            (
+                Some(b"\x1b%Q".as_slice()),
+                "é?",
+                Some("Some IPTC characters not converted (unsupported CodedCharacterSet)"),
+            ),
+        ] {
+            let mut metadata = Metadata::default();
+            let warnings = extract(&datasets(declaration), &mut metadata, false);
+            assert_eq!(warnings.first().map(String::as_str), warning);
+            assert_eq!(
+                metadata.tags.last().unwrap().value(),
+                &Value::from(object_name)
+            );
+        }
+    }
+
+    #[test]
     fn bad_marker_is_reported() {
         let mut metadata = Metadata::default();
         let warning = extract(b"\x1c\x02\x05\x00\x01xZZZZZ", &mut metadata, false);
-        assert_eq!(warning.as_deref(), Some("Bad IPTC data tag (marker 0x5a)"));
+        assert_eq!(warning, ["Bad IPTC data tag (marker 0x5a)"]);
         assert_eq!(metadata.tags.len(), 1);
     }
 }

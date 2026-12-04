@@ -1953,6 +1953,37 @@ def scenarios() -> list[Scenario]:
             ["-IPTC:Caption-Abstract=Updated"],
             [set_tag("Caption-Abstract", "Updated", "IPTC")],
         ),
+        iptc_edit(
+            "iptc-charset-default",
+            BARE,
+            ["-IPTC:ObjectName=€ café ☕"],
+            [set_tag("ObjectName", "€ café ☕", "IPTC")],
+        ),
+        iptc_edit(
+            "iptc-charset-utf8",
+            BARE,
+            ["-IPTC:CodedCharacterSet=UTF8", "-IPTC:ObjectName=€ café ☕"],
+            [
+                set_tag("CodedCharacterSet", "UTF8", "IPTC"),
+                set_tag("ObjectName", "€ café ☕", "IPTC"),
+            ],
+        ),
+        iptc_edit(
+            "iptc-charset-keeps-utf8",
+            BARE,
+            ["-IPTC:ObjectName=étude ☕"],
+            [set_tag("ObjectName", "étude ☕", "IPTC")],
+            setup=["-IPTC:CodedCharacterSet=UTF8", "-IPTC:ObjectName=example"],
+        ),
+        iptc_edit(
+            "iptc-charset-unknown",
+            BARE,
+            ["-IPTC:CodedCharacterSet=ESC % Q", "-IPTC:ObjectName=é"],
+            [
+                set_tag("CodedCharacterSet", "ESC % Q", "IPTC"),
+                set_tag("ObjectName", "é", "IPTC"),
+            ],
+        ),
         *[
             iptc_edit(
                 f"iptc-time-{name}",

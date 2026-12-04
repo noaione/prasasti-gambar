@@ -91,6 +91,8 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   with a port of the reference merge: a replaced dataset keeps the position of
   its first occurrence, new datasets go to the end of their record, and
   records gain or lose the mandatory version dataset as the reference does.
+  Text records default to Windows-1252 and honor the UTF-8 designation in
+  `CodedCharacterSet`. Unsupported ISO 2022 shifts produce a diagnostic.
   `IPTCDigest` is left alone, as ExifTool does unless asked for `new`.
 - JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
   the stale-digest warning. Writes route each edit to EXIF first and IPTC

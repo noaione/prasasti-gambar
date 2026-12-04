@@ -86,8 +86,6 @@ impl Family {
                     .tags
                     .push(Tag::new(Group::File, "CurrentIPTCDigest", digest.into()));
                 iptc::extract(data, output, options.unknown_tags)
-                    .into_iter()
-                    .collect()
             }
             Self::Icc => icc::extract(data, output),
             Self::Xmp => xmp::extract(data, output),
@@ -180,6 +178,7 @@ pub(super) fn rewrite(
                     before.as_deref(),
                     &values.collect::<Vec<_>>(),
                     options.iptc_time_offset_minutes,
+                    &mut report.warnings,
                 )?;
                 (data.unwrap_or_default(), applied)
             }
