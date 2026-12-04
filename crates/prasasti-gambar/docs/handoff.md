@@ -287,30 +287,29 @@ ExifTool 13.64 reaches 813 tag tables and 16,545 tag ids from the EXIF tables,
 most of them maker notes. Their conversions use 1,074 distinct Perl snippets
 and their conditions 943 more (1,989 in all, 838 using regex, 2 needing
 lookahead). Canon alone has 115 tables, 2,252 tag ids and 141 conversion
-snippets. Hand ports do not scale to that, and running Perl at runtime would
-defeat a native library, so milestone 3 is built in three layers:
+snippets. Most of that is data. The code part is ported to Rust only as far as the
+conformance diff needs, so milestone 3 is built in three layers:
 
 1. **Tables as data.** [tools/dump_tables.pl](../tools/dump_tables.pl) loads
    the pinned ExifTool and writes every table reachable from the given roots
    as JSON: ids, names, formats, counts, conditions, lookup tables, flags,
    sub-directories, and conversions as source text or `sub Package::Name`
    for code references. A generator turns that into Rust catalog data.
-2. **A Perl-subset evaluator.** Conversions and conditions run through a
-   small interpreter for the subset the snippets use: scalars with Perl
-   numeric and string semantics, arithmetic, string interpolation, `sprintf`,
-   ternaries, comparisons, `my`/`if`/`return` statements, regex matches and
-   substitutions through the `regex` crate's byte API, and a registry of
-   ExifTool helpers (`PrintExposureTime`, `CanonEv`, `ConvertDateTime`, ...).
-   A snippet it cannot run keeps the raw value, as the XMP catalog does, and
-   the conformance diff shows which ones matter.
+2. **Conversions as Rust.** No Perl runs at runtime and none is
+   interpreted. Lookup-hash conversions (most of them) become generated data.
+   Snippets map to hand-written Rust functions keyed by their source text, ported
+   in the order the conformance diff asks for them; a snippet without a port
+   keeps the raw value, as the XMP catalog does. Conditions become a small
+   declarative enum for the common shapes (Make/Model pattern, count, format,
+   leading bytes), with the rest written by hand per vendor.
 3. **Carriers.** The maker-note framework (vendor detection from
    `MakerNotes.pm`, byte order and offset base, relocation on write), then the
    RAW containers on the TIFF and ISO BMFF handlers.
 
 ### order
 
-1. Commit the dumper and the evaluator with a parse-coverage test over all
-   1,989 snippets.
+1. Commit the dumper and a generator that emits the catalog data and a
+   report of which snippets and conditions are not yet ported.
 2. Maker-note framework with Canon: `Canon.jpg` reads match in both modes,
    and an edit that resizes EXIF relocates the maker note byte for byte (this
    also closes the first item in [deferred work](deferred.md)).
