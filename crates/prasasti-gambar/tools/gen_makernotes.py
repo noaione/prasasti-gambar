@@ -46,10 +46,15 @@ VENDORS = {
     "nikon": ["Nikon::Main", "Nikon::Type2"],
     "sony": ["Sony::Main"],
     "phaseone": ["PhaseOne::Main"],
+    # not maker notes: the CIFF heap of a Canon CRW file
+    "canonraw": ["CanonRaw::Main"],
     # not maker notes: the segments of a Minolta MRW file
     "minoltaraw": ["MinoltaRaw::PRD", "MinoltaRaw::WBG", "MinoltaRaw::RIF"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
+# vendors whose tables reach another vendor's, by the vendor that lends its
+# hand-written ports
+LENDERS = {"canonraw": "canon"}
 
 # Value kinds in the generated code: int (i64), num (f64), rat (Rational),
 # text (String), bytes (&[u8]), ints/nums/rats (Vec) and value (Value, an
@@ -348,6 +353,22 @@ PORTS: dict[str, tuple[str, str]] = {
     'sprintf("%.10u",$val)': ('format!("{:010}", $I)', "text"),
     'sprintf("%.6u",$val)': ('format!("{:06}", $I)', "text"),
     "$_=$val,s/(\\d+)(\\d{4})/$1-$2/,$_": ("file_number($I)", "text"),
+    "$_=$val;s/(\\d+)(\\d{4})/$1-$2/;$_": ("file_number($I)", "text"),
+    'sprintf("%.10d",$val)': ('format!("{:010}", $I)', "text"),
+    "Image::ExifTool::Canon::CanonEv($val)": ("ev($N)", "num"),
+    "Image::ExifTool::Canon::CanonEv($val * 4)": ("ev($N * 4.0)", "num"),
+    "exp(4*log(2)*(1-Image::ExifTool::Canon::CanonEv($val-24)))": (
+        "(4.0 * std::f64::consts::LN_2 * (1.0 - ev($N - 24.0))).exp()",
+        "num",
+    ),
+    "exp(-Image::ExifTool::Canon::CanonEv($val*4)*log(2))*1000/8": (
+        "(-ev($N * 4.0) * std::f64::consts::LN_2).exp() * 1000.0 / 8.0",
+        "num",
+    ),
+    "exp(Image::ExifTool::Canon::CanonEv($val*4-32)*log(2)/2)": (
+        "(ev($N * 4.0 - 32.0) * std::f64::consts::LN_2 / 2.0).exp()",
+        "num",
+    ),
     '$val > 655.345 ? "inf" : "$val m"': ("focus_distance($N)", "text"),
     "Image::ExifTool::DecodeBits($val, undef, 16)": ("decode_bits(&$V, 16)", "text"),
     "sub Image::ExifTool::Exif::PrintParameter": ("print_parameter($I)", "text"),
@@ -689,6 +710,8 @@ def process(table: dict[str, Any]) -> str | None:
         return "capture"
     if proc.endswith("PhaseOne::ProcessPhaseOne"):
         return "phaseone"
+    if proc.endswith("CanonRaw::ProcessCanonRaw"):
+        return "ciff"
     return None
 
 
@@ -841,6 +864,7 @@ class Generator:
         self.patterns: dict[tuple[str, str], str] = {}
         self.state: set[str] = set()
         self.hoisted: list[str] = []
+        self.ciff = False
         prefix = roots[0].split("::")[2] + "::"
         self.names = {
             name: snake(
@@ -907,6 +931,19 @@ class Generator:
         if code.startswith("not "):
             inner = self.translate(code[4:], data, count)
             return inner and f"!({inner})"
+        # CIFF records know the heap they are in by its record id
+        if m := re.fullmatch(r'\$\$self\{DIR_NAME\} ?(eq|ne) ?"(\w+)"', code):
+            ids = [
+                key
+                for root in self.roots
+                for key, entries in self.tables[root]["tags"].items()
+                if any(entry.get("name") == m[2] for entry in entries)
+            ]
+            if len(ids) == 1:
+                return (
+                    f"cx.directory {'==' if m[1] == 'eq' else '!='} 0x{int(ids[0]):04x}"
+                )
+            return None
         if code == "$$self{MetaVersion}":
             return f"!cx.state.{self.kept('MetaVersion')}.is_empty()"
         if m := re.fullmatch(
@@ -1345,7 +1382,10 @@ class Generator:
         inner = inner or count
         width, kind, reader = FORMATS[name]
         if inner is None:
-            if kind in ("text", "bytes"):
+            if name == "string":
+                # a string with no size runs to the end of the block
+                inner = "$size"
+            elif kind in ("text", "bytes"):
                 inner = "1"
             else:
                 return f"r.{reader}({offset})", kind, str(width)
@@ -1527,6 +1567,8 @@ class Generator:
     # tables
 
     def ifd(self, name: str, table: dict[str, Any]) -> str:
+        # a CIFF value stored in its entry is one value of its format
+        self.ciff = process(table) == "ciff"
         arms = []
         for tag_id in sorted(table["tags"], key=float):
             if not re.fullmatch(r"\d+", tag_id):
@@ -1582,7 +1624,8 @@ class Generator:
                 "undef",
                 "0",
                 None
-                if WRITABLE.get(info.get("writable")) == "int" and not info.get("count")
+                if (WRITABLE.get(info.get("writable")) == "int" or self.ciff)
+                and not info.get("count")
                 else "r.len()"
                 if width == 1
                 else f"r.len() / {width}",
@@ -1951,6 +1994,11 @@ class Generator:
         lines = []
         if ports := called(defined(CRATE / f"src/makernotes/{self.vendor}/mod.rs")):
             lines.append(f"use super::{{{', '.join(ports)}}};")
+        # a vendor whose tables lead into another vendor's uses its ports
+        if (lender := LENDERS.get(self.vendor)) and (
+            ports := called(defined(CRATE / f"src/makernotes/{lender}/mod.rs"))
+        ):
+            lines.append(f"use crate::makernotes::{lender}::{{{', '.join(ports)}}};")
         if shared := called(defined(CRATE / "src/makernotes/convert.rs")):
             lines.append(f"use crate::makernotes::convert::{{{', '.join(shared)}}};")
         if types := [
@@ -1980,7 +2028,8 @@ class Generator:
         for name in sorted(self.tables):
             table = self.tables[name]
             match process(table):
-                case "ifd":
+                # a CIFF record reads like an IFD entry
+                case "ifd" | "ciff":
                     functions.append(self.ifd(name, table))
                 case "binary":
                     functions.append(self.binary(name, table))
@@ -2048,6 +2097,7 @@ class Generator:
             # read from; each segment is read with its own context
             initial_state = "State { minolta_prd: 1.0 }"
         context = ["model: &'a str,"] if "cx.model" in code else []
+        directory = "cx.directory" in code
         keys = "cx.keys" in code
         offsets = "cx.offsets" in code
         reads = []
@@ -2065,6 +2115,29 @@ class Generator:
                         f"for entry in directory {{ {self.names[root]}(&entry, &mut cx, out); }}",
                     ]
                     code += "\ndecryption_keys(&directory, model)"
+            elif process(self.tables[root]) == "ciff":
+                code += "\nrecords(data)"
+                ids = sorted(
+                    int(key)
+                    for key, entries in self.tables[root]["tags"].items()
+                    if any(
+                        (entry.get("subdirectory") or {}).get("TagTable")
+                        for entry in entries
+                    )
+                )
+                lookups.append(
+                    "/// The records read as directories, which keep the whole value\n"
+                    "/// an entry holds.\n"
+                    "pub(super) const SUBDIRECTORIES: &[u16] = &["
+                    + ", ".join(f"0x{id:04x}" for id in ids)
+                    + "];"
+                )
+                body = [
+                    "for (directory, entry) in records(data, *layout) {",
+                    "cx.directory = directory;",
+                    f"{self.names[root]}(&entry, &mut cx, out);",
+                    "}",
+                ]
             else:
                 block = "Block::new(data.get(layout.start..).unwrap_or_default(), layout.order)"
                 body = [f"{self.names[root]}({block}, &mut cx, out);"]
@@ -2090,6 +2163,7 @@ class Generator:
                 f"pub(super) struct Context{lifetime} {{",
                 *context,
                 *(["offsets: i64,"] if offsets else []),
+                *(["directory: u16,"] if directory else []),
                 *(["keys: Option<(u8, u8)>,"] if keys else []),
                 *(["state: State,"] if state else []),
                 "}\n",
@@ -2106,6 +2180,7 @@ class Generator:
                 "let mut cx = Context {"
                 + ("model," if context else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")
+                + ("directory: 0," if directory else "")
                 + ("keys: None," if keys else "")
                 + (f"state: {initial_state}," if state else "")
                 + "};",

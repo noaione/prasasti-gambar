@@ -4,6 +4,7 @@
 
 mod apple;
 mod canon;
+mod canonraw;
 mod casio;
 mod convert;
 mod detect;
@@ -99,6 +100,33 @@ pub(crate) fn extract(
         );
         preview(output, first, &layout, data, at);
     }
+}
+
+/// Reads the records of a Canon CRW file's CIFF heap (see `canonraw`).
+pub(crate) fn canon_raw(
+    records: &[u8],
+    order: ByteOrder,
+    parent: &Parent<'_>,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    let layout = Layout {
+        start: 0,
+        base: 0,
+        order,
+        file: 0,
+        entry_based: false,
+        block: None,
+    };
+    vendors::read(
+        detect::Table::CanonRawMain,
+        records,
+        0,
+        &layout,
+        parent,
+        output,
+        options.unknown_tags,
+    );
 }
 
 /// Reads a PRD, WBG or RIF segment of a Minolta MRW file; other segments

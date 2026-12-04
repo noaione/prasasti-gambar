@@ -11,7 +11,7 @@ use crate::Value;
 use crate::number::perl;
 
 /// Canon's EV code: 1/32 steps, where 0x0c and 0x14 mean thirds.
-fn ev(code: f64) -> f64 {
+pub(super) fn ev(code: f64) -> f64 {
     let magnitude = code.abs() as i64;
     let fraction = match magnitude & 0x1f {
         0x0c => 32.0 / 3.0,
@@ -21,19 +21,19 @@ fn ev(code: f64) -> f64 {
     code.signum() * ((magnitude & !0x1f) as f64 + fraction) / 32.0
 }
 
-fn aperture(code: f64) -> f64 {
+pub(super) fn aperture(code: f64) -> f64 {
     (ev(code) * LN_2 / 2.0).exp()
 }
 
-fn exposure(code: f64) -> f64 {
+pub(super) fn exposure(code: f64) -> f64 {
     (-ev(code) * LN_2).exp()
 }
 
-fn iso(code: f64) -> f64 {
+pub(super) fn iso(code: f64) -> f64 {
     (code / 32.0 * LN_2).exp() * 100.0
 }
 
-fn camera_iso(code: i64) -> Option<Value> {
+pub(super) fn camera_iso(code: i64) -> Option<Value> {
     if code == 0x7fff {
         return None;
     }
@@ -53,7 +53,7 @@ fn camera_iso(code: i64) -> Option<Value> {
     })
 }
 
-fn self_timer(code: i64) -> String {
+pub(super) fn self_timer(code: i64) -> String {
     if code == 0 {
         return "Off".into();
     }
@@ -61,7 +61,7 @@ fn self_timer(code: i64) -> String {
     format!("{} s{custom}", perl((code & 0xfff) as f64 / 10.0))
 }
 
-fn optical_zoom(code: i64) -> String {
+pub(super) fn optical_zoom(code: i64) -> String {
     if code == 8 {
         "n/a".into()
     } else {
@@ -71,7 +71,7 @@ fn optical_zoom(code: i64) -> String {
 
 /// Whether a target exposure time is a real one: zero only counts on
 /// cameras that write it.
-fn target_exposure_known(code: i64, model: &str) -> bool {
+pub(super) fn target_exposure_known(code: i64, model: &str) -> bool {
     let writes_zero = ["EOS", "PowerShot", "IXUS", "IXY"]
         .iter()
         .any(|name| model.contains(name));
@@ -79,7 +79,7 @@ fn target_exposure_known(code: i64, model: &str) -> bool {
 }
 
 /// The first firmware version string and its offset.
-fn firmware(data: &[u8]) -> Option<String> {
+pub(super) fn firmware(data: &[u8]) -> Option<String> {
     static VERSION: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
         regex::bytes::Regex::new(r"(?-u)(\d+\.\d+\.\d+)[ \x00]([0-9A-F]{2}(?:[.(][.)a-zA-Z0-9]+)?)")
             .expect("valid pattern")

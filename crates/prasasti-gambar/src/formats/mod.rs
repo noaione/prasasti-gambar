@@ -6,6 +6,7 @@ pub(crate) mod tiff;
 
 mod blocks;
 mod boxes;
+mod crw;
 pub(crate) mod flif;
 mod fpx;
 pub(crate) mod gif;

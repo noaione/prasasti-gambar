@@ -3,7 +3,8 @@
 use std::sync::LazyLock;
 
 use super::{
-    aperture, camera_iso, exposure, firmware, iso, optical_zoom, self_timer, target_exposure_known,
+    aperture, camera_iso, ev, exposure, firmware, iso, optical_zoom, self_timer,
+    target_exposure_known,
 };
 use crate::Value;
 use crate::makernotes::convert::{
@@ -367,8 +368,11 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -482,8 +486,11 @@ pub(super) fn camera_info1_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16(10)
@@ -594,8 +601,11 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -673,8 +683,11 @@ pub(super) fn camera_info1_dmk_ii(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(9)
@@ -765,8 +778,11 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -888,8 +904,11 @@ pub(super) fn camera_info1_dmk_iin(r: Block, _cx: &mut Context, out: &mut Tags) 
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(9)
@@ -973,8 +992,11 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1088,8 +1110,11 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1212,8 +1237,11 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1325,8 +1353,11 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1455,8 +1486,11 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1579,8 +1613,11 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1692,8 +1729,11 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -1998,8 +2038,11 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2081,8 +2124,11 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureComp
     if let Some(v) = r.u8(103) {
-        let printed = print_fraction(v as f64);
-        out.add("FlashExposureComp", v).set_print(printed);
+        let value = ev(v as f64 * 4.0);
+        let printed = print_fraction(value);
+        out.add("FlashExposureComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
@@ -2292,8 +2338,11 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2391,8 +2440,11 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2510,8 +2562,11 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2634,8 +2689,11 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2769,8 +2827,11 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2882,8 +2943,11 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -2985,8 +3049,11 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -3087,8 +3154,11 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -3222,8 +3292,11 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && v != 0
     {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(6) {
@@ -10357,7 +10430,7 @@ pub(super) fn serial_info(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add("InternalSerialNumber2", v.as_str());
     }
     // InternalSerialNumber
-    if let Some(v) = r.text(9, 1) {
+    if let Some(v) = r.text(9, r.len().saturating_sub(9)) {
         out.add("InternalSerialNumber", v.as_str());
     }
 }
@@ -10408,8 +10481,11 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ExposureCompensation
     if let Some(v) = r.i16(12) {
-        let printed = print_fraction(v as f64);
-        out.add("ExposureCompensation", v).set_print(printed);
+        let value = ev(v as f64);
+        let printed = print_fraction(value);
+        out.add("ExposureCompensation", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.i16(14) {
@@ -10458,8 +10534,11 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureComp
     if let Some(v) = r.i16(30) {
-        let printed = print_fraction(v as f64);
-        out.add("FlashExposureComp", v).set_print(printed);
+        let value = ev(v as f64);
+        let printed = print_fraction(value);
+        out.add("FlashExposureComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // AutoExposureBracketing
     if let Some(v) = r.i16(32) {
@@ -10468,8 +10547,11 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AEBBracketValue
     if let Some(v) = r.i16(34) {
-        let printed = print_fraction(v as f64);
-        out.add("AEBBracketValue", v).set_print(printed);
+        let value = ev(v as f64);
+        let printed = print_fraction(value);
+        out.add("AEBBracketValue", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ControlMode
     if let Some(v) = r.i16(36) {
@@ -11379,23 +11461,35 @@ pub(super) fn canon_custom_personal_func_values(r: Block, _cx: &mut Context, out
     }
     // PF4ExposureTimeMin
     if let Some(v) = r.u16(8) {
-        let printed = exposure_time(v as f64);
-        out.add("PF4ExposureTimeMin", v).set_print(printed);
+        let value = (-ev(v as f64 * 4.0) * std::f64::consts::LN_2).exp() * 1000.0 / 8.0;
+        let printed = exposure_time(value);
+        out.add("PF4ExposureTimeMin", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // PF4ExposureTimeMax
     if let Some(v) = r.u16(10) {
-        let printed = exposure_time(v as f64);
-        out.add("PF4ExposureTimeMax", v).set_print(printed);
+        let value = (-ev(v as f64 * 4.0) * std::f64::consts::LN_2).exp() * 1000.0 / 8.0;
+        let printed = exposure_time(value);
+        out.add("PF4ExposureTimeMax", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // PF5ApertureMin
     if let Some(v) = r.u16(12) {
-        let printed = general(v as f64, 2);
-        out.add("PF5ApertureMin", v).set_print(printed);
+        let value = (ev(v as f64 * 4.0 - 32.0) * std::f64::consts::LN_2 / 2.0).exp();
+        let printed = general(value, 2);
+        out.add("PF5ApertureMin", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // PF5ApertureMax
     if let Some(v) = r.u16(14) {
-        let printed = general(v as f64, 2);
-        out.add("PF5ApertureMax", v).set_print(printed);
+        let value = (ev(v as f64 * 4.0 - 32.0) * std::f64::consts::LN_2 / 2.0).exp();
+        let printed = general(value, 2);
+        out.add("PF5ApertureMax", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // PF8BracketShots
     if let Some(v) = r.u16(16) {

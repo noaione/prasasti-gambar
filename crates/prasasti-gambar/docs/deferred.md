@@ -34,6 +34,7 @@ them first.
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |
 | A name present in several XMP namespaces is edited only in the first | `src/xmp/write.rs:46` | Same routing table | A fixture with the name in two namespaces matches |
 | Clearing all EXIF in a TIFF is refused | `src/exif/write.rs:90` | IFD0 is the image; the reference keeps the image tags | `-EXIF:All=` on `ExifTool.tif` matches |
+| Canon CRW writes are refused | `src/formats/raster.rs` | CRW is read as a read-only format; the reference's `WriteCRW` rewrites the CIFF heap | An edit on `CanonRaw.crw` matches the reference |
 | Minolta MRW writes are refused | `src/formats/raster.rs` | MRW is read as a read-only format; the reference's `WriteMRW` rewrites the TTW TIFF and the segment list | An EXIF edit on `Minolta.mrw` matches the reference |
 | FujiFilm RAF writes are refused | `src/formats/raster.rs` | RAF is read as a read-only format; the reference's `WriteRAF` rewrites the JPEG preview and the header offsets | An EXIF edit on `FujiFilm.raf` matches the reference |
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
@@ -76,6 +77,9 @@ Recorded separately from the milestone 2 gate.
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID, Canon's and the derived optics composites
   (FOV, CircleOfConfusion, DOF and others) are excluded by the RAW cases.
+- **CanonVRD**: of a CRW's VRD trailer only the XMP block is read; the
+  Digital Photo Professional edit data is not decoded
+  (`src/formats/crw.rs` `vrd`).
 - **Photoshop resources**: embedded ICC, EXIF and XMP resources are not decoded
   (`src/photoshop/resource.rs:199`).
 - **TIFF and precedence**: more IPTC and XMP precedence combinations.

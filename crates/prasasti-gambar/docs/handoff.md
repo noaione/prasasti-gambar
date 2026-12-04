@@ -444,13 +444,21 @@ conformance diff needs, so milestone 3 is built in three layers:
   a generated `minoltaraw` vendor that `makernotes::minolta_raw` calls (the
   generator now gives non-maker-note roots `Table` variants). The DOF
   composite joins the deferred optics composites. MRW writes are refused.
-- Next: the RAW containers with their own structure (CRW,
-  CR3, X3F; there is no upstream ORF fixture), then the 34 native RAW
+- Canon CRW reads match (`src/formats/crw.rs`): the CIFF heap walk passes
+  its records to a generated `canonraw` vendor (a `ciff` kind that reads
+  records like IFD entries and borrows the Canon ports), and the XMP block
+  of the CanonVRD trailer is read. The generator now ports CanonEv, reads
+  a sizeless binary `string` to the end of its block, and gives the CIFF
+  `DIR_NAME` condition. Aperture, ShutterSpeed and ImageSize also come
+  from maker-note tags, as the reference takes them from any group. CRW
+  writes are refused.
+- Next: the RAW containers with their own structure (CR3, X3F, Kyocera
+  RAW; there is no upstream ORF fixture), then the 34 native RAW
   captures. The composites the DNG case excludes (LensID, Canon's and the
   derived optics ones) are shared with them.
-- Latest verification on macOS matched 429 standard conformance cases,
+- Latest verification on macOS matched 432 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
-  ExifTool 13.64. All 116 Rust tests and four harness tests passed.
+  ExifTool 13.64. All 118 Rust tests and four harness tests passed.
 
 ## resume at milestone 3
 

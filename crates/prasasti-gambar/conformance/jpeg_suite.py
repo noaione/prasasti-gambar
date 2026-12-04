@@ -41,10 +41,12 @@ DNG_DEFERRED = (
             "BlueBalance",
             "CFAPattern",
             "CircleOfConfusion",
+            "ConditionalFEC",
             "DOF",
             "DriveMode",
             "FOV",
             "Flash",
+            "FlashType",
             "HyperfocalDistance",
             "ISO",
             "Lens",
@@ -52,8 +54,10 @@ DNG_DEFERRED = (
             "LensID",
             "LightValue",
             "RedBalance",
+            "RedEyeReduction",
             "ScaleFactor35efl",
             "ShootingMode",
+            "ShutterCurtainHack",
             "WB_RGGBLevels",
         )
     ),
@@ -66,6 +70,7 @@ RAW_FIXTURES = (
     "Panasonic.rw2",
     "FujiFilm.raf",
     "Minolta.mrw",
+    "CanonRaw.crw",
 )
 # Most MakerNote composites are not built yet, so IPTC cases compare only
 # the composites derived from IPTC, plus EXIF's SubSec ones on readback
@@ -190,6 +195,15 @@ class Scenario:
     backup: bool = False
 
 
+def raw_id(filename: str) -> str:
+    """A RAW fixture's case name: its stem, with the extension when another
+    fixture shares the stem."""
+    stem = Path(filename).stem
+    shared = [raw for raw in RAW_FIXTURES if Path(raw).stem == stem]
+    suffix = f"-{Path(filename).suffix[1:]}" if shared.index(filename) else ""
+    return f"{stem}{suffix}".lower()
+
+
 def file_kind(filename: str) -> tuple[str, str]:
     """The extension and detected file type of a fixture."""
     if filename == "JXL.jxl":
@@ -209,6 +223,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "rw2": ("RW2", "RW2"),
         "raf": ("RAF", "RAF"),
         "mrw": ("MRW", "MRW"),
+        "crw": ("CRW", "CRW"),
         "iiq": ("IIQ", "IIQ"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
@@ -923,7 +938,7 @@ def scenarios() -> list[Scenario]:
         ],
         *[
             scenario_read(
-                f"raw-{Path(raw).stem.lower()}-{mode}",
+                f"raw-{raw_id(raw)}-{mode}",
                 raw,
                 f"jpeg-grouped-{mode}",
                 include=(*GROUPED, "MakerNotes:"),
@@ -977,6 +992,12 @@ def scenarios() -> list[Scenario]:
             )
             for sample in ("DNG.dng", "PhaseOne.iiq")
         ],
+        scenario_read(
+            "raw-canonraw-crw-xmp",
+            "CanonRaw.crw",
+            "jpeg-grouped-display",
+            include=("XMP:",),
+        ),
         scenario_read(
             "raw-fujifilm-preview",
             "FujiFilm.raf",

@@ -2,8 +2,8 @@
 
 use super::detect::Table;
 use super::{
-    Layout, Parent, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, kodak, minolta, minoltaraw,
-    motorola, nikon, olympus, panasonic, pentax, phaseone, ricoh, sanyo, sigma, sony,
+    Layout, Parent, Tags, apple, canon, canonraw, casio, flir, fujifilm, ge, jvc, kodak, minolta,
+    minoltaraw, motorola, nikon, olympus, panasonic, pentax, phaseone, ricoh, sanyo, sigma, sony,
 };
 use crate::Metadata;
 
@@ -170,6 +170,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "PhaseOne", &parent.make, unknown),
+        ),
+        Table::CanonRawMain => canonraw::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "CanonRaw", &parent.make, unknown),
         ),
         Table::MinoltaRawPRD | Table::MinoltaRawWBG | Table::MinoltaRawRIF => minoltaraw::read(
             table,
