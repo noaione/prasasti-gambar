@@ -147,6 +147,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                 .checked_add(size)
                 .filter(|size| *size <= self.field_limit)
                 .ok_or(Error::InvalidExif("too much referenced field data"))?;
+            let mut offset = 0;
             let data = if size <= link {
                 let start = head + width * (index + 1) - link;
                 match &fields {
@@ -154,8 +155,8 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                     Cow::Owned(_) => Cow::Owned(value[..size].to_vec()),
                 }
             } else {
-                let at = self.link(value);
-                (self.bytes)(at, size)?
+                offset = self.link(value);
+                (self.bytes)(offset, size)?
             };
             let mut entry = Entry {
                 id,
@@ -164,6 +165,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
                 data,
                 child: None,
                 sub_ifds: Vec::new(),
+                offset,
             };
             if let Some(child_group) = subdirectory(group, id) {
                 let child_offset = entry
@@ -364,7 +366,38 @@ impl Exif<'_> {
         }
         let mut embedded = Vec::new();
         collect_tags(&self.root, self.order, base, output, options, &mut embedded);
+        self.maker_note(output, options);
         embedded
+    }
+}
+
+impl Exif<'_> {
+    /// Reads the maker note after the other EXIF tags, as the reference
+    /// lists them.
+    fn maker_note(&self, output: &mut Metadata, options: &ReadOptions) {
+        let Some(entry) = self
+            .root
+            .entry(0x8769)
+            .and_then(|entry| entry.child.as_ref())
+            .and_then(|child| child.entry(0x927c))
+        else {
+            return;
+        };
+        let text = |id| {
+            self.root
+                .entry(id)
+                .map(|entry| field::text(&entry.data))
+                .unwrap_or_default()
+        };
+        crate::makernotes::extract(
+            &entry.data,
+            entry.offset,
+            self.order,
+            &text(0x010f),
+            &text(0x0110),
+            output,
+            options,
+        );
     }
 }
 

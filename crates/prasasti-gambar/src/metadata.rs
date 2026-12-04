@@ -44,6 +44,8 @@ pub enum Group {
     FlashPix,
     /// Sony DSC-F1 PMP header.
     Sony,
+    /// Camera maker notes; `Tag::location` names the vendor group, such as `Canon`.
+    MakerNotes,
     /// Tags the reference reports as its own, such as a PMP file's make.
     ExifTool,
     Svg,
@@ -93,6 +95,7 @@ impl Group {
             Self::PhotoCd => "PhotoCD",
             Self::FlashPix => "FlashPix",
             Self::Sony => "Sony",
+            Self::MakerNotes => "MakerNotes",
             Self::ExifTool => "ExifTool",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
@@ -434,6 +437,8 @@ impl Metadata {
                 | Group::PhotoMechanic
                 | Group::Samsung => 3,
                 Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
+                // EXIF tags of the same name win over the maker note's
+                Group::MakerNotes => 2,
                 // the reference reads these at priority zero, so the first one found wins
                 Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
                 Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,

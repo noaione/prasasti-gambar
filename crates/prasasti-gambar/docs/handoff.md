@@ -319,6 +319,29 @@ conformance diff needs, so milestone 3 is built in three layers:
 4. RAW containers with upstream fixtures: DNG, CR2, NEF, RW2, ORF, RAF, MRW,
    CRW, CR3, X3F, IIQ, then the 34 native RAW captures.
 
+### status
+
+- Done: step 1, and the read half of step 2. `makernotes-canon-numeric` and
+  `makernotes-canon-display` match ExifTool for every `MakerNotes:` tag of
+  `Canon.jpg`. The whole suite is 335 matched cases.
+- [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes
+  [src/makernotes/tables.rs](../src/makernotes/tables.rs). Regenerate it after
+  changing `PORTS`, `ROOTS` or the translations; `--report` lists unported
+  snippets by use count (Canon: 120 snippets, 488 uses).
+- Translated as data: lookup tables, `BITMASK`, `PrintHex`, formats and counts
+  including `$val{n}` sizes, and Make/Model/`$$valPt`/`$count` conditions as
+  regexes. Also `$$self{X}` state conditions, `$$self{X} = $count`,
+  `$val OP n ? undef : $val`, `$val * a / b + c` and `"prefix$val suffix"`.
+- Hand-ported in [convert.rs](../src/makernotes/convert.rs): one function per
+  snippet, keyed in `PORTS` by its whitespace-collapsed source.
+- Byte order is the EXIF one and only Canon is detected (`shortcut:` in
+  `makernotes/mod.rs`). Values stored outside the maker note are skipped.
+- A format or count shape that has no Rust variant stops the generator with
+  a message. Add the variant then; unused variants were removed so clippy
+  stays clean.
+- Next: Canon relocation on write, then `MakerNotes.pm` detection and the
+  other vendors.
+
 ## resume at milestone 3
 
 Everything milestone 2 left open is listed, with locations and completion

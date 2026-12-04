@@ -209,6 +209,8 @@ pub(super) struct Entry<'a> {
     pub data: Cow<'a, [u8]>,
     pub child: Option<Box<super::Directory<'a>>>,
     pub sub_ifds: Vec<(usize, super::Directory<'a>)>,
+    /// Where an out-of-line value starts in the TIFF block, else 0.
+    pub offset: u64,
 }
 
 impl Entry<'_> {
@@ -222,6 +224,7 @@ impl Entry<'_> {
             data: Cow::Owned(data),
             child: None,
             sub_ifds: Vec::new(),
+            offset: 0,
         }
     }
 

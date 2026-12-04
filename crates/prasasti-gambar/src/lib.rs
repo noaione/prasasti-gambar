@@ -4,6 +4,7 @@ mod exif;
 mod formats;
 mod icc;
 mod iptc;
+mod makernotes;
 mod metadata;
 mod number;
 mod photoshop;

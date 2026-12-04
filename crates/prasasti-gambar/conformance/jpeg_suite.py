@@ -815,6 +815,15 @@ def scenarios() -> list[Scenario]:
             "jpeg-grouped-numeric",
             include=("File:", "EXIF:"),
         ),
+        *[
+            scenario_read(
+                f"makernotes-canon-{mode}",
+                "Canon.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("MakerNotes:",),
+            )
+            for mode in ("numeric", "display")
+        ],
         scenario_read(
             "jpeg-app0-thumbnail",
             COMBINED,
