@@ -197,6 +197,7 @@ pub(crate) fn rewrite(
             &values(&xmp_edits),
             &xmp::toolkit(options),
             xmp::Carrier::Embedded,
+            &mut warnings,
         )?;
         if let Some(packet) = packet {
             let packet = Some(packet.packet).filter(|packet| !packet.is_empty());

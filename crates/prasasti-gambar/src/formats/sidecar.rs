@@ -160,11 +160,13 @@ pub(crate) fn rewrite(
             Edit::ClearExif => {}
         }
     }
+    let mut warnings = Vec::new();
     let (rewritten, applied) = xmp::apply(
         existing.as_deref(),
         &selected,
         &xmp::toolkit(options),
         xmp::Carrier::File,
+        &mut warnings,
     )?;
     let mut applied = applied.into_iter();
     let outcomes = edits
@@ -181,10 +183,7 @@ pub(crate) fn rewrite(
         // nothing to create
         (None, None) => {}
     }
-    Ok(WriteReport {
-        outcomes,
-        warnings: Vec::new(),
-    })
+    Ok(WriteReport { outcomes, warnings })
 }
 
 pub(crate) fn detect_exif(head: &[u8]) -> bool {

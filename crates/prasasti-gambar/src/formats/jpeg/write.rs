@@ -232,6 +232,7 @@ pub(crate) fn rewrite(
             &xmp_edits,
             &toolkit,
             xmp::Carrier::Segment(MAX_SEGMENT_DATA - XMP_ID.len()),
+            &mut warnings,
         )?;
         new_xmp = packet;
         xmp_applied = applied;

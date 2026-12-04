@@ -31,7 +31,6 @@ them first.
 | EXIF that grows or shrinks is refused when EXIF has a maker note and a trailer follows | `src/formats/jpeg/write.rs` | The reference moves maker-note previews in trailers | Compare a rewrite that moves a trailer-backed preview. The separate `Canon.jpg` copy case now matches byte for byte. |
 | Edits that would move MPF images in a trailer are refused | `src/formats/jpeg/write.rs:465` | MPF offsets are never rewritten | MPF offsets are repaired and an IPTC edit on `ExifTool.jpg` matches |
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |
-| A name present in several XMP namespaces is edited only in the first | `src/xmp/write.rs:46` | Same routing table | A fixture with the name in two namespaces matches |
 | Clearing all EXIF in a TIFF is refused | `src/exif/write.rs:90` | IFD0 is the image; the reference keeps the image tags | `-EXIF:All=` on `ExifTool.tif` matches |
 | Sigma X3F writes are refused | `src/formats/x3f.rs`, `src/makernotes/mod.rs` | The DP2 rewrite moves the embedded JPEG, footer entries and the preview outside the Sigma MakerNote itself. SD9 and SD10 have no writable EXIF-bearing JPEG | Match Artist, XMP and IPTC edits on `SigmaDP2.x3f`, check that sensor sections and JPEG scan bytes are unchanged, add the carrier matrix, and exercise the unchanged SD10 |
 | Canon CR3 writes are refused | `src/formats/raster.rs` | CR3 is read as a read-only format; writing rewrites the CMT boxes inside the QuickTime structure | An EXIF edit on `CanonRaw.cr3` matches the reference |
@@ -40,7 +39,6 @@ them first.
 | FujiFilm RAF writes are refused | `src/formats/raster.rs` | RAF is read as a read-only format; the reference's `WriteRAF` rewrites the JPEG preview and the header offsets | An EXIF edit on `FujiFilm.raf` matches the reference |
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
 | DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
-| XMP properties with the wrong case or list type are not repaired before an edit | `src/xmp/write.rs` `apply_one` | Needs the reference's path fix-up in `WriteXMP` and a warning channel from `xmp::apply` | `-XMP:Creator=` on `DNG.dng` (written as `dc:Creator`) matches, with its minor warning |
 | Multiple EXIF segments, duplicate PNG/WebP/FLIF/GIF metadata chunks, GIF XMP with NUL | `src/formats/jpeg/write.rs:280`, `png.rs:1081`, `webp.rs:337`, `flif.rs:262`, `gif.rs:316`, `gif.rs:400` | Refused for safety; the reference behaviour is unverified | A fixture per case shows what the reference does, then match or keep refusing with a matching case |
 
 ## 2. shared tag coverage
@@ -70,7 +68,7 @@ Recorded separately from the milestone 2 gate.
     (`src/xmp/parse.rs:209`).
   - `rdf:nodeID` blank nodes are read in place (`src/xmp/parse.rs:441`).
   - The literal-resource warning is not emitted (`src/xmp/write.rs:1255`).
-  - Structure edits are not supported.
+  - Structure edits, including repair of paths inside structures, are open.
   - Comparison gaps: `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`, `XMP9.xmp`, PLUS
     `MediaSummaryCode`.
 - **EXIF text**: JIS-encoded `UserComment` and unknown text headers keep

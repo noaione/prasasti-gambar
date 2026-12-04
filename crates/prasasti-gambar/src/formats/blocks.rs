@@ -191,6 +191,7 @@ pub(super) fn rewrite(
                     &values.collect::<Vec<_>>(),
                     &xmp::toolkit(options),
                     xmp_carrier,
+                    &mut report.warnings,
                 )?;
                 (
                     packet.map(|packet| packet.packet).unwrap_or_default(),

@@ -885,6 +885,7 @@ pub(crate) fn apply(
     edits: &[(&TagSelector, Option<&Value>)],
     toolkit: &str,
     carrier: Carrier,
+    warnings: &mut Vec<String>,
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let max_len = match carrier {
         Carrier::Segment(max) => Some(max),
@@ -969,7 +970,7 @@ pub(crate) fn apply(
     let mut changed = false;
     let mut lang_state = LangState::default();
     for change in plain.into_iter().chain(langs) {
-        let done = apply_one(&mut packet, &change, &mut lang_state);
+        let done = apply_one(&mut packet, &change, &mut lang_state, warnings);
         changed |= done;
         for index in &change.edits {
             applied[*index] |= done;
@@ -1035,16 +1036,114 @@ struct LangState {
     first_new: Option<String>,
 }
 
+/// Normalizes a malformed top-level property before applying the requested edit.
+fn repair_path(
+    capture: &mut BTreeMap<String, Captured>,
+    path: &mut String,
+    entry: &Entry,
+    warnings: &mut Vec<String>,
+) -> bool {
+    if capture.contains_key(path) {
+        return false;
+    }
+    let (property, list) = match path.split_once('/') {
+        Some((property, children)) => match children {
+            "rdf:Bag/rdf:li 10" | "rdf:Seq/rdf:li 10" | "rdf:Alt/rdf:li 10" => {
+                (property, children.strip_suffix("10"))
+            }
+            // shortcut: nested paths need repairs at each structure level when structure edits are supported
+            _ => return false,
+        },
+        None => (path.as_str(), None),
+    };
+    let mut matches = capture.keys().filter_map(|key| {
+        let (name, children) = key.split_once('/').unwrap_or((key, ""));
+        if !name.eq_ignore_ascii_case(property) {
+            return None;
+        }
+        let index = if children.is_empty() {
+            "10"
+        } else {
+            let (kind, item) = children.split_once('/')?;
+            if !["rdf:Bag", "rdf:Seq", "rdf:Alt"]
+                .iter()
+                .any(|list| kind.eq_ignore_ascii_case(list))
+            {
+                return None;
+            }
+            let (prefix, index) = item.split_once(' ')?;
+            if !prefix.eq_ignore_ascii_case("rdf:li")
+                || index.is_empty()
+                || !index.bytes().all(|byte| byte.is_ascii_digit())
+            {
+                return None;
+            }
+            index
+        };
+        let fixed = list.map_or_else(
+            || property.to_owned(),
+            |list| format!("{property}/{list}{index}"),
+        );
+        Some((key.to_owned(), fixed))
+    });
+    let Some(first) = matches.next() else {
+        return false;
+    };
+    if first.0 == first.1 {
+        *path = first.1;
+        return false;
+    }
+    let wrong = if first.0.eq_ignore_ascii_case(&first.1) {
+        "tag ID case"
+    } else {
+        "list type"
+    };
+    let group = catalog::TABLE_PREFIXES
+        .iter()
+        .find(|(table, _)| *table == entry.0)
+        .map_or(entry.0, |(_, prefix)| prefix);
+    let tag = format!("XMP-{group}:{}", entry.2);
+    let matches: Vec<_> = std::iter::once(first).chain(matches).collect();
+    let mut destinations = std::collections::HashSet::new();
+    if matches.iter().any(|(old, fixed)| {
+        !destinations.insert(fixed) || (old != fixed && capture.contains_key(fixed))
+    }) {
+        warnings.push(format!(
+            "Incorrect {wrong} for existing {tag} (not changed)"
+        ));
+        return false;
+    }
+    for (old, fixed) in &matches {
+        if old != fixed {
+            let mut value = capture.remove(old).expect("matched property");
+            if list.is_none() && old.contains('/') {
+                value.1.remove("xml:lang");
+            }
+            capture.insert(fixed.clone(), value);
+        }
+    }
+    if !capture.contains_key(path) {
+        path.clone_from(&matches[0].1);
+    }
+    warnings.push(format!("[minor] Fixed incorrect {wrong} for {tag}"));
+    true
+}
+
 /// One pass of the reference's edit loop for a simple tag. Returns whether it
 /// changed the packet.
-fn apply_one(packet: &mut Packet, change: &Change, state: &mut LangState) -> bool {
+fn apply_one(
+    packet: &mut Packet,
+    change: &Change,
+    state: &mut LangState,
+    warnings: &mut Vec<String>,
+) -> bool {
     let entry = change.target.entry;
     let lang_alt = entry.3 == Kind::LangAlt;
     let is_list = entry.4 != List::Single;
     let lang_code = change.target.lang.as_deref();
     let mut path = packet.conform(&property_path(entry));
     let capture = &mut packet.capture;
-    let mut changed = false;
+    let mut changed = repair_path(capture, &mut path, entry, warnings);
     let mut del_paths: Vec<String> = Vec::new();
     let new_lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();
     if lang_alt {
@@ -1329,6 +1428,7 @@ mod tests {
             &[(&title, Some(&value)), (&subject, Some(&list))],
             "tk",
             Carrier::Segment(65504),
+            &mut Vec::new(),
         )
         .unwrap();
         let text = String::from_utf8(packet.unwrap().packet).unwrap();

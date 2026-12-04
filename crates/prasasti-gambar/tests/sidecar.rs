@@ -223,3 +223,56 @@ fn inx_reports_an_incomplete_xmp_packet() {
     let info = read_bytes(bytes, &ReadOptions::default()).unwrap();
     assert_eq!(info.diagnostics()[0].message, "Missing xpacket end");
 }
+
+#[test]
+fn repairs_simple_xmp_property_paths_when_editing() {
+    let creator = TagSelector::qualified(Group::Xmp, "Creator");
+    for (element, problem) in [
+        (
+            "<dc:Creator><rdf:Seq><rdf:li>Old</rdf:li></rdf:Seq></dc:Creator>",
+            "tag ID case",
+        ),
+        (
+            "<dc:creator><rdf:Bag><rdf:li>Old</rdf:li></rdf:Bag></dc:creator>",
+            "list type",
+        ),
+        ("<dc:creator>Old</dc:creator>", "list type"),
+    ] {
+        let packet = format!(
+            "<?xml version='1.0'?>\n\
+             <rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>\n\
+             <rdf:Description rdf:about='' xmlns:dc='http://purl.org/dc/elements/1.1/'>\n\
+             {element}<dc:source>Keep</dc:source>\n\
+             </rdf:Description></rdf:RDF>"
+        );
+        for value in [None, Some("New")] {
+            let edit = match value {
+                None => Edit::remove(creator.clone()),
+                Some(value) => Edit::set(creator.clone(), value),
+            };
+            let mut result = Vec::new();
+            let report = rewrite(
+                &mut Cursor::new(packet.as_bytes()),
+                &mut result,
+                &EditPlan::from([edit]),
+                &options(),
+            )
+            .unwrap();
+            assert_eq!(report.outcomes(), &[EditOutcome::Applied]);
+            assert_eq!(
+                report.warnings(),
+                &[format!(
+                    "[minor] Fixed incorrect {problem} for XMP-dc:Creator"
+                )]
+            );
+            let text = std::str::from_utf8(&result).unwrap();
+            assert!(text.contains("<dc:source>Keep</dc:source>"));
+            assert!(!text.contains("Old"));
+            if value.is_some() {
+                assert!(text.contains("<dc:creator>\n   <rdf:Seq>\n    <rdf:li>New</rdf:li>"));
+            } else {
+                assert!(!text.contains("<dc:creator"));
+            }
+        }
+    }
+}

@@ -134,6 +134,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - A name goes to the first writable, non-avoided namespace and is also edited
   where it already exists in other namespaces, as the reference's edit-only
   rule does (`XMP:Title` updates an existing `XMP-pdf:Title`).
+- Edits repair simple properties with the wrong tag ID case or RDF list type
+  and report the repair in the write diagnostics. The same repair is used
+  for standalone XMP and embedded packets.
 - JPEG writes join main and extended XMP before editing, write the result at
   the last old XMP segment, and create APP1 XMP in the reference's segment
   chain. `WriteOptions::xmp_toolkit` sets `x:xmptk`; the conformance adapter
@@ -397,9 +400,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   from the full-resolution IFD, and the Canon maker note from the Adobe
   `MakN` record with `MakerNoteByteOrder`. EXIF, XMP, IPTC and ICC writes
   match byte for byte in the `matrix-dng-*` rows when the private data is
-  only maker notes. Scoped out: the rebuilt `ThumbnailTIFF`, maker-note and
-  lens composites, and the XMP path repair listed in
-  [deferred work](deferred.md).
+  only maker notes. The RAW comparisons still exclude maker-note and lens
+  composites listed in [deferred work](deferred.md).
 - CR2 reads and writes match. The TIFF type now comes from the header
   (the CR2 signature) or the extension (NEF, ARW, PEF and the other
   TIFF-based RAW types), IFDs after IFD1 are named IFD2, IFD3 and so on,
