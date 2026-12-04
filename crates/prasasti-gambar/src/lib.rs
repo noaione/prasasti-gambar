@@ -170,6 +170,8 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
 pub enum Edit {
     Set(TagSelector, Value),
     Remove(TagSelector),
+    /// Removes EXIF. In a standalone classic TIFF image, only ExifIFD directories
+    /// are removed because the image itself is stored in the other IFDs.
     ClearExif,
 }
 

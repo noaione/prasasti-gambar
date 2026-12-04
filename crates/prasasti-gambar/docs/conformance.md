@@ -152,6 +152,10 @@ Readback compares the composites derived from IPTC and the SubSec ones;
 most MakerNote composites are not built yet.
 
 Each edit compares the full output digest and grouped numeric readback.
+The TIFF EXIF-clear cases check that the ExifIFD is removed and that
+the image directories, GPS, and strip bytes are retained. A TIFF with no
+ExifIFD is copied unchanged.
+
 Independent checks compare JPEG scan bytes and unrelated header segments,
 TIFF strips and tiles, PNG/APNG image chunks, GIF image and control blocks,
 WebP image chunks, JP2 and JXL codestream boxes, HEIF image media, and

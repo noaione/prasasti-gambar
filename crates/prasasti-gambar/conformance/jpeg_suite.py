@@ -1811,6 +1811,20 @@ def scenarios() -> list[Scenario]:
             ],
         ),
         tiff_edit(
+            "tiff-clear-exif",
+            "ExifTool.tif",
+            ["-EXIF:All="],
+            [{"edit": "clear"}],
+            setup=["-EXIF:ExposureTime=0.01", "-GPSLatitude=1", "-GPSLatitudeRef=N"],
+        ),
+        tiff_edit(
+            "tiff-clear-exif-noop",
+            "ExifTool.tif",
+            ["-EXIF:All="],
+            [{"edit": "clear"}],
+            expected="unchanged",
+        ),
+        tiff_edit(
             "tiff-remove-software",
             "ExifTool.tif",
             ["-EXIF:Software="],

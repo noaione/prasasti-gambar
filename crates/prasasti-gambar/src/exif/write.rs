@@ -46,7 +46,7 @@ fn apply_block(
     let mut tiff = existing
         .map(|bytes| Exif::parse(bytes, Group::Ifd0))
         .transpose()?;
-    let report = edit(&mut tiff, edits, options, density, limit)?;
+    let report = edit(&mut tiff, edits, options, density, limit, false)?;
     let replacement = if report.changed()
         && let Some(mut tiff) = tiff
         && !prune_empty(&mut tiff.root)
@@ -87,12 +87,16 @@ pub(crate) fn apply_file(
     raw: &[RawEntry],
     options: &WriteOptions,
 ) -> Result<(Option<TiffFile>, WriteReport), Error> {
-    let mut tiff = Some(tiff);
-    if edits.iter().any(|edit| matches!(edit, Edit::ClearExif)) {
-        // shortcut: a TIFF file's IFD0 is its image, so clearing is refused
+    if (tiff.tiff_type != Some("TIFF")
+        || tiff.big
+        || tiff.hdp_version.is_some()
+        || tiff.root.entry(0xc612).is_some())
+        && edits.iter().any(|edit| matches!(edit, Edit::ClearExif))
+    {
         return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
     }
-    let report = edit(&mut tiff, edits, options, None, usize::MAX)?;
+    let mut tiff = Some(tiff);
+    let report = edit(&mut tiff, edits, options, None, usize::MAX, true)?;
     if !report.changed() && raw.is_empty() {
         return Ok((None, report));
     }
@@ -148,6 +152,7 @@ fn edit(
     options: &WriteOptions,
     density: Option<Density>,
     limit: usize,
+    whole_file: bool,
 ) -> Result<WriteReport, Error> {
     let mut report = WriteReport {
         outcomes: Vec::with_capacity(edits.len()),
@@ -155,6 +160,9 @@ fn edit(
     };
     for edit in edits {
         let applied = match edit {
+            Edit::ClearExif if whole_file => tiff
+                .as_mut()
+                .is_some_and(|tiff| clear_exif_ifds(&mut tiff.root)),
             Edit::ClearExif => tiff.take().is_some(),
             Edit::Set(selector, value) => {
                 let (group, id, kind) = resolve(selector)?;
@@ -212,6 +220,26 @@ fn edit(
     }
 
     Ok(report)
+}
+
+// In a TIFF image the reference deletes ExifIFD and keeps the image IFDs and GPS.
+fn clear_exif_ifds(directory: &mut Directory<'_>) -> bool {
+    let before = directory.entries.len();
+    if matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
+        directory.entries.retain(|entry| entry.id != 0x8769);
+    }
+    let mut changed = directory.entries.len() != before;
+    for child in directory
+        .entries
+        .iter_mut()
+        .filter_map(|entry| entry.child.as_mut())
+    {
+        changed |= clear_exif_ifds(child);
+    }
+    if let Some(next) = &mut directory.next {
+        changed |= clear_exif_ifds(next);
+    }
+    changed
 }
 
 fn prune_empty(directory: &mut Directory<'_>) -> bool {
