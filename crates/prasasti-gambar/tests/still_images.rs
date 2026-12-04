@@ -205,6 +205,12 @@ fn rewrites_legacy_png_raw_profiles() {
             icc,
             "be3e1a2756e90f2f97b17035e158eacb",
         ),
+        // without a group: PNG text first, then the XMP copy in the raw profile
+        (
+            include_bytes!("data/raw-xmp.png").as_slice(),
+            Edit::set(TagSelector::named("Make"), "Nikon"),
+            "e68c4620de7ce795218c53cd132b252d",
+        ),
     ] {
         let mut output = Vec::new();
         let report = rewrite(

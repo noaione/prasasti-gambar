@@ -181,7 +181,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   standard or raw profile, through `blocks::rewrite_secondary`: the first of
   those families that has the name creates the tag inside an existing block,
   later ones only edit it, and no block is created. The
-  `png-text-name-*` cases cover it.
+  `png-text-name-*` cases cover it. Legacy raw profiles route every edit
+  the same way, so an XMP profile also takes the edit-only XMP copy of a
+  name EXIF takes first (`rewrites_legacy_png_raw_profiles`).
 
 ### done: XMP sidecar files
 

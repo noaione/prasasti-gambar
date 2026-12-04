@@ -684,7 +684,7 @@ fn rewrite_profiles(
     input: &mut (impl Read + Seek),
     chunks: &[Chunk],
     keys: &[Vec<u8>],
-    (edits, secondary): (&[Edit], &[bool]),
+    edits: &[Edit],
     options: &WriteOptions,
     budget: &mut u64,
     report: &mut WriteReport,
@@ -710,10 +710,14 @@ fn rewrite_profiles(
             b"icc" | b"icm" => &[Family::Icc],
             _ => continue,
         };
-        if !routes
-            .iter()
-            .flatten()
-            .any(|family| candidates.contains(family))
+        // an XMP profile also takes the copies of names EXIF or IPTC take
+        let shadowed = candidates.contains(&Family::Xmp)
+            && edits.iter().filter_map(Edit::selector).any(xmp::shadows);
+        if !shadowed
+            && !routes
+                .iter()
+                .flatten()
+                .any(|family| candidates.contains(family))
         {
             continue;
         }
@@ -735,32 +739,23 @@ fn rewrite_profiles(
         } else {
             continue;
         };
-        let selected: Vec<_> = routes
-            .iter()
-            .enumerate()
-            .filter_map(|(index, route)| (*route == Some(family)).then_some(index))
-            .collect();
-        if family == Family::Exif
-            && selected
-                .iter()
-                .any(|&index| matches!(edits[index], Edit::ClearExif))
-        {
+        if family == Family::Exif && edits.iter().any(|edit| matches!(edit, Edit::ClearExif)) {
             // The reference removes legacy EXIF only if a write is published.
             replacements.push((index, family, Vec::new()));
             continue;
         }
-        let edits: Vec<_> = selected.iter().map(|&index| edits[index].clone()).collect();
-        let secondary: Vec<_> = selected.iter().map(|&index| secondary[index]).collect();
+        // every edit reaches only this block, routed as in the standard
+        // chunks: the first family that has the name, plus edit-only XMP copies
         let (changes, raw_report) = blocks::rewrite_secondary(
-            &edits,
-            &secondary,
-            &[family],
+            edits,
+            &vec![true; edits.len()],
+            EDIT_FAMILIES,
             options,
             false,
             xmp::Carrier::Embedded,
-            |_| Ok(Some(body.to_vec())),
+            |kind| Ok((kind == family).then(|| body.to_vec())),
         )?;
-        for (index, outcome) in selected.into_iter().zip(raw_report.outcomes) {
+        for (index, outcome) in raw_report.outcomes.into_iter().enumerate() {
             if outcome == EditOutcome::Applied {
                 report.outcomes[index] = EditOutcome::Applied;
             }
@@ -1137,7 +1132,7 @@ pub(crate) fn rewrite(
         input,
         chunks,
         &keys,
-        (&shared, &secondary),
+        &shared,
         options,
         &mut budget,
         &mut report,
