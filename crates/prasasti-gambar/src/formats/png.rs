@@ -1133,27 +1133,11 @@ pub(crate) fn rewrite(
         text_outcomes[index] = applied;
     }
     report.outcomes = text_outcomes;
-    if !report.changed() {
-        copy(input, output, 0..layout.len)?;
-        return Ok(report);
-    }
-    if chunks
-        .iter()
-        .any(|chunk| matches!(&chunk.id, b"iDOT" | b"dSIG"))
-    {
-        return Err(Error::UnsafeRewrite(
-            "PNG image offsets or digital signature",
-        ));
-    }
     let first_data = chunks
         .iter()
         .position(|chunk| image_data(&chunk.id) || chunk.id == layout.end)
         .expect("end chunk");
-    let first_palette = chunks
-        .iter()
-        .position(|chunk| &chunk.id == b"PLTE")
-        .unwrap_or(first_data)
-        .min(first_data);
+    // the reference reports late text chunks even when nothing changes
     let mut moved = vec![false; chunks.len()];
     if image_data(&chunks[first_data].id) {
         let mut data_chunk = String::from_utf8_lossy(&chunks[first_data].id);
@@ -1176,6 +1160,23 @@ pub(crate) fn rewrite(
             }
         }
     }
+    if !report.changed() {
+        copy(input, output, 0..layout.len)?;
+        return Ok(report);
+    }
+    if chunks
+        .iter()
+        .any(|chunk| matches!(&chunk.id, b"iDOT" | b"dSIG"))
+    {
+        return Err(Error::UnsafeRewrite(
+            "PNG image offsets or digital signature",
+        ));
+    }
+    let first_palette = chunks
+        .iter()
+        .position(|chunk| &chunk.id == b"PLTE")
+        .unwrap_or(first_data)
+        .min(first_data);
 
     let mut added = vec![Vec::new(); chunks.len()];
     let mut replacements = vec![None; chunks.len()];

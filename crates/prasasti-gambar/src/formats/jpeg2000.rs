@@ -776,6 +776,13 @@ pub(crate) fn rewrite(
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let have_xml = list.iter().any(|item| &item.id == b"xml ");
     for (index, edit) in edits.iter().enumerate() {
+        // a JXL profile lives in the codestream, which the reference leaves alone
+        if jxl
+            && let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+            && crate::icc::writes(selector)
+        {
+            continue;
+        }
         if !jxl
             && let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector.group.is_none_or(|group| group == Group::Jpeg2000)
@@ -887,6 +894,10 @@ pub(crate) fn rewrite(
         outcomes[index] = outcome;
     }
     report.outcomes = outcomes;
+    // the reference never deletes a JP2 colour profile, so it never warns about one
+    report
+        .warnings
+        .retain(|warning| warning != crate::icc::DELETED_WARNING);
     if !report.changed() {
         boxes::copy(input, output, 0..len)?;
         return Ok(report);
@@ -955,9 +966,6 @@ pub(crate) fn rewrite(
         boxes::append(&mut rebuilt, b"jp2h", &new_header)?;
         replacements[index] = Some(rebuilt);
     }
-    report
-        .warnings
-        .retain(|warning| warning != crate::icc::DELETED_WARNING);
     let insert = list
         .iter()
         .position(|item| item.to_end)

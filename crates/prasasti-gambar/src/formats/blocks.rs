@@ -36,6 +36,14 @@ pub(super) fn bytes(
     Ok(bytes)
 }
 
+const ALL: [Family; 5] = [
+    Family::Exif,
+    Family::Iptc,
+    Family::Icc,
+    Family::Xmp,
+    Family::Irb,
+];
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Family {
     Exif,
@@ -128,6 +136,8 @@ pub(super) fn rewrite(
             } else {
                 match edit {
                     Edit::ClearExif => Ok(None),
+                    // deleting a known tag this carrier cannot hold is a no-op in the reference
+                    Edit::Remove(_) if ALL.iter().any(|family| family.writes(edit)) => Ok(None),
                     Edit::Set(selector, _) | Edit::Remove(selector) => {
                         Err(Error::UnsupportedTag(selector.clone()))
                     }

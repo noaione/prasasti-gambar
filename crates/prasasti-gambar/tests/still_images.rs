@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use md5::{Digest, Md5};
 
-use metagambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
+use metagambar::{Edit, EditPlan, Group, TagSelector, Value, WriteOptions, read_bytes, rewrite};
 
 #[test]
 fn writes_exif_and_xmp_into_still_image_carrier_variants() {
@@ -489,4 +489,49 @@ fn reads_quicktime_image_files_and_refuses_edits() {
         &WriteOptions::default(),
     );
     assert!(matches!(result, Err(metagambar::Error::UnsafeRewrite(_))));
+}
+
+#[test]
+fn no_op_edits_match_the_reference_on_unsupported_families() {
+    let options = WriteOptions::default();
+    let unchanged = |data: &[u8], edit: Edit| {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(data),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert!(!report.changed());
+        assert_eq!(output, data);
+        report
+    };
+    // deleting a tag the carrier cannot hold changes nothing, as in the reference
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    unchanged(
+        include_bytes!("data/simple.webp"),
+        Edit::remove(city.clone()),
+    );
+    // a JPEG XL profile is part of the codestream, which the reference leaves alone
+    let profile = Value::Bytes(vec![0; 132]);
+    unchanged(
+        include_bytes!("data/split.jxl"),
+        Edit::set(TagSelector::named("ICC_Profile"), profile),
+    );
+
+    // text after the image data is reported even when nothing is written
+    let source = include_bytes!("data/animated.png");
+    let end = source.len() - 12;
+    let mut late = source[..end].to_vec();
+    let body = b"tEXtComment\0late";
+    late.extend(u32::try_from(body.len() - 4).unwrap().to_be_bytes());
+    late.extend(body);
+    late.extend(crc32fast::hash(body).to_be_bytes());
+    late.extend(&source[end..]);
+    let report = unchanged(&late, Edit::remove(city));
+    assert_eq!(
+        report.warnings(),
+        ["[minor] Text/EXIF chunk(s) found after APNG IDAT (fixed)"]
+    );
 }
