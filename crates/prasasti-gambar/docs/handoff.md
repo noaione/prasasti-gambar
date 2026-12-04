@@ -358,7 +358,7 @@ conformance diff needs, so milestone 3 is built in three layers:
   its IFD starts, what its offsets count from and its byte order. The
   reference's guess for an `Unknown` byte order is in `Note::locate`.
   Entries using `ProcessUnknown` scan for an IFD or TIFF header, including the
-  Pentax AOC header. Pentax tag conversion and read parity are still open.
+  Pentax AOC header.
   Code-block conditions are written out in `DETECT_CONDITIONS`.
 - [makernotes/layout.rs](../src/makernotes/layout.rs) ports `FixBase`
   (value-block gaps, entry-based offsets, the Canon footer) and
@@ -367,7 +367,7 @@ conformance diff needs, so milestone 3 is built in three layers:
   `MakerNoteByteOrder` tag. The Sigma reader gets MakerNoteSigmaVer from
   the note header.
 - Read vendors: Canon, Casio (both types), JVC, FujiFilm, Sanyo, Ricoh,
-  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak and Minolta,
+  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak, Minolta and Pentax,
   each with `makernotes-<sample>` cases. Olympus cases cover the text
   directory, embedded IFDs, offset-based SubIFDs, and an invalid E-1 preview.
   `vendors.rs` is generated and dispatches the detected table to them.
@@ -377,12 +377,15 @@ conformance diff needs, so milestone 3 is built in three layers:
   [makernotes/plist.rs](../src/makernotes/plist.rs), scalars only.
 - A maker note's `PreviewImageStart` and `PreviewImageLength` give the
   reference's Composite `PreviewImage` after the note's tags.
-- Next: Pentax, Sony and Nikon (needs a `fixed32u` reader), each a
+- Pentax K10D matches both read modes, including exposure values, packed
+  bit fields, lens and battery data, and shutter count. Other Pentax layouts
+  still need fixtures, including those with lens data that shifts offsets.
+- Next: Sony and Nikon (needs a `fixed32u` reader), each a
   `VENDORS` entry with its own folder and a conformance case on its
   `t/images` sample. The broader MakerNote corpus, additional Kodak
   layouts and RAW containers follow.
-- Latest verification on macOS matched 372 standard conformance cases and
-  five optional Brotli cases against ExifTool 13.64. All 102 Rust tests and
+- Latest verification on macOS matched 374 standard conformance cases and
+  five optional Brotli cases against ExifTool 13.64. All 103 Rust tests and
   four harness tests passed.
 
 ## resume at milestone 3

@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use super::{elapsed_time, firmware_version, serial_number};
 use crate::Value;
+use crate::makernotes::convert::{print_fraction, print_parameter, word_string};
 use crate::makernotes::{Block, Entry, Tags, label, label_hex};
 
 use crate::makernotes::detect::Table;
@@ -168,14 +169,20 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0023 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("WhiteBalanceBias", v.clone());
+            if let Some(v) = r.i16(0) {
+                let value = v as f64 / 3.0;
+                let printed = print_fraction(value);
+                out.add("WhiteBalanceBias", v)
+                    .set_value(value)
+                    .set_print(printed);
             }
         }
         0x0024 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("FlashBias", v.clone());
+            if let Some(v) = r.i16(0) {
+                let value = v as f64 / 3.0;
+                let printed = print_fraction(value);
+                out.add("FlashBias", v).set_value(value).set_print(printed);
             }
         }
         0x0025 => {
@@ -294,8 +301,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0039 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("Contrast", v.clone());
+            if let Some(v) = r.i16(0) {
+                let printed = contrast(v).map_or_else(|| print_parameter(v), str::to_owned);
+                out.add("Contrast", v).set_print(printed);
             }
         }
         0x003a => {
@@ -330,14 +338,16 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0040 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("Saturation", v.clone());
+            if let Some(v) = r.i16(0) {
+                let printed = contrast(v).map_or_else(|| print_parameter(v), str::to_owned);
+                out.add("Saturation", v).set_print(printed);
             }
         }
         0x0041 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("Sharpness", v.clone());
+            if let Some(v) = r.i16(0) {
+                let printed = contrast(v).map_or_else(|| print_parameter(v), str::to_owned);
+                out.add("Sharpness", v).set_print(printed);
             }
         }
         0x0042 => {
@@ -366,14 +376,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0046 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("WBShiftAB", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("WBShiftAB", v);
             }
         }
         0x0047 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("WBShiftGM", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("WBShiftGM", v);
             }
         }
         0x0048 => {
@@ -420,7 +430,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0059 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("Transform", v.clone());
+                let printed = label(transform(&word_string(&v)), word_string(&v));
+                out.add("Transform", v.clone()).set_print(printed);
             }
         }
         0x005d => {
@@ -548,26 +559,26 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x008b => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("WBShiftIntelligentAuto", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("WBShiftIntelligentAuto", v);
             }
         }
         0x008c => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("AccelerometerZ", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("AccelerometerZ", v);
             }
         }
         0x008d => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("AccelerometerX", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("AccelerometerX", v);
             }
         }
         0x008e => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("AccelerometerY", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("AccelerometerY", v);
             }
         }
         0x008f => {
@@ -578,20 +589,21 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0090 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("RollAngle", v.clone());
+            if let Some(v) = r.i16(0) {
+                let value = v as f64 / 10.0;
+                out.add("RollAngle", v).set_value(value);
             }
         }
         0x0091 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("PitchAngle", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("PitchAngle", v);
             }
         }
         0x0092 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len(), 1, Block::i8) {
-                out.add("WBShiftCreativeControl", v.clone());
+            if let Some(v) = r.i8(0) {
+                out.add("WBShiftCreativeControl", v);
             }
         }
         0x0093 => {
@@ -628,7 +640,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x00a1 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 4, 4, Block::u32) {
-                out.add("FilterEffect", v.clone());
+                let printed = label(filter_effect(&word_string(&v)), word_string(&v));
+                out.add("FilterEffect", v.clone()).set_print(printed);
             }
         }
         0x00a3 => {
@@ -694,8 +707,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x00bd => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("FocusBracket", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("FocusBracket", v);
             }
         }
         0x00be => {
@@ -707,7 +720,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x00bf => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 4, 4, Block::u32) {
-                out.add("PostFocusMerging", v.clone());
+                let printed = label(post_focus_merging(&word_string(&v)), word_string(&v));
+                out.add("PostFocusMerging", v.clone()).set_print(printed);
             }
         }
         0x00c1 => {
@@ -854,7 +868,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x8012 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("Transform", v.clone());
+                let printed = label(transform(&word_string(&v)), word_string(&v));
+                out.add("Transform", v.clone()).set_print(printed);
             }
         }
         _ => out.unknown(e),
@@ -1285,6 +1300,13 @@ fn battery_level(value: i64) -> Option<&'static str> {
     })
 }
 
+fn contrast(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal",
+        _ => return None,
+    })
+}
+
 fn world_time_location(value: i64) -> Option<&'static str> {
     Some(match value {
         1 => "Home",
@@ -1355,6 +1377,17 @@ fn flash_curtain(value: i64) -> Option<&'static str> {
         0 => "n/a",
         1 => "1st",
         2 => "2nd",
+        _ => return None,
+    })
+}
+
+fn transform(value: &str) -> Option<&'static str> {
+    Some(match value {
+        "-1 1" => "Slim Low",
+        "-3 2" => "Slim High",
+        "0 0" => "Off",
+        "1 1" => "Stretch Low",
+        "3 2" => "Stretch High",
         _ => return None,
     })
 }
@@ -1471,6 +1504,35 @@ fn shutter_type(value: i64) -> Option<&'static str> {
     })
 }
 
+fn filter_effect(value: &str) -> Option<&'static str> {
+    Some(match value {
+        "0 0" => "Off",
+        "0 1" => "Expressive",
+        "0 1024" => "Dynamic Monochrome",
+        "0 1048576" => "Sunshine",
+        "0 134217728" => "Silky Monochrome",
+        "0 16" => "High Dynamic",
+        "0 16384" => "One Point Color",
+        "0 2" => "Retro",
+        "0 2048" => "Soft Focus",
+        "0 2097152" => "Bleach Bypass",
+        "0 256" => "Low Key",
+        "0 32" => "Miniature Effect",
+        "0 32768" => "Star Filter",
+        "0 33554432" => "Monochrome",
+        "0 4" => "High Key",
+        "0 4096" => "Impressive Art",
+        "0 4194304" => "Toy Pop",
+        "0 512" => "Toy Effect",
+        "0 524288" => "Old Days",
+        "0 67108864" => "Rough Monochrome",
+        "0 8" => "Sepia",
+        "0 8192" => "Cross Process",
+        "0 8388608" => "Fantasy",
+        _ => return None,
+    })
+}
+
 fn monochrome_filter_effect(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
@@ -1527,6 +1589,13 @@ fn long_exposure_nr_used(value: i64) -> Option<&'static str> {
     Some(match value {
         1 => "No",
         2 => "Yes",
+        _ => return None,
+    })
+}
+
+fn post_focus_merging(value: &str) -> Option<&'static str> {
+    Some(match value {
+        "0 0" => "Post Focus Auto Merging or None",
         _ => return None,
     })
 }

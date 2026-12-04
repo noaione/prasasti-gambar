@@ -282,7 +282,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0014 => {
-            out.add("ISO", e.value());
+            out.add("ISO", e.value()).set_priority(0);
         }
         0x0015 => {
             let r = e.block;
@@ -360,7 +360,7 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0014 => {
             if let Some(v) = e.int() {
                 let printed = label(iso(v), v);
-                out.add("ISO", e.value()).set_print(printed);
+                out.add("ISO", e.value()).set_priority(0).set_print(printed);
             }
         }
         0x0019 => {
@@ -627,7 +627,7 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x3014 => {
-            out.add("ISO", e.value());
+            out.add("ISO", e.value()).set_priority(0);
         }
         0x3015 => {
             if let Some(v) = e.int() {

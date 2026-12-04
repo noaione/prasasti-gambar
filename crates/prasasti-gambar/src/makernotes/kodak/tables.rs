@@ -163,7 +163,9 @@ pub(super) fn main(r: Block, _cx: &mut Context, out: &mut Tags) {
     // WhiteBalance
     if let Some(v) = r.u8(64) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(92) {

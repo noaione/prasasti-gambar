@@ -55,6 +55,14 @@ pub(super) fn minolta_white_balance(value: i64) -> String {
     format!("{name}{adjustment}")
 }
 
+pub(super) fn word_string(words: &[i64]) -> String {
+    words
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub(super) fn integers(value: &Value) -> Vec<i64> {
     match value {
         Value::List(items) => items.iter().filter_map(super::int).collect(),

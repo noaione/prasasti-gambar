@@ -17,6 +17,7 @@ mod minolta;
 mod motorola;
 mod olympus;
 mod panasonic;
+mod pentax;
 mod plist;
 mod ricoh;
 mod sanyo;
@@ -65,7 +66,7 @@ pub(crate) fn extract(
             data,
             at,
             &layout,
-            model,
+            parent,
             output,
             options.unknown_tags,
         );
@@ -462,16 +463,23 @@ pub(super) struct Tags<'a> {
     output: &'a mut Metadata,
     first: usize,
     group: &'static str,
+    pub make: &'a str,
     pub unknown: bool,
 }
 
 impl<'a> Tags<'a> {
-    pub fn new(output: &'a mut Metadata, group: &'static str, unknown: bool) -> Self {
+    pub fn new(
+        output: &'a mut Metadata,
+        group: &'static str,
+        make: &'a str,
+        unknown: bool,
+    ) -> Self {
         let first = output.tags.len();
         Self {
             output,
             first,
             group,
+            make,
             unknown,
         }
     }
@@ -499,6 +507,11 @@ impl<'a> Tags<'a> {
 }
 
 impl Tag {
+    pub(super) fn set_priority(&mut self, priority: i16) -> &mut Self {
+        self.priority = priority;
+        self
+    }
+
     pub(super) fn set_value(&mut self, value: impl Into<Value>) -> &mut Self {
         self.converted = Some(printable(value.into()));
         self

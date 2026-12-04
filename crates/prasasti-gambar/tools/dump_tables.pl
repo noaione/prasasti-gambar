@@ -63,7 +63,7 @@ sub tag_info {
     my %out = (name => $$info{Name});
     for my $key (qw(Format Count Condition Writable Groups Unknown Hidden
                     Binary Flags Priority Avoid Permanent List Mask BitShift NotIFD IsOffset
-                    DataMember RawConvInv ValueConvInv PrintConvInv Notes)) {
+                    DataMember Hook RawConvInv ValueConvInv PrintConvInv Notes)) {
         next unless exists $$info{$key};
         my $value = $$info{$key};
         if ($key eq 'Groups') {
@@ -77,6 +77,7 @@ sub tag_info {
             $out{lc $key} = $text if defined $text;
         }
     }
+    $out{relist} = $$info{Relist} if ref $$info{Relist} eq 'ARRAY';
     for my $key (qw(RawConv ValueConv PrintConv)) {
         $out{lc $key} = conversion($$info{$key}) if exists $$info{$key};
     }

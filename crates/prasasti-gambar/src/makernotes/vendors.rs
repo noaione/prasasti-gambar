@@ -2,8 +2,8 @@
 
 use super::detect::Table;
 use super::{
-    Layout, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, kodak, minolta, motorola, olympus,
-    panasonic, ricoh, sanyo, sigma,
+    Layout, Parent, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, kodak, minolta, motorola,
+    olympus, panasonic, pentax, ricoh, sanyo, sigma,
 };
 use crate::Metadata;
 
@@ -13,10 +13,11 @@ pub(super) fn read(
     data: &[u8],
     at: u64,
     layout: &Layout,
-    model: &str,
+    parent: &Parent,
     output: &mut Metadata,
     unknown: bool,
 ) {
+    let model = &parent.model;
     match table {
         Table::CanonMain => canon::read(
             table,
@@ -24,7 +25,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Canon", unknown),
+            &mut Tags::new(output, "Canon", &parent.make, unknown),
         ),
         Table::CasioMain | Table::CasioType2 => casio::read(
             table,
@@ -32,7 +33,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Casio", unknown),
+            &mut Tags::new(output, "Casio", &parent.make, unknown),
         ),
         Table::JVCMain => jvc::read(
             table,
@@ -40,7 +41,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "JVC", unknown),
+            &mut Tags::new(output, "JVC", &parent.make, unknown),
         ),
         Table::FujiFilmMain => fujifilm::read(
             table,
@@ -48,7 +49,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "FujiFilm", unknown),
+            &mut Tags::new(output, "FujiFilm", &parent.make, unknown),
         ),
         Table::SanyoMain => sanyo::read(
             table,
@@ -56,7 +57,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Sanyo", unknown),
+            &mut Tags::new(output, "Sanyo", &parent.make, unknown),
         ),
         Table::RicohMain => ricoh::read(
             table,
@@ -64,7 +65,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Ricoh", unknown),
+            &mut Tags::new(output, "Ricoh", &parent.make, unknown),
         ),
         Table::MotorolaMain => motorola::read(
             table,
@@ -72,7 +73,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Motorola", unknown),
+            &mut Tags::new(output, "Motorola", &parent.make, unknown),
         ),
         Table::GEMain => ge::read(
             table,
@@ -80,7 +81,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "GE", unknown),
+            &mut Tags::new(output, "GE", &parent.make, unknown),
         ),
         Table::FLIRMain => flir::read(
             table,
@@ -88,7 +89,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "FLIR", unknown),
+            &mut Tags::new(output, "FLIR", &parent.make, unknown),
         ),
         Table::AppleMain => apple::read(
             table,
@@ -96,7 +97,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Apple", unknown),
+            &mut Tags::new(output, "Apple", &parent.make, unknown),
         ),
         Table::OlympusMain => olympus::read(
             table,
@@ -104,7 +105,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Olympus", unknown),
+            &mut Tags::new(output, "Olympus", &parent.make, unknown),
         ),
         Table::PanasonicMain => panasonic::read(
             table,
@@ -112,7 +113,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Panasonic", unknown),
+            &mut Tags::new(output, "Panasonic", &parent.make, unknown),
         ),
         Table::SigmaMain => sigma::read(
             table,
@@ -120,7 +121,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Sigma", unknown),
+            &mut Tags::new(output, "Sigma", &parent.make, unknown),
         ),
         Table::KodakMain => kodak::read(
             table,
@@ -128,7 +129,7 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Kodak", unknown),
+            &mut Tags::new(output, "Kodak", &parent.make, unknown),
         ),
         Table::MinoltaMain => minolta::read(
             table,
@@ -136,7 +137,15 @@ pub(super) fn read(
             at,
             layout,
             model,
-            &mut Tags::new(output, "Minolta", unknown),
+            &mut Tags::new(output, "Minolta", &parent.make, unknown),
+        ),
+        Table::PentaxMain | Table::PentaxType2 => pentax::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "Pentax", &parent.make, unknown),
         ),
         // shortcut: vendors without a folder are detected and skipped
         _ => {}

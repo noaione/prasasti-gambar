@@ -1153,9 +1153,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0101 => {
-            if let Some(v) = e.int() {
-                let printed = label(color_mode__(v), v);
-                out.add("ColorMode", e.value()).set_print(printed);
+            if !MODEL_1.is_match(out.make) {
+                if let Some(v) = e.int() {
+                    let printed = label(color_mode__(v), v);
+                    out.add("ColorMode", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
+                }
+            } else {
+                if let Some(v) = e.int() {
+                    let printed = label(color_mode___(v), v);
+                    out.add("ColorMode", e.value()).set_print(printed);
+                }
             }
         }
         0x0102 => {
@@ -1165,12 +1174,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0103 => {
-            if MODEL_1.is_match(cx.model) {
+            if MODEL_2.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = label(minolta_quality__(v), v);
-                    out.add("MinoltaQuality", e.value()).set_print(printed);
+                    out.add("MinoltaQuality", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
                 }
-            } else if !MODEL_2.is_match(cx.model) {
+            } else if !MODEL_3.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = label(minolta_image_size__(v), v);
                     out.add("MinoltaImageSize", e.value()).set_print(printed);
@@ -1220,8 +1231,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0112 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 4, 4, Block::i32) {
-                out.add("WhiteBalanceFineTune", v.clone());
+            if let Some(v) = r.i32(0) {
+                out.add("WhiteBalanceFineTune", v);
             }
         }
         0x0113 => {
@@ -1235,7 +1246,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0114 => {
-            if MODEL_3.is_match(cx.model) {
+            if MODEL_4.is_match(cx.model) {
                 camera_settings5_d(e.block, cx, out);
             } else if cx.model == "DSLR-A100" {
                 camera_settings_a100(e.block, cx, out);
@@ -1308,7 +1319,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ColorMode
     if let Some(v) = r.u16(54) {
-        let printed = label(color_mode___(v), v);
+        let printed = label(color_mode____(v), v);
         out.add("ColorMode", v).set_print(printed);
     }
     // AverageLV
@@ -2506,6 +2517,27 @@ fn scene_mode(value: i64) -> Option<&'static str> {
 
 fn color_mode__(value: i64) -> Option<&'static str> {
     Some(match value {
+        0 => "Natural color",
+        1 => "Black & White",
+        2 => "Vivid color",
+        3 => "Solarization",
+        4 => "Adobe RGB",
+        5 => "Sepia",
+        9 => "Natural",
+        12 => "Portrait",
+        13 => "Natural sRGB",
+        14 => "Natural+ sRGB",
+        15 => "Landscape",
+        16 => "Evening",
+        17 => "Night Scene",
+        18 => "Night Portrait",
+        132 => "Embed Adobe RGB",
+        _ => return None,
+    })
+}
+
+fn color_mode___(value: i64) -> Option<&'static str> {
+    Some(match value {
         0 => "Standard",
         1 => "Vivid",
         2 => "Portrait",
@@ -2949,7 +2981,7 @@ fn flash_function(value: i64) -> Option<&'static str> {
     })
 }
 
-fn color_mode___(value: i64) -> Option<&'static str> {
+fn color_mode____(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Standard",
         1 => "Vivid",
@@ -2966,10 +2998,12 @@ fn color_mode___(value: i64) -> Option<&'static str> {
 static MODEL_0: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^DiMAGE (A1|A2|X1)$").expect("generated pattern"));
 static MODEL_1: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^DiMAGE (A2|7Hi)$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^SONY").expect("generated pattern"));
 static MODEL_2: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^DiMAGE (A2|7Hi)$").expect("generated pattern"));
+static MODEL_3: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^DiMAGE A200$").expect("generated pattern"));
-static MODEL_3: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_4: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(DYNAX 5D|MAXXUM 5D|ALPHA SWEET)").expect("generated pattern")
 });
 
@@ -2980,4 +3014,5 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_1);
     LazyLock::force(&MODEL_2);
     LazyLock::force(&MODEL_3);
+    LazyLock::force(&MODEL_4);
 }

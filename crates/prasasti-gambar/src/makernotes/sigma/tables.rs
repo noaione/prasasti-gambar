@@ -98,7 +98,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = strip_field(&v.to_string(), "Cont:");
                 out.add("Contrast", e.value()).set_value(value);
             } else {
-                out.add("Contrast", e.value());
+                out.add("Contrast", e.value()).set_priority(0);
             }
         }
         0x000e => {
@@ -107,7 +107,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = strip_field(&v.to_string(), "Shad:");
                 out.add("Shadow", e.value()).set_value(value);
             } else {
-                out.add("Shadow", e.value());
+                out.add("Shadow", e.value()).set_priority(0);
             }
         }
         0x000f => {
@@ -116,7 +116,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = strip_field(&v.to_string(), "High:");
                 out.add("Highlight", e.value()).set_value(value);
             } else {
-                out.add("Highlight", e.value());
+                out.add("Highlight", e.value()).set_priority(0);
             }
         }
         0x0010 => {
@@ -125,7 +125,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = strip_field(&v.to_string(), "Satu:");
                 out.add("Saturation", e.value()).set_value(value);
             } else {
-                out.add("Saturation", e.value());
+                out.add("Saturation", e.value()).set_priority(0);
             }
         }
         0x0011 => {
@@ -134,7 +134,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = strip_field(&v.to_string(), "Shar:");
                 out.add("Sharpness", e.value()).set_value(value);
             } else {
-                out.add("Sharpness", e.value());
+                out.add("Sharpness", e.value()).set_priority(0);
             }
         }
         0x0012 => {
@@ -167,7 +167,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("Firmware", e.value());
         }
         0x0018 => {
-            out.add("Software", e.value());
+            out.add("Software", e.value()).set_priority(0);
         }
         0x0019 => {
             out.add("AutoBracket", e.value());
@@ -306,7 +306,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if cx.state.maker_note_sigma_ver < 3.0 {
                 if let Some(v) = e.rational() {
                     let printed = format!("{:.1}", v.as_f64());
-                    out.add("FNumber", e.value()).set_print(printed);
+                    out.add("FNumber", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
                 }
             } else {
                 out.unknown(e);
@@ -316,7 +318,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if cx.state.maker_note_sigma_ver < 3.0 {
                 if let Some(v) = e.rational() {
                     let printed = exposure_time(v.as_f64());
-                    out.add("ExposureTime", e.value()).set_print(printed);
+                    out.add("ExposureTime", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
                 }
             } else {
                 out.unknown(e);
@@ -359,14 +363,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x003b => {
             if cx.state.maker_note_sigma_ver < 3.0 {
-                out.add("Firmware", e.value());
+                out.add("Firmware", e.value()).set_priority(0);
             } else {
                 out.unknown(e);
             }
         }
         0x003c => {
             if cx.state.maker_note_sigma_ver < 3.0 {
-                out.add("WhiteBalance", e.value());
+                out.add("WhiteBalance", e.value()).set_priority(0);
             } else {
                 out.unknown(e);
             }
@@ -388,7 +392,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if cx.state.maker_note_sigma_ver >= 3.0 {
                 if let Some(v) = e.rational() {
                     let printed = format!("{:.1}", v.as_f64());
-                    out.add("FNumber", e.value()).set_print(printed);
+                    out.add("FNumber", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
                 }
             } else {
                 out.unknown(e);
@@ -398,7 +404,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if cx.state.maker_note_sigma_ver >= 3.0 {
                 if let Some(v) = e.rational() {
                     let printed = exposure_time(v.as_f64());
-                    out.add("ExposureTime", e.value()).set_print(printed);
+                    out.add("ExposureTime", e.value())
+                        .set_priority(0)
+                        .set_print(printed);
                 }
             } else {
                 out.unknown(e);
@@ -434,14 +442,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0057 => {
             if e.format() == "string" {
-                out.add("Firmware2", e.value());
+                out.add("Firmware2", e.value()).set_priority(0);
             } else {
                 out.unknown(e);
             }
         }
         0x0058 => {
             if cx.state.maker_note_sigma_ver >= 3.0 {
-                out.add("WhiteBalance", e.value());
+                out.add("WhiteBalance", e.value()).set_priority(0);
             } else {
                 out.unknown(e);
             }

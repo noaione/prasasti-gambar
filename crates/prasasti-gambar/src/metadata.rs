@@ -323,6 +323,7 @@ pub struct Tag {
     pub(crate) converted: Option<Value>,
     pub(crate) display: Option<String>,
     pub(crate) list: bool,
+    pub(crate) priority: i16,
     /// The family 1 group when it is not fixed by `group`, such as `XMP-dc`.
     pub(crate) location: Option<Box<str>>,
     /// The printed form of a list or structure, item by item.
@@ -340,6 +341,7 @@ impl Tag {
             converted: None,
             display: None,
             list: false,
+            priority: 1,
             location: None,
             printed: None,
         }
@@ -350,6 +352,11 @@ impl Tag {
     }
     pub fn group(&self) -> Group {
         self.group
+    }
+
+    /// Relative precedence among occurrences in the same group.
+    pub fn priority(&self) -> i16 {
+        self.priority
     }
     /// The family 1 group name, such as `IFD0` or `XMP-dc`.
     pub fn location(&self) -> &str {
@@ -430,44 +437,56 @@ impl Metadata {
         self.tags
             .iter()
             .filter(|tag| selector.matches(tag))
-            .min_by_key(|tag| match tag.group {
-                Group::Composite
-                    if matches!(tag.name(), "GPSLatitude" | "GPSLongitude" | "GPSAltitude") =>
-                {
-                    0
-                }
-                Group::File
-                | Group::Riff
-                | Group::Svg
-                | Group::Png
-                | Group::Mng
-                | Group::Radiance
-                | Group::OpenExr
-                | Group::Gimp
-                | Group::Miff
-                | Group::Gif
-                | Group::Jpeg2000
-                | Group::Sony
-                | Group::FlashPix
-                | Group::ExifTool
-                | Group::QuickTime => 0,
-                // IPTC outside APP13 has the reference's low priority
-                Group::Iptc if tag.location.is_some() => 3,
-                Group::Ifd0 | Group::ExifIfd | Group::Gps | Group::InteropIfd | Group::Iptc => 1,
-                Group::Trailer
-                | Group::Afcp
-                | Group::FotoStation
-                | Group::PhotoMechanic
-                | Group::Samsung => 3,
-                Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
-                // EXIF tags of the same name win over the maker note's
-                Group::MakerNotes => 2,
-                // the reference reads these at priority zero, so the first one found wins
-                Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
-                Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
-                Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
-                // JFIF density has priority -1 and yields to every other location
-                Group::Jfif => 4,
+            .min_by_key(|tag| {
+                (
+                    match tag.group {
+                        Group::Composite
+                            if matches!(
+                                tag.name(),
+                                "GPSLatitude" | "GPSLongitude" | "GPSAltitude"
+                            ) =>
+                        {
+                            0
+                        }
+                        Group::File
+                        | Group::Riff
+                        | Group::Svg
+                        | Group::Png
+                        | Group::Mng
+                        | Group::Radiance
+                        | Group::OpenExr
+                        | Group::Gimp
+                        | Group::Miff
+                        | Group::Gif
+                        | Group::Jpeg2000
+                        | Group::Sony
+                        | Group::FlashPix
+                        | Group::ExifTool
+                        | Group::QuickTime => 0,
+                        // IPTC outside APP13 has the reference's low priority
+                        Group::Iptc if tag.location.is_some() => 3,
+                        Group::Ifd0
+                        | Group::ExifIfd
+                        | Group::Gps
+                        | Group::InteropIfd
+                        | Group::Iptc => 1,
+                        Group::Trailer
+                        | Group::Afcp
+                        | Group::FotoStation
+                        | Group::PhotoMechanic
+                        | Group::Samsung => 3,
+                        Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
+                        // EXIF tags of the same name win over the maker note's
+                        Group::MakerNotes => 2,
+                        // the reference reads these at priority zero, so the first one found wins
+                        Group::Ifd1 | Group::SubIfd | Group::Photoshop => 3,
+                        Group::IccProfile | Group::IccHeader | Group::IccView | Group::IccMeas => 1,
+                        Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
+                        // JFIF density has priority -1 and yields to every other location
+                        Group::Jfif => 4,
+                    },
+                    std::cmp::Reverse(tag.priority),
+                )
             })
     }
 }

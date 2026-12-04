@@ -42,6 +42,7 @@ VENDORS = {
     "sigma": ["Sigma::Main"],
     "kodak": ["Kodak::Main"],
     "minolta": ["Minolta::Main"],
+    "pentax": ["Pentax::Main", "Pentax::Type2"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -52,6 +53,101 @@ DETECT = "Image::ExifTool::MakerNotes::Main"
 # Output kinds beyond the value kinds: `filter` keeps the tag when true and
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
+    'sprintf("%.1f", $val)': ('format!("{:.1}", $N)', "text"),
+    'sprintf("%.0f", $val)': ('format!("{:.0}", $N)', "text"),
+    'sprintf("%.2f s",$val) . ($val > 254.5/60 ? " or longer" : "")': (
+        "half_press_time($N)",
+        "text",
+    ),
+    '$val =~ /^(\\d{4})(\\d{2})(\\d{2})$/ and return "$1:$2:$3"; # Optio A10 and A20 leave "200" off the year $val =~ /^(\\d)(\\d{2})(\\d{2})$/ and return "200$1:$2:$3"; return "Unknown ($val)";': (
+        "manufacture_date(&$V.to_string())",
+        "text",
+    ),
+    '$val ? int($val + 0.5) : "n/a"': (
+        'if $N == 0.0 { "n/a".into() } else { (($N + 0.5) as i64).to_string() }',
+        "text",
+    ),
+    "return 0 unless $val; $val = -3 if $val == 29; # -3 is stored as 0x1d return 2**($val/16 + 4);": (
+        "guide_number($I)",
+        "num",
+    ),
+    'sprintf("%d (%.1fV, %d%%)",$val,$val*8.18/186,($val-152)*100/34)': (
+        "battery_display($I, 152.0, 34.0)",
+        "text",
+    ),
+    'sprintf("%d (%.1fV, %d%%)",$val,$val*8.18/186,($val-155)*100/35)': (
+        "battery_display($I, 155.0, 35.0)",
+        "text",
+    ),
+    "$val & 0x01 ? $val * 4 : $val / 2": (
+        "if $I & 1 != 0 { $N * 4.0 } else { $N / 2.0 }",
+        "num",
+    ),
+    "2**(($val-1)/32)": ("2.0_f64.powf(($N - 1.0) / 32.0)", "num"),
+    "2**(($val+10)/4)": ("2.0_f64.powf(($N + 10.0) / 4.0)", "num"),
+    "2**($val/4)": ("2.0_f64.powf($N / 4.0)", "num"),
+    'sprintf("%.1f mm", $val)': ('format!("{:.1} mm", $N)', "text"),
+    "10*($val>>2) * 4**(($val&0x03)-2)": (
+        "10.0 * ($I >> 2) as f64 * 4.0_f64.powi((($I & 3) - 2) as i32)",
+        "num",
+    ),
+    "5 + ($val ^ 0x07) / 2": ("5.0 + ($I ^ 7) as f64 / 2.0", "num"),
+    "my @v = split(' ',$val); $v[0] &= 0x0f; $v[1] = $v[2] * 256 + $v[3]; # (always high byte first) return \"$v[0] $v[1]\";": (
+        "lens_code(&$V)",
+        "text",
+    ),
+    "($val-64)/8": ("($N - 64.0) / 8.0", "num"),
+    "100*exp(($val-32)*log(2)/8)": (
+        "100.0 * (($N - 32.0) * std::f64::consts::LN_2 / 8.0).exp()",
+        "num",
+    ),
+    "exp(($val-68)*log(2)/16)": (
+        "(($N - 68.0) * std::f64::consts::LN_2 / 16.0).exp()",
+        "num",
+    ),
+    "24*exp(-($val-32)*log(2)/8)": (
+        "24.0 * (-($N - 32.0) * std::f64::consts::LN_2 / 8.0).exp()",
+        "num",
+    ),
+    "Image::ExifTool::Pentax::PentaxEv(64-$val)": ("pentax_ev(64 - $I)", "num"),
+    "int(100*exp(Image::ExifTool::Pentax::PentaxEv($val-32)*log(2))+0.5)": (
+        "(100.0 * (pentax_ev($I - 32) * std::f64::consts::LN_2).exp() + 0.5) as i64",
+        "int",
+    ),
+    "exp(Image::ExifTool::Pentax::PentaxEv($val-68)*log(2)/2)": (
+        "(pentax_ev($I - 68) * std::f64::consts::LN_2 / 2.0).exp()",
+        "num",
+    ),
+    "exp(-Image::ExifTool::Pentax::PentaxEv($val-68)*log(2))": (
+        "(-pentax_ev($I - 68) * std::f64::consts::LN_2).exp()",
+        "num",
+    ),
+    "sub Image::ExifTool::Pentax::CryptShutterCount": (
+        "shutter_count($I, cx.state.pentax_date, cx.state.pentax_time)",
+        "opt-int",
+    ),
+    'length($val) == 4 ? unpack("N",$val) : undef': (
+        "pentax_date_code(e.block.data())",
+        "opt-int",
+    ),
+    '$val ? sprintf("%+.1f", $val) : 0': ("compensation_display($N)", "text"),
+    "$val =~ s/ .*//; ($val - 50) / 10": (
+        "(integers(&$V).first().copied().unwrap_or_default() as f64 - 50.0) / 10.0",
+        "num",
+    ),
+    "($val - 50) / 10": ("($N - 50.0) / 10.0", "num"),
+    '$val > 42949 ? "Unknown (Bulb)" : Image::ExifTool::Exif::PrintExposureTime($val)': (
+        "exposure_display($N)",
+        "text",
+    ),
+    'length($val)>=3 ? sprintf("%.2d:%.2d:%.2d",unpack("C3",$val)) : "Unknown ($val)"': (
+        "time_display(e.block.data())",
+        "text",
+    ),
+    'length($val)==4 ? sprintf("%.4d:%.2d:%.2d",unpack("nC2",$val)) : "Unknown ($val)"': (
+        "date_display(e.block.data())",
+        "text",
+    ),
     'sprintf("%.2d:%.2d",split(" ", $val))': ("month_day(&$V)", "text"),
     'sprintf("%.2d:%.2d:%.2d.%.2d",split(" ", $val))': ("time_created(&$V)", "text"),
     '$val ? "Mode $val" : "Off"': ("stamp_mode($I)", "text"),
@@ -230,6 +326,30 @@ PORTS: dict[str, tuple[str, str]] = {
 
 # The dumper gives anonymous subs in a package the same name.
 ANONYMOUS_PORTS = {
+    ("sub Image::ExifTool::Pentax::__ANON__", "AEMeteringSegments", "Print"): (
+        "metering_display(&$V)",
+        "text",
+    ),
+    ("sub Image::ExifTool::Pentax::__ANON__", "SlaveFlashMeteringSegments", "Print"): (
+        "metering_display(&$V)",
+        "text",
+    ),
+    ("sub Image::ExifTool::Pentax::__ANON__", "FlashMeteringSegments", "Print"): (
+        "metering_display(&$V)",
+        "text",
+    ),
+    ("sub Image::ExifTool::Pentax::__ANON__", "CPUFirmwareVersion", "Value"): (
+        "pentax_firmware(e.block.data())",
+        "text",
+    ),
+    ("sub Image::ExifTool::Pentax::__ANON__", "DSPFirmwareVersion", "Value"): (
+        "pentax_firmware(e.block.data())",
+        "text",
+    ),
+    ("sub Image::ExifTool::Pentax::__ANON__", "AutoBracketing", "Print"): (
+        "bracket_display(&$V)",
+        "text",
+    ),
     ("sub Image::ExifTool::Olympus::__ANON__", "SpecialMode", "Print"): (
         "special_mode(&$V)",
         "text",
@@ -516,6 +636,9 @@ def chain(branches: list[tuple[str, list[str]]], otherwise: list[str]) -> list[s
     # alternatives that read the same way share a branch
     merged: list[tuple[str, list[str]]] = []
     for condition, body in branches:
+        if merged and merged[-1][1] == body and condition == "true":
+            merged[-1] = ("true", body)
+            continue
         if (
             merged
             and merged[-1][1] == body
@@ -525,6 +648,8 @@ def chain(branches: list[tuple[str, list[str]]], otherwise: list[str]) -> list[s
         else:
             merged.append((condition, body))
     branches = merged
+    if branches[0][0] == "true":
+        return branches[0][1]
     if len(branches) == 1 and not otherwise:
         return collapse(*branches[0])
     lines: list[str] = []
@@ -635,10 +760,11 @@ class Generator:
             inner = self.translate(code[4:], data, count)
             return inner and f"!({inner})"
         if m := re.fullmatch(
-            r"\$\$self\{Model\} ?(=~|!~) ?/((?:\\.|[^/])*)/(i?)", code
+            r"\$\$self\{(Model|Make)\} ?(=~|!~) ?/((?:\\.|[^/])*)/(i?)", code
         ):
-            name = self.pattern(("(?i)" if m[3] else "") + m[2], "model")
-            return name and f"{'' if m[1] == '=~' else '!'}{name}.is_match(cx.model)"
+            name = self.pattern(("(?i)" if m[4] else "") + m[3], "model")
+            field = "cx.model" if m[1] == "Model" else "out.make"
+            return name and f"{'' if m[2] == '=~' else '!'}{name}.is_match({field})"
         if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
             name = self.pattern("(?s-u)" + m[1], "bytes")
             return name and f"{name}.is_match({data})"
@@ -721,6 +847,7 @@ class Generator:
             found = {
                 "text": f"{function}(&{var})",
                 "int": f"{function}(&{var}.to_string())",
+                "ints": f"{function}(&word_string(&{var}))",
                 "value": f"{function}(&{var}.to_string())",
             }.get(kind)
         if found is None:
@@ -743,7 +870,9 @@ class Generator:
             return f"{found}.map_or_else(|| bits({var}, &[{names}]), str::to_owned)"
         if (hex_flag or extra.get("PrintHex")) and kind == "int":
             return f"label_hex({found}, {var})"
-        fallback = f"&{var}" if kind == "text" else shown(var, kind)
+        fallback = {"text": f"&{var}", "ints": f"word_string(&{var})"}.get(
+            kind, shown(var, kind)
+        )
         return f"label({found}, {fallback})"
 
     @staticmethod
@@ -761,6 +890,9 @@ class Generator:
         if conv is None:
             return
         source = squash(conv.get("code", ""))
+        if source == "$$self{OPTIONS}{Unknown} ? $val : undef":
+            value.conds.append("out.unknown")
+            return
         if store := STORE.fullmatch(source):
             if store["undef"]:
                 self.raw_conv({"code": "$val ? $val : undef"}, value)
@@ -812,6 +944,50 @@ class Generator:
         target = "value" if phase == "Value" else "printed"
         if "list" in conv:
             collection = conv["list"]
+            if (
+                self.vendor == "pentax"
+                and info["name"] == "AutoBracketing"
+                and phase == "Value"
+            ):
+                return Value(
+                    target,
+                    "text",
+                    lets=[f"let {target} = bracket_values(&{value.var});"],
+                )
+            if (
+                self.vendor == "pentax"
+                and phase == "Print"
+                and all(entry and "map" in entry for entry in collection)
+            ):
+                groups = info.get("relist")
+                arms = [
+                    f"{index} => {self.printed_lookup(entry, Value('item', 'text'), info['name'], False)},"
+                    for index, entry in enumerate(collection)
+                ]
+                shown_words = (
+                    f"word_string(&{value.var})"
+                    if value.kind == "ints"
+                    else f"{value.var}.to_string()"
+                )
+                if groups:
+                    slices = ", ".join(
+                        "&["
+                        + ", ".join(
+                            map(str, group if isinstance(group, list) else [group])
+                        )
+                        + "]"
+                        for group in groups
+                    )
+                    expression = f"relist(&{shown_words}, &[{slices}]).into_iter()"
+                else:
+                    expression = f"{shown_words}.split_whitespace().map(str::to_owned)"
+                expression += (
+                    f".enumerate().map(|(index, item)| match index {{ {''.join(arms)}"
+                    '_ => item, }).collect::<Vec<_>>().join("; ")'
+                )
+                return Value(
+                    target, "text", lets=[f"let {target} = {{ {expression} }};"]
+                )
             if info["name"] == "Gradation" and self.vendor == "olympus":
                 return Value(
                     target, "text", lets=[f"let {target} = gradation(&{value.var});"]
@@ -851,12 +1027,14 @@ class Generator:
         if prefix := re.fullmatch(r"\$val =~ s/([A-Za-z]+:)\\s\*//, \$val", source):
             call = f"strip_field(&{value.var}.to_string(), {text(prefix[1])})"
             return Value(target, "text", lets=[f"let {target} = {call};"])
-        if source == "$val=~tr/ /./; $val" and value.kind in ("text", "ints"):
+        if source == "$val=~tr/ /./; $val" and value.kind in ("text", "ints", "value"):
             expression = (
                 f"{value.var}.replace(' ', \".\")"
-                if value.kind == "text"
+                if value.kind in ("text", "value")
                 else f'{value.var}.iter().map(i64::to_string).collect::<Vec<_>>().join(".")'
             )
+            if value.kind == "value":
+                expression = f"{value.var}.to_string().replace(' ', \".\")"
             return Value(target, "text", lets=[f"let {target} = {expression};"])
         port = PORTS.get(source) or ANONYMOUS_PORTS.get((source, info["name"], phase))
         if port:
@@ -891,7 +1069,9 @@ class Generator:
             "text",
             "value",
         ):
-            printed = shown(value.var, value.kind)
+            printed = (
+                value.var if value.kind == "value" else shown(value.var, value.kind)
+            )
             return Value(
                 target,
                 "text",
@@ -912,6 +1092,9 @@ class Generator:
         forms = views(value.var, value.kind)
         if store and "$N" in forms:
             lines.append(f"cx.state.{snake(store)} = {forms['$N']};")
+        if store in ("PentaxDate", "PentaxTime"):
+            field = snake(store)
+            lines.append(f"cx.state.{field} = {field}_code(e.block.data());")
         kind = value.kind
         self.raw_conv(info.get("rawconv"), value)
         if value.kind != kind:
@@ -935,6 +1118,8 @@ class Generator:
             else:
                 raw = f"Value::Bytes(Value::from({raw}).to_string().into_bytes())"
         add = f"out.add({text(info['name'])}, {raw})"
+        if priority := info.get("priority"):
+            add += f".set_priority({int(priority)})"
         if converted:
             clone = (
                 ".clone()" if printed and converted.kind in ("text", "value") else ""
@@ -1146,7 +1331,11 @@ class Generator:
                 info["format"],
                 "undef",
                 "0",
-                "r.len()" if width == 1 else f"r.len() / {width}",
+                None
+                if WRITABLE.get(info.get("writable")) == "int" and not info.get("count")
+                else "r.len()"
+                if width == 1
+                else f"r.len() / {width}",
             )
             if read is None:
                 return []
@@ -1177,6 +1366,13 @@ class Generator:
         lines = self.tag(info, value, "v" if offset else raw)
         if not re.search(r"\bv\b", "\n".join(lines)):
             return lines
+        raw_source = squash((info.get("rawconv") or {}).get("code", ""))
+        if (
+            (port := PORTS.get(raw_source))
+            and port[1].startswith("opt-")
+            and "$" not in port[0]
+        ):
+            return lines
         match kind:
             case "int" if offset:
                 # the reference makes offsets absolute in the file
@@ -1198,9 +1394,9 @@ class Generator:
         referenced = set(re.findall(r"\$val\{(\d+)\}", json.dumps(table["tags"])))
         lines = []
         for tag_id in sorted(table["tags"], key=float):
-            if not re.fullmatch(r"\d+", tag_id):
+            if not re.fullmatch(r"\d+(?:\.\d+)?", tag_id):
                 continue
-            offset = int(tag_id) * step
+            offset = int(tag_id.split(".")[0]) * step
             infos = table["tags"][tag_id]
             if tag_id in referenced:
                 reader = FORMATS[
@@ -1219,9 +1415,20 @@ class Generator:
             body = chain(branches, [])
             if body:
                 lines += [f"// {', '.join(info['name'] for info in infos)}", *body]
-        return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
+        code = "\n".join(lines)
+        code = re.sub(
+            r"^let (v\d+) = r\..*?;\n",
+            lambda m: m[0] if len(re.findall(rf"\b{m[1]}\b", code)) > 1 else "",
+            code,
+            flags=re.MULTILINE,
+        )
+        self.hoisted = []
+        return "\n".join([f"@signature {self.names[name]}", code, "}\n"])
 
     def binary_tag(self, info: dict[str, Any], default: str, offset: int) -> list[str]:
+        if hook := info.get("hook"):
+            self.note("Hook", hook)
+            return []
         sub = (info.get("subdirectory") or {}).get("TagTable")
         if sub:
             return self.call(sub, f"r.rest({offset})")
@@ -1229,6 +1436,12 @@ class Generator:
         if read is None:
             return []
         expression, kind, _ = read
+        if mask := info.get("mask"):
+            shift = int(info.get("bitshift", 0))
+            masked = f"v & {int(mask)}"
+            if shift:
+                masked = f"({masked}) >> {shift}"
+            expression += f".map(|v| {masked})"
         value = Value("v", kind)
         return collapse(
             f"let Some(v) = {expression}", self.tag(info, value, raw_value("v", kind))
@@ -1351,7 +1564,10 @@ class Generator:
             for name in ("general", "perl")
             if re.search(rf"\b{name}\(", code + "".join(lookups))
         ]
-        fields = "\n".join(f"pub {name}: f64," for name in state)
+        fields = "\n".join(
+            f"pub {name}: {'Option<u32>' if name in ('pentax_date', 'pentax_time') else 'f64'},"
+            for name in state
+        )
         initial_state = "State::default()"
         if "maker_note_sigma_ver" in state:
             initial_state = (
@@ -1621,7 +1837,7 @@ def main() -> None:
         variants = " | ".join(f"Table::{Detector.variant(root)}" for root in roots)
         dispatch.append(
             f"{variants} => {vendor}::read(table, data, at, layout, model, "
-            f"&mut Tags::new(output, {text(generator.group)}, unknown)),"
+            f"&mut Tags::new(output, {text(generator.group)}, &parent.make, unknown)),"
         )
     output = CRATE / "src/makernotes/vendors.rs"
     output.write_text(
@@ -1629,10 +1845,11 @@ def main() -> None:
             [
                 "//! Generated by tools/gen_makernotes.py; do not edit.\n",
                 "use super::detect::Table;",
-                f"use super::{{Layout, Tags, {', '.join(VENDORS)}}};",
+                f"use super::{{Layout, Parent, Tags, {', '.join(VENDORS)}}};",
                 "use crate::Metadata;\n",
                 "/// Reads a maker note with the vendor folder of its root `table`.",
-                "pub(super) fn read(table: Table, data: &[u8], at: u64, layout: &Layout, model: &str, output: &mut Metadata, unknown: bool) {",
+                "pub(super) fn read(table: Table, data: &[u8], at: u64, layout: &Layout, parent: &Parent, output: &mut Metadata, unknown: bool) {",
+                "let model = &parent.model;",
                 "match table {",
                 *dispatch,
                 "// shortcut: vendors without a folder are detected and skipped",

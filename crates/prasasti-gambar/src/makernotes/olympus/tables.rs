@@ -1332,8 +1332,8 @@ pub(super) fn image_processing(e: &Entry, _cx: &mut Context, out: &mut Tags) {
         }
         0x1306 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                out.add("CameraTemperature", v.clone());
+            if let Some(v) = r.i16(0) {
+                out.add("CameraTemperature", v);
             }
         }
         0x1900 => {
@@ -1431,6 +1431,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let value = v.trim_end().to_owned();
                 let printed = label(camera_type2(&value), &value);
                 out.add("CameraType", v.as_str())
+                    .set_priority(0)
                     .set_value(value.clone())
                     .set_print(printed);
             } else {
@@ -1458,7 +1459,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0280 => {
             let r = e.block;
-            if let Some(v) = r.bytes(0, r.len()) {
+            if let Some(v) = r.bytes(0, 1) {
                 out.add("PreviewImage", Value::Bytes(v.to_vec()));
             }
         }
@@ -1519,20 +1520,24 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x1000 => {
             if let Some(v) = e.rational() {
                 let printed = exposure_time(v.as_f64());
-                out.add("ShutterSpeedValue", e.value()).set_print(printed);
+                out.add("ShutterSpeedValue", e.value())
+                    .set_priority(0)
+                    .set_print(printed);
             }
         }
         0x1001 => {
-            out.add("ISOValue", e.value());
+            out.add("ISOValue", e.value()).set_priority(0);
         }
         0x1002 => {
             if let Some(v) = e.rational() {
                 let printed = format!("{:.1}", v.as_f64());
-                out.add("ApertureValue", e.value()).set_print(printed);
+                out.add("ApertureValue", e.value())
+                    .set_priority(0)
+                    .set_print(printed);
             }
         }
         0x1003 => {
-            out.add("BrightnessValue", e.value());
+            out.add("BrightnessValue", e.value()).set_priority(0);
         }
         0x1004 => {
             if let Some(v) = e.int() {
@@ -1585,7 +1590,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x100f => {
             if let Some(v) = e.int() {
                 let printed = label(sharpness_(v), v);
-                out.add("Sharpness", e.value()).set_print(printed);
+                out.add("Sharpness", e.value())
+                    .set_priority(0)
+                    .set_print(printed);
             }
         }
         0x1010 => {

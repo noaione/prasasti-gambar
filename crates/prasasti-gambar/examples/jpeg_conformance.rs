@@ -132,17 +132,24 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     let mut groups = Vec::new();
     let mut occurrences: Vec<_> = image.tags().iter().collect();
     if grouped && !profile.starts_with("jpeg-duplicates") {
-        // without -a the reference keeps one tag per group and name, and a
-        // later one of equal priority replaces an earlier one
-        let mut seen = Vec::new();
-        for index in (0..occurrences.len()).rev() {
-            let key = (occurrences[index].location(), occurrences[index].name());
-            if seen.contains(&key) {
-                occurrences.remove(index);
-            } else {
-                seen.push(key);
-            }
+        let mut preferred = std::collections::HashMap::new();
+        for &tag in &occurrences {
+            let key = (tag.location(), tag.name());
+            preferred
+                .entry(key)
+                .and_modify(|previous: &mut &metagambar::Tag| {
+                    // The reference promotes an existing zero-priority tag.
+                    let current = match previous.priority() {
+                        0 => 1,
+                        priority => priority,
+                    };
+                    if tag.priority() >= current {
+                        *previous = tag;
+                    }
+                })
+                .or_insert(tag);
         }
+        occurrences.retain(|&tag| std::ptr::eq(tag, preferred[&(tag.location(), tag.name())]));
     }
     if grouped {
         for tag in &occurrences {

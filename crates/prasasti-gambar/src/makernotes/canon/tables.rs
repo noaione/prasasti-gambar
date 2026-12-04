@@ -375,7 +375,7 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ISO", v).set_print(printed);
     }
     // FlashModel
-    if let Some(v) = r.u8(19) {
+    if let Some(v) = r.u8(19).map(|v| v & 127) {
         let printed = label(flash_model(v), v);
         out.add("FlashModel", v).set_print(printed);
     }
@@ -601,14 +601,6 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
         let printed = format!("{:.0}", v as f64);
         out.add("ISO", v).set_print(printed);
     }
-    // CameraTemperature
-    if let Some(v) = r.u8(27) {
-        let value = v as f64 - 128.0;
-        let printed = format!("{} C", perl(value));
-        out.add("CameraTemperature", v)
-            .set_value(value)
-            .set_print(printed);
-    }
     // FocalLength
     if let Some(v) = r.u16_rev(35)
         && v != 0
@@ -626,14 +618,6 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
-            .set_value(value)
-            .set_print(printed);
-    }
-    // FocusDistanceLower
-    if let Some(v) = r.u16_rev(142) {
-        let value = v as f64 / 100.0;
-        let printed = focus_distance(value);
-        out.add("FocusDistanceLower", v)
             .set_value(value)
             .set_print(printed);
     }
@@ -660,11 +644,6 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16_rev(425) {
         let printed = format!("{} mm", v);
         out.add("MinFocalLength", v).set_print(printed);
-    }
-    // MaxFocalLength
-    if let Some(v) = r.u16_rev(427) {
-        let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(640, 6) {
@@ -1051,14 +1030,6 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_value(value)
             .set_print(printed);
     }
-    // FocusDistanceLower
-    if let Some(v) = r.u16_rev(86) {
-        let value = v as f64 / 100.0;
-        let printed = focus_distance(value);
-        out.add("FocusDistanceLower", v)
-            .set_value(value)
-            .set_print(printed);
-    }
     // WhiteBalance
     if let Some(v) = r.u16(120) {
         let printed = label(white_balance(v), v);
@@ -1077,11 +1048,6 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16_rev(337) {
         let printed = format!("{} mm", v);
         out.add("MinFocalLength", v).set_print(printed);
-    }
-    // MaxFocalLength
-    if let Some(v) = r.u16_rev(339) {
-        let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(493, 6) {
@@ -1574,11 +1540,6 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let printed = format!("{} mm", v);
         out.add("MinFocalLength", v).set_print(printed);
     }
-    // MaxFocalLength
-    if let Some(v) = r.u16_rev(238) {
-        let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
-    }
     // FirmwareVersion
     if let Some(v) = r.text(350, 6) {
         out.add("FirmwareVersion", v.as_str());
@@ -2047,7 +2008,7 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("HighlightTonePriority", v).set_print(printed);
     }
     // FlashModel
-    if let Some(v) = r.u8(19) {
+    if let Some(v) = r.u8(19).map(|v| v & 127) {
         let printed = label(flash_model(v), v);
         out.add("FlashModel", v).set_print(printed);
     }
@@ -2276,18 +2237,13 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         let printed = format!("{} mm", v);
         out.add("MinFocalLength", v).set_print(printed);
     }
-    // MaxFocalLength
-    if let Some(v) = r.u16_rev(234) {
-        let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
-    }
     // FirmwareVersion
     if let Some(v) = r.text(382, 6) {
         out.add("FirmwareVersion", v.as_str());
     }
     // OwnerName
     if let Some(v) = r.text(398, 32) {
-        out.add("OwnerName", v.as_str());
+        out.add("OwnerName", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(443) {
@@ -2340,21 +2296,6 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let printed = format!("{:.0}", v as f64);
         out.add("ISO", v).set_print(printed);
     }
-    // CameraTemperature
-    if let Some(v) = r.u8(27) {
-        let value = v as f64 - 128.0;
-        let printed = format!("{} C", perl(value));
-        out.add("CameraTemperature", v)
-            .set_value(value)
-            .set_print(printed);
-    }
-    // FocalLength
-    if let Some(v) = r.u16_rev(35)
-        && v != 0
-    {
-        let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
-    }
     // CameraOrientation
     if let Some(v) = r.u8(125) {
         let printed = label(camera_orientation(v), v);
@@ -2365,14 +2306,6 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
-            .set_value(value)
-            .set_print(printed);
-    }
-    // FocusDistanceLower
-    if let Some(v) = r.u16_rev(142) {
-        let value = v as f64 / 100.0;
-        let printed = focus_distance(value);
-        out.add("FocusDistanceLower", v)
             .set_value(value)
             .set_print(printed);
     }
@@ -2400,17 +2333,13 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let printed = format!("{} mm", v);
         out.add("MinFocalLength", v).set_print(printed);
     }
-    // MaxFocalLength
-    if let Some(v) = r.u16_rev(343) {
-        let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
-    }
     // LensSerialNumber
     if let Some(v) = r.bytes(356, 5) {
         out.add(
             "LensSerialNumber",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FirmwareVersion
     if let Some(v) = r.text(572, 6) {
@@ -3194,13 +3123,6 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_value(value)
             .set_print(printed);
     }
-    // FocalLength
-    if let Some(v) = r.u16_rev(30)
-        && v != 0
-    {
-        let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
-    }
     // CameraOrientation
     if let Some(v) = r.u8(53) {
         let printed = label(camera_orientation(v), v);
@@ -3262,7 +3184,7 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // OwnerName
     if let Some(v) = r.text(444, 32) {
-        out.add("OwnerName", v.as_str());
+        out.add("OwnerName", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(491) {
@@ -3628,7 +3550,8 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "LensSerialNumber",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FirmwareVersion
     if BYTES_14.is_match(r.rest(1473).data())
@@ -3823,7 +3746,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // FlashModel
-    if let Some(v) = r.i16(56)
+    if let Some(v) = r.i16(56).map(|v| v & 127)
         && v != 127
     {
         let printed = label(flash_model(v), v);
@@ -8705,7 +8628,7 @@ pub(super) fn focal_length(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // FocalPlaneXSize, FocalPlaneXUnknown
     if !MODEL_3.is_match(cx.model) || MODEL_25.is_match(cx.model) || MODEL_26.is_match(cx.model) {
@@ -8797,13 +8720,6 @@ pub(super) fn hdr_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 }
 
 pub(super) fn lens_info(r: Block, cx: &mut Context, out: &mut Tags) {
-    // LensSerialNumber
-    if let Some(v) = r.bytes(0, 5) {
-        out.add(
-            "LensSerialNumber",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
     // LensDiaphragmCount
     if ((cx.state.lens_info_serial != 0.0 || cx.state.rf_lens_type != 0.0)
         && !(cx.state.lens_info_layout2 != 0.0))
@@ -9066,18 +8982,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x000e => {
             out.add("CanonFileLength", e.value());
         }
-        0x000f => {
-            if MODEL_17.is_match(cx.model)
-                || MODEL_64.is_match(cx.model)
-                || MODEL_65.is_match(cx.model)
-                || MODEL_66.is_match(cx.model)
-                || MODEL_67.is_match(cx.model)
-                || MODEL_68.is_match(cx.model)
-                || MODEL_69.is_match(cx.model)
-                || MODEL_27.is_match(cx.model)
-                || MODEL_16.is_match(cx.model)
-            {}
-        }
+        0x000f => {}
         0x0010 => {
             if let Some(v) = e.int() {
                 let printed = label(canon_model_id(v), v);
@@ -9150,7 +9055,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0028 => {
             let r = e.block;
-            if let Some(v) = r.bytes(0, r.len()) {
+            if let Some(v) = r.bytes(0, 1) {
                 out.add(
                     "ImageUniqueID",
                     Value::Text(String::from_utf8_lossy(v).into_owned()),
@@ -10252,7 +10157,7 @@ pub(super) fn processing(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_18.is_match(cx.model)
         && let Some(v) = r.i16(4)
     {
-        out.add("Sharpness", v);
+        out.add("Sharpness", v).set_priority(0);
     }
     // SharpnessFrequency
     if let Some(v) = r.i16(6) {
@@ -10392,7 +10297,10 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = iso(v as f64) / 32.0;
         let printed = format!("{:.0}", value);
-        out.add("BaseISO", v).set_value(value).set_print(printed);
+        out.add("BaseISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MeasuredEV
     if let Some(v) = r.i16(6) {
@@ -10517,7 +10425,10 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = aperture(v as f64);
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime, ExposureTime
     if MODEL_18.is_match(cx.model) {
@@ -10527,6 +10438,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
             let value = exposure(v as f64) * 1000.0 / 32.0;
             let printed = exposure_time(value);
             out.add("ExposureTime", v)
+                .set_priority(0)
                 .set_value(value)
                 .set_print(printed);
         }
@@ -10537,6 +10449,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
             let value = exposure(v as f64);
             let printed = exposure_time(value);
             out.add("ExposureTime", v)
+                .set_priority(0)
                 .set_value(value)
                 .set_print(printed);
         }
@@ -13482,18 +13395,6 @@ static MODEL_63: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bG5 X Mark II$"#).expect("generated pattern"));
 static MODEL_64: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 5D").expect("generated pattern"));
-static MODEL_65: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 10D").expect("generated pattern"));
-static MODEL_66: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 20D").expect("generated pattern"));
-static MODEL_67: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 30D").expect("generated pattern"));
-static MODEL_68: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(350D|REBEL XT|Kiss Digital N)\b"#).expect("generated pattern")
-});
-static MODEL_69: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(400D|REBEL XTi|Kiss Digital X|K236)\b"#).expect("generated pattern")
-});
 static MODEL_7: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 60D$").expect("generated pattern"));
 static MODEL_75: LazyLock<regex::Regex> =
@@ -13577,11 +13478,6 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_62);
     LazyLock::force(&MODEL_63);
     LazyLock::force(&MODEL_64);
-    LazyLock::force(&MODEL_65);
-    LazyLock::force(&MODEL_66);
-    LazyLock::force(&MODEL_67);
-    LazyLock::force(&MODEL_68);
-    LazyLock::force(&MODEL_69);
     LazyLock::force(&MODEL_7);
     LazyLock::force(&MODEL_75);
     LazyLock::force(&MODEL_77);

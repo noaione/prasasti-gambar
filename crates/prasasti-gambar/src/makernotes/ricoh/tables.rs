@@ -226,8 +226,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x1004 => {
             if e.format() == "int16u" {
                 let r = e.block;
-                if let Some(v) = r.values(0, r.len() / 2, 2, Block::i16) {
-                    out.add("WhiteBalanceFineTune", v.clone());
+                if let Some(v) = r.i16(0) {
+                    out.add("WhiteBalanceFineTune", v);
                 }
             } else {
                 out.unknown(e);
@@ -296,8 +296,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1012 => {
             let r = e.block;
-            if let Some(v) = r.values(0, r.len() / 4, 4, Block::i32) {
-                out.add("Contrast", v.clone());
+            if let Some(v) = r.i32(0) {
+                let printed = label(contrast(v), v);
+                out.add("Contrast", v).set_print(printed);
             }
         }
         0x1013 => {
@@ -682,6 +683,13 @@ fn vignetting(value: i64) -> Option<&'static str> {
         1 => "Low",
         2 => "Medium",
         3 => "High",
+        _ => return None,
+    })
+}
+
+fn contrast(value: i64) -> Option<&'static str> {
+    Some(match value {
+        2147483647 => "MAX",
         _ => return None,
     })
 }
