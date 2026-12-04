@@ -177,6 +177,13 @@ pub(super) fn plus_sign(value: i64) -> String {
     }
 }
 
+pub(super) fn compensation_display(value: f64) -> String {
+    if value == 0.0 {
+        return "0".into();
+    }
+    format!("{value:+.1}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

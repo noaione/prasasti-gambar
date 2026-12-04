@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use super::revision;
 use crate::ByteOrder;
+use crate::makernotes::convert::compensation_display;
 use crate::makernotes::{Block, Entry, Tags, label};
 
 use crate::makernotes::detect::Table;
@@ -258,7 +259,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x100b => {
-            out.add("FlashExposureComp", e.value());
+            if let Some(v) = e.rational() {
+                let printed = compensation_display(v.as_f64());
+                out.add("FlashExposureComp", e.value()).set_print(printed);
+            }
         }
         0x100c => {
             out.add("ManualFlashOutput", e.value());

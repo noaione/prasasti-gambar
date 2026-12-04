@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 
 use crate::Value;
 use crate::makernotes::convert::{
-    distance_display, exposure_time, minolta_white_balance, packed_date, print_fraction,
-    print_parameter,
+    compensation_display, distance_display, exposure_time, minolta_white_balance, packed_date,
+    print_fraction, print_parameter,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, label, whole};
 use crate::number::perl;
@@ -1517,12 +1517,18 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ExposureCompensation
     if let Some(v) = r.i8(18880) {
         let value = v as f64 / 8.0;
-        out.add("ExposureCompensation", v).set_value(value);
+        let printed = compensation_display(value);
+        out.add("ExposureCompensation", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashExposureComp
     if let Some(v) = r.i8(18881) {
         let value = v as f64 / 8.0;
-        out.add("FlashExposureComp", v).set_value(value);
+        let printed = compensation_display(value);
+        out.add("FlashExposureComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ImageStabilization
     if let Some(v) = r.u8(18882) {

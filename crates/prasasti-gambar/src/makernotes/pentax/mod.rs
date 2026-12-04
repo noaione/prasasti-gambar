@@ -66,13 +66,6 @@ fn exposure_display(seconds: f64) -> String {
     exposure_time(seconds)
 }
 
-fn compensation_display(value: f64) -> String {
-    if value == 0.0 {
-        return "0".into();
-    }
-    format!("{value:+.1}")
-}
-
 fn bracket_values(value: &Value) -> String {
     let values = integers(value);
     let Some((&step, rest)) = values.split_first() else {

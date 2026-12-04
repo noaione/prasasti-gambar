@@ -69,6 +69,9 @@ MAKER_NOTE_SAMPLES = (
     "Kodak.jpg",
     "Minolta.jpg",
     "Pentax.jpg",
+    "Nikon.jpg",
+    "NikonD2Hs.jpg",
+    "NikonD70.jpg",
 )
 BARE = "Writer.jpg"
 GPS = "GPS.jpg"
@@ -850,6 +853,12 @@ def scenarios() -> list[Scenario]:
         scenario_read(
             "makernotes-olympuse1-preview",
             "OlympusE1.jpg",
+            "binary",
+            selector={"name": "PreviewImage", "group": "MakerNotes"},
+        ),
+        scenario_read(
+            "makernotes-nikond70-preview",
+            "NikonD70.jpg",
             "binary",
             selector={"name": "PreviewImage", "group": "MakerNotes"},
         ),

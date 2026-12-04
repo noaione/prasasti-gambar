@@ -380,12 +380,13 @@ conformance diff needs, so milestone 3 is built in three layers:
 - Pentax K10D matches both read modes, including exposure values, packed
   bit fields, lens and battery data, and shutter count. Other Pentax layouts
   still need fixtures, including those with lens data that shifts offsets.
-- Next: Sony and Nikon (needs a `fixed32u` reader), each a
-  `VENDORS` entry with its own folder and a conformance case on its
-  `t/images` sample. The broader MakerNote corpus, additional Kodak
-  layouts and RAW containers follow.
-- Latest verification on macOS matched 374 standard conformance cases and
-  five optional Brotli cases against ExifTool 13.64. All 103 Rust tests and
+- Nikon's three upstream JPEGs match both read modes, including encrypted
+  lens and white-balance values, and the separate PreviewIFD group. The
+  encrypted Nikon layouts that use a dynamic offset table remain open.
+- Next: Sony with its own `VENDORS` entry, followed by the broader
+  MakerNote corpus, additional Kodak layouts and RAW containers.
+- Latest verification on macOS matched 381 standard conformance cases and
+  five optional Brotli cases against ExifTool 13.64. All 104 Rust tests and
   four harness tests passed.
 
 ## resume at milestone 3

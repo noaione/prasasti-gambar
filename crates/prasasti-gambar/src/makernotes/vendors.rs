@@ -3,7 +3,7 @@
 use super::detect::Table;
 use super::{
     Layout, Parent, Tags, apple, canon, casio, flir, fujifilm, ge, jvc, kodak, minolta, motorola,
-    olympus, panasonic, pentax, ricoh, sanyo, sigma,
+    nikon, olympus, panasonic, pentax, ricoh, sanyo, sigma,
 };
 use crate::Metadata;
 
@@ -146,6 +146,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "Pentax", &parent.make, unknown),
+        ),
+        Table::NikonMain | Table::NikonType2 => nikon::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "Nikon", &parent.make, unknown),
         ),
         // shortcut: vendors without a folder are detected and skipped
         _ => {}

@@ -15,6 +15,7 @@ mod kodak;
 mod layout;
 mod minolta;
 mod motorola;
+mod nikon;
 mod olympus;
 mod panasonic;
 mod pentax;
@@ -216,6 +217,11 @@ impl<'a> Block<'a> {
     pub fn i32(&self, at: usize) -> Option<i64> {
         self.at::<4>(at)
             .map(|bytes| (self.order.u32(bytes) as i32).into())
+    }
+
+    pub fn fixed32u(&self, at: usize) -> Option<f64> {
+        self.u32(at)
+            .map(|value| (value as f64 / 65536.0 * 100_000.0).round() / 100_000.0)
     }
 
     pub fn f32(&self, at: usize) -> Option<f64> {
@@ -468,6 +474,12 @@ pub(super) struct Tags<'a> {
 }
 
 impl<'a> Tags<'a> {
+    pub fn with_group(&mut self, group: &'static str, read: impl FnOnce(&mut Self)) {
+        let previous = std::mem::replace(&mut self.group, group);
+        read(self);
+        self.group = previous;
+    }
+
     pub fn new(
         output: &'a mut Metadata,
         group: &'static str,
@@ -533,6 +545,9 @@ fn clean(text: &str) -> String {
 fn printable(value: Value) -> Value {
     match value {
         Value::Text(text) => Value::Text(clean(&text)),
+        Value::Rational(value) if value.denominator == 0 => {
+            Value::Text(if value.numerator == 0 { "undef" } else { "inf" }.into())
+        }
         Value::Rational(value) => {
             let rounded = crate::number::general(value.as_f64(), 10);
             Value::Float(rounded.parse().unwrap_or_else(|_| value.as_f64()))

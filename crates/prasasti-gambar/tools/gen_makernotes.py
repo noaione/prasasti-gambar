@@ -43,6 +43,7 @@ VENDORS = {
     "kodak": ["Kodak::Main"],
     "minolta": ["Minolta::Main"],
     "pentax": ["Pentax::Main", "Pentax::Type2"],
+    "nikon": ["Nikon::Main", "Nikon::Type2"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 
@@ -53,6 +54,43 @@ DETECT = "Image::ExifTool::MakerNotes::Main"
 # Output kinds beyond the value kinds: `filter` keeps the tag when true and
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
+    "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
+    'sprintf("%.2f", $val)': ('format!("{:.2}", $N)', "text"),
+    "5 * 2**($val/24)": ("5.0 * 2.0_f64.powf($N / 24.0)", "num"),
+    '$val ? sprintf("%.2f m",$val) : "inf"': ("focus_display($N)", "text"),
+    "0.01 * 10**($val/40)": ("0.01 * 10.0_f64.powf($N / 40.0)", "num"),
+    'sprintf("0x%02x", $val)': ('format!("0x{:02x}", $I)', "text"),
+    "2**($val/24)": ("2.0_f64.powf($N / 24.0)", "num"),
+    "$val ? 2048 / $val : $val": ("if $N == 0.0 { 0.0 } else { 2048.0 / $N }", "num"),
+    '$val=~s/ / x /;"$val um"': (
+        'format!("{} um", $V.to_string().replace(\' \', " x "))',
+        "text",
+    ),
+    'my ($a,$b,$c)=unpack("C3",$val); $c ? $a*($b/$c) : 0': (
+        "packed_fraction(e.block.data(), false)",
+        "num",
+    ),
+    "$_ = ''; unless ($val & 0x87) { return 'Single-Frame' unless $val; $_ = 'Single-Frame, '; } return $_ . Image::ExifTool::DecodeBits($val, { 0 => 'Continuous', 1 => 'Delay', 2 => 'PC Control', 3 => 'Self-timer', #forum6281 (NC) 4 => 'Exposure Bracketing', 5 => $$self{Model}=~/D70\\b/ ? 'Unused LE-NR Slowdown' : 'Auto ISO', 6 => 'White-Balance Bracketing', 7 => 'IR Control', 8 => 'D-Lighting Bracketing', #forum6281 (NC) 11 => 'Pre-capture', #28 Z9 pre-release burst });": (
+        "shooting_mode($I, cx.model)",
+        "text",
+    ),
+    "sub Image::ExifTool::Exif::PrintLensInfo": ("print_lens_info(&$V)", "text"),
+    "$_ = $val ? Image::ExifTool::DecodeBits($val, { 0 => 'MF', 1 => 'D', 2 => 'G', 3 => 'VR', 4 => '1', #PH 5 => 'FT-1', #PH/IB 6 => 'E', #PH (electromagnetic aperture mechanism) 7 => 'AF-P', #PH/IB }) : 'AF'; # remove commas and change \"D G\" to just \"G\" s/,//g; s/\\bD G\\b/G/; s/ E\\b// and s/^(G )?/E /; # put \"E\" at the start instead of \"G\" s/ 1// and $_ = \"1 $_\"; # put \"1\" at start s/FT-1 // and $_ .= ' FT-1'; # put \"FT-1\" at end return $_;": (
+        "lens_type($I)",
+        "text",
+    ),
+    "$_=$val;s/^0 //;$_": ("print_iso_pair(&$V, false)", "text"),
+    '$val ? sprintf("%+.1f",$val) : 0': ("compensation_display($N)", "text"),
+    'my ($a,$b,$c)=unpack("c3",$val); $c ? $a*($b/$c) : 0': (
+        "packed_fraction(e.block.data(), true)",
+        "num",
+    ),
+    "$_=$val;s/^0 //;s/^1 (\\d+)/Hi $1/;$_": ("print_iso_pair(&$V, true)", "text"),
+    "$_=$val;s/^(\\d{2})/$1\\./;s/^0//;$_": ("version_display(&$V)", "text"),
+    '$_=$val; /^[\\x00-\\x09]/ and $_=join("",unpack("CCCC",$_)); $_': (
+        "version_value(e.block.data())",
+        "text",
+    ),
     'sprintf("%.1f", $val)': ('format!("{:.1}", $N)', "text"),
     'sprintf("%.0f", $val)': ('format!("{:.0}", $N)', "text"),
     'sprintf("%.2f s",$val) . ($val > 254.5/60 ? " or longer" : "")': (
@@ -372,6 +410,7 @@ FORMATS = {
     "rational32u": (4, "rat", "rational32u"),
     "rational64u": (8, "rat", "rational64u"),
     "rational64s": (8, "rat", "rational64s"),
+    "fixed32u": (4, "num", "fixed32u"),
     "float": (4, "num", "f32"),
     "double": (8, "num", "f64"),
     "string": (1, "text", ""),
@@ -555,9 +594,9 @@ def split_top(code: str, words: tuple[str, ...]) -> list[str] | None:
 
 def process(table: dict[str, Any]) -> str | None:
     proc = table.get("process_proc")
-    if proc is None:
+    if proc is None or proc == "sub Image::ExifTool::Nikon::ProcessNikon":
         return "ifd"
-    if proc.endswith("::ProcessBinaryData"):
+    if proc.endswith(("::ProcessBinaryData", "Nikon::ProcessNikonEncrypted")):
         return "binary"
     if proc.endswith("Canon::ProcessSerialData"):
         return "serial"
@@ -585,6 +624,22 @@ def finish(function: str) -> str:
     head, _, body = function.partition("\n")
     if not head.startswith("@signature "):
         return function
+    # Removing an unused state store can leave a nested unknown-tag guard.
+    body = re.sub(
+        r"^if (.+) \{\n    if out\.unknown \{\n((?:        .*\n)+)    \}\n\}",
+        lambda match: "\n".join(
+            collapse(
+                match[1],
+                [
+                    "if out.unknown {",
+                    *(line[4:] for line in match[2].splitlines()),
+                    "}",
+                ],
+            )
+        ),
+        body,
+        flags=re.MULTILINE,
+    )
     return f"{signature(head.removeprefix('@signature '), body.splitlines())}\n{body}"
 
 
@@ -748,6 +803,8 @@ class Generator:
 
     def translate(self, code: str, data: str, count: str) -> str | None:
         code = code.strip().replace("$self->{", "$$self{")
+        if code == r"$$valPt =~ /^02(\d{2})/ and $1 < 11":
+            return f"early_color_balance({data})"
         while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
             code = code[1:-1].strip()
         for words, joiner in ((("or", "||"), " || "), (("and", "&&"), " && ")):
@@ -755,7 +812,11 @@ class Generator:
                 items = [self.translate(part, data, count) for part in parts]
                 if any(item is None for item in items):
                     return None
-                return "(" + joiner.join(item for item in items if item) + ")"
+                return (
+                    "("
+                    + joiner.join(dict.fromkeys(item for item in items if item))
+                    + ")"
+                )
         if code.startswith("not "):
             inner = self.translate(code[4:], data, count)
             return inner and f"!({inner})"
@@ -893,6 +954,19 @@ class Generator:
         if source == "$$self{OPTIONS}{Unknown} ? $val : undef":
             value.conds.append("out.unknown")
             return
+        if (
+            self.vendor == "nikon"
+            and value.kind == "text"
+            and (
+                match := re.fullmatch(
+                    r"\$val ?=~ ?/((?:\\.|[^/])*)/ ?\? ?\$val ?: ?undef", source
+                )
+            )
+        ):
+            name = self.pattern("(?-u)" + match[1], "bytes")
+            if name:
+                value.conds.append(f"{name}.is_match({value.var}.as_bytes())")
+                return
         if store := STORE.fullmatch(source):
             if store["undef"]:
                 self.raw_conv({"code": "$val ? $val : undef"}, value)
@@ -1207,6 +1281,33 @@ class Generator:
             return []
         if process(target) == "ifd":
             return self.sub_ifd(table, block, sub or {})
+        if sub is not None:
+            proc = sub.get("ProcessProc") or target.get("process_proc", "")
+            if proc.endswith("Nikon::ProcessNikonEncrypted"):
+                if (target.get("vars") or {}).get("NIKON_OFFSETS"):
+                    self.note(
+                        "Process", f"encrypted directory with dynamic offsets: {table}"
+                    )
+                    return []
+                start = int(sub.get("DecryptStart", 0))
+                offset = start + int(sub["DirOffset"]) if "DirOffset" in sub else 0
+                order = {
+                    None: "None",
+                    "BigEndian": "Some(ByteOrder::Big)",
+                    "LittleEndian": "Some(ByteOrder::Little)",
+                }.get(sub.get("ByteOrder"))
+                if order is None:
+                    self.note("Process", f"encrypted directory byte order: {sub}")
+                    return []
+                return collapse(
+                    f"let Some(data) = decrypt({block}.data(), {start}, cx.keys)",
+                    [
+                        f"let r = decrypted_block(&data, {block}, {order});",
+                        f"{self.names[table]}(r.rest({offset}), cx, out);",
+                    ],
+                )
+            if start := re.fullmatch(r"\$valuePtr ?\+ ?(\d+)", sub.get("Start", "")):
+                block = f"{block}.rest({start[1]})"
         return [f"{self.names[table]}({block}, cx, out);"]
 
     def sub_ifd(self, table: str, block: str, sub: dict[str, Any]) -> list[str]:
@@ -1248,6 +1349,9 @@ class Generator:
             f"{self.names[table]}(&sub, cx, out);",
             "}",
         ]
+        group = self.tables[table].get("groups", {}).get("1")
+        if group and group != self.group:
+            loop = [f"out.with_group({text(group)}, |out| {{", *loop, "});"]
         validate = sub.get("Validate")
         if validate is None:
             return loop
@@ -1298,6 +1402,17 @@ class Generator:
                     info.get("condition"), "e.block.data()", "e.count"
                 )
                 if condition != "false":
+                    if (
+                        name == "Image::ExifTool::Nikon::Main"
+                        and "printconv" not in info
+                        and info.get("writable") == "string"
+                    ):
+                        info = {
+                            **info,
+                            "printconv": {
+                                "code": "sub Image::ExifTool::Nikon::FormatString"
+                            },
+                        }
                     branches.append((condition, self.ifd_tag(info)))
                 if condition == "true":
                     break
@@ -1577,6 +1692,7 @@ class Generator:
                 initial_state = "State { maker_note_sigma_ver: note_version(data) }"
             code += "\nnote_version(data)"
         context = ["model: &'a str,"] if "cx.model" in code else []
+        keys = "cx.keys" in code
         offsets = "cx.offsets" in code
         reads = []
         for index, root in enumerate(self.roots):
@@ -1586,6 +1702,13 @@ class Generator:
                     f"{self.names[root]}(&entry, &mut cx, out);",
                     "}",
                 ]
+                if keys and root == "Image::ExifTool::Nikon::Main":
+                    body = [
+                        "let directory = entries(data, at, *layout);",
+                        "cx.keys = decryption_keys(&directory, model);",
+                        f"for entry in directory {{ {self.names[root]}(&entry, &mut cx, out); }}",
+                    ]
+                    code += "\ndecryption_keys(&directory, model)"
             else:
                 block = "Block::new(data.get(layout.start..).unwrap_or_default(), layout.order)"
                 body = [f"{self.names[root]}({block}, &mut cx, out);"]
@@ -1594,7 +1717,7 @@ class Generator:
         reads.append("}")
         uses_entries = any(process(self.tables[root]) == "ifd" for root in self.roots)
         at = "at" if uses_entries else "_at"
-        model = "model" if context else "_model"
+        model = "model" if context or keys else "_model"
         lifetime = "<'a>" if context else ""
         return "\n".join(
             [
@@ -1611,6 +1734,7 @@ class Generator:
                 f"pub(super) struct Context{lifetime} {{",
                 *context,
                 *(["offsets: i64,"] if offsets else []),
+                *(["keys: Option<(u8, u8)>,"] if keys else []),
                 *(["state: State,"] if state else []),
                 "}\n",
                 *(
@@ -1626,6 +1750,7 @@ class Generator:
                 "let mut cx = Context {"
                 + ("model," if context else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")
+                + ("keys: None," if keys else "")
                 + (f"state: {initial_state}," if state else "")
                 + "};",
                 *reads,

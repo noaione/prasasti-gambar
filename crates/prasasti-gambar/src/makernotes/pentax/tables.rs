@@ -3,13 +3,12 @@
 use std::sync::LazyLock;
 
 use super::{
-    battery_display, bracket_display, bracket_values, compensation_display, date_display,
-    exposure_display, guide_number, half_press_time, lens_code, manufacture_date, metering_display,
-    pentax_date_code, pentax_ev, pentax_firmware, pentax_time_code, relist, shutter_count,
-    time_display,
+    battery_display, bracket_display, bracket_values, date_display, exposure_display, guide_number,
+    half_press_time, lens_code, manufacture_date, metering_display, pentax_date_code, pentax_ev,
+    pentax_firmware, pentax_time_code, relist, shutter_count, time_display,
 };
 use crate::Value;
-use crate::makernotes::convert::{exposure_time, integers, word_string};
+use crate::makernotes::convert::{compensation_display, exposure_time, integers, word_string};
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
 
