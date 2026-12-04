@@ -77,7 +77,11 @@ fn parse_edit(input: &Json) -> Result<Edit, Box<dyn Error>> {
         "remove" => Ok(Edit::remove(selector(input)?)),
         "clear" => Ok(Edit::ClearExif),
         "copy" => {
-            let image = read_path(text(input, "source")?, &Default::default())?;
+            let path = text(input, "source")?;
+            let image = read_path(path, &Default::default())?;
+            for diagnostic in image.diagnostics() {
+                eprintln!("Warning: {} - {path}", diagnostic.message);
+            }
             let source = selector(&input["source_tag"])?;
             let tag = image
                 .get(&source)

@@ -66,9 +66,9 @@ write coverage are later gates.
 The combined fixture `ExifTool.jpg` also contains XMP, IPTC,
 FlashPix, MPF, and trailers. The JPEG suite uses it for selected default reads
 and JFXX extraction. The milestone 0 full-tag and edit snapshots of that
-fixture remain reference-only. The original copy case targeting `Canon.jpg`
-would need MakerNote relocation. The native suite instead copies an EXIF tag
-from `GPS.jpg` into `Writer.jpg` and checks the adapter's backup bytes.
+fixture remain reference-only. Milestone 3 adds the original copy case
+from `ExifTool.jpg` to `Canon.jpg`. The native suite also copies an EXIF
+tag from `GPS.jpg` into `Writer.jpg` and checks the adapter's backup bytes.
 The absent-delete case uses an absent EXIF tag. XMP deletion, BMP write
 diagnostics, and XMP creation still have only reference captures.
 
@@ -321,9 +321,10 @@ conformance diff needs, so milestone 3 is built in three layers:
 
 ### status
 
-- Done: step 1, and the read half of step 2. `makernotes-canon-numeric` and
+- Done: steps 1 and 2. `makernotes-canon-numeric` and
   `makernotes-canon-display` match ExifTool for every `MakerNotes:` tag of
-  `Canon.jpg`. The whole suite is 336 matched cases.
+  `Canon.jpg`. `makernotes-canon-copy-artist` also matches the reference's
+  complete output, backup, and source warning when copying from `ExifTool.jpg`.
 - [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes Rust code into
   `src/makernotes/<vendor>/tables.rs`, never data for the runtime to
   interpret:
@@ -360,12 +361,13 @@ conformance diff needs, so milestone 3 is built in three layers:
 - [makernotes/layout.rs](../src/makernotes/layout.rs) ports `FixBase`
   (value-block gaps, entry-based offsets, the Canon footer) and
   `GetMakerNoteOffset`. Not applied yet (`shortcut:` in `makernotes/mod.rs`):
-  `FixOffsets`, `Validate`, the OlympusCAMER and MakerNoteSigmaVer flags, and
-  the `MakerNoteByteOrder` tag.
+  `FixOffsets`, `Validate`, the OlympusCAMER flag, and the
+  `MakerNoteByteOrder` tag. The Sigma reader gets MakerNoteSigmaVer from
+  the note header.
 - Read vendors: Canon, Casio (both types), JVC, FujiFilm, Sanyo, Ricoh,
-  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak and Minolta, each with
-  `makernotes-<sample>` cases. Olympus cases cover the text directory,
-  embedded IFDs, and offset-based SubIFDs.
+  Motorola, GE, FLIR, Apple, Panasonic, Olympus, Sigma, Kodak and Minolta,
+  each with `makernotes-<sample>` cases. Olympus cases cover the text
+  directory, embedded IFDs, offset-based SubIFDs, and an invalid E-1 preview.
   `vendors.rs` is generated and dispatches the detected table to them.
 - An IFD inside an entry (`Entry::ifd`) takes the subdirectory's `Start`,
   `Base` and `ByteOrder` and a byte-pattern `Validate`; other forms are

@@ -1768,6 +1768,22 @@ def scenarios() -> list[Scenario]:
             ],
             source=GPS,
         ),
+        scenario_edit(
+            "makernotes-canon-copy-artist",
+            "Canon.jpg",
+            ["-IFD0:Artist"],
+            [
+                {
+                    "edit": "copy",
+                    "source": COMBINED,
+                    "source_tag": {"group": "IFD0", "name": "Artist"},
+                    "group": "IFD0",
+                    "name": "Artist",
+                }
+            ],
+            include=("EXIF:", "MakerNotes:"),
+            source=COMBINED,
+        ),
     ]
 
 
