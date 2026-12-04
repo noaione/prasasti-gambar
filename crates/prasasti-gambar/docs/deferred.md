@@ -45,10 +45,6 @@ Recorded separately from the milestone 2 gate.
     structures and lists of structures (`-XMP-xxx:Struct={...}`,
     flattened field names), including repair of paths inside structures
     (`src/xmp/write.rs:1204`).
-  - Shifts touch only the first alternative of a lang-alt tag
-    (`src/xmp/write.rs:898`), and each value of a date list gets its own
-    shift where the reference reuses the first one's offset
-    (`src/shift.rs:261`).
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:64`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and

@@ -66,9 +66,10 @@ fn resolve(selector: &TagSelector) -> Option<Target> {
             .collect(),
     )?;
     let lang = super::standard_lang(&lang.replace('_', "-"));
+    // an explicit x-default edits only that alternative, as in the reference
     Some(Target {
         entry,
-        lang: (lang != "x-default").then_some(lang),
+        lang: Some(lang),
     })
 }
 
@@ -883,30 +884,18 @@ fn exif_date(value: &str) -> String {
     }
 }
 
-/// Shifts the existing value at `path`; a shift never creates a tag.
-fn shift_one(
-    capture: &mut BTreeMap<String, Captured>,
-    path: &str,
+/// The escaped value a shift gives the existing escaped `old`, or `None`
+/// when it cannot shift or changes nothing.
+fn shifted(
+    old: &str,
     entry: &Entry,
-    lang: &str,
+    lang: Option<&str>,
     shift: &Shift,
     warnings: &mut Vec<String>,
-) -> bool {
-    let Some((old, attrs)) = capture.get(path) else {
-        return false;
-    };
-    // shortcut: only the alternative at the list's first place is shifted,
-    // until a lang-alt tag holding numbers turns up
-    if entry.3 == Kind::LangAlt
-        && attrs
-            .get("xml:lang")
-            .map_or("x-default".into(), |l| l.to_ascii_lowercase())
-            != lang
-    {
-        return false;
-    }
+) -> Option<String> {
     let text = unescape(old);
-    let name = entry.2;
+    // a lang-alt alternative has the language in its name
+    let name = lang.map_or_else(|| entry.2.to_owned(), |lang| format!("{}-{lang}", entry.2));
     let shifted = match shift {
         Shift::Time(shift) => crate::shift::time(&exif_date(&text), shift)
             .map_err(|error| format!("{error} when shifting {name}")),
@@ -933,20 +922,13 @@ fn shift_one(
             if !warnings.contains(&message) {
                 warnings.push(message);
             }
-            return false;
+            return None;
         }
     };
-    let Ok(new) = check(entry.3, &Value::Text(shifted)).map(|text| escape(&text)) else {
-        return false;
-    };
-    if new == *old {
-        return false;
-    }
-    let mut attrs = attrs.clone();
-    attrs.remove("rdf:value");
-    attrs.remove("rdf:resource");
-    capture.insert(path.to_owned(), (new, attrs));
-    true
+    let new = check(entry.3, &Value::Text(shifted))
+        .map(|text| escape(&text))
+        .ok()?;
+    (new != old).then_some(new)
 }
 
 /// The same tag name in the other namespaces that write it.
@@ -1292,8 +1274,46 @@ fn apply_one(
     let capture = &mut packet.capture;
     let mut changed = repair_path(capture, &mut path, entry, warnings);
     if let Some(shift) = &change.shift {
+        if !lang_alt {
+            let Some((old, attrs)) = capture.get(&path) else {
+                return changed;
+            };
+            let Some(new) = shifted(old, entry, lang_code, shift, warnings) else {
+                return changed;
+            };
+            let mut attrs = attrs.clone();
+            attrs.remove("rdf:value");
+            attrs.remove("rdf:resource");
+            capture.insert(path, (new, attrs));
+            return true;
+        }
+        // the reference shifts the alternative in the edited language and
+        // writes the result as a set of that language
         let lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();
-        return shift_one(capture, &path, entry, &lang, shift, warnings) || changed;
+        let found = capture.iter().find(|(key, (_, attrs))| {
+            (**key == path || same_but_indices(&path, key))
+                && attrs
+                    .get("xml:lang")
+                    .map_or("x-default".into(), |l| l.to_ascii_lowercase())
+                    == lang
+        });
+        let Some(new) =
+            found.and_then(|(_, (old, _))| shifted(old, entry, lang_code, shift, warnings))
+        else {
+            return changed;
+        };
+        let set = Change {
+            target: Target {
+                entry,
+                lang: change.target.lang.clone(),
+            },
+            values: Some(vec![new]),
+            only: None,
+            shift: None,
+            edits: Vec::new(),
+            edit_only: change.edit_only,
+        };
+        return apply_one(packet, &set, state, warnings) || changed;
     }
     let mut del_paths: Vec<String> = Vec::new();
     let new_lang = lang_code.unwrap_or("x-default").to_ascii_lowercase();

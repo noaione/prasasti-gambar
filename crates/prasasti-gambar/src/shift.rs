@@ -258,9 +258,9 @@ pub(crate) fn check_time(shift: &str) -> Result<(), String> {
 /// Shifts a date/time in the reference's `YYYY:mm:dd HH:MM:SS` form by a
 /// shift string that starts with its direction, keeping the layout of the
 /// value. The reference's `ShiftTime` without a saved offset.
-// shortcut: each value gets its own shift; the reference reuses the first
-// value's offset for later items of the same tag, which only lists of dates
-// would show. Upgrade with a date list that shifts across a month end.
+// The reference saves the first shift's offset for later values of the same
+// new value; within one file a shifted tag holds a single value (`+=` adds
+// items to a list), so no offset is saved here.
 pub(crate) fn time(value: &str, shift: &str) -> Result<String, String> {
     let (direction, shift) = match shift.strip_prefix('-') {
         Some(rest) => (-1.0, rest),

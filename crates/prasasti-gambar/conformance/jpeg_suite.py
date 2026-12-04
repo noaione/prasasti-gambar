@@ -2467,6 +2467,30 @@ def scenarios() -> list[Scenario]:
                 "-XMP:FNumber=2.8",
             ],
         ),
+        # a lang-alt shift edits the alternative in its language; without a
+        # language it replaces the whole tag, and x-default edits only itself
+        xmp_edit(
+            "xmp-items-shift-lang-alt-sidecar",
+            "XMP.xmp",
+            [
+                "-XMP:Title-de+=1",
+                "-XMP:Description+=1",
+                "-XMP:Rights-x-default=9",
+            ],
+            [
+                add_items("Title-de", "1", "XMP"),
+                add_items("Description", "1", "XMP"),
+                set_tag("Rights-x-default", "9", "XMP"),
+            ],
+            setup=[
+                "-XMP:Title=5",
+                "-XMP:Title-de=7",
+                "-XMP:Description=2",
+                "-XMP:Description-de=3",
+                "-XMP:Rights=4",
+                "-XMP:Rights-fr=6",
+            ],
+        ),
         # EXIF `+=` shifts numbers and dates, `-=` shifts dates and otherwise
         # deletes a matching value; a set after it replaces only a match
         *(
