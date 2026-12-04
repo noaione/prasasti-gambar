@@ -100,9 +100,6 @@ are further layouts, each needing a fixture.
 - `crates/metagambar/conformance` has no Ruff configuration, so
   `ruff format` uses 88 columns there while the rest of the repository uses
   120. Add a config if the wider style is wanted.
-- The XMP catalog generator was never checked in. Regenerating
-  `src/xmp/catalog.rs` needs a new generator; the milestone 3 tag-table
-  generator should cover XMP too.
 
 
 ## 6. native RAW conformance
