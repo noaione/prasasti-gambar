@@ -1036,20 +1036,27 @@ pub(crate) fn extract_svg(data: &[u8], output: &mut Metadata) -> Vec<String> {
 }
 
 pub(crate) fn extract_xml(data: &[u8], output: &mut Metadata) -> Vec<String> {
-    extract_generic_xml(data, output, false)
+    extract_generic_xml(data, output, false, false)
 }
 
-pub(crate) fn extract_xisf(data: &[u8], output: &mut Metadata) -> Vec<String> {
-    extract_generic_xml(data, output, true)
+pub(crate) fn extract_xisf(data: &[u8], output: &mut Metadata, structured: bool) -> Vec<String> {
+    extract_generic_xml(data, output, true, structured)
 }
 
-fn extract_generic_xml(data: &[u8], output: &mut Metadata, xisf: bool) -> Vec<String> {
+fn extract_generic_xml(
+    data: &[u8],
+    output: &mut Metadata,
+    xisf: bool,
+    structured: bool,
+) -> Vec<String> {
     let data = decode(data);
     let lookup = lookup();
     let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
     let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
     parser.xisf = xisf;
+    parser.xisf_structured = structured;
     parser.element(0, data.len(), &mut Vec::new());
+    let mut structures = HashMap::new();
     for event in parser.events {
         let Event::Property(mut property) = event else {
             continue;
@@ -1059,7 +1066,7 @@ fn extract_generic_xml(data: &[u8], output: &mut Metadata, xisf: bool) -> Vec<St
                 .props
                 .retain(|path| !matches!(path.as_str(), "xisf" | "Metadata" | "Property"));
         }
-        let Some((name, _, _)) = tag_id(&property.props) else {
+        let Some((name, _, mut levels)) = tag_id(&property.props) else {
             continue;
         };
         let value = parse::unescape(&property.value);
@@ -1103,7 +1110,36 @@ fn extract_generic_xml(data: &[u8], output: &mut Metadata, xisf: bool) -> Vec<St
         {
             tag.location = Some(format!("XML-{namespace}").into());
         }
+        if structured && (levels.len() > 1 || !levels[0].1.is_empty()) {
+            for (name, _) in &mut levels {
+                *name = ucfirst(name);
+            }
+            let (name, indices) = &levels[0];
+            let index = *structures.entry(name.clone()).or_insert_with(|| {
+                let value = if indices.is_empty() {
+                    Value::Struct(Vec::new())
+                } else {
+                    Value::List(Vec::new())
+                };
+                let mut structure = Tag::new(Group::Xml, name, value);
+                structure.list = !indices.is_empty();
+                output.tags.push(structure);
+                output.tags.len() - 1
+            });
+            let tree = &mut output.tags[index].raw;
+            let mut root = vec![(
+                name.clone(),
+                std::mem::replace(tree, Value::Text(String::new())),
+            )];
+            // The flat view retains leaves whose paths collide in the tree.
+            let _ = place(&mut root, &levels, tag.raw.clone());
+            *tree = root.pop().expect("root field").1;
+        }
         output.tags.push(tag);
+    }
+    for index in structures.into_values() {
+        let tag = &mut output.tags[index];
+        tag.printed = Some(tag.raw.clone());
     }
     parser.warnings
 }

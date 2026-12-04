@@ -963,3 +963,73 @@ fn reads_openexr_parts_with_separate_attributes_and_main_dimensions() {
     options.extract_exr_parts = false;
     assert!(read_bytes(data, &options).is_ok());
 }
+
+#[test]
+fn projects_xisf_structures_and_keeps_flat_binary_values() {
+    let xml = br#"<xisf version="1.0">
+<Image geometry="2:3:1"><Data encoding="base64">AQID</Data></Image>
+<Image id="Calibration" geometry="1:1:1">
+<Property id="Instrument:Model" value="Example"/>
+<Resolution horizontal="72" unit="inch"/>
+</Image>
+</xisf>"#;
+    let mut data = b"XISF0100".to_vec();
+    data.extend(u32::try_from(xml.len()).unwrap().to_le_bytes());
+    data.extend([0; 4]);
+    data.extend(xml);
+
+    let image = TagSelector::qualified(Group::Xml, "Image");
+    let mut options = metagambar::ReadOptions::default();
+    let flat = read_bytes(&data, &options).unwrap();
+    assert!(flat.get(&image).is_none());
+    options.extract_xisf_structures = true;
+    let projected = read_bytes(&data, &options).unwrap();
+    let structure = projected.get(&image).unwrap();
+    let expected = Value::Struct(vec![
+        (
+            "Data".into(),
+            Value::Struct(vec![("Encoding".into(), "base64".into())]),
+        ),
+        ("Geometry".into(), "2:3:1".into()),
+    ]);
+    assert_eq!(structure.value(), &expected);
+    assert_eq!(structure.printed_value(), expected);
+    assert_eq!(
+        projected
+            .get(&TagSelector::qualified(Group::Xml, "ImageData"))
+            .unwrap()
+            .binary_value()
+            .unwrap(),
+        Some(b"AQID".as_slice())
+    );
+
+    let calibration = projected
+        .get(&TagSelector::qualified(Group::Xml, "Calibration"))
+        .unwrap();
+    assert_eq!(
+        calibration.value(),
+        &Value::Struct(vec![
+            ("Geometry".into(), "1:1:1".into()),
+            ("Model".into(), "Example".into()),
+            (
+                "Resolution".into(),
+                Value::Struct(vec![
+                    ("Horizontal".into(), "72".into()),
+                    ("Unit".into(), "inch".into()),
+                ]),
+            ),
+        ])
+    );
+    assert!(projected.tags().iter().any(|tag| {
+        tag.location() == "XML-Instrument"
+            && tag.name() == "CalibrationModel"
+            && tag.display_value() == "Example"
+    }));
+    assert_eq!(
+        projected
+            .get(&TagSelector::named("ImageWidth"))
+            .unwrap()
+            .value(),
+        &2u32.into()
+    );
+}

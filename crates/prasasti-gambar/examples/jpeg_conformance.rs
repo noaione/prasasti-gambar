@@ -148,6 +148,8 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
             | "jpeg-unstructured-numeric"
             | "jpeg-duplicates-display"
             | "jpeg-duplicates-numeric"
+            | "xisf-structured-display"
+            | "xisf-structured-numeric"
     );
     let mut groups = Vec::new();
     let mut occurrences: Vec<_> = image.tags().iter().collect();
@@ -214,10 +216,16 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                 | "jpeg-flat-numeric"
                 | "jpeg-duplicates-numeric"
                 | "jpeg-unstructured-numeric"
+                | "xisf-structured-numeric"
         );
         let value = match tag.value() {
             // XMP keeps lists and structures, the reference's -struct output
             Value::Struct(_) if tag.group() == Group::Svg => structured(tag.value(), numeric_mode),
+            Value::Struct(_) | Value::List(_)
+                if tag.group() == Group::Xml && profile.starts_with("xisf-structured-") =>
+            {
+                structured(tag.value(), numeric_mode)
+            }
             _ if tag.group() == Group::Xmp
                 && (tag.is_list() || tag.printed_value() != Value::Text(tag.display_value())) =>
             {
@@ -268,6 +276,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let profile = text(&request, "profile")?;
             let mut options = metagambar::ReadOptions::default();
             options.unknown_tags = request["unknown_tags"].as_bool().unwrap_or_default();
+            options.extract_xisf_structures = profile.starts_with("xisf-structured-");
             if profile == "binary" {
                 let selected = selector(&request["selector"])?;
                 let xml = request["selector"]["name"].as_str() == Some("XML");

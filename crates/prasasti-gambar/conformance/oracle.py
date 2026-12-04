@@ -28,6 +28,8 @@ PROFILES = {
     "jpeg-unstructured-numeric": ("-a", "-G0:1", "-s", "-n"),
     "jpeg-flat-numeric": ("-a", "-G0:1", "-s", "-n"),
     "jpeg-grouped-numeric": ("-a", "-G0:1", "-s", "-n"),
+    "xisf-structured-display": ("-a", "-G0:1", "-s"),
+    "xisf-structured-numeric": ("-a", "-G0:1", "-s", "-n"),
 }
 
 
@@ -113,13 +115,16 @@ class Oracle:
             )
 
     def run(
-        self, args: Sequence[str | Path], cwd: Path
+        self, args: Sequence[str | Path], cwd: Path, *, stable_hash: bool = False
     ) -> subprocess.CompletedProcess[bytes]:
+        env = self.env
+        if stable_hash:
+            env = {**env, "PERL_HASH_SEED": "0", "PERL_PERTURB_KEYS": "0"}
         try:
             return subprocess.run(
                 [self.perl, "-I", self.root / "lib", *args],
                 cwd=cwd,
-                env=self.env,
+                env=env,
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -127,12 +132,17 @@ class Oracle:
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ReferenceError(str(exc)) from exc
 
-    def cli(self, args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
-        return self.run((self.executable, "-config", "", *args), cwd)
+    def cli(
+        self, args: Sequence[str], cwd: Path, *, stable_hash: bool = False
+    ) -> subprocess.CompletedProcess[bytes]:
+        return self.run(
+            (self.executable, "-config", "", *args), cwd, stable_hash=stable_hash
+        )
 
     def read(
         self, profile: str, args: Sequence[str], cwd: Path
     ) -> tuple[dict[str, object], dict[str, object]]:
+        xisf = profile.startswith("xisf-structured-")
         if profile == "binary":
             command = ("-b", *args)
         else:
@@ -140,10 +150,13 @@ class Oracle:
                 struct = ()
             elif profile.startswith("jpeg-unstructured-"):
                 struct = ("-api", "StructFormat=JSONQ")
+            elif xisf:
+                # XISF image data is both a scalar and an attribute container.
+                struct = ("-api", "Struct=2", "-api", "StructFormat=JSONQ")
             else:
                 struct = ("-struct", "-api", "StructFormat=JSONQ")
             command = ("-j", *struct, "--System:all", *PROFILES[profile], *args)
-        result = self.cli(command, cwd)
+        result = self.cli(command, cwd, stable_hash=xisf)
         evidence = {"args": command, "exit_code": result.returncode}
         observation: dict[str, object] = {"diagnostics": diagnostics(result)}
         if profile == "binary":

@@ -1681,6 +1681,17 @@ def scenarios() -> list[Scenario]:
         ],
         *[
             scenario_read(
+                f"xisf-structured-{mode}",
+                "XISF.xisf",
+                f"xisf-structured-{mode}",
+                include=RASTER_READ,
+                exclude=RASTER_EXCLUDE,
+                metadata="XISF structured XML",
+            )
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
                 f"{Path(filename).stem.lower()}-{mode}",
                 filename,
                 (

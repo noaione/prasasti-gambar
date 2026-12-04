@@ -310,7 +310,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | XCF | GIMP image properties and embedded EXIF, XMP, ICC and IPTC. Both read modes and write refusal match upstream. |
 | DPX | Fixed image, orientation and acquisition header fields match both read modes. Write refusal matches upstream. |
 | MIFF | ImageMagick text headers and embedded Photoshop/IPTC, EXIF and XMP. Both read modes and write refusal match upstream. |
-| XISF | Flattened XML properties, the original XML block and embedded image data. Both flattened read modes and write refusal match upstream. Structured read projection remains open. |
+| XISF | Flattened XML properties, the original XML block and embedded image data. `ReadOptions::extract_xisf_structures` also returns nested metadata, with display and numeric cases against ExifTool's combined structured and flattened output. The tree keeps the first conflicting shape in XML order, and flattened tags retain the values from both shapes. Write refusal matches. |
 | WPG | WordPerfect Graphics record sequences and dimensions. Both read modes and write refusal match upstream. A version 2 fixture remains open. |
 | PaintShop Pro | Image and creator blocks, including its IFD-relative embedded EXIF. Both read modes and write refusal match upstream with the character encoding scoped in the comparison. More version and alias fixtures remain open. |
 | Kodak Photo CD | Image Pac header at the second sector, including scene balance and film IDs. Both read modes and write refusal match upstream. |

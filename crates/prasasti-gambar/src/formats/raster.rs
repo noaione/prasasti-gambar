@@ -161,7 +161,7 @@ pub(crate) fn read(
         Format::Xcf => xcf::read(input, options)?,
         Format::Dpx => dpx(input, options, &mut budget)?,
         Format::Miff => miff::read(input, options)?,
-        Format::Xisf => xisf(input, &mut budget)?,
+        Format::Xisf => xisf(input, options, &mut budget)?,
         Format::Wpg => wpg::read(input, options)?,
         Format::Psp => psp::read(input, options, file_extension)?,
         Format::PhotoCd => photocd::read(input, options)?,
@@ -1061,7 +1061,11 @@ fn dpx(
     Ok(output)
 }
 
-fn xisf(input: &mut (impl Read + Seek), budget: &mut u64) -> Result<Metadata, Error> {
+fn xisf(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    budget: &mut u64,
+) -> Result<Metadata, Error> {
     let header = blocks::bytes(input, 0..16, budget)?;
     let length = u64::from(le32(&header, 8));
     let end = input.seek(SeekFrom::End(0))?;
@@ -1071,7 +1075,7 @@ fn xisf(input: &mut (impl Read + Seek), budget: &mut u64) -> Result<Metadata, Er
         return Ok(output);
     }
     let xml = blocks::bytes(input, 16..16 + length, budget)?;
-    let warnings = crate::xmp::extract_xisf(&xml, &mut output);
+    let warnings = crate::xmp::extract_xisf(&xml, &mut output, options.extract_xisf_structures);
     for message in warnings {
         warn(&mut output, 16, message);
     }
