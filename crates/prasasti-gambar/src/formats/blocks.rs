@@ -280,6 +280,72 @@ pub(super) fn rewrite_secondary(
     Ok((changes, report))
 }
 
+pub(super) type ChunkChange = (Family, Option<usize>, Vec<u8>);
+
+/// Edits repeated metadata blocks in place, one occurrence at a time.
+pub(super) fn rewrite_repeated(
+    edits: &[Edit],
+    families: &[Family],
+    options: &WriteOptions,
+    xmp_carrier: xmp::Carrier,
+    chunks: impl Iterator<Item = (usize, Family)>,
+    mut read: impl FnMut(usize, Family) -> Result<Vec<u8>, Error>,
+) -> Result<(Vec<ChunkChange>, WriteReport), Error> {
+    let mut occurrences = vec![Vec::new(); families.len()];
+    for (index, family) in chunks {
+        if let Some(slot) = families.iter().position(|&allowed| allowed == family) {
+            occurrences[slot].push(index);
+        }
+    }
+    let matching = |family| {
+        let slot = families
+            .iter()
+            .position(|&allowed| allowed == family)
+            .expect("routed family");
+        &occurrences[slot]
+    };
+    let most = families
+        .iter()
+        .filter(|family| edits.iter().any(|edit| family.writes(edit)))
+        .map(|&family| matching(family).len())
+        .max()
+        .unwrap_or(0)
+        .max(1);
+    let secondary = vec![true; edits.len()];
+    let mut changes = Vec::new();
+    let mut report = WriteReport {
+        outcomes: vec![EditOutcome::Absent; edits.len()],
+        warnings: Vec::new(),
+    };
+    for nth in 0..most {
+        let at = |family| matching(family).get(nth).copied();
+        let (pass, result) = rewrite_secondary(
+            edits,
+            if nth == 0 { &[] } else { &secondary },
+            families,
+            options,
+            false,
+            xmp_carrier,
+            |family| at(family).map(|index| read(index, family)).transpose(),
+        )?;
+        changes.extend(
+            pass.into_iter()
+                .map(|(family, bytes)| (family, at(family), bytes)),
+        );
+        for (outcome, next) in report.outcomes.iter_mut().zip(result.outcomes) {
+            if next == EditOutcome::Applied {
+                *outcome = next;
+            }
+        }
+        for warning in result.warnings {
+            if !report.warnings.contains(&warning) {
+                report.warnings.push(warning);
+            }
+        }
+    }
+    Ok((changes, report))
+}
+
 pub(super) fn decompress(bytes: &[u8], budget: &mut u64) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
     ZlibDecoder::new(bytes)

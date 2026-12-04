@@ -35,7 +35,7 @@ them first.
 | FujiFilm RAF writes are refused | `src/formats/raster.rs` | RAF is read as a read-only format; the reference's `WriteRAF` rewrites the JPEG preview and the header offsets | An EXIF edit on `FujiFilm.raf` matches the reference |
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
 | DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
-| Duplicate WebP/FLIF/GIF metadata chunks, GIF XMP with NUL | `webp.rs:337`, `flif.rs:262`, `gif.rs:316`, `gif.rs:400` | Refused for safety; the reference behaviour is unverified | A fixture per case shows what the reference does, then match or keep refusing with a matching case |
+| Duplicate WebP metadata chunks | `src/formats/webp.rs` | Refused for safety | Match ExifTool for repeated EXIF, XMP and ICC while keeping the RIFF length consistent with the emitted chunks |
 | Deflated PNG chunks differ on macOS for larger blocks | `Cargo.toml` (`flate2` with the `zlib` backend) | `libz-sys` links the system `/usr/lib/libz`, whose deflate output differs from stock zlib 1.2.12: replacing an iCCP with the 3144-byte `sRGB Profile.icc` gives 2596 bytes against the reference's 2593. Small blocks, as in the suite, match. Stock zlib, as on Linux, is expected to match. The drift is accepted: the maintainer does not want the bundled C zlib (`libz-sys/static`) and would rather move to pure-Rust compression later | A pure-Rust deflate backend replaces the C one; this byte drift may stay |
 
 ## 2. shared tag coverage
@@ -83,13 +83,13 @@ are further layouts, each needing a fixture.
 | JPEG | More Google trailer semantics, remaining vendor trailers, MIE and Canon VRD trailer contents (only their boundaries are found; the reference adds IPTC to an MIE trailer on an IPTC edit, which `jpeg-mpf-exiftool-iptc` avoids by deleting it first), trailers without a recognized boundary stop the scan (`src/formats/jpeg/trailer.rs:44`), partly valid chunk sets (`src/formats/jpeg/mod.rs:543`), images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
 | TIFF | More IFD layouts and relocations |
 | PNG and APNG | Raw Photoshop resources, more APNG frame layouts |
-| GIF | More animation layouts, duplicate application extensions |
+| GIF | More animation layouts |
 | WebP | Broader animation and ICC cases |
 | JPEG 2000 | Fragmented JPX is read-only, more JP2-family variants |
 | JPEG XL | More boxed layouts |
 | HEIF and AVIF | Multiple primary relationships, more compressed and HDR variants; SlimHEIF is rebuilt in memory up to the rewrite budget (`src/formats/heif/mini.rs:412`) |
 | Sidecars | More copy cases, ExifTool-exported XML tag mappings, SVG JUMBF subdirectories |
-| FLIF, JNG/MNG, JXR | Animated and duplicate-metadata variants, more JXR bit depths and multi-image layouts |
+| FLIF, JNG/MNG, JXR | Animated variants, more JXR bit depths and multi-image layouts |
 
 ## 4. read-only formats
 

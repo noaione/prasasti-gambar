@@ -592,3 +592,103 @@ fn no_op_edits_match_the_reference_on_unsupported_families() {
         ["[minor] Text/EXIF chunk(s) found after APNG IDAT (fixed)"]
     );
 }
+
+#[test]
+fn edits_each_repeated_flif_and_gif_metadata_block() {
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let title = Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new");
+    let icc = Edit::remove(TagSelector::named("ICC_Profile"));
+    for (source, edit, expected, warning) in [
+        (
+            include_bytes!("data/dup-metadata.flif").as_slice(),
+            title.clone(),
+            include_bytes!("data/dup-metadata-title.flif").as_slice(),
+            None,
+        ),
+        (
+            include_bytes!("data/dup-metadata.gif").as_slice(),
+            title,
+            include_bytes!("data/dup-metadata-title.gif").as_slice(),
+            None,
+        ),
+        (
+            include_bytes!("data/dup-metadata.flif").as_slice(),
+            icc.clone(),
+            include_bytes!("data/dup-metadata-no-icc.flif").as_slice(),
+            Some("ICC_Profile deleted. Image colors may be affected"),
+        ),
+        (
+            include_bytes!("data/dup-metadata.gif").as_slice(),
+            icc,
+            include_bytes!("data/dup-metadata-no-icc.gif").as_slice(),
+            Some("ICC_Profile deleted. Image colors may be affected"),
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert_eq!(output, expected);
+        assert_eq!(
+            report
+                .warnings()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            warning.into_iter().collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn repeated_flif_exif_requires_clearing_before_recreating_it() {
+    let source = include_bytes!("data/dup-metadata.flif");
+    let mut output = Vec::new();
+    let artist = Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "C");
+    let options = WriteOptions::default();
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &EditPlan::from([artist.clone()]),
+            &options
+        ),
+        Err(metagambar::Error::UnsafeRewrite(
+            "IFD0 pointer references previous IFD0 directory"
+        ))
+    ));
+    assert!(output.is_empty());
+    let report = rewrite(
+        &mut Cursor::new(source),
+        &mut output,
+        &EditPlan::from([Edit::ClearExif, artist]),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(output, include_bytes!("data/dup-metadata-reset-exif.flif"));
+    assert_eq!(report.warnings(), ["[minor] Not recreating duplicate EXIF"]);
+}
+
+#[test]
+fn gif_refuses_to_emit_xmp_containing_a_nul() {
+    let source = include_bytes!("data/nul-xmp.gif");
+    let edit = Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new");
+    let mut output = Vec::new();
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &EditPlan::from([edit]),
+            &WriteOptions::default()
+        ),
+        Err(metagambar::Error::UnsafeRewrite(
+            "GIF XMP packet contains NUL"
+        ))
+    ));
+    assert!(output.is_empty());
+}

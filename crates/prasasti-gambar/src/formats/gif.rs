@@ -352,7 +352,6 @@ pub(crate) fn rewrite(
     let mut shared = Vec::new();
     let mut shared_positions = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
-    let mut replacements = Vec::new();
     let mut comment = None;
     for (index, edit) in edits.iter().enumerate() {
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
@@ -381,68 +380,75 @@ pub(crate) fn rewrite(
             shared_positions.push(index);
         }
     }
-    if let Some(comment) = comment {
-        replacements.push((Kind::Comment, comment));
-    }
-    let (changes, mut report) = blocks::rewrite(
+    let chunks = gif
+        .blocks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, block)| block.kind.family().map(|family| (index, family)));
+    let repeated_icc = chunks
+        .clone()
+        .filter(|(_, family)| *family == Family::Icc)
+        .nth(1)
+        .is_some();
+    let (changes, mut report) = blocks::rewrite_repeated(
         &shared,
         &[Family::Xmp, Family::Icc],
         options,
-        false,
         xmp::Carrier::Embedded,
-        |family| {
-            let mut matches = gif
-                .blocks
-                .iter()
-                .filter(|block| block.kind.family() == Some(family));
-            let found = matches.next();
-            if matches.next().is_some() {
-                return Err(Error::UnsafeRewrite("duplicate GIF metadata extensions"));
-            }
-            found
-                .map(|block| payload(input, block, &mut budget))
-                .transpose()
-        },
+        chunks,
+        |index, _| payload(input, &gif.blocks[index], &mut budget),
     )?;
     for (index, outcome) in shared_positions.into_iter().zip(report.outcomes) {
         outcomes[index] = outcome;
     }
     report.outcomes = outcomes;
-    report
-        .warnings
-        .retain(|warning| warning != crate::icc::DELETED_WARNING);
+    if !repeated_icc {
+        report
+            .warnings
+            .retain(|warning| warning != crate::icc::DELETED_WARNING);
+    }
     if !report.changed() {
         copy(input, output, 0..gif.trailer.end)?;
         return Ok(report);
     }
-    for (family, data) in changes {
+    let mut added = Vec::new();
+    let mut updates = std::collections::BTreeMap::new();
+    if let Some(comment) = comment {
+        let mut matches = gif
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| block.kind == Kind::Comment)
+            .map(|(index, _)| index);
+        if let Some(index) = matches.next() {
+            updates.insert(index, comment);
+            updates.extend(matches.map(|index| (index, Vec::new())));
+        } else {
+            added.extend(comment);
+        }
+    }
+    for (family, index, data) in changes {
         let kind = if family == Family::Xmp {
             Kind::Xmp
         } else {
             Kind::Icc
         };
-        replacements.push((kind, extension(kind, &data)?));
-    }
-    let mut added = Vec::new();
-    let mut updates = Vec::new();
-    for kind in [Kind::Comment, Kind::Xmp, Kind::Icc] {
-        if let Some((_, bytes)) = replacements.iter().find(|(other, _)| *other == kind) {
-            if gif.blocks.iter().any(|block| block.kind == kind) {
-                updates.push((kind, bytes.as_slice()));
-            } else {
-                added.extend(bytes);
-            }
+        let bytes = extension(kind, &data)?;
+        if let Some(index) = index {
+            updates.insert(index, bytes);
+        } else {
+            added.extend(bytes);
         }
     }
     copy(input, output, 0..gif.first)?;
     let mut inserted = false;
-    for block in gif.blocks {
+    for (index, block) in gif.blocks.into_iter().enumerate() {
         if !inserted && block.kind == Kind::Image {
             output.write_all(&added)?;
             inserted = true;
         }
-        if let Some((_, bytes)) = updates.iter_mut().find(|(kind, _)| *kind == block.kind) {
-            output.write_all(std::mem::take(bytes))?;
+        if let Some(bytes) = updates.remove(&index) {
+            output.write_all(&bytes)?;
         } else {
             copy(input, output, block.span)?;
         }

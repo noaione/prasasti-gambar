@@ -244,39 +244,54 @@ pub(crate) fn rewrite(
 ) -> Result<WriteReport, Error> {
     let scan = scan(input)?;
     let mut budget = ReadOptions::default().max_metadata_bytes;
-    let (changes, report) = blocks::rewrite(
+    let chunks = scan
+        .chunks
+        .iter()
+        .enumerate()
+        .filter_map(|(index, chunk)| chunk.family().map(|family| (index, family)));
+    let multiple_exif = chunks
+        .clone()
+        .filter(|(_, family)| *family == Family::Exif)
+        .nth(1)
+        .is_some();
+    let clears_exif = edits.iter().any(|edit| matches!(edit, Edit::ClearExif));
+    let edits_exif = edits
+        .iter()
+        .any(|edit| !matches!(edit, Edit::ClearExif) && Family::Exif.writes(edit));
+    if multiple_exif && edits_exif && !clears_exif {
+        return Err(Error::UnsafeRewrite(
+            "IFD0 pointer references previous IFD0 directory",
+        ));
+    }
+    let (changes, mut report) = blocks::rewrite_repeated(
         edits,
         &FAMILIES.map(|(family, _)| family),
         options,
-        false,
         xmp::Carrier::ReadOnly,
-        |family| {
-            let mut chunks = scan
-                .chunks
-                .iter()
-                .filter(|chunk| chunk.family() == Some(family));
-            let Some(chunk) = chunks.next() else {
-                return Ok(None);
-            };
-            if chunks.next().is_some() {
-                return Err(Error::UnsafeRewrite("duplicate FLIF metadata chunks"));
-            }
-            let mut data = inflate(input, chunk, &mut budget)?;
+        chunks,
+        |index, family| {
+            let mut data = inflate(input, &scan.chunks[index], &mut budget)?;
             if family == Family::Exif {
                 if !data.starts_with(EXIF_PREFIX) {
                     return Err(Error::UnsafeRewrite("invalid FLIF EXIF prefix"));
                 }
                 data.drain(..EXIF_PREFIX.len());
             }
-            Ok(Some(data))
+            Ok(data)
         },
     )?;
+    if multiple_exif && edits_exif && clears_exif {
+        report
+            .warnings
+            .push("[minor] Not recreating duplicate EXIF".into());
+    }
     if !report.changed() {
         copy(input, output, 0..scan.end)?;
         return Ok(report);
     }
-    let mut replacements = Vec::new();
-    for (family, data) in changes {
+    let mut added = Vec::new();
+    let mut replacements = std::collections::BTreeMap::new();
+    for (family, index, data) in changes {
         let mut compressed = Vec::new();
         if !data.is_empty() {
             let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
@@ -291,14 +306,17 @@ pub(crate) fn rewrite(
             .find(|(supported, _)| *supported == family)
             .expect("supported FLIF family")
             .1;
-        replacements.push((id, compressed));
+        if let Some(index) = index {
+            replacements.insert(index, compressed);
+        } else {
+            added.push((id, compressed));
+        }
     }
     copy(input, output, 0..scan.first)?;
-    for chunk in scan.chunks {
-        if let Some(index) = replacements.iter().position(|(id, _)| *id == chunk.id) {
-            let (id, bytes) = replacements.remove(index);
+    for (index, chunk) in scan.chunks.into_iter().enumerate() {
+        if let Some(bytes) = replacements.remove(&index) {
             if !bytes.is_empty() {
-                write_chunk_header(output, &id, bytes.len() as u64)?;
+                write_chunk_header(output, &chunk.id, bytes.len() as u64)?;
                 output.write_all(&bytes)?;
             }
         } else {
@@ -306,7 +324,7 @@ pub(crate) fn rewrite(
             copy(input, output, chunk.data)?;
         }
     }
-    for (id, bytes) in replacements {
+    for (id, bytes) in added {
         if !bytes.is_empty() {
             write_chunk_header(output, &id, bytes.len() as u64)?;
             output.write_all(&bytes)?;
