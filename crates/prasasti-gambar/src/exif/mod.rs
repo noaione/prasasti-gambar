@@ -360,7 +360,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
 }
 
 impl<'a> Exif<'a> {
-    fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
+    fn parse(bytes: &'a [u8], root: Group) -> Result<Self, Error> {
         if bytes.len() < 8 {
             return Err(Error::InvalidExif("truncated TIFF header"));
         }
@@ -369,6 +369,7 @@ impl<'a> Exif<'a> {
             MAX_FIELD_BYTES,
             0,
             None,
+            root,
         )?;
         exif.block = Some(bytes);
         Ok(exif)
@@ -379,6 +380,7 @@ impl<'a> Exif<'a> {
         field_limit: usize,
         offset_base: u64,
         tiff_type: Option<&'static str>,
+        root: Group,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -427,7 +429,7 @@ impl<'a> Exif<'a> {
         } else {
             order.u32(&header[4..]).into()
         };
-        let mut root = parser.directory(Group::Ifd0, root_offset, None)?;
+        let mut root = parser.directory(root, root_offset, None)?;
         // after the directories, so previews never starve them of the budget
         root.load_previews(&mut parser.bytes, order, &mut false);
         Ok(Self {
@@ -465,7 +467,7 @@ pub(crate) fn open_tiff(
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    let exif = Exif::parse_source(source, field_limit, 0, Some(tiff_type))?;
+    let exif = Exif::parse_source(source, field_limit, 0, Some(tiff_type), Group::Ifd0)?;
     Ok((exif, len, end))
 }
 
@@ -481,7 +483,19 @@ pub(crate) fn extract(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Result<Vec<Embedded>, Error> {
-    let exif = Exif::parse(bytes)?;
+    extract_as(bytes, Group::Ifd0, base, output, options)
+}
+
+/// Reads EXIF tags from a TIFF block whose first IFD is `root`, as a CR3
+/// file stores ExifIFD and GPS in TIFF blocks of their own.
+pub(crate) fn extract_as(
+    bytes: &[u8],
+    root: Group,
+    base: u64,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Result<Vec<Embedded>, Error> {
+    let exif = Exif::parse(bytes, root)?;
     Ok(exif.tags(base, output, options))
 }
 
@@ -497,6 +511,7 @@ pub(crate) fn extract_psp(
         MAX_FIELD_BYTES,
         8,
         None,
+        Group::Ifd0,
     )?;
     collect_tags(
         &exif.root,
@@ -550,7 +565,7 @@ impl Exif<'_> {
 /// Whether the EXIF block has a maker note, whose own offsets may point
 /// anywhere in the file.
 pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
-    Exif::parse(bytes).is_ok_and(|exif| {
+    Exif::parse(bytes, Group::Ifd0).is_ok_and(|exif| {
         exif.root
             .entry(0x8769)
             .and_then(|entry| entry.child.as_ref())

@@ -43,7 +43,9 @@ fn apply_block(
         };
         return Ok((None, report));
     }
-    let mut tiff = existing.map(Exif::parse).transpose()?;
+    let mut tiff = existing
+        .map(|bytes| Exif::parse(bytes, Group::Ifd0))
+        .transpose()?;
     let report = edit(&mut tiff, edits, options, density, limit)?;
     let replacement = if report.changed()
         && let Some(mut tiff) = tiff

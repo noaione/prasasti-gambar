@@ -452,11 +452,19 @@ conformance diff needs, so milestone 3 is built in three layers:
   `DIR_NAME` condition. Aperture, ShutterSpeed and ImageSize also come
   from maker-note tags, as the reference takes them from any group. CRW
   writes are refused.
-- Next: the RAW containers with their own structure (CR3, X3F, Kyocera
-  RAW; there is no upstream ORF fixture), then the 34 native RAW
+- Canon CR3 reads match for the ISO BMFF layer (`src/formats/cr3.rs`):
+  `ftyp`, Canon's `uuid` box (CNCV, CMT1 IFD0, CMT2 ExifIFD and CMT4 GPS
+  as TIFF blocks with their own root IFD through `exif::extract_as`, CMT3
+  as the Canon maker note, THMB) and the XMP `uuid` box. The movie header,
+  tracks, timed metadata, PRVW, `mdat` and the QuickTime composites are
+  excluded (`CR3_DEFERRED`) for milestone 4. CR3_DEFERRED also lists the
+  Canon maker-note tags the EOS M50 note gets wrong; that is a Canon table
+  coverage gap, listed in deferred work. CR3 writes are refused.
+- Next: the RAW containers with their own structure (X3F, Kyocera RAW;
+  there is no upstream ORF fixture), then the 34 native RAW
   captures. The composites the DNG case excludes (LensID, Canon's and the
   derived optics ones) are shared with them.
-- Latest verification on macOS matched 432 standard conformance cases,
+- Latest verification on macOS matched 434 standard conformance cases,
   five optional Brotli cases, and five optional camera corpus cases against
   ExifTool 13.64. All 118 Rust tests and four harness tests passed.
 

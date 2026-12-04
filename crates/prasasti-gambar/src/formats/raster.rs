@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    crw, fpx, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, xcf,
+    cr3, crw, fpx, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -29,6 +29,7 @@ pub(crate) enum Format {
     Raf,
     Mrw,
     Crw,
+    Cr3,
     Pict(pict::Header),
     Qtif,
     Fpx,
@@ -67,6 +68,9 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if crw::detect(head) {
         return Some(Format::Crw);
+    }
+    if cr3::detect(head) {
+        return Some(Format::Cr3);
     }
     if head.starts_with(b"SDPX") || head.starts_with(b"XPDS") {
         return Some(Format::Dpx);
@@ -156,6 +160,7 @@ pub(crate) fn read(
         Format::Raf => raf::read(input, options)?,
         Format::Mrw => mrw::read(input, options)?,
         Format::Crw => crw::read(input, options)?,
+        Format::Cr3 => cr3::read(input, options)?,
         Format::Pict(header) => pict::read(header),
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,

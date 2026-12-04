@@ -74,9 +74,17 @@ fn file_type(data: &[u8]) -> Result<Metadata, Error> {
         if let Some(brand) = data.get(4..8) {
             quicktime(&mut output, None, "CompatibleBrand", text(brand), None);
         }
-    } else if let Some(version) = data.get(4..8) {
+    } else {
+        brands(&mut output, data);
+    }
+    Ok(output)
+}
+
+/// MinorVersion and CompatibleBrands of an `ftyp` box.
+pub(crate) fn brands(output: &mut Metadata, data: &[u8]) {
+    if let Some(version) = data.get(4..8) {
         quicktime(
-            &mut output,
+            output,
             None,
             "MinorVersion",
             format!(
@@ -95,17 +103,10 @@ fn file_type(data: &[u8]) -> Result<Metadata, Error> {
             .map(|value| text(value).into())
             .collect::<Vec<_>>();
         if !list.is_empty() {
-            quicktime(
-                &mut output,
-                None,
-                "CompatibleBrands",
-                Value::List(list),
-                None,
-            );
+            quicktime(output, None, "CompatibleBrands", Value::List(list), None);
             output.tags.last_mut().expect("brand tag").list = true;
         }
     }
-    Ok(output)
 }
 
 fn read_boxes(input: &mut (impl Read + Seek)) -> Result<(Vec<BoxHeader>, u64), Error> {

@@ -62,6 +62,80 @@ DNG_DEFERRED = (
         )
     ),
 )
+# CR3 movie structure: the movie header, the tracks with their timed
+# metadata, the PRVW preview, mdat and the QuickTime composites wait for
+# the QuickTime movie support of milestone 4
+CR3_DEFERRED = (
+    *DNG_DEFERRED,
+    *(
+        f"{group}:Track{number}:"
+        for group in ("QuickTime", "MakerNotes", "File")
+        for number in range(1, 5)
+    ),
+    "Composite:AvgBitrate",
+    "Composite:Rotation",
+    # Canon maker-note coverage for newer bodies (EOS M50): AFInfo2, the
+    # creative filters, CanonCustom2 functions, string trims and prints;
+    # not the CR3 container, see deferred work
+    "EXIF:ExifIFD:LensInfo",
+    "MakerNotes:Canon:AFAreaHeights",
+    "MakerNotes:Canon:AFAreaMode",
+    "MakerNotes:Canon:AFAreaWidths",
+    "MakerNotes:Canon:AFAreaXPositions",
+    "MakerNotes:Canon:AFAreaYPositions",
+    "MakerNotes:Canon:AFImageHeight",
+    "MakerNotes:Canon:AFImageWidth",
+    "MakerNotes:Canon:AFPointsInFocus",
+    "MakerNotes:Canon:AFPointsSelected",
+    "MakerNotes:Canon:AmbienceSelection",
+    "MakerNotes:Canon:BatteryType",
+    "MakerNotes:Canon:CanonImageHeight",
+    "MakerNotes:Canon:CanonImageWidth",
+    "MakerNotes:Canon:FisheyeFilter",
+    "MakerNotes:Canon:GrainyBWFilter",
+    "MakerNotes:Canon:ImageUniqueID",
+    "MakerNotes:Canon:MiniatureFilter",
+    "MakerNotes:Canon:MiniatureFilterOrientation",
+    "MakerNotes:Canon:MiniatureFilterParameter",
+    "MakerNotes:Canon:MiniatureFilterPosition",
+    "MakerNotes:Canon:NumAFPoints",
+    "MakerNotes:Canon:PaintingFilter",
+    "MakerNotes:Canon:PictureStylePC",
+    "MakerNotes:Canon:PictureStyleUserDef",
+    "MakerNotes:Canon:SoftFocusFilter",
+    "MakerNotes:Canon:TimeZone",
+    "MakerNotes:Canon:ToyCameraFilter",
+    "MakerNotes:Canon:ValidAFPoints",
+    "MakerNotes:Canon:WatercolorFilter",
+    "MakerNotes:CanonCustom:CustomControls",
+    "MakerNotes:CanonCustom:ISOExpansion",
+    "MakerNotes:CanonCustom:RetractLensOnPowerOff",
+    "MakerNotes:CanonCustom:SafetyShift",
+    "MakerNotes:CanonCustom:ShutterReleaseWithoutLens",
+    *(
+        f"QuickTime:{name}"
+        for name in (
+            "MovieHeaderVersion",
+            "CreateDate",
+            "ModifyDate",
+            "TimeScale",
+            "Duration",
+            "PreferredRate",
+            "PreferredVolume",
+            "MatrixStructure",
+            "PreviewTime",
+            "PreviewDuration",
+            "PosterTime",
+            "SelectionTime",
+            "SelectionDuration",
+            "CurrentTime",
+            "NextTrackID",
+            "PreviewImage",
+            "MediaDataSize",
+            "MediaDataOffset",
+        )
+    ),
+)
 # camera RAW files with upstream fixtures
 RAW_FIXTURES = (
     "CanonRaw.cr2",
@@ -224,6 +298,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "raf": ("RAF", "RAF"),
         "mrw": ("MRW", "MRW"),
         "crw": ("CRW", "CRW"),
+        "cr3": ("CR3", "CR3"),
         "iiq": ("IIQ", "IIQ"),
         "btf": ("BTF", "BTF"),
         "webp": ("WEBP", "Extended WEBP"),
@@ -991,6 +1066,16 @@ def scenarios() -> list[Scenario]:
                 selector={"name": "ThumbnailTIFF"},
             )
             for sample in ("DNG.dng", "PhaseOne.iiq")
+        ],
+        *[
+            scenario_read(
+                f"raw-canonraw-cr3-{mode}",
+                "CanonRaw.cr3",
+                f"jpeg-grouped-{mode}",
+                include=(*GROUPED, "MakerNotes:", "QuickTime:", "XMP:"),
+                exclude=CR3_DEFERRED,
+            )
+            for mode in ("numeric", "display")
         ],
         scenario_read(
             "raw-canonraw-crw-xmp",
