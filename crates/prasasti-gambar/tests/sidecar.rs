@@ -460,3 +460,26 @@ fn warns_when_a_resource_is_written_as_a_literal() {
             .contains("<cc:license>not a uri</cc:license>")
     );
 }
+
+#[test]
+fn cleans_unknown_xmp_names_and_pads_lang_alt_lists() {
+    // printed by the reference with `-struct`
+    let packet = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:foo=\"urn:foo\">
+<foo:Odd\u{2182}Name>1</foo:Odd\u{2182}Name>
+<foo:_x>2</foo:_x>
+<foo:L><rdf:Bag>
+<rdf:li><rdf:Alt><rdf:li xml:lang=\"x-default\">a</rdf:li></rdf:Alt></rdf:li>
+<rdf:li><rdf:Alt><rdf:li xml:lang=\"x-default\">b</rdf:li><rdf:li xml:lang=\"de\">B</rdf:li></rdf:Alt></rdf:li>
+</rdf:Bag></foo:L>
+</rdf:Description></rdf:RDF></x:xmpmeta>";
+    let metadata = read_bytes(packet.as_bytes(), &ReadOptions::default()).unwrap();
+    let names: Vec<_> = metadata.tags().iter().map(|tag| tag.name()).collect();
+    assert!(names.contains(&"OddName") && names.contains(&"Tag_x"));
+    let german = metadata
+        .get(&TagSelector::qualified(Group::Xmp, "TagL-de"))
+        .unwrap();
+    assert_eq!(
+        german.value(),
+        &Value::List(vec![Value::from(""), Value::from("B")])
+    );
+}

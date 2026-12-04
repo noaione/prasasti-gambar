@@ -713,16 +713,12 @@ def xmp_edit(
     )
 
 
-# XMP2, XMP3, XMP5, XMP9 and the PLUS print conversions need reader
-# coverage that is still open (see the handoff)
-SIDECARS = (
-    ("XMP", "numeric"),
-    ("XMP", "display"),
-    ("XMP4", "numeric"),
-    ("XMP4", "display"),
-)
-SIDECARS += tuple(
-    (stem, mode) for stem in ("XMP6", "XMP7", "XMP8") for mode in ("numeric", "display")
+# the PLUS print conversions need reader coverage that is still open (see the
+# handoff)
+SIDECARS = tuple(
+    (stem, mode)
+    for stem in ("XMP", "XMP2", "XMP3", "XMP4", "XMP5", "XMP6", "XMP7", "XMP8", "XMP9")
+    for mode in ("numeric", "display")
 )
 SIDECARS += (("PLUS", "numeric"),)
 

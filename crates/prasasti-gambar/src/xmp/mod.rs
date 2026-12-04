@@ -474,6 +474,21 @@ fn ucfirst(text: &str) -> String {
     })
 }
 
+/// The name the reference's `AddTagToTable` gives a tag it did not know:
+/// only ASCII word characters and hyphens, starting with a letter.
+fn tag_name(id: &str) -> String {
+    let kept: String = id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    let name = ucfirst(&kept);
+    if name.len() < 2 || !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        format!("Tag{name}")
+    } else {
+        name
+    }
+}
+
 /// Lowercases a language code and uppercases a two-letter region.
 fn standard_lang(lang: &str) -> String {
     let lower = lang.to_ascii_lowercase();
@@ -598,20 +613,38 @@ impl Builder<'_> {
         self.output.tags.push(tag);
     }
 
-    fn list(&mut self, key: (String, String, String), location: &str, raw: Value, printed: Value) {
+    /// Adds a list item at its position; like the reference's
+    /// `RestoreStruct`, items missing before it are left empty.
+    fn list(
+        &mut self,
+        key: (String, String, String),
+        location: &str,
+        position: usize,
+        raw: Value,
+        printed: Value,
+    ) {
+        let place = |items: &mut Vec<Value>, item| {
+            if items.len() < position {
+                items.resize(position, Value::Text(String::new()));
+            }
+            items.push(item);
+        };
         if let Some(&index) = self.lists.get(&key) {
             let tag = &mut self.output.tags[index];
             for (tree, item) in [(Some(&mut tag.raw), raw), (tag.printed.as_mut(), printed)] {
                 if let Some(Value::List(items)) = tree {
-                    items.push(item);
+                    place(items, item);
                 }
             }
             return;
         }
         self.lists.insert(key.clone(), self.output.tags.len());
-        let mut tag = new_tag(location, key.2, Value::List(vec![raw]));
+        let (mut raws, mut prints) = (Vec::new(), Vec::new());
+        place(&mut raws, raw);
+        place(&mut prints, printed);
+        let mut tag = new_tag(location, key.2, Value::List(raws));
         tag.list = true;
-        tag.printed = Some(Value::List(vec![printed]));
+        tag.printed = Some(Value::List(prints));
         self.output.tags.push(tag);
     }
 
@@ -753,7 +786,7 @@ impl Builder<'_> {
                     && props[props.len() - 2] == "rdf:Alt"
                     && lang.is_some();
                 (
-                    ucfirst(&tag),
+                    tag_name(&tag),
                     lang_alt.then_some(Kind::LangAlt),
                     0,
                     Convert::Plain,
@@ -802,7 +835,7 @@ impl Builder<'_> {
             // RawJoin: the items are converted as one string once all are read.
             let key = (ns, tag, name);
             let item = Value::Text(text_value(&property.value));
-            self.list(key.clone(), &location, item.clone(), item);
+            self.list(key.clone(), &location, levels[0].1[0], item.clone(), item);
             let index = self.lists[&key];
             if !self.joins.iter().any(|(at, _)| *at == index) {
                 self.joins.push((index, entry));
@@ -835,7 +868,7 @@ impl Builder<'_> {
                     self.warnings.push(format!("{name} is not a structure!"));
                     return self.simple(location, name_with(name, lang.as_deref()), raw, display);
                 }
-                None => ucfirst(&levels[0].0),
+                None => tag_name(&levels[0].0),
             };
             for level in &mut levels[1..] {
                 level.0 = ucfirst(&level.0);
@@ -856,9 +889,9 @@ impl Builder<'_> {
             return;
         }
         let name = name_with(&name, lang.as_deref());
-        if levels.first().is_some_and(|level| !level.1.is_empty()) {
+        if let Some(&position) = levels.first().and_then(|level| level.1.first()) {
             let printed = Value::Text(display.unwrap_or_else(|| raw.to_string()));
-            self.list((ns, tag, name), &location, raw, printed);
+            self.list((ns, tag, name), &location, position, raw, printed);
         } else {
             self.simple(location, name, raw, display);
         }

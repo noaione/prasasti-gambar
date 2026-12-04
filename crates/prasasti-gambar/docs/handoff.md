@@ -274,9 +274,8 @@ executable where the extension inventory and format-specific behavior differ.
   is written as UTC. ExifTool uses the local zone.
 - ICC structured `chrm`, `cicp`, `clrt` and `meta` elements. Both writers use
   whole ICC blocks for the covered image carriers.
-- XMP structure edits, blank nodes, namespace/version variations and the
-  unported value and print conversions. `XMP2.xmp`, `XMP3.xmp`, `XMP5.xmp`,
-  `XMP9.xmp` and PLUS `MediaSummaryCode` remain comparison gaps.
+- XMP structure edits and the unported value and print conversions. PLUS
+  `MediaSummaryCode` remains a comparison gap.
 - Additional IPTC and XMP precedence combinations, and the reference's handling of offset-bearing
   MakerNotes.
 
