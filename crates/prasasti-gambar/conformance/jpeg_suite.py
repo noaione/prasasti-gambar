@@ -2010,6 +2010,41 @@ def scenarios() -> list[Scenario]:
             ],
         ),
         iptc_edit(
+            "iptc-inverse-print",
+            BARE,
+            [
+                "-IPTC:FileFormat=JPEG File Interchange (JFIF)",
+                "-IPTC:Urgency=normal",
+                "-IPTC:EditorialUpdate=additional language",
+                "-IPTC:ActionAdvised=Object Append",
+                "-IPTC:ObjectCycle=mor",
+                "-IPTC:ImageOrientation=Landscape",
+                "-IPTC:AudioType=Stereo Music",
+                "-IPTC:Prefs=Tagged:1, ColorClass:2, Rating:3, FrameNum:005",
+            ],
+            [
+                set_tag("FileFormat", "JPEG File Interchange (JFIF)", "IPTC"),
+                set_tag("Urgency", "normal", "IPTC"),
+                set_tag("EditorialUpdate", "additional language", "IPTC"),
+                set_tag("ActionAdvised", "Object Append", "IPTC"),
+                set_tag("ObjectCycle", "mor", "IPTC"),
+                set_tag("ImageOrientation", "Landscape", "IPTC"),
+                set_tag("AudioType", "Stereo Music", "IPTC"),
+                set_tag(
+                    "Prefs", "Tagged:1, ColorClass:2, Rating:3, FrameNum:005", "IPTC"
+                ),
+            ],
+        ),
+        iptc_edit(
+            "iptc-inverse-unknown",
+            BARE,
+            ["-IPTC:Urgency=Unknown (0xA)", "-IPTC:ImageOrientation=Unknown (X)"],
+            [
+                set_tag("Urgency", "Unknown (0xA)", "IPTC"),
+                set_tag("ImageOrientation", "Unknown (X)", "IPTC"),
+            ],
+        ),
+        iptc_edit(
             "iptc-charset-default",
             BARE,
             ["-IPTC:ObjectName=€ café ☕"],

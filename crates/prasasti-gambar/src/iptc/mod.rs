@@ -12,6 +12,12 @@ use self::charset::{Charset, DESIGNATION, utf8};
 
 pub(crate) use write::{apply, writes};
 
+fn warn(warnings: &mut Vec<String>, message: &str) {
+    if !warnings.iter().any(|item| item == message) {
+        warnings.push(message.to_owned());
+    }
+}
+
 /// Adds the reference's IPTC date/time composites and the EXIF
 /// `DateTimeOriginal` fallback it builds from them.
 pub(crate) fn composites(output: &mut Metadata) {

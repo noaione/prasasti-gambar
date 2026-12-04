@@ -95,7 +95,9 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   `CodedCharacterSet`. Unsupported ISO 2022 shifts produce a diagnostic.
   JPEG and TIFF accept explicit `Photoshop:IPTCDigest` edits. The values
   `new` and `old` hash the edited or original standard IPTC block. Ordinary
-  IPTC edits preserve the stored digest.
+  IPTC edits preserve the stored digest. Writers accept display labels for
+  enumerated IPTC values and the Photo Mechanic preferences string. IPTC
+  date and time fields accept `now`.
 - JPEG reads combine consecutive APP13 segments, add `CurrentIPTCDigest` and
   the stale-digest warning. Writes route each edit to EXIF first and IPTC
   second, create APP13 after JFIF APP0 and EXIF APP1, and split it into

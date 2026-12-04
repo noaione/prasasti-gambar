@@ -140,54 +140,137 @@ pub(super) fn dataset(record: u8, id: u8) -> Option<&'static Dataset> {
         .find(|entry| entry.0 == record && entry.1 == id)
 }
 
-fn priority(value: &str) -> Option<String> {
-    let suffix = match value {
-        "0" => " (reserved)",
-        "1" => " (most urgent)",
-        "5" => " (normal urgency)",
-        "8" => " (least urgent)",
-        "9" => " (user-defined priority)",
-        "2" | "3" | "4" | "6" | "7" => "",
+fn choices(record: u8, id: u8) -> Option<&'static [(&'static str, &'static str)]> {
+    Some(match (record, id) {
+        (1, 60) | (2, 10) => &[
+            ("0", "0 (reserved)"),
+            ("1", "1 (most urgent)"),
+            ("2", "2"),
+            ("3", "3"),
+            ("4", "4"),
+            ("5", "5 (normal urgency)"),
+            ("6", "6"),
+            ("7", "7"),
+            ("8", "8 (least urgent)"),
+            ("9", "9 (user-defined priority)"),
+        ],
+        (2, 8) => &[("01", "Additional language")],
+        (2, 42) => &[
+            ("", ""),
+            ("01", "Object Kill"),
+            ("02", "Object Replace"),
+            ("03", "Object Append"),
+            ("04", "Object Reference"),
+        ],
+        (2, 75) => &[
+            ("a", "Morning"),
+            ("b", "Both Morning and Evening"),
+            ("p", "Evening"),
+        ],
+        (2, 131) => &[("L", "Landscape"), ("P", "Portrait"), ("S", "Square")],
+        (2, 150) => &[
+            ("0T", "Text Only"),
+            ("1A", "Mono Actuality"),
+            ("1C", "Mono Question and Answer Session"),
+            ("1M", "Mono Music"),
+            ("1Q", "Mono Response to a Question"),
+            ("1R", "Mono Raw Sound"),
+            ("1S", "Mono Scener"),
+            ("1V", "Mono Voicer"),
+            ("1W", "Mono Wrap"),
+            ("2A", "Stereo Actuality"),
+            ("2C", "Stereo Question and Answer Session"),
+            ("2M", "Stereo Music"),
+            ("2Q", "Stereo Response to a Question"),
+            ("2R", "Stereo Raw Sound"),
+            ("2S", "Stereo Scener"),
+            ("2V", "Stereo Voicer"),
+            ("2W", "Stereo Wrap"),
+        ],
         _ => return None,
-    };
-    Some(format!("{value}{suffix}"))
+    })
+}
+
+fn file_format(record: u8, id: u8) -> bool {
+    matches!((record, id), (1, 20) | (2, 200))
 }
 
 pub(super) fn display(record: u8, id: u8, value: &Value) -> Option<String> {
     let text = value.to_string();
-    let known = match (record, id) {
-        (1, 20) | (2, 200) => value
+    let known = if file_format(record, id) {
+        value
             .as_u64()
             .and_then(|index| FILE_FORMATS.get(usize::try_from(index).ok()?))
-            .map(|name| (*name).to_owned()),
-        (1, 60) | (2, 10) => priority(&text),
-        (2, 8) => (text == "01").then(|| "Additional language".into()),
-        (2, 42) => match text.as_str() {
-            "01" => Some("Object Kill"),
-            "02" => Some("Object Replace"),
-            "03" => Some("Object Append"),
-            "04" => Some("Object Reference"),
-            _ => None,
-        }
-        .map(Into::into),
-        (2, 75) => match text.as_str() {
-            "a" => Some("Morning"),
-            "b" => Some("Both Morning and Evening"),
-            "p" => Some("Evening"),
-            _ => None,
-        }
-        .map(Into::into),
-        (2, 131) => match text.as_str() {
-            "L" => Some("Landscape"),
-            "P" => Some("Portrait"),
-            "S" => Some("Square"),
-            _ => None,
-        }
-        .map(Into::into),
-        (2, 221) => return prefs(&text),
-        _ => return None,
+            .copied()
+    } else if (record, id) == (2, 221) {
+        return prefs(&text);
+    } else {
+        choices(record, id)?
+            .iter()
+            .find(|(code, _)| *code == text)
+            .map(|(_, label)| *label)
     };
-    Some(known.unwrap_or_else(|| format!("Unknown ({text})")))
+    Some(known.map_or_else(|| format!("Unknown ({text})"), str::to_owned))
+}
+
+/// Inverts an exact label first, then an unambiguous prefix or substring.
+fn label_index(labels: impl Iterator<Item = &'static str> + Clone, input: &str) -> Option<usize> {
+    let input = input.trim_end();
+    if let Some(index) = labels.clone().position(|label| label == input).or_else(|| {
+        labels
+            .clone()
+            .position(|label| label.eq_ignore_ascii_case(input))
+    }) {
+        return Some(index);
+    }
+    if input.is_empty() {
+        return None;
+    }
+    let input = input.to_ascii_lowercase();
+    for prefix in [true, false] {
+        let mut found = labels.clone().enumerate().filter(|(_, label)| {
+            let label = label.to_ascii_lowercase();
+            if prefix {
+                label.starts_with(&input)
+            } else {
+                label.contains(&input)
+            }
+        });
+        if let Some((index, _)) = found.next() {
+            return found.next().is_none().then_some(index);
+        }
+    }
+    None
+}
+
+pub(super) fn inverse_print(record: u8, id: u8, text: &str) -> Option<String> {
+    if (record, id) == (2, 221) {
+        static PREFS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(r"(?is)Tagged:\s*([0-9]+).*ColorClass:\s*([0-9]+).*Rating:\s*([0-9]+).*FrameNum:\s*(\S*)")
+                .expect("valid IPTC preferences pattern")
+        });
+        return Some(PREFS.replace(text, "${1}:${2}:${3}:${4}").into_owned());
+    }
+    let codes = choices(record, id);
+    let formats = file_format(record, id);
+    if !formats && codes.is_none() {
+        return None;
+    }
+    if let Some((prefix, raw)) = text.split_once('(')
+        && prefix.trim_end().eq_ignore_ascii_case("Unknown")
+        && let Some(raw) = raw.strip_suffix(')')
+    {
+        return Some(match raw.strip_prefix("0x") {
+            Some(hex) => u64::from_str_radix(hex, 16).ok()?.to_string(),
+            None => raw.to_owned(),
+        });
+    }
+    if formats {
+        return label_index(FILE_FORMATS.iter().copied(), text).map(|index| index.to_string());
+    }
+    let codes = codes?;
+    let index = label_index(codes.iter().map(|(_, label)| *label), text)?;
+    Some(codes[index].0.to_owned())
 }
 
 /// Photo Mechanic preferences: `tagged:class:rating:frame`.

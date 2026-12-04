@@ -11,9 +11,9 @@ use jiff::{
     tz::{AmbiguousOffset, TimeZone},
 };
 
-use super::catalog::{Dataset, Format, by_name, dataset, is_date, is_time};
+use super::catalog::{Dataset, Format, by_name, dataset, inverse_print, is_date, is_time};
 use super::charset::{Charset, DESIGNATION, written_designation};
-use super::fields;
+use super::{fields, warn};
 use crate::{Error, Group, TagSelector, Value};
 
 /// Whether the selector names an IPTC dataset this writer can store.
@@ -155,8 +155,14 @@ fn encode(
     entry: &Dataset,
     value: &Value,
     offset_minutes: Option<i16>,
+    warnings: &mut Vec<String>,
 ) -> Result<Vec<u8>, Error> {
-    let &(record, id, _, format, _, min, max) = entry;
+    let &(record, id, name, format, _, min, max) = entry;
+    let converted = match value {
+        Value::Text(value) => inverse_print(record, id, value).map(Value::Text),
+        _ => None,
+    };
+    let value = converted.as_ref().unwrap_or(value);
     match format {
         Format::Int => {
             let number = value
@@ -178,6 +184,12 @@ fn encode(
             }
             if digits.is_empty() && min > 0 {
                 return Err(invalid(tag, "string too short"));
+            }
+            if digits.len() > max {
+                warn(
+                    warnings,
+                    &format!("[Minor] IPTC:{name} exceeds length limit (truncated)"),
+                );
             }
             Ok(truncate(format!("{digits:0>min$}"), max).into_bytes())
         }
@@ -337,18 +349,34 @@ pub(crate) fn apply(
     // later edits of the same dataset replace earlier ones
     let mut changes: BTreeMap<(u8, u8), Change> = BTreeMap::new();
     let mut applied = Vec::with_capacity(edits.len());
+    let mut now = None;
     for (selector, value) in edits {
         let entry =
             by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag((*selector).clone()))?;
         let &(record, id, _, _, list, ..) = entry;
-        let values = match value {
+        let current = match value {
+            Some(Value::Text(text))
+                if text.eq_ignore_ascii_case("now")
+                    && (is_date(record, id) || is_time(record, id)) =>
+            {
+                let now = now.get_or_insert_with(jiff::Zoned::now);
+                let format = if is_date(record, id) {
+                    "%Y:%m:%d"
+                } else {
+                    "%H:%M:%S%:z"
+                };
+                Some(Value::Text(now.strftime(format).to_string()))
+            }
+            _ => None,
+        };
+        let values = match current.as_ref().or(*value) {
             None => Vec::new(),
             Some(Value::List(items)) if list => items
                 .iter()
-                .map(|item| encode(selector, entry, item, offset_minutes))
+                .map(|item| encode(selector, entry, item, offset_minutes, warnings))
                 .collect::<Result<_, _>>()?,
             Some(Value::List(_)) => return Err(invalid(selector, "the dataset takes one value")),
-            Some(value) => vec![encode(selector, entry, value, offset_minutes)?],
+            Some(value) => vec![encode(selector, entry, value, offset_minutes, warnings)?],
         };
         applied.push(!values.is_empty() || present(record, id));
         changes.insert((record, id), (values, list));
@@ -506,6 +534,30 @@ mod tests {
     }
 
     #[test]
+    fn resolves_now_for_iptc_dates_and_times() {
+        let date = set("DateCreated");
+        let time = set("TimeCreated");
+        let now = Value::from("now");
+        let before = Timestamp::now().as_second();
+        let (block, _) = apply(
+            None,
+            &[(&date, Some(&now)), (&time, Some(&now))],
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let after = Timestamp::now().as_second();
+        let fields = names(&block.unwrap());
+        let text = [&fields[0].1[..], &fields[1].1[..]].concat();
+        let stored = jiff::fmt::strtime::parse("%Y%m%d%H%M%S%z", text)
+            .unwrap()
+            .to_timestamp()
+            .unwrap()
+            .as_second();
+        assert!((before..=after).contains(&stored));
+    }
+
+    #[test]
     fn converts_dates_times_and_lengths() {
         assert_eq!(date("2004:02:26").as_deref(), Some("20040226"));
         assert_eq!(
@@ -515,7 +567,14 @@ mod tests {
         assert_eq!(time("10:30:55", Some(345)).as_deref(), Some("103055+0545"));
         let urgency = by_name("Urgency").unwrap();
         assert_eq!(
-            encode(&set("Urgency"), urgency, &Value::Unsigned(5), None).unwrap(),
+            encode(
+                &set("Urgency"),
+                urgency,
+                &Value::Unsigned(5),
+                None,
+                &mut Vec::new()
+            )
+            .unwrap(),
             b"5"
         );
         let category = set("Category");

@@ -1,5 +1,7 @@
 //! Character coding for IIM text records.
 
+use super::warn;
+
 pub(super) const DESIGNATION: (u8, u8) = (1, 90);
 pub(super) const UTF8: &str = "\x1b%G";
 
@@ -14,12 +16,6 @@ pub(super) enum Charset {
     Latin,
     Utf8,
     Unrecognized,
-}
-
-fn warn(warnings: &mut Vec<String>, message: &str) {
-    if !warnings.iter().any(|item| item == message) {
-        warnings.push(message.to_owned());
-    }
 }
 
 impl Charset {

@@ -44,7 +44,7 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **IPTC**
-  - List add/remove and inverse print conversions on write.
+  - Add or remove individual list items on write.
 - **ICC**
   - Structured `chrm`, `cicp`, `clrt` and `meta` elements and unknown tags
     are not decoded (`src/icc/mod.rs:542`).

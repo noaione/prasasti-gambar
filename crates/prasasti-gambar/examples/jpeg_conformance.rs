@@ -311,7 +311,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             };
             fs::write(text(&request, "output")?, output)?;
             for warning in report.warnings() {
-                eprintln!("Warning: {warning} - {path}");
+                // ExifTool prints IPTC digit validation before opening the target.
+                if warning.starts_with("[Minor] IPTC:") {
+                    eprintln!("Warning: {warning}");
+                } else {
+                    eprintln!("Warning: {warning} - {path}");
+                }
             }
             serde_json::to_writer(io::stdout().lock(), &json!(report.changed()))?;
         }
