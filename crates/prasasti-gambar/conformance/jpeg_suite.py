@@ -1263,6 +1263,19 @@ def scenarios() -> list[Scenario]:
             )
             for mode in ("numeric", "display")
         ),
+        # the IPTC segment comes after the MPF index, so growing it moves the
+        # MPF images; these offsets point past the file and stay as they are.
+        # The MIE trailer goes first: the reference adds IPTC to it, and MIE
+        # contents are not written yet
+        iptc_edit(
+            "jpeg-mpf-exiftool-iptc",
+            "ExifTool.jpg",
+            ["-IPTC:Keywords=grown and longer"],
+            [set_tag("Keywords", "grown and longer", "IPTC")],
+            include=("MPF:", "IPTC:", "Trailer:", "ExifTool:Warning"),
+            exclude=(*TRAILER_IPTC, "MPF:MPImage2:PreviewImage"),
+            setup=["-MIE:All="],
+        ),
         *(
             scenario_read(
                 f"xmp-sidecar-{stem.lower()}-{mode}",
@@ -2630,6 +2643,7 @@ def candidate_observation(
         "trailer-afcp-iptc",
         "trailer-fotostation-iptc",
         "trailer-delete",
+        "jpeg-mpf-exiftool-iptc",
     )
     if without_exif(original, trailer_changes=trailer_changes) != without_exif(
         result, trailer_changes=trailer_changes

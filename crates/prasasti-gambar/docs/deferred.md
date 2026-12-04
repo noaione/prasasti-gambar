@@ -28,7 +28,6 @@ them first.
 | Item | Where | Why it waited | Done when |
 | --- | --- | --- | --- |
 | EXIF that grows or shrinks is refused when EXIF has a maker note and a trailer follows | `src/formats/jpeg/write.rs` | The reference moves maker-note previews in trailers | Compare a rewrite that moves a trailer-backed preview. The separate `Canon.jpg` copy case now matches byte for byte. |
-| Edits that would move MPF images in a trailer are refused | `src/formats/jpeg/write.rs:465` | MPF offsets are never rewritten | MPF offsets are repaired and an IPTC edit on `ExifTool.jpg` matches |
 | A name that EXIF or IPTC also writes is not edited in XMP too | `src/formats/jpeg/write.rs:109` | The reference's tag-routing table for shared names is not ported | `-Title`-style edits on a file with the name in several families match |
 | Sigma X3F writes are refused | `src/formats/x3f.rs`, `src/makernotes/mod.rs` | The DP2 rewrite moves the embedded JPEG, footer entries and the preview outside the Sigma MakerNote itself. SD9 and SD10 have no writable EXIF-bearing JPEG | Match Artist, XMP and IPTC edits on `SigmaDP2.x3f`, check that sensor sections and JPEG scan bytes are unchanged, add the carrier matrix, and exercise the unchanged SD10 |
 | Canon CR3 writes are refused | `src/formats/raster.rs` | CR3 is read as a read-only format; writing rewrites the CMT boxes inside the QuickTime structure | An EXIF edit on `CanonRaw.cr3` matches the reference |
@@ -80,7 +79,7 @@ are further layouts, each needing a fixture.
 
 | Carrier | Open variants |
 | --- | --- |
-| JPEG | More Google trailer semantics, remaining vendor trailers, MIE and Canon VRD trailer contents (only their boundaries are found), trailers without a recognized boundary stop the scan (`src/formats/jpeg/trailer.rs:44`), partly valid chunk sets (`src/formats/jpeg/mod.rs:543`), images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
+| JPEG | More Google trailer semantics, remaining vendor trailers, MIE and Canon VRD trailer contents (only their boundaries are found; the reference adds IPTC to an MIE trailer on an IPTC edit, which `jpeg-mpf-exiftool-iptc` avoids by deleting it first), trailers without a recognized boundary stop the scan (`src/formats/jpeg/trailer.rs:44`), partly valid chunk sets (`src/formats/jpeg/mod.rs:543`), images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
 | TIFF | More IFD layouts and relocations |
 | PNG and APNG | Raw Photoshop resources, more APNG frame layouts |
 | GIF | More animation layouts, duplicate application extensions |

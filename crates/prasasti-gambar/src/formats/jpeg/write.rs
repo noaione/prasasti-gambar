@@ -128,7 +128,7 @@ pub(crate) fn rewrite(
     let mut existing = None;
     let mut density = None;
     let mut multiple_exif = false;
-    // the MPF segment's start: its image offsets count from inside it
+    // MPF indexes, whose image offsets count from inside the segment
     let mut mpf_segments = Vec::new();
     // runs of consecutive Photoshop APP13 segments: (first, last, combined data)
     let mut irbs: Vec<(usize, usize, Vec<u8>)> = Vec::new();
@@ -296,10 +296,6 @@ pub(crate) fn rewrite(
     if clear_mpf && let Some(index) = routes.iter().position(|family| *family == Family::Mpf) {
         report.outcomes[index] = EditOutcome::Applied;
     }
-    let multipicture = mpf_segments
-        .first()
-        .filter(|_| !clear_mpf)
-        .map(|index| segments[*index].start);
     let clear_trailer = routes.contains(&Family::Trailer);
     if !report.changed() && iptc_edits.is_empty() && !clear_trailer {
         input.rewind()?;
@@ -416,14 +412,12 @@ pub(crate) fn rewrite(
         }
     }
     if clear_mpf {
-        for index in mpf_segments {
-            let part = &segments[index];
+        for index in &mpf_segments {
+            let part = &segments[*index];
             splices.push((part.start, part.data.end, Vec::new()));
         }
     }
     splices.sort_by_key(|(start, _, _)| *start);
-    // like the reference, the MPF index and its images are copied as they
-    // are; that keeps them valid only while every size change comes first
     // maker notes can point at a preview image in the trailer, which the
     // reference moves with them; this writer does not relocate them
     // shortcut: refused while EXIF has a maker note, until maker notes are written
@@ -499,18 +493,19 @@ pub(crate) fn rewrite(
         io::copy(input, output)?;
         return Ok(report);
     }
-    if moved != 0 && multipicture.is_some() {
-        return Err(Error::UnsafeRewrite("a trailer that would move MPF images"));
-    }
-    if let Some(mpf) = multipicture
-        && splices
-            .iter()
-            .any(|(start, end, bytes)| *start > mpf && end - start != bytes.len() as u64)
+    if let Some(index) = mpf_segments.first().filter(|_| !clear_mpf)
+        && let Some(splice) = relocate_mpf(
+            input,
+            &segments[*index],
+            &splices,
+            // images in a trailer that goes away are left as they are
+            if clear_trailer { image_end } else { file_len },
+        )?
     {
-        return Err(Error::UnsafeRewrite(
-            "a resized segment after the MPF index",
-        ));
+        splices.push(splice);
     }
+    // rebuilt trailers were added after the sort
+    splices.sort_by_key(|(start, _, _)| *start);
 
     if trailer && clear_trailer {
         splices.push((image_end, file_len, Vec::new()));
@@ -527,6 +522,69 @@ pub(crate) fn rewrite(
     }
     io::copy(input, output)?;
     Ok(report)
+}
+
+/// Moves the MPF image offsets along with the images they point at, which
+/// the reference does not do: its output loses the images once a segment
+/// between the index and them changes size. Offsets that do not point at a
+/// JPEG before `kept_end` are copied as they are, as the reference copies
+/// them all. Returns the MPF segment to write when an offset changed.
+fn relocate_mpf(
+    input: &mut (impl Read + Seek),
+    part: &Segment,
+    splices: &[(u64, u64, Vec<u8>)],
+    kept_end: u64,
+) -> Result<Option<(u64, u64, Vec<u8>)>, Error> {
+    let mut data = part.bytes(input)?;
+    let Some((order, starts)) = data.get(4..).and_then(super::mpf::image_starts) else {
+        return Ok(None);
+    };
+    // the offsets count from the TIFF header after `MPF\0`
+    let header = part.data.start + 4;
+    // where a byte that no splice replaces ends up
+    let moved_to = |at: u64| {
+        let shift: i64 = splices
+            .iter()
+            .filter(|(_, end, _)| *end <= at)
+            .map(|(start, end, bytes)| bytes.len() as i64 - (end - start) as i64)
+            .sum();
+        at.checked_add_signed(shift)
+            .ok_or(Error::InvalidJpeg("MPF image offset"))
+    };
+    let mut changed = false;
+    for (field, start, length) in starts {
+        let at = header + u64::from(start);
+        let end = at + u64::from(length);
+        let mut soi = [0; 2];
+        let real = length >= 2 && end <= kept_end && {
+            input.seek(SeekFrom::Start(at))?;
+            input.read_exact(&mut soi)?;
+            soi == [0xff, 0xd8]
+        };
+        if !real {
+            continue;
+        }
+        if splices
+            .iter()
+            .any(|(splice_start, splice_end, _)| *splice_start < end && *splice_end > at)
+        {
+            return Err(Error::UnsafeRewrite("an edit inside an MPF image"));
+        }
+        let new = u32::try_from(moved_to(at)? - moved_to(header)?)
+            .map_err(|_| Error::UnsafeRewrite("an MPF image moved out of reach"))?;
+        if new != start {
+            data[4 + field..4 + field + 4].copy_from_slice(&order.put32(new));
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(None);
+    }
+    let size = u16::try_from(data.len() + 2).expect("same size as the MPF segment");
+    let mut segment = vec![0xff, part.marker];
+    segment.extend(size.to_be_bytes());
+    segment.extend(data);
+    Ok(Some((part.start, part.data.end, segment)))
 }
 
 /// Extended XMP of one GUID: the full size and the chunks by offset.

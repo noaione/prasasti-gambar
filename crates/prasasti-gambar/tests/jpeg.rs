@@ -362,8 +362,33 @@ fn trailers_are_copied() {
     assert!(edited.ends_with(b"\xff\xd9unknown trailer"));
 }
 
+/// `data/mpf.jpg` with an XMP segment after its MPF index, whose second
+/// image the index points at: the original one after the JPEG, or a fake
+/// one inside the XMP. Returns the file and that image's offset.
+fn mpf_with_xmp(fake_inside: bool) -> (Vec<u8>, usize) {
+    let data = include_bytes!("data/mpf.jpg");
+    // the MPF index ends at 0x6e; its TIFF header is at 28 and the second
+    // image's length and start fields are at 0x62 and 0x66
+    let mut xmp = b"http://ns.adobe.com/xap/1.0/\0\xff\xd8\xff\xd9".to_vec();
+    xmp.extend(b"<x:xmpmeta xmlns:x='adobe:ns:meta/'></x:xmpmeta>");
+    let mut file = data[..0x6e].to_vec();
+    file.extend([0xff, 0xe1]);
+    file.extend(u16::try_from(xmp.len() + 2).unwrap().to_be_bytes());
+    let fake = file.len() + 29;
+    file.extend(&xmp);
+    file.extend(&data[0x6e..]);
+    let image = if fake_inside {
+        file[0x62..0x66].copy_from_slice(&4u32.to_be_bytes());
+        fake
+    } else {
+        137 + xmp.len() + 4
+    };
+    file[0x66..0x6a].copy_from_slice(&u32::try_from(image - 28).unwrap().to_be_bytes());
+    (file, image)
+}
+
 #[test]
-fn edits_keep_mpf_offsets_or_refuse() {
+fn edits_before_the_mpf_index_keep_its_offsets() {
     let data = include_bytes!("data/mpf.jpg");
     // new EXIF goes after JFIF, before the MPF index, so the offsets hold;
     // the reference writes the same bytes for `-Artist=A`
@@ -380,14 +405,70 @@ fn edits_keep_mpf_offsets_or_refuse() {
     let info = read_bytes(&edited, &ReadOptions::default()).unwrap();
     let preview = info.get(&TagSelector::named("PreviewImage")).unwrap();
     assert_eq!(preview.value(), &Value::Bytes(data[137..].to_vec()));
+}
 
-    // ICC goes after the MPF index and would move its images
-    let plan = EditPlan::from([Edit::set(
-        TagSelector::named("ICC_Profile"),
-        Value::Bytes(vec![0; 128]),
-    )]);
+#[test]
+fn repairs_mpf_offsets_when_a_segment_after_the_index_grows() {
+    let (file, image) = mpf_with_xmp(false);
+    let before = read_bytes(&file, &ReadOptions::default()).unwrap();
+    let second = file[image..].to_vec();
+    assert_eq!(
+        before
+            .get(&TagSelector::named("PreviewImage"))
+            .unwrap()
+            .value(),
+        &Value::Bytes(second.clone())
+    );
+    // the reference copies the index unchanged here and loses the image
+    let plan = EditPlan::from([Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "T")]);
+    let mut edited = Vec::new();
+    rewrite(
+        &mut Cursor::new(&file),
+        &mut edited,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    let grown = edited.len() - file.len();
+    assert!(grown > 0);
+    let info = read_bytes(&edited, &ReadOptions::default()).unwrap();
+    let preview = info.get(&TagSelector::named("PreviewImage")).unwrap();
+    assert_eq!(preview.value(), &Value::Bytes(second));
+    // only the start field of the index changes, in place
+    let field = u32::try_from(image - 28 + grown).unwrap();
+    assert_eq!(edited[0x66..0x6a], field.to_be_bytes());
+    assert_eq!(edited[..0x66], file[..0x66]);
+    assert_eq!(edited[0x6a..0x6e], file[0x6a..0x6e]);
+}
+
+#[test]
+fn leaves_offsets_of_mpf_images_in_a_removed_trailer() {
+    // the reference copies the index unchanged for `-XMP:Title=T
+    // -Trailer:All=`, and so does this writer once the images are gone
+    let (file, image) = mpf_with_xmp(false);
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "T"),
+        Edit::remove(TagSelector::qualified(Group::Trailer, "All")),
+    ]);
+    let mut edited = Vec::new();
+    rewrite(
+        &mut Cursor::new(&file),
+        &mut edited,
+        &plan,
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(edited[0x14..0x6e], file[0x14..0x6e]);
+    // the trailer with the second image is gone
+    assert!(file.ends_with(&file[image..]) && !edited.ends_with(&file[image..]));
+}
+
+#[test]
+fn refuses_edits_inside_an_mpf_image() {
+    let (file, _) = mpf_with_xmp(true);
+    let plan = EditPlan::from([Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "T")]);
     let result = rewrite(
-        &mut Cursor::new(data),
+        &mut Cursor::new(&file),
         &mut Vec::new(),
         &plan,
         &Default::default(),
@@ -395,7 +476,7 @@ fn edits_keep_mpf_offsets_or_refuse() {
     assert!(
         matches!(
             result,
-            Err(Error::UnsafeRewrite(_)) | Err(Error::InvalidValue { .. })
+            Err(Error::UnsafeRewrite("an edit inside an MPF image"))
         ),
         "{result:?}"
     );

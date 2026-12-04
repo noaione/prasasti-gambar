@@ -171,10 +171,13 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   the 16-byte image entries (`MPImage1`, ...) with the reference's masks and
   print conversions, `MPImageStart` as a file offset, and the first large
   thumbnail as `PreviewImage`.
-- The writer copies data after EOI. Like the reference it never edits MPF
-  offsets, so it refuses a resized segment after the MPF segment, and it
-  refuses resizing after EXIF when EXIF has a maker note and a trailer
-  exists (the reference relocates maker-note previews).
+- The writer copies data after EOI. When an edit resizes a segment after
+  the MPF index, it moves the start of each MPF image that is a JPEG inside
+  the file. The reference never edits these offsets and loses the images.
+  Offsets that point outside the file are copied unchanged, as the reference
+  copies them. An edit that changes bytes inside an MPF image is refused.
+  The writer also refuses resizing after EXIF when EXIF has a maker note
+  and a trailer exists (the reference relocates maker-note previews).
 
 ### jpeg trailers
 
@@ -185,7 +188,6 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   updates absolute offsets in Samsung QDIO audio records. The reader walks
   through recognized MIE and Canon VRD boundaries to reach earlier trailers.
 - `Group::Trailer` and the name `All` select the complete tail for deletion.
-  Edits that require MPF offset repair are still refused.
 
 ### tiff and bigtiff
 

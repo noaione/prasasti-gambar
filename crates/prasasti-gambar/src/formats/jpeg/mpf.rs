@@ -236,3 +236,44 @@ pub(crate) fn extract(
     }
     Ok(preview)
 }
+
+/// An MPF image list entry: the position of its start field in the data
+/// after `MPF\0`, the start relative to the TIFF header and the length.
+type ImageStart = (usize, u32, u32);
+
+/// The entries of an MPF index that place an image outside the main one.
+pub(crate) fn image_starts(data: &[u8]) -> Option<(ByteOrder, Vec<ImageStart>)> {
+    let order = match data.get(..4)? {
+        b"II\x2a\0" => ByteOrder::Little,
+        b"MM\0\x2a" => ByteOrder::Big,
+        _ => return None,
+    };
+    let at = usize::try_from(order.u32(data.get(4..8)?)).ok()?;
+    let count = usize::from(order.u16(data.get(at..at + 2)?));
+    let fields = data.get(at + 2..at + 2 + 12 * count)?;
+    let raw = fields
+        .as_chunks::<12>()
+        .0
+        .iter()
+        .find(|raw| order.u16(&raw[..]) == 0xb002)?;
+    let size = usize::try_from(order.u32(&raw[4..])).ok()?;
+    let list = usize::try_from(order.u32(&raw[8..])).ok()?;
+    let entries = data.get(list..list.checked_add(size)?)?;
+    let starts = entries
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .take(MAX_ENTRIES)
+        .enumerate()
+        .map(|(index, entry)| {
+            (
+                list + 16 * index + 8,
+                order.u32(&entry[8..]),
+                order.u32(&entry[4..]),
+            )
+        })
+        // a start of zero is the main image
+        .filter(|(_, start, _)| *start != 0)
+        .collect();
+    Some((order, starts))
+}
