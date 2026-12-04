@@ -124,17 +124,45 @@ pub(super) fn rewrite(
     options: &WriteOptions,
     webp_exif: bool,
     xmp_carrier: xmp::Carrier,
+    existing: impl FnMut(Family) -> Result<Option<Vec<u8>>, Error>,
+) -> Result<(Changes, WriteReport), Error> {
+    rewrite_secondary(
+        edits,
+        &[],
+        families,
+        options,
+        webp_exif,
+        xmp_carrier,
+        existing,
+    )
+}
+
+/// [`rewrite`] where `secondary[index]` marks an edit whose preferred home is
+/// elsewhere (a PNG text name, say): it only reaches blocks that exist, and
+/// is no error where no block takes it. Inside a block it is routed as any
+/// other edit: the first family creates the tag, XMP copies are edit-only.
+pub(super) fn rewrite_secondary(
+    edits: &[Edit],
+    secondary: &[bool],
+    families: &[Family],
+    options: &WriteOptions,
+    webp_exif: bool,
+    xmp_carrier: xmp::Carrier,
     mut existing: impl FnMut(Family) -> Result<Option<Vec<u8>>, Error>,
 ) -> Result<(Changes, WriteReport), Error> {
+    let secondary = |index: usize| secondary.get(index).copied().unwrap_or(false);
     let mut report = WriteReport {
         outcomes: vec![EditOutcome::Absent; edits.len()],
         warnings: Vec::new(),
     };
     let routes = edits
         .iter()
-        .map(|edit| {
+        .enumerate()
+        .map(|(index, edit)| {
             if let Some(family) = families.iter().find(|family| family.writes(edit)) {
                 Ok(Some(*family))
+            } else if secondary(index) {
+                Ok(None)
             } else {
                 match edit {
                     Edit::ClearExif => Ok(None),
@@ -165,17 +193,23 @@ pub(super) fn rewrite(
             }
             _ => None,
         };
-        let selected: Vec<_> = (0..edits.len())
+        let mut selected: Vec<_> = (0..edits.len())
             .filter(|&index| routes[index] == Some(family) || shadow(index).is_some())
-            .collect();
-        let edit_only: Vec<bool> = selected
-            .iter()
-            .map(|&index| shadow(index).unwrap_or(false))
             .collect();
         if selected.is_empty() {
             continue;
         }
         let before = existing(family)?;
+        if before.is_none() {
+            selected.retain(|&index| !secondary(index));
+            if selected.is_empty() {
+                continue;
+            }
+        }
+        let edit_only: Vec<bool> = selected
+            .iter()
+            .map(|&index| shadow(index).unwrap_or(false))
+            .collect();
         let values = selected.iter().map(|&index| match &edits[index] {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),

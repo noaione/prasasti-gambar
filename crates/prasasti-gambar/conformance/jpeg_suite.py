@@ -1891,6 +1891,20 @@ def scenarios() -> list[Scenario]:
             "png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]
         ),
         png_edit("png-xmp-delete", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
+        # a text name without a group: the EXIF tag is created in the existing
+        # block, the XMP copy only edited where it exists
+        png_edit(
+            "png-text-name-reaches-copies",
+            ["-Artist=new", "-Title=new"],
+            [set_tag("Artist", "new"), set_tag("Title", "new")],
+            setup=["-EXIF:Copyright=c", "-XMP-tiff:Artist=old"],
+        ),
+        png_edit(
+            "png-text-name-deletes-copies",
+            ["-Copyright="],
+            [remove_tag("Copyright")],
+            setup=["-EXIF:Copyright=c", "-XMP-tiff:Copyright=c", "-PNG:Copyright=c"],
+        ),
         png_edit("png-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
         png_edit(
             "png-iptc-create",

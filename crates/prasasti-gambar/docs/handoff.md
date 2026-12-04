@@ -176,6 +176,12 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   only edits an existing tag (`exif::avoided`). The other names the reference
   prefers in XMP (`Lens`, `Converter`, `Brightness`, ...) have no EXIF writer
   here, so they already go to XMP. The `shared-name-*` cases cover JPEG.
+- A PNG text name without a group (`Artist`, `Title`, `Source`, ...) is
+  preferred in PNG text and also reaches the EXIF, IPTC and XMP copies,
+  standard or raw profile, through `blocks::rewrite_secondary`: the first of
+  those families that has the name creates the tag inside an existing block,
+  later ones only edit it, and no block is created. The
+  `png-text-name-*` cases cover it.
 
 ### done: XMP sidecar files
 

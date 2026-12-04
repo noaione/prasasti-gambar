@@ -684,7 +684,7 @@ fn rewrite_profiles(
     input: &mut (impl Read + Seek),
     chunks: &[Chunk],
     keys: &[Vec<u8>],
-    edits: &[Edit],
+    (edits, secondary): (&[Edit], &[bool]),
     options: &WriteOptions,
     budget: &mut u64,
     report: &mut WriteReport,
@@ -750,8 +750,10 @@ fn rewrite_profiles(
             continue;
         }
         let edits: Vec<_> = selected.iter().map(|&index| edits[index].clone()).collect();
-        let (changes, raw_report) = blocks::rewrite(
+        let secondary: Vec<_> = selected.iter().map(|&index| secondary[index]).collect();
+        let (changes, raw_report) = blocks::rewrite_secondary(
             &edits,
+            &secondary,
             &[family],
             options,
             false,
@@ -991,6 +993,7 @@ pub(crate) fn rewrite(
     let mut shared = Vec::new();
     let mut text_outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut shared_positions = Vec::new();
+    let mut secondary = Vec::new();
     for (index, edit) in edits.iter().enumerate() {
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && let Some(field) = NativeField::find(selector)
@@ -1033,9 +1036,6 @@ pub(crate) fn rewrite(
             }
             continue;
         }
-        // shortcut: a PNG text name without a group leaves its EXIF and XMP
-        // copies alone; the reference edits them when they exist, which
-        // needs an edit-only EXIF write
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector.group.is_none_or(|group| group == Group::Png)
             && let Some((key, _)) = TEXT_KEYS
@@ -1059,15 +1059,25 @@ pub(crate) fn rewrite(
                 text_outcomes[index] = EditOutcome::Applied;
             }
             text.insert(*key, value);
+            // without a group, the copies in existing EXIF, IPTC and XMP
+            // blocks follow: the first of those that has the name creates
+            // it, later ones only edit it, and no block is created
+            if selector.group.is_none() {
+                shared.push(edit.clone());
+                shared_positions.push(index);
+                secondary.push(true);
+            }
         } else {
             shared.push(edit.clone());
             shared_positions.push(index);
+            secondary.push(false);
         }
     }
     let mut icc_name = b"icm".to_vec();
     let mut iptc_irb = Vec::new();
-    let (changes, mut report) = blocks::rewrite(
+    let (changes, mut report) = blocks::rewrite_secondary(
         &shared,
+        &secondary,
         EDIT_FAMILIES,
         options,
         false,
@@ -1127,13 +1137,15 @@ pub(crate) fn rewrite(
         input,
         chunks,
         &keys,
-        &shared,
+        (&shared, &secondary),
         options,
         &mut budget,
         &mut report,
     )?;
     for (index, applied) in shared_positions.into_iter().zip(report.outcomes) {
-        text_outcomes[index] = applied;
+        if applied == EditOutcome::Applied {
+            text_outcomes[index] = applied;
+        }
     }
     report.outcomes = text_outcomes;
     let first_data = chunks
