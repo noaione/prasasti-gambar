@@ -75,7 +75,7 @@ are further layouts, each needing a fixture.
 
 | Carrier | Open variants |
 | --- | --- |
-| JPEG | More Google trailer semantics, remaining vendor trailers, MIE and Canon VRD trailer contents (only their boundaries are found; the reference adds IPTC to an MIE trailer on an IPTC edit, which `jpeg-mpf-exiftool-iptc` avoids by deleting it first), trailers without a recognized boundary stop the scan (`src/formats/jpeg/trailer.rs:44`), partly valid chunk sets (`src/formats/jpeg/mod.rs:543`), images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
+| JPEG | More Google trailer semantics, remaining vendor trailers, MIE trailer contents other than the IPTC of its `Meta` group (compressed or sized `Meta` groups, and trailers without one, are left alone), Canon VRD trailer contents (only the boundary is found), trailers without a recognized boundary stop the scan (`src/formats/jpeg/trailer.rs:44`), partly valid chunk sets (`src/formats/jpeg/mod.rs:543`), images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
 | TIFF | More IFD layouts and relocations |
 | PNG and APNG | More APNG frame layouts |
 | GIF | More animation layouts |

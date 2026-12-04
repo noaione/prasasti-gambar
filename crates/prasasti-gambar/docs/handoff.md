@@ -237,9 +237,11 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ### jpeg trailers
 
 - [The JPEG trailer handler](../src/formats/jpeg/trailer.rs) reads AFCP,
-  FotoStation, PhotoMechanic, Vivo and Samsung metadata. It uses the XMP
+  FotoStation, PhotoMechanic, Vivo and Samsung metadata, and the IPTC in an
+  MIE trailer's `Meta` group. It uses the XMP
   directory to locate Google trailer payloads.
-- The writer edits IPTC in AFCP and FotoStation, moves AFCP entries and
+- The writer edits IPTC in AFCP, FotoStation and MIE (adding it to an MIE
+  `Meta` group like the reference), moves AFCP entries and
   updates absolute offsets in Samsung QDIO audio records. The reader walks
   through recognized MIE and Canon VRD boundaries to reach earlier trailers.
 - `Group::Trailer` and the name `All` select the complete tail for deletion.

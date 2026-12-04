@@ -1277,16 +1277,14 @@ def scenarios() -> list[Scenario]:
         ),
         # the IPTC segment comes after the MPF index, so growing it moves the
         # MPF images; these offsets point past the file and stay as they are.
-        # The MIE trailer goes first: the reference adds IPTC to it, and MIE
-        # contents are not written yet
+        # The reference adds the IPTC to the MIE trailer's Meta group too
         iptc_edit(
             "jpeg-mpf-exiftool-iptc",
             "ExifTool.jpg",
             ["-IPTC:Keywords=grown and longer"],
             [set_tag("Keywords", "grown and longer", "IPTC")],
             include=("MPF:", "IPTC:", "Trailer:", "ExifTool:Warning"),
-            exclude=(*TRAILER_IPTC, "MPF:MPImage2:PreviewImage"),
-            setup=["-MIE:All="],
+            exclude=(*DEFERRED, "File:Comment", "MPF:MPImage2:PreviewImage"),
         ),
         # a directory left with only mandatory tags at their defaults goes,
         # and IFD0 with it once nothing else is left

@@ -14,6 +14,7 @@ enum Kind {
     PhotoMechanic,
     Vivo,
     Samsung,
+    Mie,
     Opaque,
 }
 
@@ -27,7 +28,8 @@ pub(in crate::formats) struct Trailer {
 
 impl Trailer {
     pub(in crate::formats) fn needs_rewrite(&self, iptc: bool) -> bool {
-        matches!(self.kind, Kind::Afcp | Kind::Samsung) || (self.kind == Kind::FotoStation && iptc)
+        matches!(self.kind, Kind::Afcp | Kind::Samsung)
+            || (matches!(self.kind, Kind::FotoStation | Kind::Mie) && iptc)
     }
 
     pub(in crate::formats) fn rebuild(
@@ -51,6 +53,7 @@ impl Trailer {
             ),
             Kind::Samsung => samsung_at(data, destination),
             Kind::FotoStation => foto_edit(data, edits, applied, offset_minutes, warnings),
+            Kind::Mie => mie_edit(data, edits, applied, offset_minutes, warnings),
             _ => unreachable!("check whether the trailer needs rewriting"),
         }
     }
@@ -116,13 +119,14 @@ pub(in crate::formats) fn scan(
             if footer.starts_with(marker) {
                 let mut size = [0; 8];
                 let count = if wide { 8 } else { 4 };
-                if tail[10] == 0x10 {
+                let size = if tail[10] == 0x10 {
                     size[8 - count..].copy_from_slice(&footer[12..12 + count]);
-                    trailer_start(first, end, u64::from_be_bytes(size), length)
+                    u64::from_be_bytes(size)
                 } else {
                     size[..count].copy_from_slice(&footer[12..12 + count]);
-                    trailer_start(first, end, u64::from_le_bytes(size), length)
-                }
+                    u64::from_le_bytes(size)
+                };
+                trailer_start(first, end, size, length).map(|(_, start)| (Kind::Mie, start))
             } else {
                 None
             }
@@ -416,6 +420,194 @@ fn afcp_at(
     Ok(out)
 }
 
+/// One MIE element: `start` is its `~` sync byte, `value` its data, or the
+/// contents for a group of unknown length.
+struct MieElement<'a> {
+    format: u8,
+    tag: &'a [u8],
+    start: usize,
+    value: std::ops::Range<usize>,
+}
+
+fn is_mie_group(format: u8) -> bool {
+    format & 0xf3 == 0x10
+}
+
+fn mie_element(data: &[u8], at: usize, big: bool) -> Option<MieElement<'_>> {
+    let header = data.get(at..at.checked_add(4)?)?;
+    if header[0] != b'~' {
+        return None;
+    }
+    let tag_end = at + 4 + usize::from(header[2]);
+    let tag = data.get(at + 4..tag_end)?;
+    let (mut len, mut value) = (u64::from(header[3]), tag_end);
+    if len > 252 {
+        let count = 1 << (256 - len);
+        let bytes = data.get(value..value + count)?;
+        let fold = |sum: u64, byte: &u8| sum << 8 | u64::from(*byte);
+        len = if big {
+            bytes.iter().fold(0, fold)
+        } else {
+            bytes.iter().rev().fold(0, fold)
+        };
+        value += count;
+    }
+    let end = value.checked_add(usize::try_from(len).ok()?)?;
+    data.get(value..end)?;
+    Some(MieElement {
+        format: header[1],
+        tag,
+        start: at,
+        value: value..end,
+    })
+}
+
+/// The elements of the group whose contents start at `at`, and where its
+/// terminator starts and ends.
+fn mie_group(
+    data: &[u8],
+    mut at: usize,
+    big: bool,
+    depth: u8,
+) -> Option<(Vec<MieElement<'_>>, usize, usize)> {
+    let mut elements = Vec::new();
+    loop {
+        let mut element = mie_element(data, at, big)?;
+        if element.tag.is_empty() {
+            return Some((elements, at, element.value.end));
+        }
+        // a group of unknown length runs to its own terminator
+        if is_mie_group(element.format) && element.value.is_empty() {
+            let inner = element.format & 0x08 == 0;
+            let (_, _, end) = mie_group(data, element.value.start, inner, depth.checked_sub(1)?)?;
+            element.value.end = end;
+        }
+        at = element.value.end;
+        elements.push(element);
+    }
+}
+
+/// The `Meta` group of the trailer's first `0MIE` group.
+struct MieMeta<'a> {
+    elements: Vec<MieElement<'a>>,
+    terminator: usize,
+    big: bool,
+    iptc: Option<usize>,
+}
+
+fn mie_meta(data: &[u8]) -> Option<MieMeta<'_>> {
+    let main = mie_element(data, 0, data.get(1)? & 0x08 == 0)?;
+    if main.tag != b"0MIE" || !is_mie_group(main.format) || !main.value.is_empty() {
+        return None;
+    }
+    let (elements, ..) = mie_group(data, main.value.start, main.format & 0x08 == 0, 16)?;
+    let meta = elements
+        .into_iter()
+        .find(|element| element.tag == b"Meta")?;
+    // shortcut: compressed or sized Meta groups are left alone, until a file has one
+    if meta.format & 0x04 != 0 || data[meta.start + 3] != 0 {
+        return None;
+    }
+    let big = meta.format & 0x08 == 0;
+    let (elements, terminator, _) = mie_group(data, meta.value.start, big, 16)?;
+    let iptc = elements.iter().position(|element| element.tag == b"IPTC");
+    Some(MieMeta {
+        elements,
+        terminator,
+        big,
+        iptc,
+    })
+}
+
+/// The uncompressed IPTC block of the trailer's `Meta` group.
+fn mie_iptc(data: &[u8]) -> Option<&[u8]> {
+    let meta = mie_meta(data)?;
+    let element = &meta.elements[meta.iptc?];
+    (element.format & 0x04 == 0 && !is_mie_group(element.format))
+        .then(|| &data[element.value.clone()])
+}
+
+/// Edits the IPTC element of the trailer's `Meta` group, adding one like the
+/// reference does, and stores the new trailer size in its footer.
+fn mie_edit(
+    data: &[u8],
+    edits: &[IptcEdit<'_>],
+    applied: &mut [bool],
+    offset_minutes: Option<i16>,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<u8>, Error> {
+    // shortcut: a trailer without a Meta group gets no IPTC, until one turns up
+    let Some(meta) = mie_meta(data) else {
+        return Ok(data.to_vec());
+    };
+    let (range, format, old) = match meta.iptc.map(|index| &meta.elements[index]) {
+        Some(element) if element.format & 0x04 != 0 || is_mie_group(element.format) => {
+            return Err(Error::UnsafeRewrite("a compressed MIE IPTC element"));
+        }
+        Some(element) => (
+            element.start..element.value.end,
+            element.format,
+            Some(&data[element.value.clone()]),
+        ),
+        None => {
+            // elements are sorted by tag name
+            let at = meta
+                .elements
+                .iter()
+                .find(|element| element.tag > b"IPTC".as_slice())
+                .map_or(meta.terminator, |element| element.start);
+            (at..at, 0, None)
+        }
+    };
+    let (replacement, outcomes) = iptc::apply(old, edits, offset_minutes, warnings)?;
+    for (applied, outcome) in applied.iter_mut().zip(outcomes) {
+        *applied |= outcome;
+    }
+    let Some(value) = replacement else {
+        return Ok(data.to_vec());
+    };
+    let mut element = Vec::new();
+    if !value.is_empty() {
+        let order = |bytes: &[u8]| {
+            let mut bytes = bytes.to_vec();
+            if !meta.big {
+                bytes.reverse();
+            }
+            bytes
+        };
+        let (code, extended) = match value.len() {
+            len @ 0..253 => (len as u8, Vec::new()),
+            len => match u16::try_from(len) {
+                Ok(len) => (255, order(&len.to_be_bytes())),
+                Err(_) => {
+                    let len =
+                        u32::try_from(len).map_err(|_| Error::LimitExceeded("MIE IPTC bytes"))?;
+                    (254, order(&len.to_be_bytes()))
+                }
+            },
+        };
+        element.extend([b'~', format, 4, code]);
+        element.extend(b"IPTC");
+        element.extend(extended);
+        element.extend(value);
+    }
+    let mut out = [&data[..range.start], &element, &data[range.end..]].concat();
+    // the footer ends in the trailer size, then its group format and width
+    let (format, width) = (out[out.len() - 2], usize::from(out[out.len() - 1]));
+    let size = out.len() as u64;
+    if width == 4 && size > u64::from(u32::MAX) {
+        return Err(Error::LimitExceeded("MIE trailer bytes"));
+    }
+    let bytes = if format == 0x10 {
+        size.to_be_bytes()[8 - width..].to_vec()
+    } else {
+        size.to_le_bytes()[..width].to_vec()
+    };
+    let at = out.len() - 2 - width;
+    out[at..at + width].copy_from_slice(&bytes);
+    Ok(out)
+}
+
 fn foto_records(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
     let mut records = Vec::new();
     let mut at = data.len();
@@ -480,7 +672,7 @@ pub(in crate::formats) fn extract(
 ) -> Result<Vec<String>, Error> {
     let mut warnings = Vec::new();
     for trailer in trailers {
-        if trailer.kind == Kind::Opaque {
+        if matches!(trailer.kind, Kind::Opaque) {
             continue;
         }
         let data = crate::formats::blocks::bytes(input, trailer.start..trailer.end, budget)?;
@@ -499,6 +691,11 @@ pub(in crate::formats) fn extract(
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
             Kind::Vivo => vivo(&data, output),
             Kind::Samsung => samsung_tags(&data, output),
+            Kind::Mie => {
+                if let Some(value) = mie_iptc(&data) {
+                    trailer_iptc(value, output, iptc_count, &mut warnings, unknown_tags);
+                }
+            }
             Kind::Opaque => unreachable!("opaque trailer already skipped"),
         }
     }
@@ -893,6 +1090,39 @@ mod tests {
             .get(&TagSelector::qualified(Group::Trailer, "GainMapImage"))
             .unwrap();
         assert_eq!(preview.binary_value().unwrap(), Some(image.as_slice()));
+    }
+
+    #[test]
+    fn mie_gains_iptc_like_the_reference() {
+        // the MIE trailer of the reference's ExifTool.jpg, before and after
+        // -IPTC:Keywords="grown and longer"
+        let head = b"~\x10\x04\xfe0MIE\0\0\0\0~\x10\x04\0Meta~\x10\x08\0Document\
+            ~\x28\x09\x13Copyright\xc2\xa9 2006 Phil Harvey~\0\0\0";
+        let tail = |size: u8| {
+            [
+                b"~\0\0\0~\0\x04\0zmie~\0\0\x06\0\0\0".as_slice(),
+                &[size, 0x10, 4],
+            ]
+            .concat()
+        };
+        let before = [head.as_slice(), &tail(0x5a)].concat();
+        let iptc = b"~\0\x04\x1cIPTC\x1c\x02\x19\0\x10grown and longer\x1c\x02\0\0\x02\0\x04";
+        let after = [head.as_slice(), iptc, &tail(0x7e)].concat();
+        assert_eq!(before.len(), 0x5a);
+
+        let edit = Edit::Set(
+            TagSelector::qualified(Group::Iptc, "Keywords"),
+            "grown and longer".into(),
+        );
+        let mut applied = [false];
+        let edited = mie_edit(&before, &[&edit], &mut applied, None, &mut Vec::new()).unwrap();
+        assert_eq!(edited, after);
+        assert!(applied[0]);
+        assert_eq!(mie_iptc(&edited), Some(&iptc[8..]));
+
+        let edit = Edit::Remove(TagSelector::qualified(Group::Iptc, "Keywords"));
+        let removed = mie_edit(&edited, &[&edit], &mut [false], None, &mut Vec::new()).unwrap();
+        assert_eq!(removed, before);
     }
 
     #[test]
