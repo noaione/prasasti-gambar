@@ -2,26 +2,26 @@
 
 This document lists all ExifTool 13.64 extensions assigned to [milestone 4](README.md#milestones) (remaining writable and creatable non-camera formats) and [milestone 5](README.md#milestones) (remaining readable formats), drawn from the pinned [extension baseline](exiftool-13.64-formats.tsv) (`334` extensions total).
 
-Non-image and non-document formats remain in the tables below so no baseline format is silently dropped; each row carries an explicit `applicable` or `not applicable` status.
+Non-image, non-document, and ZIP-dependent formats remain in the tables below so no baseline format is silently dropped; each row carries an explicit `applicable` or `not applicable` status.
 
 ## summary
 
 | Scope | Extensions | Applicable | Not applicable | Notes |
 | --- | ---: | ---: | ---: | --- |
 | Milestones 1–2 (implemented) | 83 | 83 | 0 | Core still images, JXR, JP2/JXL, still HEIF/AVIF/`MIF3`, read-only rasters, FPX/OLE compound documents (`DOC`/`PPT`/`XLS`/`FLA`/`VSD`/`MAX`), and XMP/EXIF/EXV/ICC/JUMBF/C2PA sidecars. (`SVG`/`INX` XMP `CanCreate` and `VNT` VCard mode remain open edges.) |
-| [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 46 | 0 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; see [milestone-3-formats.md](milestone-3-formats.md)). |
+| [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 45 | 1 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; `EIP` requires ZIP so it is `not applicable`). |
 | Milestone 4 (writable / creatable) | 43 | 20 | 23 | Non-camera write/create formats: Adobe PDF/PS/EPS/PSD/InDesign, standalone MIE, vendor XMP sidecars (`NKSC`, `NXD`), and ISO BMFF / QuickTime tracks (`MSF3` + video/audio variants). |
-| Milestone 5 (readable only) | 162 | 66 | 96 | Medical/scientific imaging, DjVu/ITC/PFM2, packaged documents (OOXML, ODF, iWork, EPUB, IDML, VSDX, Sketch), e-books, markup/text, photo-editor sidecars, audio, video, fonts, archives, executables, and telemetry. |
-| **Total ExifTool 13.64 baseline** | **334** | **215** | **119** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`86` applicable and `119` not applicable inside milestones 4–5). |
+| Milestone 5 (readable only) | 162 | 30 | 132 | Medical/scientific imaging, DjVu/ITC/PFM2, e-books, markup/text, photo-editor sidecars; ZIP-packaged documents (`36`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
+| **Total ExifTool 13.64 baseline** | **334** | **178** | **156** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`50` applicable and `155` not applicable inside milestones 4–5). |
 
 > [!NOTE]
 > A handful of read-only inputs exercised by ExifTool's test fixtures are recognized by content rather than a dedicated entry in `exiftool-13.64-formats.tsv`: generic `XML` is already read by `src/formats/sidecar.rs` (milestone 2), while non-image telemetry/executables (`GPX`, `KML`, `IGC`, `LOG`, `ELF`, `Mach-O`) fall under milestone 5 (`not applicable`).
 
 ## applicability rules
 
-- **`applicable`** covers still and layered raster images, vector graphics, image sequence containers (`MSF3`), medical and scientific imaging formats, photo-editor adjustment sidecars, image metadata containers (`MIE`), and user-facing documents (PDF, PostScript, InDesign, Office/OOXML/ODF/iWork, Visio/Sketch, e-books, HTML/RTF/CHM/plain text).
-- **`not applicable`** covers audio files, video and broadcast streams, multimedia containers (including `MOV`/`MP4` QuickTime video/audio variants even though full ExifTool parity builds BMFF track machinery in milestone 4), font/typeface binaries and font metrics, archives and disk images, compiled executables and libraries, packet captures, sports/camcorder telemetry, OS shortcuts/resource forks, PIM calendar/contact/email records, and standalone `JSON`/`PLIST` data files.
-- Borderline shared containers: `ZIP` (`not applicable` as an archive) and `JSON`/`PLIST` (`not applicable` as standalone config files) supply low-level decoders needed by `applicable` formats (`DOCX`/`XLSX`/`PPTX`/`ODT`/`EPUB`/`IDML`, `ONP`, `AAE`). `PFM` collides between Portable FloatMap HDR images (`applicable`) and Printer Font Metrics; `VNT` already supports FPX Scene7 Vignette images in milestone 2, leaving only the `VCard` V-Note mode (`not applicable`) in milestone 5.
+- **`applicable`** covers still and layered raster images, vector graphics, image sequence containers (`MSF3`), medical and scientific imaging formats, photo-editor adjustment sidecars, image metadata containers (`MIE`), and non-ZIP documents (PDF, PostScript, InDesign, legacy OLE Office already handled in milestone 2, e-books/MOBI/PDB, HTML/RTF/CHM/plain text).
+- **`not applicable`** covers anything requiring a ZIP container (`ZIP`, `DOCX`..`XLTX`, OpenDocument `ODB`..`ODT`, iWork `KEY`/`NUMBERS`/`PAGES`/templates, `EPUB`, `IDML`, `VSDX`, `SKETCH`, plus `EIP` in milestone 3), audio files, video and broadcast streams, multimedia containers (including `MOV`/`MP4` QuickTime video/audio variants even though full ExifTool parity builds BMFF track machinery in milestone 4), font/typeface binaries and font metrics, archives and disk images, compiled executables and libraries, packet captures, sports/camcorder telemetry, OS shortcuts/resource forks, PIM calendar/contact/email records, and standalone `JSON`/`PLIST` data files.
+- Borderline shared formats: encrypted OLE-wrapped OOXML falls back to `fpx.rs` (already supported without ZIP), whereas normal OOXML requires ZIP (`not applicable`). `JSON`/`PLIST` (`not applicable` as standalone config files) supply low-level decoders needed by photo sidecars (`ONP`, `AAE`). `PFM` collides between Portable FloatMap HDR images (`applicable`) and Printer Font Metrics; `VNT` already supports FPX Scene7 Vignette images in milestone 2, leaving only the `VCard` V-Note mode (`not applicable`) in milestone 5.
 
 ## milestone 4
 
@@ -82,9 +82,9 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 
 ## milestone 5
 
-Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable`, 96 `not applicable`), ordered alphabetically inside each applicability section.
+Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable`, 132 `not applicable`), ordered alphabetically inside each applicability section.
 
-### milestone 5 — applicable (66)
+### milestone 5 — applicable (30)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -102,60 +102,24 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `DICM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` |  |
 | `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
 | `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
-| `DOCM` | `R--` | `ZIP,FPX` | Office Open XML Word macro-enabled document | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `DOCX` | `R--` | `ZIP,FPX` | Office Open XML Word document | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `DOTM` | `R--` | `ZIP,FPX` | Office Open XML Word macro-enabled template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `DOTX` | `R--` | `ZIP,FPX` | Office Open XML Word template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `EPUB` | `R--` | `ZIP` | Electronic Publication | e-book document (ZIP) | `applicable` |  |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Astronomical / scientific FITS image & header. |
 | `HTM` | `R--` | `HTML` | HyperText Markup Language | web document | `applicable` | Alias of HTML. |
 | `HTML` | `R--` | `HTML` | HyperText Markup Language | web document | `applicable` | `<meta>` and Dublin Core document tags. |
-| `IDML` | `R--` | `ZIP` | Adobe InDesign Markup Language | page-layout document (ZIP) | `applicable` |  |
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | iTunes Cover Flow wrapper embedding JPEG/PNG artwork. |
-| `KEY` | `R--` | `ZIP` | Apple Keynote presentation | office document (Apple iWork ZIP) | `applicable` |  |
-| `KTH` | `R--` | `ZIP` | Apple Keynote Theme | office document (Apple iWork ZIP) | `applicable` |  |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` |  |
 | `MOBI` | `R--` | `PDB` | Mobipocket electronic book | e-book / Palm document | `applicable` |  |
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` |  |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Alias of COS. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Nikon NX Studio adjustment sidecar. |
-| `NMBTEMPLATE` | `R--` | `ZIP` | Apple Numbers Template | office document (Apple iWork ZIP) | `applicable` |  |
-| `NUMBERS` | `R--` | `ZIP` | Apple Numbers spreadsheet | office document (Apple iWork ZIP) | `applicable` |  |
-| `ODB` | `R--` | `ZIP` | Open Document Database | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODC` | `R--` | `ZIP` | Open Document Chart | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODF` | `R--` | `ZIP` | Open Document Formula | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODG` | `R--` | `ZIP` | Open Document Graphics | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODI` | `R--` | `ZIP` | Open Document Image | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODP` | `R--` | `ZIP` | Open Document Presentation | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODS` | `R--` | `ZIP` | Open Document Spreadsheet | office document (OpenDocument ZIP) | `applicable` |  |
-| `ODT` | `R--` | `ZIP` | Open Document Text file | office document (OpenDocument ZIP) | `applicable` |  |
 | `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | ON1 JSON preset sidecar. |
-| `PAGES` | `R--` | `ZIP` | Apple Pages document | office document (Apple iWork ZIP) | `applicable` |  |
 | `PDB` | `R--` | `PDB` | Palm Database | e-book / Palm document | `applicable` | PalmDOC / eReader / Palm database. |
 | `PFM` | `R--` | `Font,PFM2` | Portable FloatMap HDR image / Printer Font Metrics | HDR raster image (PFM2) / font metric | `applicable` | Applicable for Portable FloatMap HDR raster (`PFM2`); font-metric mode is `not applicable`. |
-| `POTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `POTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPAM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled add-in | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPAX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint add-in | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPSM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled slideshow | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPSX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint slideshow | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled presentation | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `PPTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint presentation | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
 | `PRC` | `R--` | `PDB` | Palm Database | e-book / Palm document | `applicable` | PalmDOC / eReader / Palm database. |
 | `RTF` | `R--` | `RTF` | Rich Text Format | rich text document | `applicable` |  |
-| `SKETCH` | `R--` | `ZIP` | Sketch design file | design document (ZIP) | `applicable` |  |
-| `THMX` | `R--` | `ZIP,FPX` | Office Open XML theme | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
 | `TXT` | `R--` | `TXT` | Text file | text / tabular document | `applicable` |  |
-| `VSDX` | `R--` | `ZIP` | Visio Diagram Document | diagram document (ZIP) | `applicable` |  |
 | `XHTML` | `R--` | `HTML` | Extensible HyperText Markup Language | web document | `applicable` | `<meta>` and Dublin Core document tags. |
-| `XLAM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled add-in | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `XLSB` | `R--` | `ZIP,FPX` | Office Open XML Excel binary workbook | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `XLSM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled workbook | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `XLSX` | `R--` | `ZIP,FPX` | Office Open XML Excel workbook | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `XLTM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
-| `XLTX` | `R--` | `ZIP,FPX` | Office Open XML Excel template | office document (OOXML ZIP) | `applicable` | ZIP OOXML package (encrypted OLE wrapper already in fpx.rs). |
 
-### milestone 5 — not applicable (96)
+### milestone 5 — not applicable (132)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -176,12 +140,17 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `DFONT` | `R--` | `Font` | Macintosh Data fork Font | font | `not applicable` |  |
 | `DIVX` | `R--` | `ASF` | DivX media format | video / broadcast stream | `not applicable` |  |
 | `DLL` | `R--` | `EXE` | Windows Dynamic Link Library | executable / object / library | `not applicable` |  |
+| `DOCM` | `R--` | `ZIP,FPX` | Office Open XML Word macro-enabled document | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `DOCX` | `R--` | `ZIP,FPX` | Office Open XML Word document | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `DOTM` | `R--` | `ZIP,FPX` | Office Open XML Word macro-enabled template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `DOTX` | `R--` | `ZIP,FPX` | Office Open XML Word template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `DS2` | `R--` | `DSS` | Digital Speech Standard 2 | audio | `not applicable` |  |
 | `DSF` | `R--` | `DSF` | DSF Stream File | audio | `not applicable` |  |
 | `DSS` | `R--` | `DSS` | Digital Speech Standard | audio | `not applicable` |  |
 | `DV` | `R--` | `DV` | Digital Video | video / broadcast stream | `not applicable` |  |
 | `DVR-MS` | `R--` | `ASF` | Microsoft Digital Video recording | video / broadcast stream | `not applicable` |  |
 | `DYLIB` | `R--` | `EXE` | Mach-O Dynamic Link Library | executable / object / library | `not applicable` |  |
+| `EPUB` | `R--` | `ZIP` | Electronic Publication | ZIP package (e-book) | `not applicable` | Requires ZIP. |
 | `EXE` | `R--` | `EXE` | Windows executable file | executable / object / library | `not applicable` |  |
 | `FIT` | `R--` | `FIT` | Garmin Flexible and Interoperable data Transfer | fitness / GPS activity telemetry | `not applicable` |  |
 | `FLAC` | `R--` | `FLAC` | Free Lossless Audio Codec | audio | `not applicable` |  |
@@ -190,9 +159,12 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `GZIP` | `R--` | `GZIP` | GNU ZIP compressed archive | archive / disk image | `not applicable` |  |
 | `ICAL` | `R--` | `VCard` | iCalendar Schedule | PIM calendar / contact card | `not applicable` |  |
 | `ICS` | `R--` | `VCard` | iCalendar Schedule | PIM calendar / contact card | `not applicable` |  |
+| `IDML` | `R--` | `ZIP` | Adobe InDesign Markup Language | ZIP package (InDesign Markup) | `not applicable` | Requires ZIP. |
 | `INSV` | `R--` | `MOV` | Insta360 Video | camera video (MOV/BMFF) | `not applicable` | Insta360 MOV-based camera video. |
 | `ISO` | `R--` | `ISO` | ISO 9660 disk image | archive / disk image | `not applicable` |  |
 | `JSON` | `R--` | `JSON` | JavaScript Object Notation | structured data | `not applicable` | Standalone JSON (`not applicable`); parser shared with `ONP`. |
+| `KEY` | `R--` | `ZIP` | Apple Keynote presentation | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
+| `KTH` | `R--` | `ZIP` | Apple Keynote Theme | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
 | `LA` | `R--` | `RIFF` | Lossless Audio | audio | `not applicable` |  |
 | `LNK` | `R--` | `LNK` | Windows shortcut | OS shortcut | `not applicable` |  |
 | `M2T` | `R--` | `M2TS` | MPEG-2 Transport Stream | video / broadcast stream | `not applicable` |  |
@@ -210,18 +182,37 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `MPG` | `R--` | `MPEG` | MPEG-1 or MPEG-2 audio/video | video / broadcast stream | `not applicable` |  |
 | `MTS` | `R--` | `M2TS` | MPEG-2 Transport Stream | video / broadcast stream | `not applicable` |  |
 | `MXF` | `R--` | `MXF` | Material Exchange Format | video / broadcast stream | `not applicable` |  |
+| `NMBTEMPLATE` | `R--` | `ZIP` | Apple Numbers Template | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
+| `NUMBERS` | `R--` | `ZIP` | Apple Numbers spreadsheet | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
 | `O` | `R--` | `EXE` | Relocatable Object | executable / object / library | `not applicable` |  |
+| `ODB` | `R--` | `ZIP` | Open Document Database | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODC` | `R--` | `ZIP` | Open Document Chart | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODF` | `R--` | `ZIP` | Open Document Formula | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODG` | `R--` | `ZIP` | Open Document Graphics | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODI` | `R--` | `ZIP` | Open Document Image | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODP` | `R--` | `ZIP` | Open Document Presentation | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODS` | `R--` | `ZIP` | Open Document Spreadsheet | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
+| `ODT` | `R--` | `ZIP` | Open Document Text file | ZIP package (OpenDocument) | `not applicable` | Requires ZIP. |
 | `OFR` | `R--` | `RIFF` | OptimFROG audio | audio | `not applicable` |  |
 | `OGG` | `R--` | `OGG` | Ogg Vorbis audio file | audio | `not applicable` |  |
 | `OGV` | `R--` | `OGG` | Ogg Video file | video / broadcast stream | `not applicable` |  |
 | `OPUS` | `R--` | `OGG` | Ogg Opus audio file | audio | `not applicable` |  |
 | `OTF` | `R--` | `Font` | Open Type Font | font | `not applicable` |  |
 | `PAC` | `R--` | `RIFF` | Lossless Predictive Audio Compression | audio | `not applicable` |  |
+| `PAGES` | `R--` | `ZIP` | Apple Pages document | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
 | `PCAP` | `R--` | `PCAP` | Packet Capture | packet capture | `not applicable` |  |
 | `PCAPNG` | `R--` | `PCAP` | Packet Capture Next Generation | packet capture | `not applicable` |  |
 | `PFA` | `R--` | `Font` | PostScript Font ASCII | font | `not applicable` |  |
 | `PFB` | `R--` | `Font` | PostScript Font Binary | font | `not applicable` |  |
 | `PLIST` | `R--` | `PLIST` | Apple Property List | config serialization | `not applicable` | Standalone Apple PLIST (`not applicable`); parser shared with `AAE`/`MODD`. |
+| `POTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `POTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPAM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled add-in | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPAX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint add-in | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPSM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled slideshow | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPSX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint slideshow | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled presentation | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PPTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint presentation | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `R3D` | `R--` | `R3D` | Redcode RAW Video | video / broadcast stream | `not applicable` |  |
 | `RA` | `R--` | `Real` | Real Audio | audio | `not applicable` |  |
 | `RAM` | `R--` | `Real` | Real Audio Metafile | audio | `not applicable` |  |
@@ -233,8 +224,10 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `RPM` | `R--` | `Real` | Real Media Plug-in Metafile | multimedia metafile | `not applicable` | Real Media plug-in metafile. |
 | `RSRC` | `R--` | `RSRC` | Mac OS Resource | OS filesystem / resource fork | `not applicable` |  |
 | `RV` | `R--` | `Real` | Real Video | video / broadcast stream | `not applicable` |  |
+| `SKETCH` | `R--` | `ZIP` | Sketch design file | ZIP package (Sketch) | `not applicable` | Requires ZIP. |
 | `SO` | `R--` | `EXE` | Shared Object file | executable / object / library | `not applicable` |  |
 | `SWF` | `R--` | `SWF` | Shockwave Flash | multimedia / animation | `not applicable` | Adobe Shockwave Flash. |
+| `THMX` | `R--` | `ZIP,FPX` | Office Open XML theme | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `TNEF` | `R--` | `TNEF` | Transport Neural Encapsulation Format | email encapsulation / torrent | `not applicable` |  |
 | `TORRENT` | `R--` | `Torrent` | BitTorrent description file | email encapsulation / torrent | `not applicable` |  |
 | `TS` | `R--` | `M2TS` | MPEG-2 Transport Stream | video / broadcast stream | `not applicable` |  |
@@ -245,6 +238,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `VCF` | `R--` | `VCard` | Virtual Card | PIM calendar / contact card | `not applicable` |  |
 | `VNT` | `R--` | `FPX,VCard` | V-Note PIM note (Scene7 Vignette FPX already read in M2) | PIM note (VCard) | `not applicable` | V-Note text mode (`not applicable`); Scene7 Vignette FPX mode already done in M2. |
 | `VOB` | `R--` | `MPEG` | Video Object | video / broadcast stream | `not applicable` |  |
+| `VSDX` | `R--` | `ZIP` | Visio Diagram Document | ZIP package (Visio) | `not applicable` | Requires ZIP. |
 | `WAV` | `R--` | `RIFF` | WAVeform (Windows digital audio) | audio | `not applicable` |  |
 | `WEBM` | `R--` | `MKV` | Google Web Movie | video / broadcast stream | `not applicable` |  |
 | `WMA` | `R--` | `ASF` | Windows Media Audio | audio | `not applicable` |  |
@@ -254,4 +248,10 @@ Milestone 5 covers all remaining read-only extensions (162 total: 66 `applicable
 | `WTV` | `R--` | `WTV` | Windows recorded TV show | video / broadcast stream | `not applicable` |  |
 | `WV` | `R--` | `WV` | WavPack Audio | audio | `not applicable` |  |
 | `WVP` | `R--` | `WV` | WavPack Audio | audio | `not applicable` |  |
-| `ZIP` | `R--` | `ZIP` | ZIP archive | archive container | `not applicable` | Standalone archive (`not applicable`); ZIP decoder shared with OOXML/ODF/iWork/EPUB/IDML. |
+| `XLAM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled add-in | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `XLSB` | `R--` | `ZIP,FPX` | Office Open XML Excel binary workbook | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `XLSM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled workbook | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `XLSX` | `R--` | `ZIP,FPX` | Office Open XML Excel workbook | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `XLTM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `XLTX` | `R--` | `ZIP,FPX` | Office Open XML Excel template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `ZIP` | `R--` | `ZIP` | ZIP archive | archive container | `not applicable` | Requires ZIP. |
