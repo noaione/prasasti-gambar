@@ -156,6 +156,8 @@ pub(super) const TAGS: &[([u8; 4], &str, bool)] = &[
 ];
 
 pub(super) const MANUFACTURERS: &[([u8; 4], &str)] = &[
+    // an empty signature, which the reference names with an empty string
+    ([0; 4], ""),
     (*b"4d2p", "Erdt Systems GmbH & Co KG"),
     (*b"AAMA", "Aamazing Technologies, Inc."),
     (*b"ACER", "Acer Peripherals"),

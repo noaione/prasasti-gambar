@@ -171,7 +171,11 @@ impl Out<'_> {
 /// A four-character code shown through `table`, or as itself when unknown.
 fn signature(out: &mut Out<'_>, name: &str, bytes: &[u8], table: &[([u8; 4], &str)]) {
     let raw = fixed(bytes);
-    let display = lookup(table, bytes).unwrap_or_else(|| raw.clone());
+    // the reference's lookup prints an unlisted signature as unknown
+    let display = table
+        .iter()
+        .find(|(sig, _)| fixed(sig) == raw)
+        .map_or_else(|| format!("Unknown ({raw})"), |(_, name)| (*name).to_owned());
     out.push(name, Value::Text(raw), Some(display));
 }
 

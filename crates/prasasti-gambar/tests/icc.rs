@@ -100,3 +100,25 @@ fn reports_invalid_icc_dictionary_offsets() {
     );
     assert!(metadata.get(&TagSelector::named("MediaColor")).is_none());
 }
+
+#[test]
+fn prints_unlisted_header_signatures_as_unknown() {
+    // printed by the reference for this profile
+    let metadata = read_bytes(
+        include_bytes!("data/icc-unknown.icc"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    for (name, displayed) in [
+        ("ProfileCMMType", "Unknown (mtk )"),
+        ("ProfileClass", "Display Device Profile"),
+        ("PrimaryPlatform", "Unknown ()"),
+        ("DeviceManufacturer", "Unknown (MTK )"),
+        ("ProfileCreator", "Unknown (Zz9 )"),
+    ] {
+        let tag = metadata
+            .get(&TagSelector::qualified(Group::IccHeader, name))
+            .unwrap();
+        assert_eq!(tag.display_value(), displayed, "{name}");
+    }
+}
