@@ -80,9 +80,6 @@ Work through the non-camera formats and layouts in the pinned reference's
 trailer handlers. Cover standalone and stacked trailers, including mixed
 layouts where a metadata edit shifts a later payload.
 
-- Extend Google XMP trailer item semantics beyond the currently covered JPEG
-  and MP4 payloads. Compare item detection, extraction, diagnostics and
-  preservation when editing the enclosing JPEG.
 - Extend MIE beyond the EXIF, ICC, IPTC and XMP already read and written in
   its `Meta` group. Cover remaining groups and fields used as JPEG trailers.
   Carry standalone MIE operations into milestone 4.

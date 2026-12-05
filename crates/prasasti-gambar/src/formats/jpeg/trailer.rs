@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::{Edit, Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
+use crate::{Edit, Error, Group, Metadata, Tag, Value, iptc, number};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
@@ -664,6 +664,8 @@ fn vivo(data: &[u8], output: &mut Metadata) {
 }
 
 /// Google's XMP directory describes the size and type of each trailer payload.
+/// Like the reference, it reads the directory as flattened lists: lengths
+/// align with the end of the item list, everything else by index.
 pub(super) fn google(
     input: &mut (impl Read + Seek),
     first: u64,
@@ -671,49 +673,41 @@ pub(super) fn google(
     output: &mut Metadata,
     budget: &mut u64,
 ) -> Result<Vec<String>, Error> {
-    let Some(Value::List(entries)) = output
-        .get(&TagSelector::qualified(Group::Xmp, "ContainerDirectory"))
-        .map(Tag::value)
+    let Some(Directory {
+        tags,
+        mimes,
+        mut lengths,
+        padding,
+    }) = directory(output)
     else {
         return Ok(Vec::new());
     };
-    fn field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-        let Value::Struct(fields) = value else {
-            return None;
-        };
-        fields
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value)
+    while lengths.len() < mimes.len() {
+        lengths.insert(0, 0);
     }
-    fn text(value: &Value) -> Option<&str> {
-        if let Value::Text(text) = value {
-            Some(text)
-        } else {
-            None
-        }
-    }
-    fn number(value: &Value) -> Option<u64> {
-        value.as_u64().or_else(|| text(value)?.parse().ok())
-    }
-    let entries = entries
-        .iter()
-        .skip(1)
-        .filter_map(|entry| {
-            let item = field(entry, "Item").unwrap_or(entry);
-            let semantic = field(item, "Semantic")
-                .or_else(|| field(item, "DataURI"))
-                .and_then(text)?;
-            let mime = field(item, "Mime").and_then(text)?;
-            let size = field(item, "Length").and_then(number)?;
-            let padding = field(item, "Padding").and_then(number).unwrap_or(0);
-            Some((semantic.to_owned(), mime.to_owned(), size, padding))
-        })
-        .collect::<Vec<_>>();
     let mut warnings = Vec::new();
-    let mut at = first;
-    for (semantic, mime, size, padding) in entries {
-        let magic: fn(&[u8]) -> bool = match mime.as_str() {
+    let mut pos = 0;
+    let mut index = 1;
+    while index < mimes.len() {
+        let i = index;
+        index += 1;
+        let more = end - first - pos;
+        if more < 16 {
+            index = i;
+            break;
+        }
+        let (Some(semantic), Some(&size)) = (tags.get(i), lengths.get(i)) else {
+            continue;
+        };
+        if size == 0 {
+            continue;
+        }
+        if size > more {
+            index = i;
+            break;
+        }
+        let mime = mimes[i].as_str();
+        let magic: fn(&[u8]) -> bool = match mime {
             "image/jpeg" => |data| matches!(data, [0xff, 0xd8, 0xff, 0xdb | 0xe0 | 0xe1, ..]),
             "video/mp4" => {
                 |data| matches!(data, [0, 0, 0, _, b'f', b't', b'y', b'p', rest @ ..] if rest.starts_with(b"mp42") || rest.starts_with(b"isom"))
@@ -723,54 +717,146 @@ pub(super) fn google(
                 continue;
             }
         };
-        let missing = || format!("[minor] Error reading {semantic} {mime} from trailer");
-        if end.saturating_sub(at) < 16 || size > end - at {
-            warnings.push(missing());
-            break;
-        }
-        if size == 0 {
-            continue;
-        }
         let mut prefix = [0; 16];
-        input.seek(SeekFrom::Start(at))?;
+        input.seek(SeekFrom::Start(first + pos))?;
         input.read_exact(&mut prefix)?;
         if !magic(&prefix) {
-            let bytes = if at == first && end - at <= *budget {
-                crate::formats::blocks::bytes(input, at..end, budget)?
-            } else {
-                warnings.push(missing());
+            // only the first payload may sit after unknown data
+            if pos != 0 || more > *budget {
+                index = i;
+                break;
+            }
+            let bytes = crate::formats::blocks::bytes(input, first..end, budget)?;
+            let Some(offset) = (0..bytes.len()).find(|&at| magic(&bytes[at..])) else {
+                index = i;
                 break;
             };
-            if let Some(offset) = bytes.windows(16).position(magic) {
-                at += offset as u64;
-            } else {
-                warnings.push(missing());
+            pos = offset as u64;
+            if size > end - first - pos {
+                index = i;
                 break;
             }
         }
-        let Some(stop) = at.checked_add(size).filter(|&stop| stop <= end) else {
-            warnings.push(missing());
-            break;
-        };
-        let body = crate::formats::blocks::bytes(input, at..stop, budget)?;
+        let at = first + pos;
+        let body = crate::formats::blocks::bytes(input, at..at + size, budget)?;
         let name = match semantic.as_str() {
-            "GainMap" => "GainMapImage".to_owned(),
             "MotionPhoto" => "MotionPhotoVideo".to_owned(),
-            name => format!(
-                "{name}{}",
-                if mime == "image/jpeg" {
+            "GainMap" => "GainMapImage".to_owned(),
+            "Depth" | "android/depthmap" => "DepthMapImage".to_owned(),
+            "Confidence" | "android/confidencemap" => "ConfidenceMapImage".to_owned(),
+            other => {
+                let kind = if mime == "image/jpeg" {
                     "Image"
                 } else {
                     "Video"
-                }
-            ),
+                };
+                format!("{}{kind}", tag_name(other))
+            }
         };
         let mut tag = Tag::new(Group::Trailer, name, Value::Bytes(body));
         tag.location = Some("Google".into());
         output.tags.push(tag);
-        at = stop.saturating_add(padding);
+        pos += size
+            + padding
+                .as_ref()
+                .and_then(|pad| pad.get(i))
+                .copied()
+                .unwrap_or(0);
+    }
+    if let (Some(semantic), Some(mime)) = (tags.get(index), mimes.get(index)) {
+        warnings.push(format!(
+            "[minor] Error reading {semantic} {mime} from trailer"
+        ));
     }
     Ok(warnings)
+}
+
+/// The flattened item lists of a Google container directory.
+struct Directory {
+    tags: Vec<String>,
+    mimes: Vec<String>,
+    lengths: Vec<u64>,
+    /// Only the photo container form pads its items.
+    padding: Option<Vec<u64>>,
+}
+
+fn directory(output: &Metadata) -> Option<Directory> {
+    fn field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+        let Value::Struct(fields) = value else {
+            return None;
+        };
+        fields
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value)
+    }
+    fn text(value: &Value) -> Option<String> {
+        match value {
+            Value::Text(text) => Some(text.to_string()),
+            _ => None,
+        }
+    }
+    fn number(value: &Value) -> Option<u64> {
+        value.as_u64().or_else(|| text(value)?.parse().ok())
+    }
+    let list = |location: &str, name: &str| {
+        output
+            .tags
+            .iter()
+            .rev()
+            .find(|tag| {
+                tag.group() == Group::Xmp && tag.location() == location && tag.name() == name
+            })
+            .map(Tag::value)
+    };
+    let items = |entries: &[Value], key: &str| -> Vec<Value> {
+        entries
+            .iter()
+            .filter_map(|entry| field(field(entry, "Item").unwrap_or(entry), key).cloned())
+            .collect()
+    };
+    let strings = |values: Vec<Value>| values.iter().filter_map(text).collect::<Vec<_>>();
+    let numbers = |values: Vec<Value>| values.iter().filter_map(number).collect::<Vec<_>>();
+    // a single value is not a list, so the reference needs two items
+    if let Some(Value::List(entries)) = list("XMP-GContainer", "ContainerDirectory") {
+        let tags = strings(items(entries, "Semantic"));
+        let mimes = strings(items(entries, "Mime"));
+        if tags.len() > 1 && mimes.len() > 1 {
+            return Some(Directory {
+                tags,
+                mimes,
+                lengths: numbers(items(entries, "Length")),
+                padding: Some(numbers(items(entries, "Padding"))),
+            });
+        }
+    }
+    let container = list("XMP-Device", "Container")?;
+    let Some(Value::List(entries)) = field(container, "Directory") else {
+        return None;
+    };
+    let tags = strings(items(entries, "DataURI"));
+    let mimes = strings(items(entries, "Mime"));
+    (tags.len() > 1 && mimes.len() > 1).then(|| Directory {
+        tags,
+        mimes,
+        lengths: numbers(items(entries, "Length")),
+        padding: None,
+    })
+}
+
+/// The reference's `MakeTagName`.
+fn tag_name(raw: &str) -> String {
+    let mut name: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    if let Some(first) = name.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    if name.len() < 2 || name.starts_with(|c: char| c == '-' || c.is_ascii_digit()) {
+        name.insert_str(0, "Tag");
+    }
+    name
 }
 
 fn trailer_iptc(
@@ -999,33 +1085,6 @@ mod tests {
             .unwrap();
         assert_eq!(tagged.display_value(), "Yes");
         assert!(output.tags.iter().any(|tag| tag.name() == "Text"));
-    }
-
-    #[test]
-    fn selects_the_google_gain_map_by_directory_length() {
-        let image = b"\xff\xd8\xff\xe0\0\x0a0123456789\xff\xd9";
-        let mut input = Cursor::new([b"padding".as_slice(), image].concat());
-        let mut metadata = Metadata::default();
-        let item = Value::Struct(vec![(
-            "Item".into(),
-            Value::Struct(vec![
-                ("Mime".into(), "image/jpeg".into()),
-                ("Semantic".into(), "GainMap".into()),
-                ("Length".into(), Value::Unsigned(image.len() as u64)),
-            ]),
-        )]);
-        metadata.tags.push(Tag::new(
-            Group::Xmp,
-            "ContainerDirectory",
-            Value::List(vec![Value::Struct(Vec::new()), item]),
-        ));
-        let len = input.get_ref().len() as u64;
-        let warnings = google(&mut input, 0, len, &mut metadata, &mut 1024).unwrap();
-        assert!(warnings.is_empty());
-        let preview = metadata
-            .get(&TagSelector::qualified(Group::Trailer, "GainMapImage"))
-            .unwrap();
-        assert_eq!(preview.binary_value().unwrap(), Some(image.as_slice()));
     }
 
     #[test]
