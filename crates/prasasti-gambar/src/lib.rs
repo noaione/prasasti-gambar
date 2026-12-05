@@ -79,6 +79,8 @@ pub struct ReadOptions {
     pub unknown_tags: bool,
     /// Return complete XML boxes in JPEG 2000 metadata.
     pub extract_xml_blocks: bool,
+    /// Include the reassembled JUMBF box from JPEG APP11.
+    pub extract_jumbf_blocks: bool,
     /// Include the original GeoTIFF directory and parameter blocks.
     pub extract_geo_tiff_blocks: bool,
     /// Include metadata from every part of a multipart OpenEXR image.
@@ -94,6 +96,7 @@ impl Default for ReadOptions {
         Self {
             unknown_tags: false,
             extract_xml_blocks: false,
+            extract_jumbf_blocks: false,
             extract_geo_tiff_blocks: false,
             extract_exr_parts: false,
             extract_xisf_structures: false,

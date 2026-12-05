@@ -47,6 +47,11 @@ and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet.
 EXV or ICC sidecars. Set `WriteOptions::wrap_jxl_codestream` to allow JPEG XL
 metadata edits to wrap a bare codestream in a container.
 
+JPEG APP11 reads expose C2PA fields in `Group::Jumbf`. Use
+`Tag::document_path()` to identify the containing box and set
+`ReadOptions::extract_jumbf_blocks` to extract the entire box as the
+`JUMBF` binary tag.
+
 In JPEG files, AFCP and FotoStation IPTC are edited along with APP13. Remove
 `TagSelector::qualified(Group::Trailer, "All")` to delete data after the
 end-of-image marker. The writer refuses resizing when it cannot repair the

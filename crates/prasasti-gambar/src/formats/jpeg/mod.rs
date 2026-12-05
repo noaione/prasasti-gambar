@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 mod app;
+mod jumbf;
 pub(super) mod mie;
 mod mpf;
 pub(super) mod trailer;
@@ -347,6 +348,7 @@ pub(crate) fn read(
     let mut mpf_images = Vec::new();
     let mut fpxr = crate::formats::fpx::Fpxr::default();
     let mut app_state = app::State::default();
+    let mut jumbf = jumbf::App11::default();
     let mut jps = false;
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
@@ -499,11 +501,15 @@ pub(crate) fn read(
             0xe9 => app::app9(&part.bytes(input)?, part.start, &mut output),
             0xea => app::app10(&part.bytes(input)?, &mut output),
             0xeb => {
+                let bytes = part.bytes(input)?;
+                if !bytes.starts_with(b"HDR_RI ") {
+                    jumbf.segment(&bytes, part.data.start, &mut output, options);
+                    continue;
+                }
                 let continues = match segments.get(index + 1) {
                     Some(next) if next.marker == 0xeb => next.bytes(input)?.starts_with(b"HDR_RI "),
                     _ => false,
                 };
-                let bytes = part.bytes(input)?;
                 app::app11(&bytes, continues, &mut app_state, part.start, &mut output);
             }
             0xec => app::app12(&part.bytes(input)?, part.start, &mut output),
@@ -564,6 +570,7 @@ pub(crate) fn read(
         output.tags.splice(..3, file.tags);
     }
     let start = segments.last().map_or(0, |part| part.start);
+    jumbf.finish(start, &mut output);
     extended_xmp(extended, &mut output, start);
     icc_profile(icc_chunks, &mut output, options.unknown_tags);
     mpf_images_read(input, mpf_images, &mut output, &mut budget)?;

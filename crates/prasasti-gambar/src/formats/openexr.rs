@@ -135,7 +135,7 @@ pub(super) fn read(
         }
         if part != 0 {
             for tag in &mut output.tags[first_tag..] {
-                tag.document = Some(part);
+                tag.document = Some(Box::new([part]));
             }
         }
     }

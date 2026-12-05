@@ -74,7 +74,7 @@ fn label(labels: &[(u32, &str)], value: u32) -> String {
 }
 
 /// A BITMASK print: the named bits, others as `[bit]`, or the zero label.
-fn bits(labels: &[(u32, &str)], zero: &str, value: u32) -> String {
+pub(super) fn bits(labels: &[(u32, &str)], zero: &str, value: u32) -> String {
     if value == 0 {
         return zero.to_owned();
     }

@@ -391,7 +391,7 @@ pub struct Tag {
     pub(crate) priority: i16,
     /// The family 1 group when it is not fixed by `group`, such as `XMP-dc`.
     pub(crate) location: Option<Box<str>>,
-    pub(crate) document: Option<usize>,
+    pub(crate) document: Option<Box<[usize]>>,
     /// The printed form of a list or structure, item by item.
     pub(crate) printed: Option<Value>,
 }
@@ -429,9 +429,13 @@ impl Tag {
     pub fn location(&self) -> &str {
         self.location.as_deref().unwrap_or(self.group.name())
     }
-    /// The one-based subdocument number, or `None` for the main document.
+    /// The one-based top-level subdocument number, or `None` for the main document.
     pub fn document_number(&self) -> Option<usize> {
-        self.document
+        self.document_path().first().copied()
+    }
+    /// One-based subdocument indices from the top level to the containing document.
+    pub fn document_path(&self) -> &[usize] {
+        self.document.as_deref().unwrap_or_default()
     }
     pub fn id(&self) -> &TagId {
         &self.id
@@ -512,7 +516,7 @@ impl Metadata {
             .filter(|tag| selector.matches(tag))
             .min_by_key(|tag| {
                 (
-                    tag.document,
+                    tag.document_path(),
                     match tag.group {
                         Group::Composite
                             if matches!(

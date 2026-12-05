@@ -1284,3 +1284,157 @@ fn reads_stim_and_media_jukebox_segments_like_the_reference() {
     .collect();
     assert_eq!(tags, expected);
 }
+
+const JUMBF_JPEG: &[u8] = include_bytes!("data/app11-jumbf.jpg");
+
+fn jumbf_fixture_parts() -> [&'static [u8]; 4] {
+    let end = |start| {
+        start
+            + 2
+            + usize::from(u16::from_be_bytes(
+                JUMBF_JPEG[start + 2..start + 4].try_into().unwrap(),
+            ))
+    };
+    let first_end = end(20);
+    let second_end = end(first_end);
+    [
+        &JUMBF_JPEG[..20],
+        &JUMBF_JPEG[20..first_end],
+        &JUMBF_JPEG[first_end..second_end],
+        &JUMBF_JPEG[second_end..],
+    ]
+}
+
+#[test]
+fn reads_fragmented_app11_jumbf_like_exiftool() {
+    let mut options = ReadOptions::default();
+    let metadata = read_bytes(JUMBF_JPEG, &options).unwrap();
+    assert!(metadata.diagnostics().is_empty());
+    let tag = |name| metadata.get(&TagSelector::qualified(Group::Jumbf, name));
+    let kind = tag("JUMDType").unwrap();
+    assert_eq!(kind.value(), &"6332706100110010800000aa00389b71".into());
+    assert_eq!(kind.display_value(), "(c2pa)-0011-0010-800000aa00389b71");
+    assert_eq!(kind.document_path(), [1]);
+    let labels = TagSelector::qualified(Group::Jumbf, "JUMDLabel");
+    assert_eq!(
+        metadata
+            .select(&labels)
+            .map(|tag| (tag.document_path(), tag.display_value()))
+            .collect::<Vec<_>>(),
+        [
+            (&[1][..], "c2pa".into()),
+            (&[1, 1][..], "c2pa.claim".into()),
+            (&[1, 2][..], "example.assertion".into()),
+            (&[1, 3][..], "example.data".into()),
+        ]
+    );
+    assert_eq!(tag("Title").unwrap().location(), "CBOR");
+    assert_eq!(tag("Title").unwrap().display_value(), "demo");
+    assert_eq!(
+        tag("Hash").unwrap().binary_value().unwrap(),
+        Some(&[0, 1, 2][..])
+    );
+    assert_eq!(tag("AuthorName").unwrap().location(), "JSON");
+    assert_eq!(tag("AuthorName").unwrap().display_value(), "Ada");
+    assert_eq!(tag("Actions").unwrap().display_value(), "opened, edited");
+    assert_eq!(
+        tag("ExampleAssertionSalt").unwrap().display_value(),
+        "73616c74"
+    );
+    assert_eq!(
+        tag("ExampleDataType").unwrap().display_value(),
+        "text/plain, note.txt"
+    );
+    assert_eq!(
+        tag("ExampleDataData").unwrap().binary_value().unwrap(),
+        Some(&b"hello"[..])
+    );
+    assert!(tag("JUMDToggles").is_none());
+    assert!(tag("JUMBF").is_none());
+
+    options.extract_jumbf_blocks = true;
+    options.unknown_tags = true;
+    let metadata = read_bytes(JUMBF_JPEG, &options).unwrap();
+    let tag = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Jumbf, name))
+            .unwrap()
+    };
+    assert_eq!(tag("JUMDToggles").display_value(), "Requestable, Label");
+    let raw = tag("JUMBF").binary_value().unwrap().unwrap();
+    let [_, first, second, _] = jumbf_fixture_parts();
+    assert_eq!(raw, [&first[12..], &second[20..]].concat());
+}
+
+#[test]
+fn app11_handles_out_of_order_duplicate_and_missing_packets() {
+    let [prefix, first, second, suffix] = jumbf_fixture_parts();
+    let jpeg = |packets: &[&[u8]]| [prefix, &packets.concat(), suffix].concat();
+    let read = |data: &[u8]| read_bytes(data, &ReadOptions::default()).unwrap();
+    let complete = read(JUMBF_JPEG);
+    let reversed = read(&jpeg(&[second, first]));
+    assert_eq!(reversed.tags(), complete.tags());
+    assert!(reversed.diagnostics().is_empty());
+    let duplicate = read(&jpeg(&[first, first, second]));
+    assert_eq!(duplicate.tags(), complete.tags());
+    assert_eq!(
+        duplicate.diagnostics()[0].message,
+        "Duplicate JUMBF sequence number"
+    );
+    let missing = read(&jpeg(&[first]));
+    assert!(!missing.tags().iter().any(|tag| tag.group() == Group::Jumbf));
+    assert_eq!(
+        missing.diagnostics()[0].message,
+        "Invalid JUMBF size or missing JUMBF chunk"
+    );
+    let mut options = ReadOptions::default();
+    options.max_metadata_bytes = 18 + (first.len() - 4) as u64;
+    assert!(matches!(
+        read_bytes(JUMBF_JPEG, &options),
+        Err(Error::LimitExceeded("JPEG metadata bytes"))
+    ));
+}
+
+#[test]
+fn app11_assembles_interleaved_instances_with_extended_lengths() {
+    let [prefix, first, second, suffix] = jumbf_fixture_parts();
+    let extended = |packet: &[u8]| {
+        let size = u64::from(u32::from_be_bytes(packet[12..16].try_into().unwrap()));
+        let length = u16::try_from(packet.len() + 6).unwrap();
+        let mut extended = packet[..20].to_vec();
+        extended[2..4].copy_from_slice(&length.to_be_bytes());
+        extended[6..8].copy_from_slice(&2u16.to_be_bytes());
+        extended[12..16].copy_from_slice(&1u32.to_be_bytes());
+        extended.extend((size + 8).to_be_bytes());
+        extended.extend(&packet[20..]);
+        extended
+    };
+    let jpeg = [
+        prefix,
+        first,
+        &extended(first),
+        second,
+        &extended(second),
+        suffix,
+    ]
+    .concat();
+    let mut options = ReadOptions::default();
+    options.extract_jumbf_blocks = true;
+    let metadata = read_bytes(&jpeg, &options).unwrap();
+    assert!(metadata.diagnostics().is_empty());
+    let title = TagSelector::qualified(Group::Jumbf, "Title");
+    assert_eq!(
+        metadata
+            .select(&title)
+            .map(|tag| tag.document_path())
+            .collect::<Vec<_>>(),
+        [&[1, 1][..], &[2, 1][..]]
+    );
+    let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
+    let bytes: Vec<_> = metadata
+        .select(&raw)
+        .map(|tag| tag.binary_value().unwrap().unwrap())
+        .collect();
+    assert_eq!(bytes.len(), 2);
+    assert_eq!(&bytes[0][8..], &bytes[1][16..]);
+}
