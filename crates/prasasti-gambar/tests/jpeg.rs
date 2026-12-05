@@ -1525,3 +1525,35 @@ fn app11_assembles_interleaved_instances_with_extended_lengths() {
     assert_eq!(bytes.len(), 2);
     assert_eq!(&bytes[0][8..], &bytes[1][16..]);
 }
+
+#[test]
+fn prefers_first_file_comment_over_later_com_segment() {
+    // ExifTool reads File:Comment at Priority => 0, keeping the first occurrence.
+    let mut app10 = vec![0xff, 0xea, 0x00, 0x10];
+    app10.extend_from_slice(b"UNICODE\0");
+    app10.extend_from_slice(&[0x00, b'H', 0x00, b'i', 0x00, b'!']);
+    let mut com = vec![0xff, 0xfe, 0x00, 0x07];
+    com.extend_from_slice(b"later");
+    let jpeg = [
+        b"\xff\xd8".as_slice(),
+        &app10,
+        &com,
+        b"\xff\xc0\x00\x0b\x08\x00\x08\x00\x10\x01\x01\x11\x00\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x21\x42\xff\xd9",
+    ]
+    .concat();
+    let metadata = read_bytes(&jpeg, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        metadata
+            .get(&TagSelector::named("Comment"))
+            .unwrap()
+            .display_value(),
+        "Hi!"
+    );
+    assert_eq!(
+        metadata
+            .select(&TagSelector::named("Comment"))
+            .map(|tag| tag.display_value())
+            .collect::<Vec<_>>(),
+        ["Hi!", "later"]
+    );
+}

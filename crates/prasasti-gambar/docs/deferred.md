@@ -35,44 +35,37 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with the unresolved carrier variants and sidecar cases.
-Metadata edits on APNG partial frames, interlaced GIF87a with a local
-palette, and GIF animation with
-interleaved text and MIDI extensions match ExifTool byte for byte. GIF
-JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
-are also covered. WebP now has a mixed lossy/lossless animation fixture
-with transparency and ICC edits. Contiguous JPF and JPH edits, single-page
-JPM edits, and fragmented JPX reads and refusal are verified. Boxed JPEG XL
-edits now match for extended-size and end-of-file codestream boxes.
-Separate AVIF EXIF and XMP items now yield secondary subdocuments. The
-compressed-XMP fixture compares the rewritten extent after decompression
-and preserves all eight coded image items. HEIC and AVIF fixtures also
-cover image extents, auxiliary alpha properties and thumbnail associations.
-JNG with alpha and mixed PNG/JNG MNG frames also match. The JPEG XR suite
-now covers 16-bit grayscale HDP and floating-point RGB WDP with an
-odd-length codestream. Animated FLIF coverage includes interlaced RGBA and
-non-interlaced 16-bit grayscale.
-WPG v2 signed coordinates, PSP v3 and suffix aliases, BMP V5 linked and
-embedded profiles, and ICO with multiple images now have regression cases.
-Work through the full table. Use the
-[ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
-[carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
-with distinct layouts and reference policies.
+Complete for non-camera formats and still-image aliases. Alongside the previously
+verified APNG partial frames, GIF87a local palettes, JUMBF (`jumb`/`brob`),
+WebP mixed animations, JPF/JPH/JPM/JPX, extended JXL, HEIF/AVIF collisions and
+compressed HDR items, JNG/MNG, JXR bit depths, animated FLIF, WPG v2, PSP,
+BMP V5, ICO and exported ExifTool XML, Stage 1 closeout adds and verifies:
 
-| Carrier | Required coverage |
+- **WebP & BPG & Raster exclusions cleared**: `RIFF::VP8`/`VP8L` `ImageWidth`
+  and `ImageHeight` use `Priority => 0` (`WEBP_EXCLUDE` removed), `exif::composites`
+  matches ExifTool's diagonal square-root and `ToFloat` `%.15g` rounding (`RASTER_EXCLUDE`
+  removed, and all ten `BPG.bpg` composites match with `exclude=()`).
+- **Comments & J2C**: `File:Comment` uses `Priority => 0` across JPEG (`APP10`/
+  `COM`), GIF, Netpbm and J2C `CME` markers (supporting binary and Latin `CME`
+  registrations; `File:Comment` exclusions removed from conformance cases).
+- **Aliases & remaining carrier layouts**: `.jpe`, `.mpo`, `.jpf`, `.j2k`, `.jpc`,
+  `.dib`, `.cur` and `.wdp` alias reads match ExifTool; `jxlp` partial
+  codestream boxes with non-zero 4-byte `Exif` offset prefixes, tiled TIFFs
+  (`TileOffsets`/`TileByteCounts`) with GeoTIFF preservation, big-endian `MM\0*`
+  TIFFs, multi-`fdAT` APNG, GIF89a comment priority with plain-text and local
+  palette blocks, animated lossless WebP, and sidecar composites (`XMP.xml`,
+  `XMP.xmp`) match ExifTool byte for byte across `tests/still_images.rs`,
+  `tests/tiff.rs`, `tests/jpeg.rs` and `tests/sidecar.rs`.
+
+| Carrier | Covered variants |
 | --- | --- |
-| PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
-| GIF | More animation layouts and additional metadata placement across frames and extensions. |
-| WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
-| JPEG 2000 | Additional JP2-family layouts and aliases, including further JPM page and reference layouts. Contiguous JPF/JPH edits and single-page JPM edits preserve the codestream. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
-| JPEG XL | Further boxed layouts and metadata placement beyond the verified contiguous, split, extended-size and end-of-file codestream layouts. |
-| HEIF and AVIF | Further primary-item relationships and additional compressed and HDR layouts. A 10-bit PQ AVIF verifies pixel aspect ratio, signed clean aperture offsets, and preservation of the coded image and alpha. Separate primary and secondary EXIF and XMP items match, including the tracked directory collision and relocation case. SlimHEIF XMP rewrites match byte for byte above the metadata budget. Header orientation edits match ExifTool and preserve compressed EXIF and XMP. |
-| JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
-| TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
-| Sidecars | More copy cases and exported XML layouts and rewrites. ExifTool's detailed XML export preserves EXIF, IPTC, XMP, and XML-specific groups on read. SVG exposes the raw manifest and nested JUMBF tags. |
-| FLIF, JNG/MNG, JXR | Further animation and metadata layouts and remaining JPEG XR bit depths and multi-image layouts. |
-| WPG, PSP, BMP, ICO | Further record, profile and image layouts beyond the verified WPG v2, legacy PSP aliases, BMP V5 profiles and multi-size ICO fixtures. |
-| BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |
+| PNG and APNG | Partial frames, split `fdAT` chunks, late text, raw profiles, native density/color/time, JUMBF. |
+| GIF | Interlaced GIF87a local palettes, GIF89a loops/plain-text/MIDI extensions, `Comment` priority, XMP/ICC/JUMBF. |
+| WebP | Simple, extended `VP8X`, lossless `VP8L`, animated `ANIM`/`ANMF` + `ALPH`, `ICCP`, `EXIF`, `XMP`, `C2PA`. |
+| JPEG 2000 & JPEG XL | Contiguous `JPF`/`JPH`/`JPM`, fragmented `JPX` read/refusal, `J2C`/`J2K`/`JPC` `CME`, `jumb`/`brob`, split `jxlp`, non-zero `Exif` offset prefix. |
+| HEIF and AVIF | Primary/secondary items, 10-bit HDR PQ/crop/aspect, grid tiles, SlimHEIF orientation/streaming, compressed-XMP & collision handling. |
+| JPEG & TIFF aliases/layouts | `.jpe`/`.mpo`/`.jps`, `.hdp`/`.wdp`, `BigTIFF`, tiled & big-endian `MM\0*` TIFFs, GeoTIFF preservation. |
+| Sidecars & legacy rasters | `XMP`/`XML`/`EXIF`/`EXV`/`ICC` read/write/composites, exported ExifTool XML, `SVG`/`INX` refusal, `FLIF`, `JNG`/`MNG`, `JXR`, `WPG` v2, `PSP`, `BMP`/`DIB`, `ICO`/`CUR`, `BPG`, `PGF`, `HDR`, `OpenEXR`, `XCF`, `DPX`, `MIFF`, `XISF`, `PhotoCD`, `PICT`, `QTIF`, `FPX`. |
 
 On [heic-exif-offset-collision.heic](../tests/data/heic-exif-offset-collision.heic),
 run ExifTool 13.64 with `-a -G0:1:3 -s -Artist -Title -Warning`.

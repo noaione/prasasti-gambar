@@ -1335,3 +1335,103 @@ fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
     );
     assert_eq!(md5_hex(&out), "c04319d8234469c43f2403d5f764929e");
 }
+
+#[test]
+fn relocates_tiled_and_big_endian_tiff_preserving_geotiff_and_strips() {
+    use metagambar::{Edit, Group};
+
+    // Little-endian tiled TIFF (2 tiles) with GeoTIFF tags preserved.
+    let mut doubles = Vec::new();
+    for v in [1.0f64, 1.0, 0.0] {
+        doubles.extend(v.to_le_bytes());
+    }
+    let geodir: Vec<u8> = [1u16, 1, 0, 0]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let counts: Vec<u8> = [8u32, 8].into_iter().flat_map(u32::to_le_bytes).collect();
+    let dstart = 8u32 + 2 + 11 * 12 + 4;
+    let offs_at = dstart;
+    let cnts_at = offs_at + 8;
+    let dbl_at = cnts_at + 8;
+    let geo_at = dbl_at + 24;
+    let pix_at = geo_at + 8;
+    let mut tiled = b"II\x2a\0".to_vec();
+    tiled.extend(8u32.to_le_bytes());
+    tiled.extend(11u16.to_le_bytes());
+    let le_entries: [(u16, u16, u32, u32); 11] = [
+        (0x0100, 3, 1, 4),
+        (0x0101, 3, 1, 4),
+        (0x0102, 3, 1, 8),
+        (0x0103, 3, 1, 1),
+        (0x0106, 3, 1, 1),
+        (0x0142, 3, 1, 2),
+        (0x0143, 3, 1, 2),
+        (0x0144, 4, 2, offs_at),
+        (0x0145, 4, 2, cnts_at),
+        (0x830e, 12, 3, dbl_at),
+        (0x87af, 3, 4, geo_at),
+    ];
+    for (tag, kind, count, val) in le_entries {
+        tiled.extend(tag.to_le_bytes());
+        tiled.extend(kind.to_le_bytes());
+        tiled.extend(count.to_le_bytes());
+        tiled.extend(val.to_le_bytes());
+    }
+    tiled.extend(0u32.to_le_bytes());
+    tiled.extend(pix_at.to_le_bytes());
+    tiled.extend((pix_at + 8).to_le_bytes());
+    tiled.extend(counts);
+    tiled.extend(doubles);
+    tiled.extend(geodir);
+    tiled.extend_from_slice(b"TILE1111TILE2222");
+
+    let out_tiled = edited_with_toolkit(
+        &tiled,
+        [Edit::set(TagSelector::named("Artist"), "TiledArtist")],
+    );
+    assert_eq!(md5_hex(&out_tiled), "ae0d8a11810255d4f3824d8f62f78fde");
+    let tiled_info = read_bytes(&out_tiled, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        tiled_info
+            .get(&TagSelector::named("GeoTiffVersion"))
+            .unwrap()
+            .display_value(),
+        "1.1.0"
+    );
+    assert!(out_tiled.ends_with(b"TILE1111TILE2222"));
+
+    // Big-endian MM\0* TIFF rewrite with strip relocation + XMP creation.
+    let strip_at = 8u32 + 2 + 8 * 12 + 4;
+    let mm_entries: [(u16, u16, u32, u32); 8] = [
+        (0x0100, 3, 1, 2 << 16),
+        (0x0101, 3, 1, 4 << 16),
+        (0x0102, 3, 1, 8 << 16),
+        (0x0103, 3, 1, 1 << 16),
+        (0x0106, 3, 1, 1 << 16),
+        (0x0111, 4, 1, strip_at),
+        (0x0116, 3, 1, 4 << 16),
+        (0x0117, 4, 1, 8),
+    ];
+    let mut mm = b"MM\0\x2a".to_vec();
+    mm.extend(8u32.to_be_bytes());
+    mm.extend(8u16.to_be_bytes());
+    for (tag, kind, count, val) in mm_entries {
+        mm.extend(tag.to_be_bytes());
+        mm.extend(kind.to_be_bytes());
+        mm.extend(count.to_be_bytes());
+        mm.extend(val.to_be_bytes());
+    }
+    mm.extend(0u32.to_be_bytes());
+    mm.extend_from_slice(b"BIGEND12");
+
+    let out_mm = edited_with_toolkit(
+        &mm,
+        [
+            Edit::set(TagSelector::named("Artist"), "BigEndianArtist"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "MMTitle"),
+        ],
+    );
+    assert_eq!(md5_hex(&out_mm), "53527ed15a6eb36a357188d18a7734e2");
+    assert!(out_mm.ends_with(b"BIGEND12"));
+}

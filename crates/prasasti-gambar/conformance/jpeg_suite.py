@@ -158,7 +158,7 @@ IRB = (
 # ExifTool.jpg's second comment and its IPTC2 come from segments that are
 # not read yet, and its IPTC3 sits in trailers behind a Vivo trailer that the
 # reference finds by scanning
-TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:", "File:Comment")
+TRAILER_IPTC = (*DEFERRED, "IPTC:IPTC2:", "IPTC:IPTC3:")
 IRB_READBACK = (*IRB, "EXIF:", "JFIF:", "Composite:SubSec")
 IRB_DEFAULT = (
     "Keywords",
@@ -505,10 +505,6 @@ WEBP_READ = (
 )
 
 
-# The CLI JSON projection drops VP8 dimensions when VP8X has the same tag names.
-WEBP_EXCLUDE = (*DEFERRED, "RIFF:ImageWidth", "RIFF:ImageHeight")
-
-
 PNG_READ = (
     "File:",
     "PNG:",
@@ -569,16 +565,6 @@ RASTER_FIXTURES = (
     "PICT.pict",
     "FlashPix.ppt",
 )
-RASTER_EXCLUDE = (
-    *DEFERRED,
-    "Composite:CircleOfConfusion",
-    "Composite:ScaleFactor35efl",
-    "Composite:FOV",
-    "Composite:LightValue",
-    "Composite:HyperfocalDistance",
-)
-
-
 FLIF_READ = ("File:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
 
 
@@ -689,7 +675,7 @@ def webp_edit(
         include=WEBP_READ,
         **kwargs,
     )
-    scenario.exclude = WEBP_EXCLUDE
+    scenario.exclude = DEFERRED
     return scenario
 
 
@@ -795,7 +781,7 @@ CARRIERS: tuple[
         "RIFF.webp",
         "WebP",
         WEBP_READ,
-        WEBP_EXCLUDE,
+        DEFERRED,
         ("exif", "xmp", "icc"),
         ("exif", "xmp"),
     ),
@@ -1279,7 +1265,7 @@ def scenarios() -> list[Scenario]:
             ["-IPTC:Keywords=grown and longer"],
             [set_tag("Keywords", "grown and longer", "IPTC")],
             include=("MPF:", "IPTC:", "Trailer:", "ExifTool:Warning"),
-            exclude=(*DEFERRED, "File:Comment", "MPF:MPImage2:PreviewImage"),
+            exclude=(*DEFERRED, "MPF:MPImage2:PreviewImage"),
         ),
         # EXIF, ICC and XMP edits reach the MIE trailer's Meta group too: the
         # reference creates the blocks it lacks there
@@ -1293,7 +1279,7 @@ def scenarios() -> list[Scenario]:
                 *EMBED_ICC[1],
             ],
             include=("MPF:", "Trailer:", "ExifTool:Warning"),
-            exclude=(*DEFERRED, "File:Comment", "MPF:MPImage2:PreviewImage"),
+            exclude=(*DEFERRED, "MPF:MPImage2:PreviewImage"),
             extra=[ICC_FILE],
         ),
         # a directory left with only mandatory tags at their defaults goes,
@@ -1641,7 +1627,7 @@ def scenarios() -> list[Scenario]:
                 "RIFF.webp",
                 f"jpeg-grouped-{mode}",
                 include=WEBP_READ,
-                exclude=WEBP_EXCLUDE,
+                exclude=DEFERRED,
                 metadata="WebP",
             )
             for mode in ("numeric", "display")
@@ -1701,7 +1687,7 @@ def scenarios() -> list[Scenario]:
                 "XISF.xisf",
                 f"xisf-structured-{mode}",
                 include=RASTER_READ,
-                exclude=RASTER_EXCLUDE,
+                exclude=DEFERRED,
                 metadata="XISF structured XML",
             )
             for mode in ("numeric", "display")
@@ -1718,7 +1704,7 @@ def scenarios() -> list[Scenario]:
                     else f"jpeg-grouped-{mode}"
                 ),
                 include=RASTER_READ,
-                exclude=RASTER_EXCLUDE,
+                exclude=() if filename == "BPG.bpg" else DEFERRED,
                 metadata="Raster headers",
             )
             for filename in RASTER_FIXTURES
@@ -1731,7 +1717,7 @@ def scenarios() -> list[Scenario]:
                 ["-Artist=Blocked"],
                 [set_tag("Artist", "Blocked")],
                 include=RASTER_READ,
-                exclude=RASTER_EXCLUDE,
+                exclude=() if filename == "BPG.bpg" else DEFERRED,
                 metadata="Raster headers",
                 readback_profile=(
                     "jpeg-duplicates-numeric"
@@ -1862,7 +1848,7 @@ def scenarios() -> list[Scenario]:
                 name,
                 f"jpeg-grouped-{mode}",
                 include=JP2_READ,
-                exclude=(*DEFERRED, "File:Comment") if name.endswith(".j2c") else DEFERRED,
+                exclude=DEFERRED,
                 metadata="JPEG 2000 or JPEG XL",
             )
             for name in ("Jpeg2000.jp2", "Jpeg2000.j2c", "JXL.jxl")

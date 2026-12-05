@@ -14,39 +14,19 @@ them. Record any external blocker and keep the affected item open while
 continuing other work in that stage. An item closes when its reference
 comparisons and applicable payload checks pass.
 
-1. **Format variants.** APNG partial frames, GIF87a local palettes,
-   interleaved GIF text and MIDI extensions, and GIF, SVG, PNG, WebP,
-   JPEG 2000 and JPEG XL JUMBF (including Brotli `jumb` boxes) now have
-   coverage. Mixed lossy/lossless WebP frames with alpha
-   and ICC metadata also match. Contiguous JPF/JPH writes, single-page
-   JPM writes and fragmented JPX refusal are verified. Extended and
-   end-of-file JPEG XL codestream boxes now have coverage. AVIF now
-   exposes secondary EXIF/XMP items alongside the primary metadata.
-   HEIF/AVIF extent and auxiliary image properties now follow their
-   associated subdocuments. The 10-bit HDR fixture `hdr-cropped.avif`
-   covers pixel aspect ratio and signed clean aperture offsets. Its EXIF
-   and XMP rewrite matches ExifTool byte for byte and preserves the coded
-   image and alpha. On `heic-multiple-exif.heic`, primary EXIF/XMP edits
-   match ExifTool byte for byte and preserve both secondary tags and all
-   eight coded items. `heic-exif-offset-collision.heic` now matches the
-   directory warning and visible tags, and the byte-for-byte rewrite
-   restores the secondary Artist when the items move. A SlimHEIF XMP edit
-   streams an AV1 item above the metadata budget and preserves its
-   configuration, coded bytes and decoded pixels. SlimHEIF orientation
-   edits match scoped and unqualified ExifTool writes, including header
-   edits that preserve compressed EXIF and XMP. Corrupt compressed XMP
-   warns and stays byte-identical while EXIF and header edits still apply.
-   Item-based AVIF also preserves corrupt deflate and unsupported gzip
-   XMP items while applying scoped EXIF edits. JNG with alpha, mixed
-   PNG/JNG frames in MNG, animated FLIF, and additional JPEG XR bit depths
-   have fixtures.
-   WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
-   JPEG APP13 reads and edits distinct IPTC resources in the same
-   Photoshop block, with the standard resource supplying the digest.
-   The ExifTool `-X -l -t` fixture `tests/data/exiftool-export.xml` verifies
-   original tag groups and printed values in exported XML.
-   Continue with unresolved carrier variants and sidecar cases before
-   starting the trailer work.
+1. **Format variants.** Complete. In addition to the previously verified
+   APNG/GIF/JUMBF/WebP/JP2/JXL/HEIF/AVIF/JNG/MNG/FLIF/JXR/WPG/PSP/BMP/ICO
+   and exported XML coverage, Stage 1 closeout removed `WEBP_EXCLUDE`,
+   `RASTER_EXCLUDE`, and `File:Comment` exclusions from `jpeg_suite.py`:
+   `RIFF::VP8`/`VP8L` dimensions yield priority to `VP8X`, `File:Comment`
+   takes `Priority => 0` across JPEG, GIF, Netpbm and J2C `CME` (with Latin and
+   binary registration decoding), `jxlp` partial codestreams preserve
+   non-zero 4-byte `Exif` offset prefixes on write, `.mpo` and still-image
+   extension aliases match ExifTool, sidecars build EXIF/IPTC composites, and
+   all ten `BPG.bpg` composites match without exclusions. Tiled and
+   big-endian `MM\0*` TIFF relocations, multi-`fdAT` APNG, animated lossless
+   WebP, and multi-comment GIF/J2C/JPEG cases are verified in the integration
+   suite.
 2. **JPEG trailers.** Complete for non-camera trailers: Google item indexing,
    MIE trailer reads and writes, soft edits, whole-group removal (`-Trailer:All=`
    on JPEG and TIFF), little-endian and shifted AFCP offsets, empty IPTC
@@ -64,14 +44,15 @@ comparisons and applicable payload checks pass.
    XMP `Avoid`/`PRIORITY` rules, and multi-page TIFFs stacked with MIE and
    shifted AFCP/FotoStation trailers.
 
-Then finish the remaining non-camera gaps and the writable and creatable
-formats in [milestone 4](README.md#milestones). Run the full conformance
-suite, crate tests and payload checks, and update this handoff and the
-deferred list as each stage closes.
+Stages 1, 2 and 3 of non-camera Milestone 2 are complete. Next is Stage 4:
+the remaining non-camera gaps and the writable and creatable formats in
+[milestone 4](README.md#milestones). Run the full conformance suite, crate tests
+and payload checks, and update this handoff and the deferred list as work closes.
 
-At the still-image variant checkpoint, ExifTool 13.64 matched all 510
-conformance cases, including the Brotli cases. The additional local variant
-fixtures, crate tests, harness unit tests and workspace Clippy passed.
+At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
+including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and
+`File:Comment` exclusions removed. All 246 crate tests, 5 harness unit tests,
+Clippy and Ruff passed.
 
 ## milestone 0 complete
 

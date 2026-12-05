@@ -749,4 +749,20 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
         .get(&TagSelector::qualified(Group::Ifd0, "Orientation"))
         .unwrap();
     assert_eq!(orientation.family(), "EXIF");
+
+    let xml_info = read_bytes(
+        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP.xml"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        xml_info
+            .get(&TagSelector::qualified(
+                Group::Composite,
+                "FocalLength35efl"
+            ))
+            .unwrap()
+            .display_value(),
+        "8.6 mm"
+    );
 }

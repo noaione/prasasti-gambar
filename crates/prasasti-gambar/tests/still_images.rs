@@ -2270,3 +2270,309 @@ fn inflated(data: &[u8]) -> Vec<u8> {
     }
     data.to_vec()
 }
+
+fn md5_hex(bytes: &[u8]) -> String {
+    use md5::{Digest, Md5};
+    Md5::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[test]
+fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
+    use metagambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
+    use std::io::Cursor;
+
+    let jxl_bare = include_bytes!("../../../sandbox/exiftool-13.64/t/images/JXL.jxl");
+    let mid = jxl_bare.len() / 2;
+    let mk_box = |id: &[u8; 4], body: &[u8]| {
+        let mut out = u32::try_from(8 + body.len())
+            .unwrap()
+            .to_be_bytes()
+            .to_vec();
+        out.extend_from_slice(id);
+        out.extend_from_slice(body);
+        out
+    };
+    let mut ifd = b"II\x2a\0".to_vec();
+    ifd.extend(8u32.to_le_bytes());
+    ifd.extend(1u16.to_le_bytes());
+    ifd.extend(0x013bu16.to_le_bytes());
+    ifd.extend(2u16.to_le_bytes());
+    ifd.extend(4u32.to_le_bytes());
+    ifd.extend_from_slice(b"Old\0");
+    ifd.extend(0u32.to_le_bytes());
+    let mut exif_body = 2u32.to_be_bytes().to_vec();
+    exif_body.extend_from_slice(b"XX");
+    exif_body.extend_from_slice(&ifd);
+
+    let mut p0 = 0u32.to_be_bytes().to_vec();
+    p0.extend_from_slice(&jxl_bare[..mid]);
+    let mut p1 = 0x8000_0001u32.to_be_bytes().to_vec();
+    p1.extend_from_slice(&jxl_bare[mid..]);
+
+    let mut source = Vec::new();
+    source.extend(mk_box(b"JXL ", b"\x0d\x0a\x87\x0a"));
+    source.extend(mk_box(b"ftyp", b"jxl \0\0\0\0jxl "));
+    source.extend(mk_box(b"Exif", &exif_body));
+    source.extend(mk_box(b"jxlp", &p0));
+    source.extend(mk_box(b"jxlp", &p1));
+
+    let info = read_bytes(&source, &metagambar::ReadOptions::default()).unwrap();
+    assert_eq!(
+        info.get(&TagSelector::named("Artist"))
+            .unwrap()
+            .display_value(),
+        "Old"
+    );
+
+    let mut out = Vec::new();
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    rewrite(
+        &mut Cursor::new(&source),
+        &mut out,
+        &EditPlan::from([
+            Edit::set(TagSelector::named("Artist"), "NewJxl"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "SplitJxl"),
+        ]),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(md5_hex(&out), "8644792864c6c705c02dc879c3f7a1cd");
+}
+
+#[test]
+fn edits_multiframe_apng_gif_comment_priority_and_webp_anim() {
+    use metagambar::{
+        Edit, EditPlan, Group, ReadOptions, TagSelector, WriteOptions, read_bytes, rewrite,
+    };
+    use std::io::Cursor;
+
+    let png_chunk = |id: &[u8; 4], body: &[u8]| {
+        let mut crc = crc32fast::Hasher::new();
+        crc.update(id);
+        crc.update(body);
+        let mut out = u32::try_from(body.len()).unwrap().to_be_bytes().to_vec();
+        out.extend_from_slice(id);
+        out.extend_from_slice(body);
+        out.extend_from_slice(&crc.finalize().to_be_bytes());
+        out
+    };
+    let raw_img: &[u8] = b"x\x9cc`dbfaec\x80P\x00\x01\x11\x00+";
+    let mid = raw_img.len() / 2;
+    let mut ihdr = Vec::new();
+    for val in [2u32, 2] {
+        ihdr.extend_from_slice(&val.to_be_bytes());
+    }
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    let mut fctl0 = [0u32; 7];
+    fctl0[1] = 2;
+    fctl0[2] = 2;
+    fctl0[5] = 1;
+    fctl0[6] = 10;
+    let mut fctl1 = fctl0;
+    fctl1[0] = 1;
+    fctl1[5] = 2;
+    let ser_fctl = |vals: &[u32; 7]| {
+        let mut out = Vec::new();
+        for v in &vals[..5] {
+            out.extend_from_slice(&v.to_be_bytes());
+        }
+        out.extend_from_slice(&u16::try_from(vals[5]).unwrap().to_be_bytes());
+        out.extend_from_slice(&u16::try_from(vals[6]).unwrap().to_be_bytes());
+        out.extend_from_slice(&[0, 0]);
+        out
+    };
+    let mut fdat0 = 2u32.to_be_bytes().to_vec();
+    fdat0.extend_from_slice(&raw_img[..mid]);
+    let mut fdat1 = 3u32.to_be_bytes().to_vec();
+    fdat1.extend_from_slice(&raw_img[mid..]);
+    let mut apng = b"\x89PNG\r\n\x1a\n".to_vec();
+    apng.extend(png_chunk(b"IHDR", &ihdr));
+    apng.extend(png_chunk(b"acTL", &[0, 0, 0, 2, 0, 0, 0, 0]));
+    apng.extend(png_chunk(b"fcTL", &ser_fctl(&fctl0)));
+    apng.extend(png_chunk(b"IDAT", raw_img));
+    apng.extend(png_chunk(b"fcTL", &ser_fctl(&fctl1)));
+    apng.extend(png_chunk(b"fdAT", &fdat0));
+    apng.extend(png_chunk(b"fdAT", &fdat1));
+    apng.extend(png_chunk(b"IEND", &[]));
+
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut out_apng = Vec::new();
+    rewrite(
+        &mut Cursor::new(&apng),
+        &mut out_apng,
+        &EditPlan::from([
+            Edit::set(TagSelector::named("Artist"), "ApngArt"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "MultiApng"),
+            Edit::set(TagSelector::qualified(Group::Png, "Comment"), "First"),
+        ]),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(md5_hex(&out_apng), "27b1b36bb676e518d66df6ca0fccc975");
+
+    // GIF89a with two Comment extensions, PlainText, GraphicControl, LocalColorTable.
+    let mut gif = b"GIF89a".to_vec();
+    gif.extend_from_slice(&[2, 0, 2, 0, 0x80, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff]);
+    gif.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
+    let c1 = b"FirstGifComment";
+    gif.extend_from_slice(&[0x21, 0xfe, u8::try_from(c1.len()).unwrap()]);
+    gif.extend_from_slice(c1);
+    gif.push(0);
+    gif.extend_from_slice(b"\x21\xf9\x04\0\x0a\0\0\0");
+    gif.extend_from_slice(
+        b"\x2c\0\0\0\0\x02\0\x02\0\x80\x11\x22\x33\x44\x55\x66\x02\x02\x44\x01\0",
+    );
+    let c2 = b"SecondGifComment";
+    gif.extend_from_slice(&[0x21, 0xfe, u8::try_from(c2.len()).unwrap()]);
+    gif.extend_from_slice(c2);
+    gif.push(0);
+    gif.extend_from_slice(b"\x21\x01\x0c\0\0\0\0\0\0\0\0\0\0\0\0\x05Hello\0\x3b");
+
+    let gif_info = read_bytes(&gif, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        gif_info
+            .get(&TagSelector::named("Comment"))
+            .unwrap()
+            .display_value(),
+        "FirstGifComment"
+    );
+    let mut out_gif = Vec::new();
+    rewrite(
+        &mut Cursor::new(&gif),
+        &mut out_gif,
+        &EditPlan::from([Edit::set(
+            TagSelector::qualified(Group::Xmp, "Title"),
+            "GifXmp",
+        )]),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(md5_hex(&out_gif), "cc8127908b0952c9b3d096635e146f47");
+
+    // WebP animated lossless (VP8X + ANIM + ANMF(VP8L)).
+    let rchunk = |id: &[u8; 4], body: &[u8]| {
+        let mut out = id.to_vec();
+        out.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
+        out.extend_from_slice(body);
+        if !body.len().is_multiple_of(2) {
+            out.push(0);
+        }
+        out
+    };
+    let inner_vp8l = rchunk(b"VP8L", b"\x2f\0\0\0\x10");
+    let mut anmf_data = vec![0u8; 12];
+    anmf_data.extend_from_slice(&[0x64, 0, 0, 0]);
+    anmf_data.extend_from_slice(&inner_vp8l);
+    let anim_data = [0u8, 0, 0, 255, 0, 0];
+    let vp8x_data = [2u8, 0, 0, 0, 1, 0, 0, 1, 0, 0];
+    let mut riff_body = b"WEBP".to_vec();
+    riff_body.extend(rchunk(b"VP8X", &vp8x_data));
+    riff_body.extend(rchunk(b"ANIM", &anim_data));
+    riff_body.extend(rchunk(b"ANMF", &anmf_data));
+    let mut webp = b"RIFF".to_vec();
+    webp.extend_from_slice(&u32::try_from(riff_body.len()).unwrap().to_le_bytes());
+    webp.extend(riff_body);
+
+    let mut out_webp = Vec::new();
+    rewrite(
+        &mut Cursor::new(&webp),
+        &mut out_webp,
+        &EditPlan::from([
+            Edit::set(TagSelector::named("Artist"), "WebpAnim"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "WebpTitle"),
+        ]),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(md5_hex(&out_webp), "4f22414459b25f6e773d54a54874e1d7");
+
+    // J2C multi-CME Latin registration + Priority => 0 first comment wins.
+    let j2c_bare = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c");
+    let siz_len = usize::from(u16::from_be_bytes([j2c_bare[4], j2c_bare[5]]));
+    let split = 4 + siz_len;
+    let cme_body = b"\x00\x01Caf\xe9";
+    let mut j2c_lat = j2c_bare[..split].to_vec();
+    j2c_lat.extend_from_slice(&[0xff, 0x64]);
+    j2c_lat.extend_from_slice(&u16::try_from(2 + cme_body.len()).unwrap().to_be_bytes());
+    j2c_lat.extend_from_slice(cme_body);
+    j2c_lat.extend_from_slice(&j2c_bare[split..]);
+    let j2c_info = read_bytes(&j2c_lat, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        j2c_info
+            .get(&TagSelector::named("Comment"))
+            .unwrap()
+            .display_value(),
+        "Café"
+    );
+}
+
+#[test]
+fn honors_stage_one_extension_aliases() {
+    use metagambar::{ReadOptions, TagSelector, read_path};
+
+    let dir = std::env::temp_dir().join(format!("metagambar-aliases-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let cases = [
+        (
+            "jpe",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg").as_slice(),
+            ("JPEG", "jpg", "image/jpeg"),
+        ),
+        (
+            "mpo",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg").as_slice(),
+            ("MPO", "mpo", "image/jpeg"),
+        ),
+        (
+            "jpf",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.jp2").as_slice(),
+            ("JP2", "jp2", "image/jp2"),
+        ),
+        (
+            "j2k",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c").as_slice(),
+            ("J2C", "j2c", "image/x-j2c"),
+        ),
+        (
+            "jpc",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c").as_slice(),
+            ("J2C", "j2c", "image/x-j2c"),
+        ),
+        (
+            "dib",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/BMP.bmp").as_slice(),
+            ("DIB", "dib", "image/bmp"),
+        ),
+        (
+            "cur",
+            include_bytes!("../../../sandbox/exiftool-13.64/t/images/ICO.ico").as_slice(),
+            ("CUR", "cur", "image/x-cursor"),
+        ),
+        (
+            "wdp",
+            include_bytes!("data/alpha.jxr").as_slice(),
+            ("WDP", "wdp", "image/vnd.ms-photo"),
+        ),
+    ];
+    for (ext, bytes, (kind, ext_name, mime)) in cases {
+        let path = dir.join(format!("sample.{ext}"));
+        std::fs::write(&path, bytes).unwrap();
+        let meta = read_path(&path, &ReadOptions::default()).unwrap();
+        let get = |name: &str| meta.get(&TagSelector::named(name)).unwrap().display_value();
+        assert_eq!(
+            (
+                get("FileType").as_str(),
+                get("FileTypeExtension").as_str(),
+                get("MIMEType").as_str()
+            ),
+            (kind, ext_name, mime),
+            "{ext}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
