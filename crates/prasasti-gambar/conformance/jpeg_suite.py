@@ -1292,6 +1292,21 @@ def scenarios() -> list[Scenario]:
             include=("MPF:", "IPTC:", "Trailer:", "ExifTool:Warning"),
             exclude=(*DEFERRED, "File:Comment", "MPF:MPImage2:PreviewImage"),
         ),
+        # EXIF, ICC and XMP edits reach the MIE trailer's Meta group too: the
+        # reference creates the blocks it lacks there
+        scenario_edit(
+            "jpeg-mie-meta-blocks",
+            "ExifTool.jpg",
+            ["-IFD0:Artist=x", "-XMP:Title=y", *EMBED_ICC[0]],
+            [
+                set_tag("Artist", "x", "IFD0"),
+                set_tag("Title", "y", "XMP"),
+                *EMBED_ICC[1],
+            ],
+            include=("MPF:", "Trailer:", "ExifTool:Warning"),
+            exclude=(*DEFERRED, "File:Comment", "MPF:MPImage2:PreviewImage"),
+            extra=[ICC_FILE],
+        ),
         # a directory left with only mandatory tags at their defaults goes,
         # and IFD0 with it once nothing else is left
         scenario_edit(
@@ -3161,6 +3176,7 @@ def candidate_observation(
         "trailer-fotostation-iptc",
         "trailer-delete",
         "jpeg-mpf-exiftool-iptc",
+        "jpeg-mie-meta-blocks",
     )
     if without_exif(original, trailer_changes=trailer_changes) != without_exif(
         result, trailer_changes=trailer_changes

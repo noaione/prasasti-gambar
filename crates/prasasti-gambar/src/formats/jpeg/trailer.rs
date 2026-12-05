@@ -37,11 +37,12 @@ impl Trailer {
         &self,
         data: &[u8],
         destination: u64,
-        edits: &[IptcEdit<'_>],
+        edits: &TrailerEdits<'_>,
         applied: &mut [bool],
-        offset_minutes: Option<i16>,
         warnings: &mut Vec<String>,
     ) -> Result<Vec<u8>, Error> {
+        let (meta, offset_minutes) = (edits.meta.as_ref(), edits.offset_minutes);
+        let edits = edits.iptc;
         match self.kind {
             Kind::Afcp => afcp_at(
                 data,
@@ -54,7 +55,7 @@ impl Trailer {
             ),
             Kind::Samsung => samsung_at(data, destination),
             Kind::FotoStation => foto_edit(data, edits, applied, offset_minutes, warnings),
-            Kind::Mie => super::mie::edit(data, edits, applied, offset_minutes, warnings),
+            Kind::Mie => super::mie::edit(data, edits, meta, applied, offset_minutes, warnings),
             _ => unreachable!("check whether the trailer needs rewriting"),
         }
     }
@@ -308,6 +309,14 @@ fn samsung_tags(data: &[u8], output: &mut Metadata) {
 }
 
 type IptcEdit<'a> = &'a Edit;
+
+/// What a write changes in trailers: their IPTC, with its time offset, and
+/// the blocks of an MIE trailer's `Meta` group.
+pub(in crate::formats) struct TrailerEdits<'a> {
+    pub iptc: &'a [IptcEdit<'a>],
+    pub offset_minutes: Option<i16>,
+    pub meta: Option<super::mie::MetaEdits<'a>>,
+}
 type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
 
 fn afcp_entries(data: &[u8], start: u64) -> Option<Vec<AfcpEntry<'_>>> {

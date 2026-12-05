@@ -1,11 +1,28 @@
-//! The IPTC in an MIE trailer's `Meta` group, read and rewritten the way the
-//! reference's `WriteMIEGroup` does.
+//! The IPTC in an MIE trailer's `Meta` group, read, and its EXIF, ICC, IPTC
+//! and XMP rewritten the way the reference's `WriteMIEGroup` does.
 
 use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::formats::blocks::{compress, decompress};
-use crate::{Edit, Error, iptc};
+use crate::jpeg::Density;
+use crate::{Edit, Error, WriteOptions, exif, iptc, xmp};
+
+/// The blocks of the `Meta` group the writer edits or creates, in the
+/// sorted order of MIE elements.
+const BLOCKS: [&[u8]; 4] = [b"EXIF", b"ICCProfile", b"IPTC", b"XMP"];
+
+/// The EXIF, ICC and XMP edits of a write, which the reference applies to
+/// the `Meta` group as well as to the file's own blocks.
+pub(in crate::formats) struct MetaEdits<'a> {
+    pub icc: crate::icc::Replacement<'a>,
+    pub exif: &'a [Edit],
+    pub options: &'a WriteOptions,
+    pub density: Option<Density>,
+    pub xmp: &'a [&'a Edit],
+    pub xmp_edit_only: &'a [bool],
+    pub toolkit: &'a str,
+}
 
 /// One MIE element: `start` is its `~` sync byte and `value` its data. For an
 /// uncompressed group, `value` runs from its contents to its terminator.
@@ -132,6 +149,7 @@ enum Level {
 
 struct Writer<'a, 'e> {
     edits: &'a [&'e Edit],
+    meta: Option<&'a MetaEdits<'a>>,
     applied: &'a mut [bool],
     offset_minutes: Option<i16>,
     warnings: &'a mut Vec<String>,
@@ -180,6 +198,80 @@ impl Writer<'_, '_> {
             .filter(|block| !block.is_empty()))
     }
 
+    /// The edited block of a `Meta` element, `None` when there is none to
+    /// write. `compact` XMP sits in compressed data, which the reference
+    /// writes without padding.
+    fn block(
+        &mut self,
+        tag: &[u8],
+        old: Option<&[u8]>,
+        compact: bool,
+    ) -> Result<Option<Vec<u8>>, Error> {
+        let kept = || old.map(<[u8]>::to_vec);
+        let new = match (tag, self.meta) {
+            (b"IPTC", _) => return self.iptc(old),
+            (b"EXIF", Some(meta)) => {
+                let (replacement, report) =
+                    exif::apply(old, meta.exif, meta.options, meta.density)?;
+                for warning in report.warnings() {
+                    if !self.warnings.contains(warning) {
+                        self.warnings.push(warning.clone());
+                    }
+                }
+                if report.changed() {
+                    replacement
+                } else {
+                    kept()
+                }
+            }
+            (b"ICCProfile", Some(meta)) => match meta.icc {
+                Some(profile) => profile.map(<[u8]>::to_vec),
+                None => kept(),
+            },
+            (b"XMP", Some(meta)) if !meta.xmp.is_empty() => {
+                let carrier = if compact {
+                    xmp::Carrier::ReadOnly
+                } else {
+                    xmp::Carrier::Embedded
+                };
+                let (packet, _) = xmp::apply(
+                    old,
+                    meta.xmp,
+                    meta.xmp_edit_only,
+                    meta.toolkit,
+                    carrier,
+                    self.warnings,
+                )?;
+                packet.map(|rewritten| rewritten.packet).or_else(kept)
+            }
+            _ => kept(),
+        };
+        Ok(new.filter(|block| !block.is_empty()))
+    }
+
+    /// The elements the reference creates for a missing `key`: a block of
+    /// the `Meta` group, or the group itself with its blocks.
+    fn create(&mut self, key: &[u8], level: Level, big: bool) -> Result<Vec<u8>, Error> {
+        let mut out = Vec::new();
+        if level == Level::Meta {
+            if let Some(block) = self.block(key, None, false)? {
+                push(&mut out, 0x00, key, &block, big)?;
+            }
+            return Ok(out);
+        }
+        for block in BLOCKS {
+            out.extend(self.create(block, Level::Meta, big)?);
+        }
+        if out.is_empty() {
+            return Ok(out);
+        }
+        let mut group = vec![b'~', if big { 0x10 } else { 0x18 }, 4, 0];
+        group.extend(b"Meta");
+        group.extend(out);
+        group.extend(b"~\0\0\0");
+        Ok(group)
+    }
+
     /// Writes a value the reference compressed, compressed again when that
     /// is smaller.
     fn push_packed(
@@ -209,13 +301,12 @@ impl Writer<'_, '_> {
         packed: bool,
         out: &mut Vec<u8>,
     ) -> Result<usize, Error> {
-        // the IPTC element, or the Meta group holding it, still to be placed
-        let key: &[u8] = match level {
-            Level::Main => b"Meta",
-            Level::Meta => b"IPTC",
-            Level::Other => b"",
+        // the blocks, or the Meta group holding them, still to be placed
+        let mut pending: Vec<&[u8]> = match level {
+            Level::Main => vec![b"Meta"],
+            Level::Meta => BLOCKS.to_vec(),
+            Level::Other => Vec::new(),
         };
-        let mut pending = level != Level::Other;
         loop {
             let element = element(data, at, big, MAX_DEPTH).ok_or_else(invalid)?;
             let tag = element.tag;
@@ -225,19 +316,12 @@ impl Writer<'_, '_> {
                 continue;
             }
             // elements are sorted by tag name
-            if pending && (tag.is_empty() || tag >= key) {
-                pending = false;
-                if tag != key
-                    && let Some(block) = self.iptc(None)?
-                {
-                    let mut iptc = Vec::new();
-                    push(&mut iptc, 0x00, b"IPTC", &block, big)?;
-                    if level == Level::Main {
-                        out.extend([b'~', if big { 0x10 } else { 0x18 }, 4, 0]);
-                        out.extend(b"Meta");
-                        iptc.extend(b"~\0\0\0");
-                    }
-                    out.extend(iptc);
+            while let Some(&key) = pending.first()
+                && (tag.is_empty() || tag >= key)
+            {
+                pending.remove(0);
+                if tag != key {
+                    out.extend(self.create(key, level, big)?);
                 }
             }
             if tag.is_empty() {
@@ -279,13 +363,17 @@ impl Writer<'_, '_> {
                 if body.len() > 4 {
                     Self::push_packed(out, format & !0x04, tag, &body, big)?;
                 }
-            } else if level == Level::Meta && tag == b"IPTC" && !is_group(format) {
+            } else if level == Level::Meta && BLOCKS.contains(&tag) && !is_group(format) {
                 let old = if is_compressed(format) {
                     Cow::Owned(decompress(value, &mut self.budget)?)
                 } else {
                     Cow::Borrowed(value)
                 };
-                if let Some(block) = self.iptc(Some(&old))? {
+                let block = self.block(tag, Some(&old), is_compressed(format) || packed)?;
+                // blocks other than IPTC that stay the same are copied as they are
+                if tag != b"IPTC" && block.as_deref() == Some(&old[..]) {
+                    out.extend(&data[element.start..element.value.end]);
+                } else if let Some(block) = block {
                     // elements of a compressed group are not compressed again
                     if is_compressed(format) && !packed {
                         Self::push_packed(out, 0x00, tag, &block, big)?;
@@ -300,11 +388,12 @@ impl Writer<'_, '_> {
     }
 }
 
-/// Rewrites the trailer like the reference, editing the IPTC of its `Meta`
-/// group or adding one, and ends it with the new trailer size.
+/// Rewrites the trailer like the reference, editing the EXIF, IPTC and XMP
+/// of its `Meta` group or adding them, and ends it with the new trailer size.
 pub(super) fn edit(
     data: &[u8],
     edits: &[&Edit],
+    meta: Option<&MetaEdits<'_>>,
     applied: &mut [bool],
     offset_minutes: Option<i16>,
     warnings: &mut Vec<String>,
@@ -316,6 +405,7 @@ pub(super) fn edit(
     let big = big_endian(header.format);
     let mut writer = Writer {
         edits,
+        meta,
         applied,
         offset_minutes,
         warnings,
@@ -359,7 +449,7 @@ mod tests {
     }
 
     fn edit_with(data: &[u8], edit: &Edit, applied: &mut [bool]) -> Vec<u8> {
-        super::edit(data, &[edit], applied, None, &mut Vec::new()).unwrap()
+        super::edit(data, &[edit], None, applied, None, &mut Vec::new()).unwrap()
     }
 
     #[test]

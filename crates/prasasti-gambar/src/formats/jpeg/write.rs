@@ -342,9 +342,9 @@ pub(crate) fn rewrite(
     let edit_only: Vec<bool> = xmp_indices.iter().map(|(_, only)| *only).collect();
     let mut new_xmp = None;
     let mut xmp_applied = Vec::new();
+    let toolkit = xmp::toolkit(options);
     if !xmp_edits.is_empty() {
         let existing = super_segment(&xmp_segments, &extended_xmp, &mut warnings)?;
-        let toolkit = xmp::toolkit(options);
         let (packet, applied) = xmp::apply(
             existing.as_deref(),
             &xmp_edits,
@@ -549,12 +549,26 @@ pub(crate) fn rewrite(
             .start
             .checked_add_signed(shift + moved)
             .ok_or(Error::InvalidJpeg("trailer offset"))?;
+        // shortcut: what the trailer's EXIF and XMP changed is not reported,
+        // so an edit only an MIE trailer takes counts as absent
+        let edits = trailer::TrailerEdits {
+            iptc: &iptc_edits,
+            offset_minutes: options.iptc_time_offset_minutes,
+            meta: Some(super::mie::MetaEdits {
+                icc: new_icc.filter(|_| icc_applied.contains(&true)),
+                exif: &exif_edits,
+                options,
+                density,
+                xmp: &xmp_edits,
+                xmp_edit_only: &edit_only,
+                toolkit: &toolkit,
+            }),
+        };
         let rebuilt = found.rebuild(
             &old,
             new_start,
-            &iptc_edits,
+            &edits,
             &mut trailer_applied,
-            options.iptc_time_offset_minutes,
             &mut report.warnings,
         )?;
         moved += rebuilt.len() as i64 - old.len() as i64;

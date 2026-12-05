@@ -3,7 +3,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
-mod mie;
+pub(super) mod mie;
 mod mpf;
 pub(super) mod trailer;
 mod write;

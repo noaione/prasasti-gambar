@@ -4,7 +4,7 @@
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{blocks, jpeg::trailer};
+use super::{blocks, jpeg::mie, jpeg::trailer};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -253,16 +253,15 @@ pub(crate) fn rewrite(
     }
     let mut raw = Vec::new();
     let mut warnings = Vec::new();
+    let toolkit = xmp::toolkit(options);
+    let xmp_selected: Vec<&Edit> = xmp_edits.iter().map(|(index, _)| &edits[*index]).collect();
     if !xmp_edits.is_empty() {
         let existing = tiff.ifd0_entry(0x02bc);
         let (packet, applied) = xmp::apply(
             existing,
-            &xmp_edits
-                .iter()
-                .map(|(index, _)| &edits[*index])
-                .collect::<Vec<_>>(),
+            &xmp_selected,
             &xmp_edit_only,
-            &xmp::toolkit(options),
+            &toolkit,
             xmp::Carrier::Embedded,
             &mut warnings,
         )?;
@@ -337,12 +336,14 @@ pub(crate) fn rewrite(
             Some(irb).filter(|bytes| !bytes.is_empty()),
         ));
     }
+    let mut icc_meta = None;
     if !icc_edits.is_empty() {
         let present = tiff.ifd0_entry(0x8773).is_some();
         let (replacement, applied) = icc::apply(present, values(&icc_edits))?;
         if applied.contains(&true)
             && let Some(replacement) = replacement
         {
+            icc_meta = Some(replacement);
             if replacement.is_none() {
                 warnings.push(icc::DELETED_WARNING.to_owned());
             }
@@ -423,6 +424,19 @@ pub(crate) fn rewrite(
     let selected: Vec<_> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
     let mut applied = vec![false; selected.len()];
     let mut replacements = Vec::new();
+    let trailer_edits = trailer::TrailerEdits {
+        iptc: &selected,
+        offset_minutes: options.iptc_time_offset_minutes,
+        meta: Some(mie::MetaEdits {
+            icc: icc_meta,
+            exif: &exif_edits,
+            options,
+            density: None,
+            xmp: &xmp_selected,
+            xmp_edit_only: &xmp_edit_only,
+            toolkit: &toolkit,
+        }),
+    };
     for found in trailers.iter().rev() {
         let range = found.start..found.end;
         let original_len = range.end - range.start;
@@ -431,9 +445,8 @@ pub(crate) fn rewrite(
             Some(found.rebuild(
                 &data,
                 offset,
-                &selected,
+                &trailer_edits,
                 &mut applied,
-                options.iptc_time_offset_minutes,
                 &mut report.warnings,
             )?)
         } else {
