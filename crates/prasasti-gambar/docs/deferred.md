@@ -98,30 +98,22 @@ waits for Milestone 4, and camera-specific trailers (`CanonVRD`, `Insta360`,
 
 ## 3. tiff precedence
 
-The two-page [TIFF fixture](../tests/data/tiff-metadata-precedence.tif)
-verifies both XMP packets and four IPTC copies in native TIFF tags and
-Photoshop resources. Default reads prefer main IPTC and the last matching
-XMP value. Seven replace, add and delete edits match ExifTool byte for byte
-and preserve both image strips. The XMP edit also covers an original
-packet that starts with an XML declaration.
-The [multiple-resource fixture](../tests/data/tiff-multiple-iptc-resources.tif)
-verifies that two Photoshop IPTC resources in one IFD keep separate group
-numbers and both receive edits. Add, replace, copy and delete match byte
-for byte.
-Deleting an absent tag leaves the file unchanged.
-Stacking shifted AFCP and FotoStation trailers after the two-page TIFF
-verifies that one edit reaches all six IPTC copies and both XMP packets.
-The shifted offsets are repaired and the rewritten TIFF matches byte
-for byte.
+Complete. Verified against ExifTool 13.64 in
+[TIFF integration tests](../tests/tiff.rs):
 
-Match which IPTC and XMP tags ExifTool exposes and edits when the same
-metadata appears in multiple TIFF directories or carriers. Check default
-selection and explicit groups, duplicates, numeric and display values, and
-readback after edits. IFDs after IFD1 already use the reference's numbering.
-
-Use the completed JPEG trailer cases to cover applicable TIFF trailers and
-stacked layouts. AFCP offsets and AFCP and FotoStation IPTC edits already
-match in standalone and stacked cases.
+- The two-page [TIFF fixture](../tests/data/tiff-metadata-precedence.tif)
+  verifies both XMP packets and four IPTC copies in native TIFF tags and
+  Photoshop resources (with XML declaration preservation), plus seven
+  byte-for-byte replace, add and delete edits preserving both image strips.
+- The [multiple-resource fixture](../tests/data/tiff-multiple-iptc-resources.tif)
+  verifies two Photoshop IPTC resources in one IFD with independent numbering
+  and byte-for-byte rewrites, plus leaving absent deletes unchanged.
+- IRB-only IPTC in `IFD0`, `IFD1`-only IPTC/XMP creation in `IFD0` and
+  unqualified `Artist` routing, 3-page + nested `SubIFD`s (`IFD0` -> `SubIFD`,
+  `IFD1`, `IFD2` -> `SubIFD`), multi-IFD `0x8773` `ICC_Profile` read/write/delete,
+  Photoshop IRB `0x0424` XMP read/write/delete, XMP `Avoid`/`PRIORITY` rules,
+  and combined multi-page TIFF + `MIE` / shifted `AFCP` + `FotoStation` trailers
+  all match ExifTool 13.64 byte for byte.
 
 ## 4. finish the remaining non-camera work
 

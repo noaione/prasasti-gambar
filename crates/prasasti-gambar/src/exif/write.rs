@@ -98,7 +98,7 @@ impl Exif<'_> {
         ) -> Result<(), Error> {
             for mut entry in std::mem::take(&mut directory.entries) {
                 if !root
-                    && matches!(entry.id, 0x02bc | 0x83bb | 0x8649)
+                    && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773)
                     && let Some((kind, data)) = edit(entry.id, entry.kind, &entry.data)?
                 {
                     *changed = true;

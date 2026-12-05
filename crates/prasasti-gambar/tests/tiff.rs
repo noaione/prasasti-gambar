@@ -676,3 +676,662 @@ fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
         ["IPTC5", "IPTC6"]
     );
 }
+
+fn md5_hex(bytes: &[u8]) -> String {
+    use md5::{Digest, Md5};
+    Md5::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn iptc_record(record: u8, dataset: u8, value: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x1c, record, dataset];
+    out.extend(u16::try_from(value.len()).unwrap().to_be_bytes());
+    out.extend_from_slice(value);
+    out
+}
+
+fn padded4(mut bytes: Vec<u8>) -> Vec<u8> {
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    bytes
+}
+
+fn irb_item(id: u16, data: &[u8]) -> Vec<u8> {
+    let mut out = b"8BIM".to_vec();
+    out.extend(id.to_be_bytes());
+    out.extend([0, 0]);
+    out.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+    out.extend_from_slice(data);
+    if !data.len().is_multiple_of(2) {
+        out.push(0);
+    }
+    out
+}
+
+fn xmp_doc(body: &str) -> Vec<u8> {
+    format!(
+        "<?xpacket begin='\u{feff}' id='W5M0MpCehiHzreSzNTczkc9d'?>\
+         <x:xmpmeta xmlns:x='adobe:ns:meta/' x:xmptk='Image::ExifTool 13.64'>\
+         <rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>\
+         <rdf:Description rdf:about='' \
+         xmlns:pdf='http://ns.adobe.com/pdf/1.3/' \
+         xmlns:dc='http://purl.org/dc/elements/1.1/' \
+         xmlns:xmp='http://ns.adobe.com/xap/1.0/' \
+         xmlns:tiff='http://ns.adobe.com/tiff/1.0/' \
+         xmlns:exif='http://ns.adobe.com/exif/1.0/'>{body}</rdf:Description>\
+         </rdf:RDF></x:xmpmeta><?xpacket end='w'?>"
+    )
+    .into_bytes()
+}
+
+fn minimal_icc(description: &str) -> Vec<u8> {
+    let mut tag_data = b"desc\0\0\0\0".to_vec();
+    let ascii_len = u32::try_from(description.len() + 1).unwrap();
+    tag_data.extend(ascii_len.to_be_bytes());
+    tag_data.extend_from_slice(description.as_bytes());
+    tag_data.push(0);
+    tag_data.extend([0; 8]);
+    tag_data.resize(tag_data.len().next_multiple_of(4), 0);
+    let tag_off = 128u32 + 4 + 12;
+    let total = tag_off + u32::try_from(tag_data.len()).unwrap();
+    let mut hdr = vec![0u8; 128];
+    hdr[0..4].copy_from_slice(&total.to_be_bytes());
+    hdr[4..8].copy_from_slice(b"TEST");
+    hdr[8..12].copy_from_slice(&0x0210_0000u32.to_be_bytes());
+    hdr[12..16].copy_from_slice(b"mntr");
+    hdr[16..20].copy_from_slice(b"RGB ");
+    hdr[20..24].copy_from_slice(b"XYZ ");
+    hdr[36..40].copy_from_slice(b"acsp");
+    hdr.extend(1u32.to_be_bytes());
+    hdr.extend_from_slice(b"desc");
+    hdr.extend(tag_off.to_be_bytes());
+    hdr.extend(u32::try_from(tag_data.len()).unwrap().to_be_bytes());
+    hdr.extend(tag_data);
+    hdr
+}
+
+enum IfdVal {
+    Inline(u32, u32), // (count, val)
+    Bytes(u32, Vec<u8>),
+}
+
+/// Builds a chained little-endian TIFF where all IFDs contain sorted entries
+/// and point their strips sequentially at the trailing `pixels` payload.
+fn build_chained_tiff(ifds: &[Vec<(u16, u16, IfdVal)>], pixels: &[u8]) -> Vec<u8> {
+    let ifd_size = |entries: &[(u16, u16, IfdVal)]| -> usize {
+        let extra: usize = entries
+            .iter()
+            .filter_map(|(_, _, val)| match val {
+                IfdVal::Bytes(_, b) if b.len() > 4 => Some(b.len() + (b.len() % 2)),
+                _ => None,
+            })
+            .sum();
+        2 + entries.len() * 12 + 4 + extra
+    };
+    let mut offs = Vec::with_capacity(ifds.len());
+    let mut pos = 8usize;
+    for entries in ifds {
+        offs.push(pos);
+        pos += ifd_size(entries);
+    }
+    let pix_off = pos as u32;
+    let mut out = b"II\x2a\0".to_vec();
+    out.extend((offs[0] as u32).to_le_bytes());
+    for (i, entries) in ifds.iter().enumerate() {
+        let mut sorted: Vec<_> = entries.iter().collect();
+        sorted.sort_by_key(|(id, _, _)| *id);
+        let dstart = offs[i] + 2 + sorted.len() * 12 + 4;
+        let next_off = offs.get(i + 1).copied().unwrap_or(0) as u32;
+        let mut extra = Vec::new();
+        out.extend(u16::try_from(sorted.len()).unwrap().to_le_bytes());
+        for (tag, kind, val) in sorted {
+            out.extend(tag.to_le_bytes());
+            out.extend(kind.to_le_bytes());
+            match val {
+                IfdVal::Inline(count, v) => {
+                    let v = if *tag == 0x0111 && *v == 0 {
+                        pix_off
+                    } else {
+                        *v
+                    };
+                    out.extend(count.to_le_bytes());
+                    out.extend(v.to_le_bytes());
+                }
+                IfdVal::Bytes(count, b) => {
+                    out.extend(count.to_le_bytes());
+                    if b.len() <= 4 {
+                        let mut buf = [0u8; 4];
+                        buf[..b.len()].copy_from_slice(b);
+                        out.extend(buf);
+                    } else {
+                        out.extend(u32::try_from(dstart + extra.len()).unwrap().to_le_bytes());
+                        extra.extend_from_slice(b);
+                        if b.len() % 2 != 0 {
+                            extra.push(0);
+                        }
+                    }
+                }
+            }
+        }
+        out.extend(next_off.to_le_bytes());
+        out.extend(extra);
+    }
+    out.extend_from_slice(pixels);
+    out
+}
+
+fn base_ifd_entries(strip_offset: u32, strip_len: u32) -> Vec<(u16, u16, IfdVal)> {
+    vec![
+        (0x0100, 3, IfdVal::Inline(1, 2)),
+        (0x0101, 3, IfdVal::Inline(1, 2)),
+        (0x0102, 3, IfdVal::Inline(1, 8)),
+        (0x0103, 3, IfdVal::Inline(1, 1)),
+        (0x0106, 3, IfdVal::Inline(1, 1)),
+        (0x0111, 4, IfdVal::Inline(1, strip_offset)),
+        (0x0116, 3, IfdVal::Inline(1, 2)),
+        (0x0117, 4, IfdVal::Inline(1, strip_len)),
+    ]
+}
+
+fn edited_with_toolkit<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut options = metagambar::WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    metagambar::rewrite(
+        &mut std::io::Cursor::new(data),
+        &mut out,
+        &metagambar::EditPlan::from(edits),
+        &options,
+    )
+    .unwrap();
+    out
+}
+
+#[test]
+fn reads_and_edits_ifd0_irb_only_iptc_and_digest() {
+    use metagambar::{Edit, Group};
+
+    let mut ifd0 = base_ifd_entries(0, 4);
+    let irb = irb_item(0x0404, &iptc_record(2, 90, b"Paris"));
+    ifd0.push((0x8649, 1, IfdVal::Bytes(irb.len() as u32, irb)));
+    let source = build_chained_tiff(&[ifd0], b"\x80\x80\x80\x80");
+
+    let info = read_bytes(&source, &ReadOptions::default()).unwrap();
+    let city = TagSelector::named("City");
+    assert_eq!(info.get(&city).unwrap().location(), "IPTC2");
+    assert_eq!(info.get(&city).unwrap().display_value(), "Paris");
+
+    let out = edited_with_toolkit(
+        &source,
+        [
+            Edit::set(TagSelector::qualified(Group::Iptc, "City"), "Edited"),
+            Edit::set(
+                TagSelector::qualified(Group::Photoshop, "IPTCDigest"),
+                "new",
+            ),
+        ],
+    );
+    assert_eq!(md5_hex(&out), "98e53dfaad029670273506f6327c261e");
+
+    let reread = read_bytes(&out, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        reread
+            .select(&city)
+            .map(|t| (t.location(), t.display_value()))
+            .collect::<Vec<_>>(),
+        [("IPTC", "Edited".into()), ("IPTC2", "Edited".into())]
+    );
+}
+
+#[test]
+fn creates_ifd0_blocks_from_ifd1_and_routes_unqualified_artist() {
+    use metagambar::{Edit, Group};
+
+    let iptc1 = padded4(iptc_record(2, 90, b"Rome"));
+    let xmp1 = xmp_doc(
+        "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>Old</rdf:li></rdf:Alt></dc:title>\
+         <tiff:Artist>OldArtist</tiff:Artist>",
+    );
+    let mut ifd1 = base_ifd_entries(0, 4);
+    ifd1.push((0x02bc, 1, IfdVal::Bytes(xmp1.len() as u32, xmp1)));
+    ifd1.push((0x83bb, 4, IfdVal::Bytes((iptc1.len() / 4) as u32, iptc1)));
+    let source = build_chained_tiff(&[base_ifd_entries(0, 4), ifd1], b"\x80\x80\x80\x80");
+
+    let info = read_bytes(&source, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        info.get(&TagSelector::named("City")).unwrap().location(),
+        "IPTC2"
+    );
+
+    let out_both = edited_with_toolkit(
+        &source,
+        [
+            Edit::set(TagSelector::qualified(Group::Iptc, "City"), "Edited"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Edited"),
+        ],
+    );
+    assert_eq!(md5_hex(&out_both), "4acc0a180728bcc52edb3e24f2a06cc6");
+
+    let out_artist = edited_with_toolkit(
+        &source,
+        [Edit::set(TagSelector::named("Artist"), "NewArtist")],
+    );
+    assert_eq!(md5_hex(&out_artist), "88f32a9703f5bc283e50338042f44453");
+    let reread = read_bytes(&out_artist, &ReadOptions::default()).unwrap();
+    assert!(
+        reread
+            .select(&TagSelector::qualified(Group::Xmp, "Artist"))
+            .count()
+            == 1
+    );
+    assert_eq!(
+        reread
+            .get(&TagSelector::named("Artist"))
+            .unwrap()
+            .location(),
+        "IFD0"
+    );
+}
+
+#[test]
+fn applies_xmp_avoid_and_priority_zero_rules_across_directories() {
+    let x_pdf0 = xmp_doc("<pdf:Title>Pdf0</pdf:Title>");
+    let x_dc1 = xmp_doc(
+        "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>Dc1</rdf:li></rdf:Alt></dc:title>",
+    );
+    let mut ifd0 = base_ifd_entries(0, 4);
+    ifd0.push((
+        0x02bc,
+        1,
+        IfdVal::Bytes(x_pdf0.len() as u32, x_pdf0.clone()),
+    ));
+    let mut ifd1 = base_ifd_entries(0, 4);
+    ifd1.push((0x02bc, 1, IfdVal::Bytes(x_dc1.len() as u32, x_dc1.clone())));
+    let t_pdf_then_dc = build_chained_tiff(&[ifd0, ifd1], b"\x80\x80\x80\x80");
+    let info = read_bytes(&t_pdf_then_dc, &ReadOptions::default()).unwrap();
+    let title = TagSelector::named("Title");
+    assert_eq!(info.get(&title).unwrap().display_value(), "Dc1");
+    assert_eq!(info.get(&title).unwrap().location(), "XMP-dc");
+
+    let mut ifd0_dc = base_ifd_entries(0, 4);
+    ifd0_dc.push((0x02bc, 1, IfdVal::Bytes(x_dc1.len() as u32, x_dc1)));
+    let mut ifd1_pdf = base_ifd_entries(0, 4);
+    ifd1_pdf.push((0x02bc, 1, IfdVal::Bytes(x_pdf0.len() as u32, x_pdf0)));
+    let t_dc_then_pdf = build_chained_tiff(&[ifd0_dc, ifd1_pdf], b"\x80\x80\x80\x80");
+    let info2 = read_bytes(&t_dc_then_pdf, &ReadOptions::default()).unwrap();
+    assert_eq!(info2.get(&title).unwrap().display_value(), "Dc1");
+
+    // Two PRIORITY => 0 XMP tags keep the first occurrence, matching ExifTool.
+    let x_t0 = xmp_doc("<tiff:Artist>Art0</tiff:Artist>");
+    let x_t1 = xmp_doc("<tiff:Artist>Art1</tiff:Artist>");
+    let mut a0 = base_ifd_entries(0, 4);
+    a0.push((0x02bc, 1, IfdVal::Bytes(x_t0.len() as u32, x_t0)));
+    let mut a1 = base_ifd_entries(0, 4);
+    a1.push((0x02bc, 1, IfdVal::Bytes(x_t1.len() as u32, x_t1)));
+    let t_artists = build_chained_tiff(&[a0, a1], b"\x80\x80\x80\x80");
+    assert_eq!(
+        read_bytes(&t_artists, &ReadOptions::default())
+            .unwrap()
+            .get(&TagSelector::named("Artist"))
+            .unwrap()
+            .display_value(),
+        "Art0"
+    );
+
+    // XMP-xmp:CreateDate has Priority => 0, so ExifIFD:CreateDate wins even when
+    // IFD0 0x02bc precedes 0x8769.
+    let x_cd = xmp_doc("<xmp:CreateDate>2020-01-01T00:00:00</xmp:CreateDate>");
+    let mut cd0 = base_ifd_entries(0, 4);
+    cd0.push((0x02bc, 1, IfdVal::Bytes(x_cd.len() as u32, x_cd)));
+    let with_xmp_cd = build_chained_tiff(&[cd0], b"\x80\x80\x80\x80");
+    let with_both_cd = edited(
+        &with_xmp_cd,
+        [metagambar::Edit::set(
+            TagSelector::qualified(metagambar::Group::ExifIfd, "CreateDate"),
+            "2021:02:03 04:05:06",
+        )],
+    );
+    let cd_tag = read_bytes(&with_both_cd, &ReadOptions::default())
+        .unwrap()
+        .get(&TagSelector::named("CreateDate"))
+        .unwrap()
+        .clone();
+    assert_eq!(cd_tag.location(), "ExifIFD");
+    assert_eq!(cd_tag.display_value(), "2021:02:03 04:05:06");
+}
+
+#[test]
+fn preserves_three_pages_and_nested_subifds_with_numbered_iptc_and_xmp() {
+    use metagambar::{Edit, Group};
+
+    // Layout: IFD0 -> Sub0, IFD1, IFD2 -> Sub2, then five 4-byte pixel strips.
+    let x_sub0 = xmp_doc(
+        "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>Sub0T</rdf:li></rdf:Alt></dc:title>",
+    );
+    let x_ifd2 = xmp_doc(
+        "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>Ifd2T</rdf:li></rdf:Alt></dc:title>",
+    );
+    let i_sub0 = padded4(iptc_record(2, 90, b"Sub0"));
+    let i_ifd0 = padded4(iptc_record(2, 90, b"Ifd0"));
+    let i_ifd1 = padded4(iptc_record(2, 90, b"Ifd1"));
+    let i_sub2 = padded4(iptc_record(2, 90, b"Sub2"));
+    let i_ifd2 = padded4(iptc_record(2, 90, b"Ifd2"));
+
+    let entry_bytes = |entries: &[(u16, u16, &[u8], Option<u32>)]| -> usize {
+        let extra: usize = entries
+            .iter()
+            .filter(|(_, _, b, ov)| ov.is_none() && b.len() > 4)
+            .map(|(_, _, b, _)| b.len() + (b.len() % 2))
+            .sum();
+        2 + entries.len() * 12 + 4 + extra
+    };
+    fn make_base(
+        strip_off: u32,
+        extra: Vec<(u16, u16, &[u8], Option<u32>)>,
+    ) -> Vec<(u16, u16, &[u8], Option<u32>)> {
+        let mut es = vec![
+            (0x0100, 3u16, &[][..], Some(2u32)),
+            (0x0101, 3, &[][..], Some(2)),
+            (0x0102, 3, &[][..], Some(8)),
+            (0x0103, 3, &[][..], Some(1)),
+            (0x0106, 3, &[][..], Some(1)),
+            (0x0111, 4, &[][..], Some(strip_off)),
+            (0x0116, 3, &[][..], Some(2)),
+            (0x0117, 4, &[][..], Some(4)),
+        ];
+        es.extend(extra);
+        es.sort_by_key(|(id, _, _, _)| *id);
+        es
+    }
+
+    // First compute offsets iteratively.
+    let e_ifd0_tpl = make_base(
+        0,
+        vec![(0x014a, 4, &[], Some(0)), (0x83bb, 4, &i_ifd0, None)],
+    );
+    let e_sub0_tpl = make_base(
+        0,
+        vec![(0x02bc, 1, &x_sub0, None), (0x83bb, 4, &i_sub0, None)],
+    );
+    let e_ifd1_tpl = make_base(0, vec![(0x83bb, 4, &i_ifd1, None)]);
+    let e_ifd2_tpl = make_base(
+        0,
+        vec![
+            (0x014a, 4, &[], Some(0)),
+            (0x02bc, 1, &x_ifd2, None),
+            (0x83bb, 4, &i_ifd2, None),
+        ],
+    );
+    let e_sub2_tpl = make_base(0, vec![(0x83bb, 4, &i_sub2, None)]);
+
+    let off_ifd0 = 8u32;
+    let off_sub0 = off_ifd0 + entry_bytes(&e_ifd0_tpl) as u32;
+    let off_ifd1 = off_sub0 + entry_bytes(&e_sub0_tpl) as u32;
+    let off_ifd2 = off_ifd1 + entry_bytes(&e_ifd1_tpl) as u32;
+    let off_sub2 = off_ifd2 + entry_bytes(&e_ifd2_tpl) as u32;
+    let pix_base = off_sub2 + entry_bytes(&e_sub2_tpl) as u32;
+
+    let write_ifd =
+        |buf: &mut Vec<u8>, start: u32, next: u32, entries: &[(u16, u16, &[u8], Option<u32>)]| {
+            let dstart = start as usize + 2 + entries.len() * 12 + 4;
+            let mut extra = Vec::new();
+            buf.extend(u16::try_from(entries.len()).unwrap().to_le_bytes());
+            for (tag, kind, bytes, scalar) in entries {
+                buf.extend(tag.to_le_bytes());
+                buf.extend(kind.to_le_bytes());
+                if let Some(v) = scalar {
+                    buf.extend(1u32.to_le_bytes());
+                    buf.extend(v.to_le_bytes());
+                } else {
+                    let count = if *kind == 4 {
+                        bytes.len() / 4
+                    } else {
+                        bytes.len()
+                    };
+                    buf.extend(u32::try_from(count).unwrap().to_le_bytes());
+                    buf.extend(u32::try_from(dstart + extra.len()).unwrap().to_le_bytes());
+                    extra.extend_from_slice(bytes);
+                    if bytes.len() % 2 != 0 {
+                        extra.push(0);
+                    }
+                }
+            }
+            buf.extend(next.to_le_bytes());
+            buf.extend(extra);
+        };
+
+    let mut source = b"II\x2a\0".to_vec();
+    source.extend(off_ifd0.to_le_bytes());
+    write_ifd(
+        &mut source,
+        off_ifd0,
+        off_ifd1,
+        &make_base(
+            pix_base,
+            vec![(0x014a, 4, &[], Some(off_sub0)), (0x83bb, 4, &i_ifd0, None)],
+        ),
+    );
+    write_ifd(
+        &mut source,
+        off_sub0,
+        0,
+        &make_base(
+            pix_base + 4,
+            vec![(0x02bc, 1, &x_sub0, None), (0x83bb, 4, &i_sub0, None)],
+        ),
+    );
+    write_ifd(
+        &mut source,
+        off_ifd1,
+        off_ifd2,
+        &make_base(pix_base + 8, vec![(0x83bb, 4, &i_ifd1, None)]),
+    );
+    write_ifd(
+        &mut source,
+        off_ifd2,
+        0,
+        &make_base(
+            pix_base + 12,
+            vec![
+                (0x014a, 4, &[], Some(off_sub2)),
+                (0x02bc, 1, &x_ifd2, None),
+                (0x83bb, 4, &i_ifd2, None),
+            ],
+        ),
+    );
+    write_ifd(
+        &mut source,
+        off_sub2,
+        0,
+        &make_base(pix_base + 16, vec![(0x83bb, 4, &i_sub2, None)]),
+    );
+    source.extend_from_slice(b"ifd0sub0ifd1ifd2sub2");
+
+    let info = read_bytes(&source, &ReadOptions::default()).unwrap();
+    let city = TagSelector::named("City");
+    assert_eq!(
+        info.select(&city)
+            .map(|t| (t.location(), t.display_value()))
+            .collect::<Vec<_>>(),
+        [
+            ("IPTC2", "Sub0".into()),
+            ("IPTC", "Ifd0".into()),
+            ("IPTC3", "Ifd1".into()),
+            ("IPTC4", "Sub2".into()),
+            ("IPTC5", "Ifd2".into()),
+        ]
+    );
+
+    let out = edited_with_toolkit(
+        &source,
+        [
+            Edit::set(TagSelector::qualified(Group::Iptc, "City"), "Edited"),
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Edited"),
+        ],
+    );
+    assert_eq!(md5_hex(&out), "f4464ca224f8d7789cccc875ebf8c3ce");
+}
+
+#[test]
+fn reads_and_edits_multi_ifd_icc_profile_blocks() {
+    use metagambar::Edit;
+
+    let icc0 = minimal_icc("ProfileZero");
+    let icc1 = minimal_icc("ProfileOne");
+    let icc_new = minimal_icc("ProfileNew");
+    let desc = TagSelector::named("ProfileDescription");
+    let icc_tag = TagSelector::named("ICC_Profile");
+
+    let mut both_0 = base_ifd_entries(0, 4);
+    both_0.push((0x8773, 7, IfdVal::Bytes(icc0.len() as u32, icc0)));
+    let mut both_1 = base_ifd_entries(0, 4);
+    both_1.push((0x8773, 7, IfdVal::Bytes(icc1.len() as u32, icc1.clone())));
+    let both = build_chained_tiff(&[both_0, both_1], b"\x80\x80\x80\x80");
+
+    let info = read_bytes(&both, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        info.select(&desc)
+            .map(|t| (t.location(), t.display_value()))
+            .collect::<Vec<_>>(),
+        [
+            ("ICC_Profile", "ProfileZero".into()),
+            ("ICC_Profile2", "ProfileOne".into()),
+        ]
+    );
+    assert_eq!(info.get(&desc).unwrap().location(), "ICC_Profile2");
+
+    let both_set = edited(
+        &both,
+        [Edit::set(icc_tag.clone(), Value::Bytes(icc_new.clone()))],
+    );
+    assert_eq!(md5_hex(&both_set), "1c3da768e28e2f4254887944a7857664");
+    let both_del = edited(&both, [Edit::remove(icc_tag.clone())]);
+    assert_eq!(md5_hex(&both_del), "160a7560a760d9439cfc5adafdd36346");
+
+    let mut ifd1_only = base_ifd_entries(0, 4);
+    ifd1_only.push((0x8773, 7, IfdVal::Bytes(icc1.len() as u32, icc1)));
+    let single_ifd1 = build_chained_tiff(&[base_ifd_entries(0, 4), ifd1_only], b"\x80\x80\x80\x80");
+    let info_ifd1 = read_bytes(&single_ifd1, &ReadOptions::default()).unwrap();
+    assert_eq!(info_ifd1.get(&desc).unwrap().display_value(), "ProfileOne");
+    assert_eq!(info_ifd1.get(&desc).unwrap().location(), "ICC_Profile");
+
+    let ifd1_set = edited(
+        &single_ifd1,
+        [Edit::set(icc_tag.clone(), Value::Bytes(icc_new))],
+    );
+    assert_eq!(md5_hex(&ifd1_set), "1c3da768e28e2f4254887944a7857664");
+    let ifd1_del = edited(&single_ifd1, [Edit::remove(icc_tag)]);
+    assert_eq!(md5_hex(&ifd1_del), "160a7560a760d9439cfc5adafdd36346");
+}
+
+#[test]
+fn reads_and_edits_photoshop_irb_xmp_in_tiff() {
+    use metagambar::{Edit, Group};
+
+    let irb = irb_item(
+        0x0424,
+        &xmp_doc(
+            "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>IrbTitle</rdf:li></rdf:Alt></dc:title>",
+        ),
+    );
+    let mut ifd0_irb = base_ifd_entries(0, 4);
+    ifd0_irb.push((0x8649, 1, IfdVal::Bytes(irb.len() as u32, irb.clone())));
+    let irb_only = build_chained_tiff(&[ifd0_irb], b"\x80\x80\x80\x80");
+
+    assert_eq!(
+        read_bytes(&irb_only, &ReadOptions::default())
+            .unwrap()
+            .get(&TagSelector::named("Title"))
+            .unwrap()
+            .display_value(),
+        "IrbTitle"
+    );
+
+    let set_out = edited_with_toolkit(
+        &irb_only,
+        [Edit::set(
+            TagSelector::qualified(Group::Xmp, "Title"),
+            "NewTitle",
+        )],
+    );
+    assert_eq!(md5_hex(&set_out), "42ce00d86131961825be083e3a22daad");
+
+    let art_out = edited_with_toolkit(
+        &irb_only,
+        [Edit::set(TagSelector::named("Artist"), "NewArtist")],
+    );
+    assert_eq!(md5_hex(&art_out), "367a35b0c2d95b2d3c36a4279696d392");
+
+    let del_out = edited_with_toolkit(
+        &irb_only,
+        [Edit::remove(TagSelector::qualified(Group::Xmp, "Title"))],
+    );
+    assert_eq!(md5_hex(&del_out), "43491e4b2110b613895ed6dee6c2c269");
+
+    let x0 = xmp_doc(
+        "<dc:title><rdf:Alt><rdf:li xml:lang='x-default'>TiffTitle</rdf:li></rdf:Alt></dc:title>",
+    );
+    let mut both_0 = base_ifd_entries(0, 4);
+    both_0.push((0x02bc, 1, IfdVal::Bytes(x0.len() as u32, x0)));
+    both_0.push((0x8649, 1, IfdVal::Bytes(irb.len() as u32, irb)));
+    let both = build_chained_tiff(&[both_0], b"\x80\x80\x80\x80");
+    assert_eq!(
+        read_bytes(&both, &ReadOptions::default())
+            .unwrap()
+            .get(&TagSelector::named("Title"))
+            .unwrap()
+            .display_value(),
+        "IrbTitle"
+    );
+    let both_set = edited_with_toolkit(
+        &both,
+        [Edit::set(
+            TagSelector::qualified(Group::Xmp, "Title"),
+            "NewTitle",
+        )],
+    );
+    assert_eq!(md5_hex(&both_set), "42ce00d86131961825be083e3a22daad");
+    let both_del = edited_with_toolkit(
+        &both,
+        [Edit::remove(TagSelector::qualified(Group::Xmp, "Title"))],
+    );
+    assert_eq!(md5_hex(&both_del), "43491e4b2110b613895ed6dee6c2c269");
+}
+
+#[test]
+fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
+    use metagambar::{Edit, Group};
+
+    let stacked = include_bytes!("data/mie-stacked.tif");
+    let start = stacked.windows(4).position(|w| w == b"0MIE").unwrap() - 4;
+    let mie_tail = &stacked[start..];
+
+    let x0 = xmp_doc("<dc:format>image/png</dc:format>");
+    let x1 = xmp_doc("<dc:format>image/tiff</dc:format>");
+    let mut ifd0 = base_ifd_entries(0, 4);
+    ifd0.push((0x02bc, 1, IfdVal::Bytes(x0.len() as u32, x0)));
+    let mut ifd1 = base_ifd_entries(0, 4);
+    ifd1.push((0x02bc, 1, IfdVal::Bytes(x1.len() as u32, x1)));
+    let mut source = build_chained_tiff(&[ifd0, ifd1], b"\x80\x80\x80\x80");
+    source.extend_from_slice(mie_tail);
+
+    let info = read_bytes(&source, &ReadOptions::default()).unwrap();
+    let fmt = TagSelector::named("Format");
+    assert_eq!(info.get(&fmt).unwrap().display_value(), "image/jpeg");
+    assert_eq!(
+        info.get(&TagSelector::named("Keywords"))
+            .unwrap()
+            .location(),
+        "IPTC2"
+    );
+
+    let out = edited_with_toolkit(
+        &source,
+        [
+            Edit::set(TagSelector::qualified(Group::Xmp, "Format"), "image/webp"),
+            Edit::set(TagSelector::qualified(Group::Iptc, "Keywords"), "edited"),
+        ],
+    );
+    assert_eq!(md5_hex(&out), "c04319d8234469c43f2403d5f764929e");
+}

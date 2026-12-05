@@ -517,6 +517,25 @@ fn viewing(output: &mut Metadata, data: &[u8]) -> Option<()> {
     Some(())
 }
 
+/// Extracts an ICC profile, numbering secondary profiles (`ICC_Profile2`, …).
+pub(crate) fn extract_numbered(
+    data: &[u8],
+    icc_count: &mut usize,
+    output: &mut Metadata,
+    unknown_tags: bool,
+) -> Vec<String> {
+    *icc_count += 1;
+    let start = output.tags.len();
+    let warnings = extract(data, output, unknown_tags);
+    if *icc_count > 1 {
+        let count = *icc_count;
+        for tag in &mut output.tags[start..] {
+            tag.location = Some(format!("{}{count}", tag.group.name()).into());
+        }
+    }
+    warnings
+}
+
 /// Extracts an ICC profile. Returns the reference's warnings.
 pub(crate) fn extract(data: &[u8], output: &mut Metadata, unknown_tags: bool) -> Vec<String> {
     let mut warnings = Vec::new();

@@ -905,9 +905,17 @@ impl Builder<'_> {
         tag
     }
 
-    fn simple(&mut self, location: String, name: String, raw: Value, display: Option<String>) {
+    fn simple(
+        &mut self,
+        location: String,
+        name: String,
+        raw: Value,
+        display: Option<String>,
+        priority: i16,
+    ) {
         let mut tag = self.new_tag(&location, name, raw);
         tag.display = display;
+        tag.priority = priority;
         self.output.tags.push(tag);
     }
 
@@ -920,6 +928,7 @@ impl Builder<'_> {
         position: usize,
         raw: Value,
         printed: Value,
+        priority: i16,
     ) {
         let place = |items: &mut Vec<Value>, item| {
             if items.len() < position {
@@ -942,6 +951,7 @@ impl Builder<'_> {
         place(&mut prints, printed);
         let mut tag = self.new_tag(location, key.2, Value::List(raws));
         tag.list = true;
+        tag.priority = priority;
         tag.printed = Some(Value::List(prints));
         self.output.tags.push(tag);
     }
@@ -959,7 +969,7 @@ impl Builder<'_> {
             .find(|tag| tag.name == name && tag.location() == location)
             .is_some_and(|tag| tag.raw == Value::Text(value.clone()));
         if !same {
-            self.simple(location.into(), name.into(), Value::Text(value), None);
+            self.simple(location.into(), name.into(), Value::Text(value), None, 1);
         }
     }
 
@@ -971,6 +981,7 @@ impl Builder<'_> {
         mut levels: Vec<Level>,
         raw: Value,
         printed: Value,
+        priority: i16,
     ) -> Result<(), u8> {
         levels[0].0.clone_from(&top);
         let index = match self.structs.get(&(location.clone(), top.clone())) {
@@ -983,6 +994,7 @@ impl Builder<'_> {
                 };
                 let mut tag = self.new_tag(&location, top.clone(), empty.clone());
                 tag.list = !levels[0].1.is_empty();
+                tag.priority = priority;
                 tag.printed = Some(empty);
                 self.structs
                     .insert((location, top.clone()), self.output.tags.len());
@@ -1067,13 +1079,14 @@ impl Builder<'_> {
             }
         }
         let lang = property.attrs.get("xml:lang");
-        let (name, kind, conversion, value_code, print_code) = match entry {
-            Some((_, _, name, kind, _, conversion, value_code, print_code, _)) => (
+        let (name, kind, conversion, value_code, print_code, flags) = match entry {
+            Some((_, _, name, kind, _, conversion, value_code, print_code, flags)) => (
                 name.to_owned(),
                 Some(kind),
                 conversion,
                 value_code,
                 print_code,
+                flags,
             ),
             None => {
                 // Fields inside structures are placed by path, so this flat
@@ -1089,9 +1102,11 @@ impl Builder<'_> {
                     0,
                     Convert::Plain,
                     Print::Same,
+                    0,
                 )
             }
         };
+        let priority = read_priority(&ns, &tag, flags);
         let lang = lang
             .filter(|lang| !lang.eq_ignore_ascii_case("x-default") && kind == Some(Kind::LangAlt))
             .map(|lang| standard_lang(&lang.replace('_', "-")));
@@ -1133,7 +1148,14 @@ impl Builder<'_> {
             // RawJoin: the items are converted as one string once all are read.
             let key = (ns, tag, name);
             let item = Value::Text(text_value(&property.value));
-            self.list(key.clone(), &location, levels[0].1[0], item.clone(), item);
+            self.list(
+                key.clone(),
+                &location,
+                levels[0].1[0],
+                item.clone(),
+                item,
+                priority,
+            );
             let index = self.lists[&key];
             if !self.joins.iter().any(|(at, _)| *at == index) {
                 self.joins.push((index, entry));
@@ -1168,7 +1190,13 @@ impl Builder<'_> {
                 {
                     let name = catalog::TAGS[lookup().tags[&(ns.as_str(), levels[0].0.as_str())]].2;
                     self.warnings.push(format!("{name} is not a structure!"));
-                    return self.simple(location, name_with(name, lang.as_deref()), raw, display);
+                    return self.simple(
+                        location,
+                        name_with(name, lang.as_deref()),
+                        raw,
+                        display,
+                        priority,
+                    );
                 }
                 None => tag_name(&levels[0].0),
             };
@@ -1183,7 +1211,12 @@ impl Builder<'_> {
                 last.0 = format!("{}-{lang}", last.0);
             }
             let printed = Value::Text(display.unwrap_or_else(|| raw.to_string()));
-            if let Err(error) = self.field(location, top, levels, raw, printed) {
+            let struct_priority = if matches!(ns.as_str(), "tiff" | "exif" | "exifEX") {
+                0
+            } else {
+                1
+            };
+            if let Err(error) = self.field(location, top, levels, raw, printed, struct_priority) {
                 self.warnings.push(format!(
                     "[minor] Error {error} placing {ns}:{tag} in structure or list"
                 ));
@@ -1193,11 +1226,28 @@ impl Builder<'_> {
         let name = name_with(&name, lang.as_deref());
         if let Some(&position) = levels.first().and_then(|level| level.1.first()) {
             let printed = Value::Text(display.unwrap_or_else(|| raw.to_string()));
-            self.list((ns, tag, name), &location, position, raw, printed);
+            self.list((ns, tag, name), &location, position, raw, printed, priority);
         } else {
-            self.simple(location, name, raw, display);
+            self.simple(location, name, raw, display, priority);
         }
     }
+}
+
+/// Tag read precedence from ExifTool's `Priority` / `Avoid` / table `PRIORITY`.
+fn read_priority(ns: &str, tag: &str, flags: u8) -> i16 {
+    if ns == "pdf" && tag == "Keywords" {
+        return -1;
+    }
+    if flags & 1 != 0
+        || matches!(ns, "tiff" | "exif" | "exifEX")
+        || matches!(
+            (ns, tag),
+            ("xmp", "CreateDate" | "ModifyDate") | ("aux", "LensID")
+        )
+    {
+        return 0;
+    }
+    1
 }
 
 /// Whether base64 data is too short for the number its conversion unpacks.

@@ -10,10 +10,12 @@ use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 use self::resource::{Out, resource};
 
 pub(crate) use write::{
-    apply_digest, edit_iptc_resources, first_iptc_block, iptc_block, with_iptc, writes_digest,
+    apply_digest, edit_iptc_resources, edit_tiff_resources, first_iptc_block, iptc_block,
+    with_iptc, writes_digest,
 };
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
+pub(crate) const XMP_RESOURCE: u16 = 0x0424;
 pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
 
 pub(crate) struct Resource<'a> {
@@ -98,17 +100,25 @@ pub(crate) fn extract(
 ) -> Vec<String> {
     let mut count = 0;
     let numbered = standard.then_some(&mut count);
-    extract_resources(bytes, &mut standard, numbered, output, options)
+    extract_resources(bytes, &mut standard, numbered, None, output, options)
 }
 
 /// TIFF stores Photoshop IPTC alongside its standard IFD0 IPTC.
 pub(crate) fn extract_tiff(
     bytes: &[u8],
     iptc_count: &mut usize,
+    icc_count: &mut usize,
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
-    extract_resources(bytes, &mut false, Some(iptc_count), output, options)
+    extract_resources(
+        bytes,
+        &mut false,
+        Some(iptc_count),
+        Some(icc_count),
+        output,
+        options,
+    )
 }
 
 pub(crate) fn extract_jpeg(
@@ -118,13 +128,14 @@ pub(crate) fn extract_jpeg(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
-    extract_resources(bytes, standard, Some(iptc_count), output, options)
+    extract_resources(bytes, standard, Some(iptc_count), None, output, options)
 }
 
 fn extract_resources(
     bytes: &[u8],
     standard: &mut bool,
     mut iptc_count: Option<&mut usize>,
+    mut icc_count: Option<&mut usize>,
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
@@ -157,7 +168,12 @@ fn extract_resources(
             digests.0 = Some(hex(item.data));
         }
         match item.id {
-            0x040f => warnings.extend(icc::extract(item.data, output, options.unknown_tags)),
+            0x040f => warnings.extend(match icc_count.as_deref_mut() {
+                Some(count) => {
+                    icc::extract_numbered(item.data, count, output, options.unknown_tags)
+                }
+                None => icc::extract(item.data, output, options.unknown_tags),
+            }),
             0x0422 => {
                 if let Err(error) = exif::extract(item.data, 0, output, &ReadOptions::default()) {
                     warnings.push(error.to_string());

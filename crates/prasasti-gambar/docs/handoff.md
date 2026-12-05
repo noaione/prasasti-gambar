@@ -55,14 +55,14 @@ comparisons and applicable payload checks pass.
    and `JSONInfo`, Samsung `QDIO` relocation and trailer tags, and unknown-data
    scan boundaries are verified against ExifTool 13.64. ID3 in MIE `Meta` waits
    for Milestone 4, and camera-specific trailers stay paused in Milestone 3.
-3. **TIFF precedence.** The two-page fixture `tiff-metadata-precedence.tif`
-   verifies default selection, all four IPTC copies and both XMP packets,
-   and seven byte-for-byte metadata edits that preserve both image strips.
-   The multiple-resource TIFF fixture verifies independent numbering and
-   edits of the two Photoshop IPTC resources in IFD0.
-   The combined directory and trailer case verifies six IPTC copies,
-   both XMP packets, and AFCP offset repair in one byte-for-byte rewrite.
-   Continue with the other TIFF directory and trailer combinations.
+3. **TIFF precedence.** Complete. All classic TIFF directory and carrier
+   precedence rules match ExifTool 13.64 in `tests/tiff.rs`: two-page and
+   3-page + nested `SubIFD` IPTC/XMP numbering and writes, `IFD0` IRB-only IPTC
+   and digest creation, `IFD1`-only promotion to `IFD0` and unqualified
+   `Artist` routing, multi-IFD `0x8773` `ICC_Profile` read/replace/delete and
+   numbered Photoshop `0x040f` extraction, Photoshop IRB `0x0424` XMP rewriting,
+   XMP `Avoid`/`PRIORITY` rules, and multi-page TIFFs stacked with MIE and
+   shifted AFCP/FotoStation trailers.
 
 Then finish the remaining non-camera gaps and the writable and creatable
 formats in [milestone 4](README.md#milestones). Run the full conformance

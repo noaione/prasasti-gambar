@@ -92,6 +92,7 @@ pub(crate) fn read(
     let embedded = tiff.tags(0, &mut output, options);
     let mut warnings = Vec::new();
     let mut iptc_count = 0;
+    let mut icc_count = 0;
     let mut standard_seen = false;
     let mut blocks = Vec::new();
     for (id, directory, at, block) in embedded {
@@ -110,8 +111,14 @@ pub(crate) fn read(
             0x83bb => {
                 iptc::extract_numbered(&block, &mut found, &mut iptc_count, options.unknown_tags)
             }
-            0x8649 => photoshop::extract_tiff(&block, &mut iptc_count, &mut found, options),
-            _ => icc::extract(&block, &mut found, options.unknown_tags),
+            0x8649 => photoshop::extract_tiff(
+                &block,
+                &mut iptc_count,
+                &mut icc_count,
+                &mut found,
+                options,
+            ),
+            _ => icc::extract_numbered(&block, &mut icc_count, &mut found, options.unknown_tags),
         };
         warnings.extend(messages);
         blocks.push((at, found.tags));
@@ -119,20 +126,6 @@ pub(crate) fn read(
     // Insert each block at its IFD entry, starting with the last position.
     for (at, tags) in blocks.into_iter().rev() {
         output.tags.splice(at..at, tags);
-    }
-    // The last occurrence of a tag in the same XMP namespace is preferred.
-    if kind == "TIFF" {
-        let mut seen = HashSet::new();
-        for tag in output
-            .tags
-            .iter_mut()
-            .rev()
-            .filter(|tag| tag.group == Group::Xmp)
-        {
-            if !seen.insert((tag.location().to_owned(), tag.name().to_owned())) {
-                tag.priority = 0;
-            }
-        }
     }
     let digest = |group, name| output.get(&TagSelector::qualified(group, name));
     if let Some(current) = digest(Group::File, "CurrentIPTCDigest")
@@ -153,6 +146,29 @@ pub(crate) fn read(
             &mut budget,
             options,
         )?);
+    }
+    // The last occurrence of a tag in the same XMP namespace or ICC profile is preferred.
+    if kind == "TIFF" {
+        let mut seen_xmp = HashSet::new();
+        let mut seen_icc = HashSet::new();
+        for tag in output.tags.iter_mut().rev() {
+            let duplicate = (tag.group == Group::Xmp
+                && !seen_xmp.insert((tag.location().to_owned(), tag.name().to_owned())))
+                || (matches!(
+                    tag.group,
+                    Group::IccProfile
+                        | Group::IccHeader
+                        | Group::IccView
+                        | Group::IccMeas
+                        | Group::IccChrm
+                        | Group::IccCicp
+                        | Group::IccClrt
+                        | Group::IccMeta
+                ) && !seen_icc.insert((tag.group, tag.name().to_owned())));
+            if duplicate {
+                tag.priority = 0;
+            }
+        }
     }
     output
         .diagnostics
@@ -340,7 +356,7 @@ pub(crate) fn rewrite(
     let mut new_iptc = None;
     let mut new_irb = None;
     if !iptc_edits.is_empty() {
-        let (block, mut applied) = iptc::apply(
+        let (block, applied) = iptc::apply(
             original_iptc,
             &iptc_selected,
             options.iptc_time_offset_minutes,
@@ -351,23 +367,23 @@ pub(crate) fn rewrite(
             block.resize(block.len().next_multiple_of(4), 0);
             new_iptc = Some(block);
         }
-        if let Some(irb) = original_irb {
-            let (replacement, nested) = photoshop::edit_iptc_resources(
-                irb,
-                &iptc_selected,
-                options.iptc_time_offset_minutes,
-                &mut warnings,
-            )?;
-            new_irb = replacement;
-            for (applied, nested) in applied.iter_mut().zip(nested) {
-                *applied |= nested;
-            }
-        }
-        for ((index, _), applied) in iptc_edits.iter().zip(applied) {
-            if applied {
-                outcomes[*index] = EditOutcome::Applied;
-            }
-        }
+        save_outcomes(&mut outcomes, &iptc_edits, applied);
+    }
+    if let Some(irb) = original_irb
+        && (!iptc_selected.is_empty() || !xmp_selected.is_empty())
+    {
+        let edited = photoshop::edit_tiff_resources(
+            irb,
+            &iptc_selected,
+            options.iptc_time_offset_minutes,
+            &xmp_selected,
+            &xmp_edit_only,
+            &toolkit,
+            &mut warnings,
+        )?;
+        new_irb = edited.bytes;
+        save_outcomes(&mut outcomes, &iptc_edits, edited.iptc);
+        save_outcomes(&mut outcomes, &xmp_edits, edited.xmp);
     }
     if !digest_edits.is_empty() {
         let (digested, applied) = photoshop::apply_digest(
@@ -396,6 +412,7 @@ pub(crate) fn rewrite(
         ));
     }
     let mut icc_meta = None;
+    let mut icc_deleted_warned = false;
     if !icc_edits.is_empty() {
         let present = tiff.ifd0_entry(0x8773).is_some();
         let (replacement, applied) = icc::apply(present, values(&icc_edits))?;
@@ -404,6 +421,7 @@ pub(crate) fn rewrite(
         {
             icc_meta = Some(replacement);
             if replacement.is_none() {
+                icc_deleted_warned = true;
                 warnings.push(icc::DELETED_WARNING.to_owned());
             }
             raw.push((
@@ -433,54 +451,71 @@ pub(crate) fn rewrite(
         (Vec::new(), false)
     };
     let hd_photo = tiff.hdp_version.is_some();
-    let nested_changed = if xmp_selected.is_empty() && iptc_selected.is_empty() {
-        false
-    } else {
-        tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
-            0x02bc if !xmp_selected.is_empty() => {
-                let (packet, applied) = xmp::apply(
-                    Some(contents),
-                    &xmp_selected,
-                    &xmp_edit_only,
-                    &toolkit,
-                    xmp::Carrier::Tiff,
-                    &mut warnings,
-                )?;
-                save_outcomes(&mut outcomes, &xmp_edits, applied);
-                Ok(packet.map(|packet| (exif::Kind::Byte, packet.packet)))
-            }
-            0x83bb | 0x8649 if !iptc_selected.is_empty() => {
-                let (replacement, applied) = if id == 0x8649 {
-                    photoshop::edit_iptc_resources(
-                        contents,
-                        &iptc_selected,
-                        options.iptc_time_offset_minutes,
+    let nested_changed =
+        if xmp_selected.is_empty() && iptc_selected.is_empty() && icc_edits.is_empty() {
+            false
+        } else {
+            tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
+                0x02bc if !xmp_selected.is_empty() => {
+                    let (packet, applied) = xmp::apply(
+                        Some(contents),
+                        &xmp_selected,
+                        &xmp_edit_only,
+                        &toolkit,
+                        xmp::Carrier::Tiff,
                         &mut warnings,
-                    )?
-                } else {
-                    iptc::apply(
+                    )?;
+                    save_outcomes(&mut outcomes, &xmp_edits, applied);
+                    Ok(packet.map(|packet| (exif::Kind::Byte, packet.packet)))
+                }
+                0x83bb if !iptc_selected.is_empty() => {
+                    let (replacement, applied) = iptc::apply(
                         Some(contents),
                         &iptc_selected,
                         options.iptc_time_offset_minutes,
                         &mut warnings,
-                    )?
-                };
-                for ((index, _), applied) in iptc_edits.iter().zip(applied) {
-                    if applied {
-                        outcomes[*index] = EditOutcome::Applied;
-                    }
-                }
-                let Some(mut replacement) = replacement else {
-                    return Ok(None);
-                };
-                if id == 0x83bb {
+                    )?;
+                    save_outcomes(&mut outcomes, &iptc_edits, applied);
+                    let Some(mut replacement) = replacement else {
+                        return Ok(None);
+                    };
                     replacement.resize(replacement.len().next_multiple_of(kind.width()), 0);
+                    Ok(Some((kind, replacement)))
                 }
-                Ok(Some((kind, replacement)))
-            }
-            _ => Ok(None),
-        })?
-    };
+                0x8649 if !iptc_selected.is_empty() || !xmp_selected.is_empty() => {
+                    let edited = photoshop::edit_tiff_resources(
+                        contents,
+                        &iptc_selected,
+                        options.iptc_time_offset_minutes,
+                        &xmp_selected,
+                        &xmp_edit_only,
+                        &toolkit,
+                        &mut warnings,
+                    )?;
+                    save_outcomes(&mut outcomes, &iptc_edits, edited.iptc);
+                    save_outcomes(&mut outcomes, &xmp_edits, edited.xmp);
+                    Ok(edited.bytes.map(|bytes| (kind, bytes)))
+                }
+                0x8773 if !icc_edits.is_empty() => {
+                    let (replacement, applied) = icc::apply(true, values(&icc_edits))?;
+                    let changed = applied.contains(&true);
+                    save_outcomes(&mut outcomes, &icc_edits, applied);
+                    if changed && let Some(replacement) = replacement {
+                        icc_meta = Some(replacement);
+                        if replacement.is_none() && !icc_deleted_warned {
+                            icc_deleted_warned = true;
+                            warnings.push(icc::DELETED_WARNING.to_owned());
+                        }
+                        return Ok(Some((
+                            kind,
+                            replacement.map(<[u8]>::to_vec).unwrap_or_default(),
+                        )));
+                    }
+                    Ok(None)
+                }
+                _ => Ok(None),
+            })?
+        };
     let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, nested_changed, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
@@ -711,7 +746,7 @@ fn values<'a>(edits: &[IndexedEdit<'a>]) -> Vec<(&'a TagSelector, Option<&'a Val
     edits.iter().map(|(_, edit)| *edit).collect()
 }
 
-fn save_outcomes(outcomes: &mut [EditOutcome], edits: &[IndexedEdit<'_>], applied: Vec<bool>) {
+fn save_outcomes<T>(outcomes: &mut [EditOutcome], edits: &[(usize, T)], applied: Vec<bool>) {
     for ((index, _), applied) in edits.iter().zip(applied) {
         if applied {
             outcomes[*index] = EditOutcome::Applied;

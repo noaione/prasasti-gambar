@@ -1,8 +1,8 @@
 //! Rewrites the IPTC resource of an IRB stream. Like the reference, every
 //! other resource is re-emitted with its name and even padding.
 
-use super::{DIGEST_RESOURCE, IPTC_RESOURCE, md5, resources};
-use crate::{Edit, Error, Group, TagSelector, Value, iptc};
+use super::{DIGEST_RESOURCE, IPTC_RESOURCE, XMP_RESOURCE, md5, resources};
+use crate::{Edit, Error, Group, TagSelector, Value, iptc, xmp};
 
 /// Finds the IPTC block inside IRB data. Fails on a stream the reference
 /// would refuse to rewrite or on more than one IPTC resource.
@@ -68,6 +68,12 @@ pub(crate) fn with_iptc(irb: &[u8], iptc: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
+pub(crate) struct ResourceEdit {
+    pub bytes: Option<Vec<u8>>,
+    pub iptc: Vec<bool>,
+    pub xmp: Vec<bool>,
+}
+
 /// Applies edits to each IPTC resource independently, preserving the others.
 pub(crate) fn edit_iptc_resources(
     irb: &[u8],
@@ -75,19 +81,36 @@ pub(crate) fn edit_iptc_resources(
     offset_minutes: Option<i16>,
     warnings: &mut Vec<String>,
 ) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
+    let edited = edit_tiff_resources(irb, edits, offset_minutes, &[], &[], "", warnings)?;
+    Ok((edited.bytes, edited.iptc))
+}
+
+/// Applies IPTC and XMP edits to IRB resources (`0x0404` and `0x0424`), keeping
+/// all other blocks verbatim.
+pub(crate) fn edit_tiff_resources(
+    irb: &[u8],
+    iptc_edits: &[&Edit],
+    offset_minutes: Option<i16>,
+    xmp_edits: &[&Edit],
+    xmp_edit_only: &[bool],
+    toolkit: &str,
+    warnings: &mut Vec<String>,
+) -> Result<ResourceEdit, Error> {
     let (items, warning) = resources(irb);
     if warning.is_some() {
         return Err(Error::UnsafeRewrite("bad Photoshop IRB resource"));
     }
     let mut output = Vec::with_capacity(irb.len());
-    let mut applied = vec![false; edits.len()];
+    let mut iptc_applied = vec![false; iptc_edits.len()];
+    let mut xmp_applied = vec![false; xmp_edits.len()];
     let mut changed = false;
     for item in items {
         let mut data = item.data;
         let replacement;
-        if item.kind == b"8BIM" && item.id == IPTC_RESOURCE {
-            let (edited, outcomes) = iptc::apply(Some(data), edits, offset_minutes, warnings)?;
-            for (applied, outcome) in applied.iter_mut().zip(outcomes) {
+        // alignment: ExifTool's WritePhotoshop skips EXIF (0x0422) outside PSD
+        if item.kind == b"8BIM" && item.id == IPTC_RESOURCE && !iptc_edits.is_empty() {
+            let (edited, outcomes) = iptc::apply(Some(data), iptc_edits, offset_minutes, warnings)?;
+            for (applied, outcome) in iptc_applied.iter_mut().zip(outcomes) {
                 *applied |= outcome;
             }
             replacement = edited;
@@ -98,10 +121,34 @@ pub(crate) fn edit_iptc_resources(
                 }
                 data = edited;
             }
+        } else if item.kind == b"8BIM" && item.id == XMP_RESOURCE && !xmp_edits.is_empty() {
+            let (packet, outcomes) = xmp::apply(
+                Some(data),
+                xmp_edits,
+                xmp_edit_only,
+                toolkit,
+                xmp::Carrier::Embedded,
+                warnings,
+            )?;
+            for (applied, outcome) in xmp_applied.iter_mut().zip(outcomes) {
+                *applied |= outcome;
+            }
+            replacement = packet.map(|rewritten| rewritten.packet);
+            if let Some(edited) = &replacement {
+                changed = true;
+                if edited.is_empty() {
+                    continue;
+                }
+                data = edited;
+            }
         }
         push(&mut output, item.kind, item.id, item.name, data)?;
     }
-    Ok((changed.then_some(output), applied))
+    Ok(ResourceEdit {
+        bytes: changed.then_some(output),
+        iptc: iptc_applied,
+        xmp: xmp_applied,
+    })
 }
 
 pub(crate) fn writes_digest(selector: &TagSelector) -> bool {
