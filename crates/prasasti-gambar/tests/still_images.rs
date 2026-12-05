@@ -53,6 +53,16 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             "MNG",
             "b0fccaf291520231911005fe35543d2e",
         ),
+        (
+            include_bytes!("data/alpha.jng").as_slice(),
+            "JNG",
+            "a0ac07f05f300a94cbf9960931370600",
+        ),
+        (
+            include_bytes!("data/mixed-animation.mng").as_slice(),
+            "MNG",
+            "478e6e24bc15770ce1622539dc958bfc",
+        ),
     ] {
         let original = read_bytes(data, &Default::default()).unwrap();
         let file_type = TagSelector::named("FileType");
@@ -73,6 +83,12 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
         assert_eq!(actual, digest, "{kind}");
         if matches!(kind, "JNG" | "MNG") {
             assert_eq!(image_chunks(&output), image_chunks(data));
+        }
+        if data == include_bytes!("data/mixed-animation.mng") {
+            assert_eq!(
+                report.warnings(),
+                ["[minor] Text/EXIF chunk(s) found after MNG IDAT (can't be moved)"]
+            );
         }
         let edited = read_bytes(&output, &Default::default()).unwrap();
         for selector in [&artist, &title] {

@@ -22,8 +22,9 @@ comparisons and applicable payload checks pass.
    end-of-file JPEG XL codestream boxes now have coverage. AVIF now
    exposes secondary EXIF/XMP items alongside the primary metadata.
    HEIF/AVIF extent and auxiliary image properties now follow their
-   associated subdocuments. Continue with the remaining JNG/MNG, FLIF
-   and JXR layouts and finish the rest of the format backlog.
+   associated subdocuments. Continue with animated FLIF and the rest
+   of the format backlog. JNG with alpha and mixed PNG/JNG frames in
+   MNG now have fixture coverage.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
