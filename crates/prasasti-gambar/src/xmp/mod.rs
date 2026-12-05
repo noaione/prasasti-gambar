@@ -1289,6 +1289,22 @@ pub(crate) fn extract_xml(data: &[u8], output: &mut Metadata) -> Vec<String> {
     extract_generic_xml(data, output, false, false)
 }
 
+/// Media Jukebox's flat XML, its Date counted in days from 1899-12-30.
+pub(crate) fn extract_media_jukebox(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    let start = output.tags.len();
+    let warnings = extract_generic_xml(data, output, false, false);
+    for tag in &mut output.tags[start..] {
+        tag.location = Some("MediaJukebox".into());
+        if tag.name == "Date"
+            && let Some(days) = tag.raw.to_string().trim().parse::<f64>().ok()
+        {
+            let seconds = (days - f64::from(70 * 365 + 17 + 2)) * 86400.0;
+            tag.raw = crate::number::unix_time(seconds).into();
+        }
+    }
+    warnings
+}
+
 pub(crate) fn extract_xisf(data: &[u8], output: &mut Metadata, structured: bool) -> Vec<String> {
     extract_generic_xml(data, output, true, structured)
 }

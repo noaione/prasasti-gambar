@@ -83,6 +83,7 @@ pub enum Group {
     AdobeCm,
     Adobe,
     GraphConv,
+    Stim,
     Composite,
 }
 
@@ -152,6 +153,7 @@ impl Group {
             Self::AdobeCm => "AdobeCM",
             Self::Adobe => "Adobe",
             Self::GraphConv => "GraphConv",
+            Self::Stim => "Stim",
             Self::Composite => "Composite",
         }
     }
@@ -562,7 +564,8 @@ impl Metadata {
                         | Group::JpegHdr
                         | Group::AdobeCm
                         | Group::Adobe
-                        | Group::GraphConv => 1,
+                        | Group::GraphConv
+                        | Group::Stim => 1,
                         // the reference reads Ducky at priority zero
                         Group::Ducky => 3,
                         // EXIF tags of the same name win over the maker note's

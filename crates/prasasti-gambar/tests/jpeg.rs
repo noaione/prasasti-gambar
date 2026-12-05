@@ -1219,3 +1219,68 @@ fn hex(text: &str) -> Vec<u8> {
         .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
         .collect()
 }
+
+#[test]
+fn reads_stim_and_media_jukebox_segments_like_the_reference() {
+    // printed by the reference with -a -G1 for this file
+    let metadata =
+        read_bytes(include_bytes!("data/app-stim.jpg"), &ReadOptions::default()).unwrap();
+    assert!(metadata.diagnostics().is_empty());
+    let tags: Vec<_> = metadata
+        .tags()
+        .iter()
+        .filter(|tag| matches!(tag.group(), Group::Stim | Group::Xml))
+        .map(|tag| {
+            let shown = match tag.value() {
+                Value::Bytes(bytes) => format!(
+                    "(Binary data {} bytes, use -b option to extract)",
+                    bytes.len()
+                ),
+                _ => tag.display_value(),
+            };
+            (tag.location().to_owned(), tag.name().to_owned(), shown)
+        })
+        .collect();
+    let expected: Vec<_> = [
+        ("Stim", "StimVersion", "0100"),
+        (
+            "Stim",
+            "ApplicationData",
+            "(Binary data 3 bytes, use -b option to extract)",
+        ),
+        ("Stim", "ImageArrangement", "Cross View Alignment"),
+        ("Stim", "ImageRotation", "None"),
+        ("Stim", "ScalingFactor", "0.5"),
+        ("Stim", "CropXSize", "640"),
+        ("Stim", "CropYSize", "480"),
+        ("Stim", "CropXCommonOffset", "Individual Offset Setting"),
+        ("Stim", "CropXViewpointNumber", "2"),
+        ("Stim", "CropXOffset", "-5"),
+        ("Stim", "CropXViewpointNumber2", "3"),
+        ("Stim", "CropXOffset2", "7"),
+        ("Stim", "ViewType", "Pop-up Effect"),
+        ("Stim", "RepresentativeImage", "Left Viewpoint"),
+        (
+            "Stim",
+            "ConvergenceBaseImage",
+            "Equivalent for Both Viewpoints",
+        ),
+        ("Stim", "AssumedDisplaySize", "300 mm"),
+        ("Stim", "AssumedDistanceView", "500 mm"),
+        ("Stim", "RepresentativeDisparityNear", "-3"),
+        ("Stim", "RepresentativeDisparityFar", "4"),
+        ("Stim", "InitialDisplayEffect", "On"),
+        ("Stim", "ConvergenceDistance", "inf"),
+        ("Stim", "CameraArrangementInterval", "75 mm"),
+        ("Stim", "ShootingCount", "2"),
+        ("MediaJukebox", "Album", "Trip"),
+        ("MediaJukebox", "Date", "2006:10:10 12:00:00"),
+        ("MediaJukebox", "Name", "Pic"),
+        ("MediaJukebox", "Tool_Name", "MC"),
+        ("MediaJukebox", "Other", "x"),
+    ]
+    .iter()
+    .map(|(g, n, v)| ((*g).to_owned(), (*n).to_owned(), (*v).to_owned()))
+    .collect();
+    assert_eq!(tags, expected);
+}

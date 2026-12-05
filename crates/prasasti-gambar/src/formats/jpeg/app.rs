@@ -203,10 +203,175 @@ pub(super) fn app3(data: &[u8], state: &mut State, output: &mut Metadata) -> boo
     if data.starts_with(b"_JPSJPS_") {
         jps = true;
         self::jps(data, output);
+    } else if let Some(tiff) = data.strip_prefix(b"Stim\0\0") {
+        stim(tiff, output);
     } else if data.starts_with(b"\xff\xd8\xff\xdb") {
         state.preview = Some(data.to_vec());
     }
     jps
+}
+
+/// CIPA's stereo still image information, a TIFF with one directory.
+fn stim(tiff: &[u8], output: &mut Metadata) {
+    let order = match tiff.get(..2) {
+        Some(b"II") => ByteOrder::Little,
+        Some(b"MM") => ByteOrder::Big,
+        _ => return,
+    };
+    let Some(ifd) = tiff.get(4..8).map(|bytes| order.u32(bytes) as usize) else {
+        return;
+    };
+    let Some(count) = tiff.get(ifd..ifd + 2).map(|bytes| order.u16(bytes)) else {
+        return;
+    };
+    for index in 0..usize::from(count) {
+        let at = ifd + 2 + index * 12;
+        let Some(entry) = tiff.get(at..at + 12) else {
+            return;
+        };
+        let (id, kind) = (order.u16(&entry[..2]), order.u16(&entry[2..4]));
+        let items = order.u32(&entry[4..8]) as usize;
+        let size = match kind {
+            1 | 2 | 6 | 7 => 1,
+            3 | 8 => 2,
+            4 | 9 | 11 => 4,
+            5 | 10 | 12 => 8,
+            _ => continue,
+        };
+        let Some(length) = items.checked_mul(size) else {
+            continue;
+        };
+        let data = if length <= 4 {
+            entry.get(8..8 + length)
+        } else {
+            let start = order.u32(&entry[8..12]) as usize;
+            tiff.get(start..start.saturating_add(length))
+        };
+        let Some(data) = data.filter(|data| !data.is_empty()) else {
+            continue;
+        };
+        stim_tag(id, kind, data, order, output);
+    }
+}
+
+fn stim_tag(id: u16, kind: u16, data: &[u8], order: ByteOrder, output: &mut Metadata) {
+    const VIEWPOINT: &[(u32, &str)] = &[(0, "Left Viewpoint"), (1, "Right Viewpoint")];
+    let group = Group::Stim;
+    let number = match kind {
+        1 | 7 => Value::Unsigned(data[0].into()),
+        6 => Value::Signed((data[0] as i8).into()),
+        3 => Value::Unsigned(order.u16(data).into()),
+        8 => Value::Signed((order.u16(data) as i16).into()),
+        4 => Value::Unsigned(order.u32(data).into()),
+        9 => Value::Signed((order.u32(data) as i32).into()),
+        5 if order.u32(&data[4..]) != 0 => {
+            Value::Float(f64::from(order.u32(data)) / f64::from(order.u32(&data[4..])))
+        }
+        10 if order.u32(&data[4..]) != 0 => Value::Float(
+            f64::from(order.u32(data) as i32) / f64::from(order.u32(&data[4..]) as i32),
+        ),
+        _ => Value::Text(String::from_utf8_lossy(data).into_owned()),
+    };
+    let int = match &number {
+        Value::Unsigned(value) => u32::try_from(*value).ok(),
+        _ => None,
+    };
+    let lookup = |labels: &[(u32, &str)]| int.map(|value| label(labels, value));
+    let mm = |zero_inf: bool| {
+        int.map(|value| {
+            if zero_inf && value == 0 {
+                "inf".to_owned()
+            } else {
+                format!("{value} mm")
+            }
+        })
+    };
+    let (name, display) = match id {
+        0 => {
+            let text = String::from_utf8_lossy(data).into_owned();
+            push(output, group, "StimVersion", Value::Text(text), None);
+            return;
+        }
+        1 => {
+            push(
+                output,
+                group,
+                "ApplicationData",
+                Value::Bytes(data.to_vec()),
+                None,
+            );
+            return;
+        }
+        2 => (
+            "ImageArrangement",
+            lookup(&[(0, "Parallel View Alignment"), (1, "Cross View Alignment")]),
+        ),
+        3 => ("ImageRotation", lookup(&[(1, "None")])),
+        4 => ("ScalingFactor", None),
+        5 => ("CropXSize", None),
+        6 => ("CropYSize", None),
+        7 | 8 => {
+            crop(if id == 7 { "CropX" } else { "CropY" }, data, order, output);
+            return;
+        }
+        9 => (
+            "ViewType",
+            lookup(&[(0, "No Pop-up Effect"), (1, "Pop-up Effect")]),
+        ),
+        10 => ("RepresentativeImage", lookup(VIEWPOINT)),
+        11 => (
+            "ConvergenceBaseImage",
+            lookup(&[
+                (0, "Left Viewpoint"),
+                (1, "Right Viewpoint"),
+                (255, "Equivalent for Both Viewpoints"),
+            ]),
+        ),
+        12 => ("AssumedDisplaySize", mm(false)),
+        13 => ("AssumedDistanceView", mm(false)),
+        14 => ("RepresentativeDisparityNear", None),
+        15 => ("RepresentativeDisparityFar", None),
+        16 => ("InitialDisplayEffect", lookup(&[(0, "Off"), (1, "On")])),
+        17 => ("ConvergenceDistance", mm(true)),
+        18 => ("CameraArrangementInterval", mm(false)),
+        19 => ("ShootingCount", None),
+        _ => return,
+    };
+    push(output, group, name, number, display);
+}
+
+/// The CropX and CropY binary blocks, in the TIFF's byte order.
+fn crop(prefix: &str, data: &[u8], order: ByteOrder, output: &mut Metadata) {
+    let group = Group::Stim;
+    if data.len() >= 2 {
+        let common = order.u16(data);
+        let display = label(
+            &[
+                (0, "Common Offset Setting"),
+                (1, "Individual Offset Setting"),
+            ],
+            common.into(),
+        );
+        let name = format!("{prefix}CommonOffset");
+        push(
+            output,
+            group,
+            &name,
+            Value::Unsigned(common.into()),
+            Some(display),
+        );
+    }
+    for (at, name) in [(2, "ViewpointNumber"), (7, "ViewpointNumber2")] {
+        if let Some(&number) = data.get(at) {
+            let name = format!("{prefix}{name}");
+            push(output, group, &name, Value::Unsigned(number.into()), None);
+        }
+        if let Some(bytes) = data.get(at + 1..at + 5) {
+            let name = format!("{prefix}Offset{}", if at == 2 { "" } else { "2" });
+            let offset = order.u32(bytes) as i32;
+            push(output, group, &name, Value::Signed(offset.into()), None);
+        }
+    }
 }
 
 fn jps(data: &[u8], output: &mut Metadata) {
@@ -587,6 +752,16 @@ pub(super) fn app8(data: &[u8], output: &mut Metadata) {
     );
     number(output, group, "YResolution", u32_be(data, 18));
     number(output, group, "XResolution", u32_be(data, 22));
+}
+
+/// APP9: Media Jukebox's XML, read from after its `<MJMD>`.
+pub(super) fn app9(data: &[u8], offset: u64, output: &mut Metadata) {
+    if !data.starts_with(b"Media Jukebox\0") || data.len() <= 22 {
+        return;
+    }
+    for message in crate::xmp::extract_media_jukebox(&data[22..], output) {
+        warn(output, offset, &message);
+    }
 }
 
 /// APP10: the PhotoStudio Unicode comment and Apple's HDR gain curve.

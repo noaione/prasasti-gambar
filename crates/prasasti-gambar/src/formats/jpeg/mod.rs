@@ -496,6 +496,7 @@ pub(crate) fn read(
             0xe5 => app::app5(&part.bytes(input)?, &mut app_state, &mut output),
             0xe6 => app::app6(&part.bytes(input)?, part.data.start, &mut output, options),
             0xe8 => app::app8(&part.bytes(input)?, &mut output),
+            0xe9 => app::app9(&part.bytes(input)?, part.start, &mut output),
             0xea => app::app10(&part.bytes(input)?, &mut output),
             0xeb => {
                 let continues = match segments.get(index + 1) {
