@@ -44,6 +44,16 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             "3a18038815176628c9276d01f1a1bed4",
         ),
         (
+            include_bytes!("data/animated-rgba.flif").as_slice(),
+            "FLIF",
+            "9dde8901bcabc5333a8d407b5699b010",
+        ),
+        (
+            include_bytes!("data/animated-gray16.flif").as_slice(),
+            "FLIF",
+            "deb93edd622346b493e15ed868b02716",
+        ),
+        (
             include_bytes!("data/simple.jng").as_slice(),
             "JNG",
             "90f51361c1647c8a9902b99e2bfa3680",
@@ -110,6 +120,36 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
             let plan = EditPlan::from([Edit::ClearExif, Edit::remove(title.clone())]);
             rewrite(&mut Cursor::new(output), &mut second, &plan, &options).unwrap();
             assert_eq!(second, data);
+        }
+    }
+}
+
+#[test]
+fn reads_animated_flif_headers() {
+    for (source, format, frames, depth) in [
+        (
+            include_bytes!("data/animated-rgba.flif").as_slice(),
+            "RGBA Animation (interlaced)",
+            "3",
+            "8",
+        ),
+        (
+            include_bytes!("data/animated-gray16.flif").as_slice(),
+            "Grayscale Animation (non-interlaced)",
+            "2",
+            "16",
+        ),
+    ] {
+        let info = read_bytes(source, &Default::default()).unwrap();
+        for (name, value) in [
+            ("ImageType", format),
+            ("AnimationFrames", frames),
+            ("BitDepth", depth),
+        ] {
+            let tag = info
+                .get(&TagSelector::qualified(Group::File, name))
+                .unwrap();
+            assert_eq!(tag.display_value(), value);
         }
     }
 }

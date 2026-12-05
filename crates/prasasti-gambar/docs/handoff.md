@@ -22,9 +22,9 @@ comparisons and applicable payload checks pass.
    end-of-file JPEG XL codestream boxes now have coverage. AVIF now
    exposes secondary EXIF/XMP items alongside the primary metadata.
    HEIF/AVIF extent and auxiliary image properties now follow their
-   associated subdocuments. Continue with animated FLIF and the rest
-   of the format backlog. JNG with alpha and mixed PNG/JNG frames in
-   MNG now have fixture coverage.
+   associated subdocuments. JNG with alpha, mixed PNG/JNG frames in
+   MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
+   Continue with WPG, PSP, BMP and ICO, then the remaining format variants.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
@@ -343,7 +343,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | Image formats | Reference policy and milestone 2 coverage |
 | --- | --- |
 | PBM, PGM, PPM | Writable Netpbm comments. PPM reads, replacement, deletion and no-op match the reference. |
-| FLIF | Raw-deflate EXIF, XMP and ICC reads and edits. EXIF and XMP creation matches complete reference output. The coded image stream is independently compared. Repeated XMP and ICC edits run per chunk. Repeated EXIF can be cleared, with optional recreation in the first chunk, and other EXIF edits are refused as in ExifTool. Animated variants remain open. |
+| FLIF | Raw-deflate EXIF, XMP and ICC reads and edits. EXIF and XMP creation matches reference output on still images and on interlaced RGBA and non-interlaced 16-bit grayscale animations after inflating metadata. The coded image stream is independently compared. Repeated XMP and ICC edits run per chunk. Repeated EXIF can be cleared, with optional recreation in the first chunk, and other EXIF edits are refused as in ExifTool. |
 | JNG, MNG | Reads PNG-family chunks and JNG/MNG headers. EXIF and XMP creation matches complete output on JNG and a two-frame MNG, with independently compared image chunks. More animation and metadata variants remain open. |
 | JXR, HDP, WDP | TIFF-derived JPEG XR reads and writes. EXIF and XMP creation matches reference output on RGB and alpha fixtures. Color and alpha streams are compared independently, and a truncated alpha range is refused. More bit depths and multi-image layouts remain open. |
 | JP2 aliases and variants | J2K, JPF, JPH, JPM and JPX advertise writes. J2C and JPC are read-only codestreams. Test the actual container or codestream for each representative layout. |

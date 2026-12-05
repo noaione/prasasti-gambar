@@ -35,7 +35,7 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with animated FLIF and the remaining still-image variants.
+Continue with WPG, PSP, BMP and ICO and the remaining still-image variants.
 Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
 interleaved text and MIDI extensions match ExifTool byte for byte. GIF
@@ -50,7 +50,8 @@ and preserves all eight coded image items. HEIC and AVIF fixtures also
 cover image extents, auxiliary alpha properties and thumbnail associations.
 JNG with alpha and mixed PNG/JNG MNG frames also match. The JPEG XR suite
 now covers 16-bit grayscale HDP and floating-point RGB WDP with an
-odd-length codestream.
+odd-length codestream. Animated FLIF coverage includes interlaced RGBA and
+non-interlaced 16-bit grayscale.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -67,7 +68,7 @@ with distinct layouts and reference policies.
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
 | Sidecars | More copy cases and ExifTool-exported XML tag mappings. SVG exposes the raw manifest and nested JUMBF tags. |
-| FLIF, JNG/MNG, JXR | Animated FLIF, further JNG/MNG animation and metadata layouts, and remaining JPEG XR bit depths and multi-image layouts. |
+| FLIF, JNG/MNG, JXR | Further animation and metadata layouts and remaining JPEG XR bit depths and multi-image layouts. |
 | WPG, PSP, BMP, ICO | WPG version 2, more PSP versions and aliases, additional BMP profiles, and multi-icon ICOs. |
 | BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |
 
