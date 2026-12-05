@@ -111,6 +111,7 @@ enum Family {
     Xmp,
     Trailer,
     Mpf,
+    Mie,
 }
 
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
@@ -119,6 +120,13 @@ fn route(edit: &Edit) -> Result<Family, Error> {
     let Some(selector) = edit.selector() else {
         return Ok(Family::Exif);
     };
+    if selector.group == Some(Group::Mie) {
+        return if super::mie::takes(edit) {
+            Ok(Family::Mie)
+        } else {
+            Err(Error::UnsupportedTag(selector.clone()))
+        };
+    }
     if edit.on_items() {
         return if exif::writes(selector) {
             Ok(Family::Exif)
@@ -126,6 +134,8 @@ fn route(edit: &Edit) -> Result<Family, Error> {
             Ok(Family::Iptc)
         } else if xmp::writes(selector) {
             Ok(Family::Xmp)
+        } else if super::mie::writes(selector) {
+            Ok(Family::Mie)
         } else {
             Err(Error::UnsupportedTag(selector.clone()))
         };
@@ -147,6 +157,8 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Ok(Family::Icc)
     } else if xmp::writes(selector) {
         Ok(Family::Xmp)
+    } else if super::mie::writes(selector) {
+        Ok(Family::Mie)
     } else {
         Err(Error::UnsupportedTag(selector.clone()))
     }
@@ -231,6 +243,16 @@ pub(crate) fn rewrite(
     };
     let mut outcomes = Vec::with_capacity(edits.len());
     let mut warnings = Vec::new();
+    // MIE trailers take their own tags and the unqualified names of others
+    let mie_indices: Vec<usize> = (0..edits.len())
+        .filter(|index| super::mie::takes(&edits[*index]))
+        .collect();
+    let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &edits[*index]).collect();
+    let mie_secondary: Vec<bool> = mie_indices
+        .iter()
+        .map(|index| routes[*index] != Family::Mie)
+        .collect();
+    let mie_plan = super::mie::plan(&mie_edits, &mie_secondary)?;
 
     let exif_edits: Vec<Edit> = select(Family::Exif).cloned().collect();
     let clear_exif = exif_edits
@@ -377,7 +399,7 @@ pub(crate) fn rewrite(
             Family::Digest => digest_outcomes.next(),
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => Some(false),
-            Family::Trailer | Family::Mpf => Some(false),
+            Family::Trailer | Family::Mpf | Family::Mie => Some(false),
         }
         .expect("one outcome per routed edit")
             || xmp_done;
@@ -393,7 +415,7 @@ pub(crate) fn rewrite(
         report.outcomes[index] = EditOutcome::Applied;
     }
     let clear_trailer = routes.contains(&Family::Trailer);
-    if !report.changed() && iptc_edits.is_empty() && !clear_trailer {
+    if !report.changed() && iptc_edits.is_empty() && !clear_trailer && mie_plan.is_empty() {
         input.rewind()?;
         io::copy(input, output)?;
         return Ok(report);
@@ -563,6 +585,7 @@ pub(crate) fn rewrite(
                 xmp_edit_only: &edit_only,
                 toolkit: &toolkit,
             }),
+            mie: &mie_plan,
         };
         let rebuilt = found.rebuild(
             &old,
@@ -584,6 +607,11 @@ pub(crate) fn rewrite(
     {
         if applied {
             *outcome = EditOutcome::Applied;
+        }
+    }
+    for (index, applied) in mie_indices.iter().zip(mie_plan.applied()) {
+        if applied {
+            report.outcomes[*index] = EditOutcome::Applied;
         }
     }
     if !report.changed() {

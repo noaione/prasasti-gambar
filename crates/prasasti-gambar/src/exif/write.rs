@@ -608,7 +608,7 @@ fn to_degrees(raw: &str) -> Option<f64> {
 }
 
 /// The reference's `ToDMS` for a stored value: degrees, minutes and seconds.
-fn to_dms(value: f64) -> String {
+pub(crate) fn to_dms(value: f64) -> String {
     use crate::number::perl;
     let value = value.abs();
     let mut degrees = value.trunc();
@@ -971,6 +971,16 @@ fn child<'d, 'a>(
         entry.child = Some(Box::new(new));
     }
     entry.child.as_deref_mut()
+}
+
+/// Whether an EXIF block already has the directory `selector` writes to.
+pub(crate) fn has_directory(existing: &[u8], selector: &TagSelector) -> bool {
+    let (Ok((group, ..)), Ok(mut tiff)) = (resolve(selector), Exif::parse(existing, Group::Ifd0))
+    else {
+        return false;
+    };
+    let order = tiff.order;
+    directory_mut(&mut tiff.root, group, order, false).is_some()
 }
 
 fn directory_mut<'d, 'a>(

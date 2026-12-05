@@ -200,7 +200,32 @@ pub(crate) fn rewrite(
     let mut icc_edits = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut exif_positions = Vec::new();
+    // MIE trailers take their own tags and the unqualified names of others
+    let mie_indices: Vec<usize> = (0..edits.len())
+        .filter(|index| mie::takes(&edits[*index]))
+        .collect();
+    let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &edits[*index]).collect();
+    let mie_secondary: Vec<bool> = mie_edits
+        .iter()
+        .map(|edit| {
+            edit.selector().is_some_and(|selector| {
+                selector.group.is_none()
+                    && (exif::writes(selector)
+                        || iptc::writes(selector)
+                        || photoshop::writes_digest(selector)
+                        || icc::writes(selector)
+                        || xmp::writes(selector))
+            })
+        })
+        .collect();
+    let mie_plan = mie::plan(&mie_edits, &mie_secondary)?;
     for (index, edit) in edits.iter().enumerate() {
+        if edit
+            .selector()
+            .is_some_and(|selector| selector.group == Some(Group::Mie))
+        {
+            continue;
+        }
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
@@ -221,7 +246,7 @@ pub(crate) fn rewrite(
                 } else if xmp::writes(selector) {
                     xmp_edits.push((index, (selector, Some(value))));
                     xmp_edit_only.push(false);
-                } else {
+                } else if !mie::writes(selector) {
                     return Err(Error::UnsupportedTag(selector.clone()));
                 }
                 continue;
@@ -249,7 +274,7 @@ pub(crate) fn rewrite(
         } else if xmp::writes(selector) {
             xmp_edits.push((index, (selector, value)));
             xmp_edit_only.push(false);
-        } else {
+        } else if !mie::writes(selector) {
             return Err(Error::UnsupportedTag(selector.clone()));
         }
     }
@@ -377,7 +402,7 @@ pub(crate) fn rewrite(
         }
     }
     let mut report = WriteReport { outcomes, warnings };
-    if file.is_none() && (iptc_edits.is_empty() || trailers.is_empty()) {
+    if file.is_none() && (iptc_edits.is_empty() && mie_plan.is_empty() || trailers.is_empty()) {
         copy(input, output, 0, len)?;
         return Ok(report);
     }
@@ -440,6 +465,7 @@ pub(crate) fn rewrite(
             xmp_edit_only: &xmp_edit_only,
             toolkit: &toolkit,
         }),
+        mie: &mie_plan,
     };
     for found in trailers.iter().rev() {
         let range = found.start..found.end;
@@ -468,6 +494,11 @@ pub(crate) fn rewrite(
     for ((index, _), applied) in iptc_edits.into_iter().zip(applied) {
         if applied {
             report.outcomes[index] = EditOutcome::Applied;
+        }
+    }
+    for (index, applied) in mie_indices.iter().zip(mie_plan.applied()) {
+        if applied {
+            report.outcomes[*index] = EditOutcome::Applied;
         }
     }
     if !report.changed() {

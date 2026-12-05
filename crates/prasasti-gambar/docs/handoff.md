@@ -29,8 +29,7 @@ comparisons and applicable payload checks pass.
    original tag groups and printed values in exported XML.
    Continue with unresolved carrier variants and sidecar cases before
    starting the trailer work.
-2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
-   including MIE tag writing.
+2. **JPEG trailers.** Finish all non-camera trailer formats and layouts.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
    along with the applicable TIFF trailer cases from stage 2.
 
@@ -294,9 +293,18 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   reference's `-b` output repeats the last buffer it read for every Google
   payload; we return the located payload instead.
 - The writer edits IPTC in AFCP, FotoStation and MIE. [The MIE
-  writer](../src/formats/jpeg/mie.rs) rewrites the trailer on every write
-  like the reference: it creates `Meta` and IPTC when missing, drops free
-  space, clears group lengths and recompresses compressed data. It moves AFCP entries and
+  writer](../src/formats/jpeg/mie.rs) ports `WriteMIEGroup` and rewrites
+  the trailer on every write like the reference, in JPEG and TIFF files:
+  every stacked document, MIE tags set, shifted, edited by item and removed
+  in every group, new tags and groups in sorted order, units, languages,
+  UTF-8/16/32 strings and lists, groups emptied by an edit dropped, free
+  space dropped, group lengths cleared, compressed data recompressed, and
+  extended terminators for groups its tables do not list. Every MIE table
+  is preferred, so an unqualified name writes its MIE tag too; such an
+  edit then creates no EXIF directory, IPTC or XMP block in `Meta`, as the
+  reference's `CreateGroups` rule does. Values MIE cannot store are errors
+  for MIE edits and skipped for the MIE copy of another family's tag.
+  `MIE:All` removal drops the trailer. It moves AFCP entries and
   updates absolute offsets in Samsung QDIO audio records. The reader walks
   through recognized MIE and Canon VRD boundaries to reach earlier trailers.
 - `Group::Trailer` and the name `All` select the complete tail for deletion.
@@ -338,7 +346,7 @@ milestone 2 gate. The active ones are required for closeout and tracked in
 
 | Carrier | Verified operations | Follow-up variants |
 | --- | --- | --- |
-| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and Google container and device-container payloads, their warnings and preservation. | Remaining non-camera trailers and MIE tag writes outside EXIF, ICC, IPTC and XMP in `Meta`. Canon VRD is paused with camera work. |
+| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and Google container and device-container payloads, their warnings and preservation. | Remaining non-camera trailers. ID3 in MIE `Meta` waits for an ID3 reader. Canon VRD is paused with camera work. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. Classic TIFF reads trailers through the shared parser. AFCP offsets relocate and IPTC edits reach AFCP and FotoStation records, including stacked trailers after an odd-length strip. BigTIFF read and write refusal. | More IFD and trailer layouts. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. IPTC edits reach raw Photoshop profiles and preserve their other resources. Native density, timestamp, gamma, sRGB intent and ICC profile-name creation matches on APNG. More APNG frame layouts remain open. |
 | GIF | Comments, XMP and ICC replacement and deletion. Creation and removal on a two-frame GIF with looping and an unrelated application extension. | More animation layouts. Repeated XMP and ICC edits run per extension, and an edited XMP packet with NUL is refused as in ExifTool. |

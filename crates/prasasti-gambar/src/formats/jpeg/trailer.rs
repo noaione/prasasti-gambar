@@ -47,7 +47,7 @@ impl Trailer {
         applied: &mut [bool],
         warnings: &mut Vec<String>,
     ) -> Result<Vec<u8>, Error> {
-        let (meta, offset_minutes) = (edits.meta.as_ref(), edits.offset_minutes);
+        let (meta, offset_minutes, mie) = (edits.meta.as_ref(), edits.offset_minutes, edits.mie);
         let edits = edits.iptc;
         match self.kind {
             Kind::Afcp => afcp_at(
@@ -61,7 +61,9 @@ impl Trailer {
             ),
             Kind::Samsung => samsung_at(data, destination),
             Kind::FotoStation => foto_edit(data, edits, applied, offset_minutes, warnings),
-            Kind::Mie => super::mie::edit(data, edits, meta, applied, offset_minutes, warnings),
+            Kind::Mie => {
+                super::mie::edit(data, edits, meta, mie, applied, offset_minutes, warnings)
+            }
             _ => unreachable!("check whether the trailer needs rewriting"),
         }
     }
@@ -470,6 +472,7 @@ pub(in crate::formats) struct TrailerEdits<'a> {
     pub iptc: &'a [IptcEdit<'a>],
     pub offset_minutes: Option<i16>,
     pub meta: Option<super::mie::MetaEdits<'a>>,
+    pub mie: &'a super::mie::Plan,
 }
 type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
 

@@ -80,10 +80,6 @@ Work through the non-camera formats and layouts in the pinned reference's
 trailer handlers. Cover standalone and stacked trailers, including mixed
 layouts where a metadata edit shifts a later payload.
 
-- Write MIE groups and fields beyond the EXIF, ICC, IPTC and XMP already
-  written in its `Meta` group, and stacked MIE documents, which the writer
-  refuses. Every group is read. ID3 inside `Meta` waits for an ID3 reader
-  (milestone 4 audio). Carry standalone MIE operations into milestone 4.
 - Cover every additional non-camera trailer and layout the reference
   handles, including read, editing, deletion, and relocation where applicable.
   Test the scan boundary when unknown data prevents traversal, which already
@@ -106,6 +102,8 @@ match in standalone and stacked cases.
   [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
   tracks and timed metadata, PDF, PostScript/EPS, PSD, InDesign, standalone
   MIE and Meta Image Format, other legacy formats and applicable sidecars.
+  ID3 blocks in an MIE `Meta` group wait for the ID3 reader that audio
+  formats need; MIE trailers keep them as they are.
   Cover the reference's remaining write, copy and creation recipes and use
   its per-format completion gate.
 

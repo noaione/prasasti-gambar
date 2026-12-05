@@ -1,7 +1,14 @@
 //! MIE trailers on JPEG files, pinned to ExifTool 13.64's `-a -G1 -s`
-//! listing of each file. The fixtures come from `tools/mk_mie_fixtures.py`.
+//! listing of each file, and MIE writes pinned to its output. The fixtures
+//! come from `tools/mk_mie_fixtures.py`; the `-edited` ones are ExifTool's
+//! `-n -o` output for the edits each test names.
 
-use metagambar::{Group, ReadOptions, Tag, TagSelector, Value, read_bytes};
+use std::io::Cursor;
+
+use metagambar::{
+    Edit, EditOutcome, EditPlan, Error, Group, Rational, ReadOptions, Tag, TagSelector, Value,
+    WriteOptions, WriteReport, read_bytes, rewrite,
+};
 
 fn data(name: &str) -> Vec<u8> {
     std::fs::read(
@@ -240,4 +247,164 @@ fn files_warnings_under_their_mie_group() {
             ("MIE-Main", "Invalid sync byte"),
         ],
     );
+}
+
+fn mie(name: &str) -> TagSelector {
+    TagSelector::qualified(Group::Mie, name)
+}
+
+fn write(name: &str, plan: &EditPlan) -> Result<(Vec<u8>, WriteReport), Error> {
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut out = Vec::new();
+    let report = rewrite(&mut Cursor::new(data(name)), &mut out, plan, &options)?;
+    Ok((out, report))
+}
+
+/// `-MIE:Title=New -MIE:Keywords+=k -MIE:Contributors-=Bob -MIE:FlashMake=X
+/// -MIE:GPSLongitude=-0.5 -MIE:Comment-fr_FR=Bonjour -MIE:ISO=0x10
+/// -MIE:CreateDate+=1:00 -MIE:ExtenderMagnification= -MIE:FocusDistance=3(m)
+/// -Copyright=C -IPTC:Keywords=kw`
+fn combined() -> EditPlan {
+    EditPlan::from([
+        Edit::set(mie("Title"), "New"),
+        Edit::add_items(mie("Keywords"), "k"),
+        Edit::RemoveItems(mie("Contributors"), "Bob".into()),
+        Edit::set(mie("FlashMake"), "X"),
+        Edit::set(mie("GPSLongitude"), -0.5),
+        Edit::set(mie("Comment-fr_FR"), "Bonjour"),
+        Edit::set(mie("ISO"), "0x10"),
+        Edit::add_items(mie("CreateDate"), "1:00"),
+        Edit::remove(mie("ExtenderMagnification")),
+        Edit::set(mie("FocusDistance"), "3(m)"),
+        Edit::set(TagSelector::named("Copyright"), "C"),
+        Edit::set(TagSelector::qualified(Group::Iptc, "Keywords"), "kw"),
+    ])
+}
+
+fn outcomes(applied: &str) -> Vec<EditOutcome> {
+    applied
+        .chars()
+        .map(|c| {
+            if c == '1' {
+                EditOutcome::Applied
+            } else {
+                EditOutcome::Absent
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn writes_mie_tags_in_stacked_documents_like_the_reference() {
+    // new tags in sorted order and new groups in both documents, units,
+    // languages, hex and list items; the unqualified Copyright creates no
+    // EXIF block in Meta because it creates the MIE tag
+    let (out, report) = write("mie-stacked.jpg", &combined()).unwrap();
+    assert_eq!(out, data("mie-stacked-edited.jpg"));
+    assert_eq!(report.outcomes(), outcomes("110111100111"));
+    assert!(report.warnings().is_empty());
+}
+
+#[test]
+fn writes_compressed_groups_like_the_reference() {
+    // the compressed Doc group is inflated, edited and deflated again;
+    // only the deflate bytes may differ from the reference
+    let (out, report) = write("mie-groups.jpg", &combined()).unwrap();
+    assert_eq!(report.outcomes(), outcomes("111111111111"));
+    let rows = |bytes: &[u8]| -> Vec<(String, String, String)> {
+        let metadata = read_bytes(bytes, &ReadOptions::default()).unwrap();
+        metadata
+            .tags()
+            .iter()
+            .filter(|tag| !matches!(tag.group(), Group::File | Group::Composite))
+            .map(|tag| {
+                (
+                    tag.location().to_owned(),
+                    tag.name().to_owned(),
+                    tag.value().to_string(),
+                )
+            })
+            .collect()
+    };
+    let expected = data("mie-groups-edited.jpg");
+    assert_eq!(rows(&out), rows(&expected));
+    assert_eq!(out.len(), expected.len());
+    let found = rows(&out);
+    for row in [
+        ("MIE-Doc", "Comment-fr_FR", "Bonjour"),
+        ("MIE-Doc", "Contributors", "Cy"),
+        ("MIE-Doc", "CreateDate", "2020:01:02 04:04:05"),
+        ("MIE-Lens", "FocusDistance", "3(m)"),
+        ("MIE-Camera", "ISO", "16"),
+    ] {
+        let row = (row.0.to_owned(), row.1.to_owned(), row.2.to_owned());
+        assert!(found.contains(&row), "{row:?}");
+    }
+    assert!(!found.iter().any(|row| row.1 == "ExtenderMagnification"));
+}
+
+#[test]
+fn writes_mie_in_a_tiff_trailer_like_the_reference() {
+    // -MIE:Title=New -ISO=100 -MIE:Keywords+=k
+    let plan = EditPlan::from([
+        Edit::set(mie("Title"), "New"),
+        Edit::Set(TagSelector::named("ISO"), Value::Unsigned(100)),
+        Edit::add_items(mie("Keywords"), "k"),
+    ]);
+    let (out, report) = write("mie-stacked.tif", &plan).unwrap();
+    assert_eq!(out, data("mie-stacked-edited.tif"));
+    assert_eq!(report.outcomes(), outcomes("111"));
+}
+
+#[test]
+fn removes_the_trailer_and_rejects_values_mie_cannot_store() {
+    let all = EditPlan::from([Edit::remove(mie("All"))]);
+    let (out, report) = write("mie-stacked.jpg", &all).unwrap();
+    // the image without its trailer
+    assert_eq!(out, data("mie-stacked.jpg")[..29]);
+    assert_eq!(report.outcomes(), outcomes("1"));
+
+    // a file without MIE keeps its bytes
+    let title = EditPlan::from([Edit::set(mie("Title"), "x")]);
+    let (out, report) = write("tiff-irb.tif", &title).unwrap();
+    assert_eq!(out, data("tiff-irb.tif"));
+    assert_eq!(report.outcomes(), outcomes("0"));
+
+    for (edit, reason) in [
+        (
+            Edit::Set(mie("ISO"), Value::Unsigned(99_999_999)),
+            "Value above the format maximum",
+        ),
+        (
+            Edit::set(mie("SensorSize"), "1"),
+            "Not enough values specified",
+        ),
+        (
+            Edit::set(mie("FocusDistance"), "3(yd)"),
+            "units the tag does not allow",
+        ),
+        (Edit::set(mie("ISO"), "1(m)"), "Units not supported"),
+        (
+            Edit::set(mie("ExposureTime"), Value::Rational(Rational::new(-1, 2))),
+            "Must be an unsigned rational",
+        ),
+        (
+            Edit::set(mie("ExposureTime"), -1.0),
+            "Must be a positive number",
+        ),
+    ] {
+        match write("mie-stacked.jpg", &EditPlan::from([edit])) {
+            Err(Error::InvalidValue { reason: found, .. }) => assert_eq!(found, reason),
+            other => panic!("{reason}: {other:?}"),
+        }
+    }
+    // a language on a number
+    assert!(matches!(
+        write(
+            "mie-stacked.jpg",
+            &EditPlan::from([Edit::set(mie("BitDepth-fr_FR"), "3")])
+        ),
+        Err(Error::UnsupportedTag(_))
+    ));
 }

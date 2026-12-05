@@ -6,6 +6,7 @@ Run: python3 tools/mk_mie_fixtures.py <groups|stacked|damaged> <output.jpg>
 import struct
 import sys
 import zlib
+from pathlib import Path
 
 BASE = bytes.fromhex("ffd8ffc0000b080008001001011100ffda0008010100003f002142ffd9")
 
@@ -197,6 +198,12 @@ def stacked():
     return BASE + first + second
 
 
+def stacked_tiff():
+    """The stacked trailer after a small TIFF, for the TIFF writer."""
+    tiff = (Path(__file__).parent.parent / "tests/data/tiff-irb.tif").read_bytes()
+    return tiff + stacked()[len(BASE) :]
+
+
 def damaged():
     m = Mie(True)
     doc = m.group(
@@ -211,6 +218,11 @@ def damaged():
 
 
 if __name__ == "__main__":
-    makers = {"groups": groups, "stacked": stacked, "damaged": damaged}
+    makers = {
+        "groups": groups,
+        "stacked": stacked,
+        "stacked-tiff": stacked_tiff,
+        "damaged": damaged,
+    }
     with open(sys.argv[2], "wb") as out:
         out.write(makers[sys.argv[1]]())

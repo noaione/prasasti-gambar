@@ -8,8 +8,8 @@ use crate::formats::blocks::decompress;
 use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, xmp};
 
 /// The reference's MIE tag tables.
-#[derive(Clone, Copy, PartialEq)]
-enum Table {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Table {
     Main,
     Meta,
     Doc,
@@ -418,7 +418,7 @@ fn float(text: &str) -> Value {
 
 /// The reference's `ToDegrees($val, 1)`: the first three numbers as degrees,
 /// minutes and seconds, negative for a trailing S or W.
-fn to_degrees(value: &str) -> Option<f64> {
+pub(crate) fn to_degrees(value: &str) -> Option<f64> {
     if value
         .split(|c: char| !c.is_ascii_alphanumeric())
         .any(|word| word == "inf" || word == "undef")
@@ -519,6 +519,349 @@ fn duration(time: f64) -> String {
         sign = format!("{sign}{days} days ");
     }
     format!("{sign}{hours}:{minutes:02}:{:02}", time.trunc())
+}
+
+/// The tags of each table that hold values, for writing by name.
+const TAGS: &[(Table, &[&str])] = &[
+    (
+        Table::Main,
+        &[
+            "0Type",
+            "0Vers",
+            "1Directory",
+            "1Name",
+            "2MIME",
+            "data",
+            "rsrc",
+            "zmd5",
+            "zmie",
+        ],
+    ),
+    (
+        Table::Doc,
+        &[
+            "Author",
+            "Comment",
+            "Contributors",
+            "Copyright",
+            "CreateDate",
+            "EMail",
+            "Keywords",
+            "ModifyDate",
+            "OriginalDate",
+            "Phone",
+            "References",
+            "Software",
+            "Title",
+            "URL",
+        ],
+    ),
+    (
+        Table::Geo,
+        &["Address", "City", "Country", "PostalCode", "State"],
+    ),
+    (
+        Table::Gps,
+        &[
+            "Altitude",
+            "Bearing",
+            "DateTime",
+            "Datum",
+            "Differential",
+            "Distance",
+            "Heading",
+            "Latitude",
+            "Longitude",
+            "MeasureMode",
+            "Satellites",
+            "Speed",
+        ],
+    ),
+    (Table::Utm, &["Datum", "Easting", "Northing", "Zone"]),
+    (
+        Table::Image,
+        &[
+            "0Type",
+            "1Name",
+            "BitDepth",
+            "ColorSpace",
+            "Components",
+            "Compression",
+            "ImageSize",
+            "OriginalImageSize",
+            "Resolution",
+            "data",
+        ],
+    ),
+    (Table::Preview, &["0Type", "1Name", "ImageSize", "data"]),
+    (Table::Thumbnail, &["0Type", "1Name", "ImageSize", "data"]),
+    (
+        Table::Audio,
+        &[
+            "0Type",
+            "1Name",
+            "Channels",
+            "Compression",
+            "Duration",
+            "SampleBits",
+            "SampleRate",
+            "data",
+        ],
+    ),
+    (
+        Table::Video,
+        &["0Type", "1Name", "Codec", "Duration", "data"],
+    ),
+    (
+        Table::Camera,
+        &[
+            "Brightness",
+            "ColorBalance",
+            "ColorTemperature",
+            "Contrast",
+            "DigitalZoom",
+            "ExposureComp",
+            "ExposureMode",
+            "ExposureTime",
+            "FirmwareVersion",
+            "FocusMode",
+            "ISO",
+            "ISOSetting",
+            "ImageNumber",
+            "ImageQuality",
+            "ImageStabilization",
+            "Make",
+            "MeasuredEV",
+            "Model",
+            "OwnerName",
+            "Saturation",
+            "SensorSize",
+            "SerialNumber",
+            "Sharpness",
+            "ShootingMode",
+        ],
+    ),
+    (
+        Table::Orient,
+        &[
+            "Azimuth",
+            "Declination",
+            "Elevation",
+            "RightAscension",
+            "Rotation",
+        ],
+    ),
+    (
+        Table::Lens,
+        &[
+            "FNumber",
+            "FocalLength",
+            "FocusDistance",
+            "Make",
+            "MaxAperture",
+            "MaxApertureAtMaxFocal",
+            "MaxFocalLength",
+            "MinAperture",
+            "MinFocalLength",
+            "Model",
+            "OpticalZoom",
+            "SerialNumber",
+        ],
+    ),
+    (
+        Table::Extender,
+        &["Magnification", "Make", "Model", "SerialNumber"],
+    ),
+    (
+        Table::Flash,
+        &[
+            "ExposureComp",
+            "Fired",
+            "GuideNumber",
+            "Make",
+            "Mode",
+            "Model",
+            "SerialNumber",
+            "Type",
+        ],
+    ),
+];
+
+/// How the reference writes a tag: its `Writable` format, `Count` (`-1`
+/// for any number of values), `Units`, and whether it is a list or a
+/// date that shifts as time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Writable {
+    pub format: &'static str,
+    pub count: i32,
+    pub units: &'static [&'static str],
+    pub list: bool,
+    pub time: bool,
+    /// GPS coordinates, written through `ToDMS($val, 3)`.
+    pub degrees: bool,
+}
+
+const DEGREES: &[&str] = &["deg", "deg{mag}"];
+
+fn writable(table: Table, tag: &str) -> Writable {
+    use Table::{Audio, Camera, Extender, Flash, Gps, Image, Lens, Main, Orient, Utm, Video};
+    let mut info = Writable {
+        format: "string",
+        count: 1,
+        units: &[],
+        list: false,
+        time: false,
+        degrees: false,
+    };
+    info.format = match (table, tag) {
+        (_, "data") | (Main, "rsrc" | "zmie") => "undef",
+        (Gps, "Differential" | "MeasureMode") | (Audio, "Channels") => "int8u",
+        (Camera, "ImageStabilization") | (Flash, "Fired") => "int8u",
+        (Utm, "Zone") | (Camera, "Brightness" | "Contrast" | "Saturation" | "Sharpness") => "int8s",
+        (Image, "BitDepth" | "ImageSize" | "OriginalImageSize") | (_, "ImageSize") => "int16u",
+        (Audio, "SampleBits") | (Camera, "ISO" | "ISOSetting") => "int16u",
+        (Audio, "SampleRate") | (Camera, "ColorTemperature" | "ImageNumber") => "int32u",
+        (Image, "Compression") => "rational32u",
+        (Gps, "Altitude" | "Bearing" | "Distance" | "Heading" | "Latitude" | "Longitude")
+        | (Gps, "Speed")
+        | (Camera, "ExposureComp" | "MeasuredEV")
+        | (Orient, _)
+        | (Extender, "Magnification")
+        | (Flash, "ExposureComp") => "rational64s",
+        (Image, "Resolution") | (Audio | Video, "Duration") => "rational64u",
+        (Camera, "ColorBalance" | "DigitalZoom" | "ExposureTime" | "SensorSize") => "rational64u",
+        (Lens, "Make" | "Model" | "SerialNumber") => "string",
+        (Lens, _) => "rational64u",
+        _ => "string",
+    };
+    info.count = match (table, tag) {
+        (Gps, "Latitude" | "Longitude") | (_, "ImageSize" | "OriginalImageSize") => -1,
+        (Image, "Resolution") => -1,
+        (Camera, "ColorBalance") => 3,
+        (Camera, "SensorSize") => 2,
+        _ => 1,
+    };
+    info.units = match (table, tag) {
+        (Gps, "Altitude") | (Lens, "FocusDistance") => &["m", "ft"],
+        (Gps, "Bearing" | "Heading") | (Orient, "Azimuth") => DEGREES,
+        (Gps, "Distance") => &["km", "mi", "nmi"],
+        (Gps, "Speed") => &["km/h", "mi/h", "m/s", "kn"],
+        (Image, "Resolution") => &["/in", "/cm", "/deg", "/arcmin", "/arcsec", ""],
+        _ => &[],
+    };
+    info.list = matches!(
+        (table, tag),
+        (Table::Doc, "Contributors" | "Keywords" | "References")
+    );
+    info.time = matches!(
+        (table, tag),
+        (Table::Doc, "CreateDate" | "ModifyDate" | "OriginalDate") | (Gps, "DateTime")
+    );
+    info.degrees = matches!((table, tag), (Gps, "Latitude" | "Longitude"));
+    info
+}
+
+/// A tag an edit names: its table, its tag id with any language suffix,
+/// and how it is written.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Target {
+    pub table: Table,
+    pub id: String,
+    pub info: Writable,
+}
+
+/// The tags `name` writes, in every table that has one by that name
+/// (`Duration` is in two). `Err` when the name takes a language its tag
+/// cannot hold.
+pub(crate) fn targets(name: &str) -> Result<Vec<Target>, ()> {
+    static LANGUAGE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(\w+)-([a-z]{2})[-_]([A-Z]{2})$").expect("language pattern")
+    });
+    let (base, language) = match LANGUAGE.captures(name) {
+        Some(parts) => (
+            parts.get(1).expect("group").as_str(),
+            Some(format!("{}_{}", &parts[2], &parts[3])),
+        ),
+        None => (name, None),
+    };
+    let mut found = Vec::new();
+    for (table, ids) in TAGS {
+        for id in *ids {
+            let Some(entry) = lookup(*table, id) else {
+                continue;
+            };
+            if !entry.name.eq_ignore_ascii_case(base) {
+                continue;
+            }
+            let info = writable(*table, id);
+            let id = match &language {
+                // the reference sets a locale on string tags only
+                Some(_) if info.format != "string" => return Err(()),
+                Some(language) => format!("{id}-{language}"),
+                None => (*id).to_owned(),
+            };
+            found.push(Target {
+                table: *table,
+                id,
+                info,
+            });
+        }
+    }
+    Ok(found)
+}
+
+/// The group holding `table` and the tag of its element there.
+pub(crate) fn parent(table: Table) -> Option<(Table, &'static str)> {
+    Some(match table {
+        Table::Main | Table::Unknown => return None,
+        Table::Meta => (Table::Main, "Meta"),
+        Table::Doc => (Table::Meta, "Document"),
+        Table::Geo => (Table::Meta, "Geo"),
+        Table::Image => (Table::Meta, "Image"),
+        Table::Preview => (Table::Meta, "Preview"),
+        Table::Thumbnail => (Table::Meta, "Thumbnail"),
+        Table::Audio => (Table::Meta, "Audio"),
+        Table::Video => (Table::Meta, "Video"),
+        Table::Camera => (Table::Meta, "Camera"),
+        Table::MakerNotes => (Table::Meta, "MakerNotes"),
+        Table::Gps => (Table::Geo, "GPS"),
+        Table::Utm => (Table::Geo, "UTM"),
+        Table::Orient => (Table::Camera, "Orientation"),
+        Table::Lens => (Table::Camera, "Lens"),
+        Table::Flash => (Table::Camera, "Flash"),
+        Table::Extender => (Table::Lens, "Extender"),
+        Table::Canon => (Table::MakerNotes, "Canon"),
+    })
+}
+
+/// The table of an MIE group element `tag` in `table`, and whether the
+/// reference gives it a directory name. Groups its tables do not list end
+/// with the extended terminator of a top group.
+pub(crate) fn child(table: Table, tag: &[u8]) -> (Table, bool) {
+    let found = std::str::from_utf8(tag)
+        .ok()
+        .and_then(|tag| lookup(table, tag));
+    match found.map(|info| info.kind) {
+        Some(Kind::Group(table)) => (table, true),
+        // a known tag stored as a group reads with the unknown table
+        _ => (Table::Unknown, false),
+    }
+}
+
+/// The reference's MIE format code for a format name.
+pub(crate) fn format_code(name: &str) -> Option<u8> {
+    (0..=0xffu8)
+        .filter(|code| code & 0x04 == 0)
+        .find(|code| format_name(*code) == name && (name != "undef" || *code == 0))
+}
+
+/// A value as the reference's `ReadMIEValue` reads it, for comparing with
+/// values to delete: lists come apart at NUL.
+pub(crate) fn raw_value(data: &[u8], format: u8, big: bool) -> Vec<String> {
+    match read_value(data, format_name(format), big) {
+        Value::List(items) => items.iter().map(ToString::to_string).collect(),
+        value => vec![value.to_string()],
+    }
 }
 
 /// Reads an IPTC block into the output; trailers number their IPTC groups.
