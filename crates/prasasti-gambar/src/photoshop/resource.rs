@@ -196,8 +196,7 @@ pub(super) fn resource(out: &mut Out<'_>, data: &[u8]) -> Option<()> {
             let bits = u64::from_be_bytes(data.get(4..12)?.try_into().ok()?);
             out.push("PixelAspectRatio", Value::Float(f64::from_bits(bits)), None);
         }
-        // shortcut: embedded ICC, EXIF and XMP resources and the rarely used
-        // Pascal-string tags are not decoded yet, add them with those codecs
+        // embedded ICC, EXIF, XMP and IPTC are read by `extract` before this
         _ => {}
     }
     Some(())
