@@ -6,7 +6,7 @@ Runs tools/dump_xmp.pl, which loads every namespace table under XMP::Main and
 flattens its structures as ExifTool does, then writes the catalog and formats
 it with rustfmt. ExifTool is only the data source: its Perl conversions map to
 the hand-written Rust variants in VALUE_CONV and PRINT_CONV, and a conversion
-without a port is marked Unported or NotPorted.
+without a port stops the generator.
 """
 
 from __future__ import annotations
@@ -42,6 +42,33 @@ VALUE_CONV = {
     "abs($val)<100 ? 1/(2**$val) : 0": "Shutter",
     "$val =~ s{http://ns.useplus.org/ldf/vocab/}{}; $val": "Vocabulary",
     "Image::ExifTool::XMP::ConvertXMPDate($val)": "XmpDate",
+    "ConvertUnixTime($val)": "UnixTime",
+    "ConvertUnixTime($val / 1000, 1, 3)": "UnixMillis",
+    "Image::ExifTool::GPS::ToDegrees($val, 1)": "Degrees",
+    (
+        "require Image::ExifTool::PDF; $val = Image::ExifTool::PDF::ConvertPDFDate($val)"
+    ): "PdfDate",
+    "$val == 0xffffffff ? 0xffff : $val": "ColorSpace",
+    (
+        "\n        my $val=Image::ExifTool::XMP::DecodeBase64($val);"
+        "\n        my $saveOrder = GetByteOrder();"
+        "\n        SetByteOrder('II');"
+        "\n        $val = GetDouble($val,0);"
+        "\n        SetByteOrder($saveOrder);"
+        "\n        return $val;\n    "
+    ): "Base64Double",
+    (
+        "\n        my $val=Image::ExifTool::XMP::DecodeBase64($val);"
+        "\n        my $saveOrder = GetByteOrder();"
+        "\n        SetByteOrder('II');"
+        "\n        $val = GetDouble($val,0) + GetDouble($val,8)/60 + GetDouble($val,16)/3600;"
+        "\n        SetByteOrder($saveOrder);"
+        "\n        return $val;\n    "
+    ): "Base64Degrees",
+    'my $val=Image::ExifTool::XMP::DecodeBase64($val); join(".",unpack("C*",$$val))': (
+        "Base64Bytes"
+    ),
+    'my $val=Image::ExifTool::XMP::DecodeBase64($val); unpack("V",$$val)': "Base64Long",
 }
 PRINT_CONV = {
     None: "Same",
@@ -55,6 +82,17 @@ PRINT_CONV = {
     'sprintf("%.1f mm",$val)': "Fixed1Mm",
     "Image::ExifTool::Exif::PrintExposureTime($val)": "ExposureTime",
     "sub Image::ExifTool::Exif::PrintLensInfo": "LensInfo",
+    'Image::ExifTool::GPS::ToDMS($self, $val, 1, "N")': "DmsNorth",
+    'Image::ExifTool::GPS::ToDMS($self, $val, 1, "E")': "DmsEast",
+    "Image::ExifTool::GPS::ToDMS($self, $val, 1)": "Dms",
+    "Image::ExifTool::Exif::PrintFraction($val)": "Fraction",
+    "Image::ExifTool::Exif::PrintFNumber($val)": "FNumber",
+    (
+        "\n            return $val unless IsInt($val);"
+        '\n            my $tmp = pack("N", $val);'
+        "\n            $tmp =~ /^\\w{4}$/ ? $tmp : $val;\n        "
+    ): "FourCc",
+    'IsInt($val) ? join(".",unpack("C*", pack "N", $val)) : $val': "PackedVersion",
 }
 # the CameraRaw preferences print conversion, matched by its start
 PREFS = "\n            $val =~ s[\\s*(\\d+):\\s*(\\d+):\\s*(\\d+):\\s*(\\S*)]"
@@ -76,7 +114,9 @@ def print_conv(key: tuple[str, str], tag: dict[str, Any]) -> str:
         return "Same"
     if isinstance(code, str) and code.startswith(PREFS):
         return "Prefs"
-    return PRINT_CONV.get(code, "NotPorted")
+    if code not in PRINT_CONV:
+        raise SystemExit(f"no port of the print conversion of {key}: {code!r}")
+    return PRINT_CONV[code]
 
 
 def flags(table: dict[str, Any], tag: dict[str, Any]) -> int:
@@ -148,9 +188,11 @@ def main() -> None:
                 conversions.append(lookup)
                 index[lookup] = len(conversions)
             conv = index[lookup]
-        value = (
-            "Binary" if tag["binary"] else VALUE_CONV.get(tag["value_conv"], "Unported")
-        )
+        if not tag["binary"] and tag["value_conv"] not in VALUE_CONV:
+            raise SystemExit(
+                f"no port of the value conversion of {key}: {tag['value_conv']!r}"
+            )
+        value = "Binary" if tag["binary"] else VALUE_CONV[tag["value_conv"]]
         entries.append(
             f"({rust(key[0])}, {rust(key[1])}, {rust(tag['name'])}, "
             f"{KIND[tag['writable']]}, {LIST[tag['list']]}, {conv}, {value}, "

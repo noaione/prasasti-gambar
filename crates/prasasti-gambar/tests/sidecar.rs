@@ -502,3 +502,69 @@ fn names_repaired_iptc_core_tags_by_their_group() {
         ["[minor] Fixed incorrect list type for XMP-iptcCore:Scene"]
     );
 }
+
+#[test]
+fn converts_xmp_values_like_the_reference() {
+    // one tag per Perl conversion, printed by the reference with TZ=UTC
+    let packet = include_bytes!("data/xmp-conversions.xmp");
+    let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
+    let printed: Vec<(&str, String)> = metadata
+        .tags()
+        .iter()
+        .map(|tag| (tag.name(), tag.printed_value().to_string()))
+        .collect();
+    for expected in [
+        ("ColorSpace", "Uncalibrated"),
+        ("ExposureCompensation", "-2/3"),
+        ("FNumber", "2.8"),
+        ("SourceModified", "2021:03:04 05:06:07+05:30"),
+        ("TimeStamp", "2020:09:13 12:26:40"),
+        ("GPSAltitude", "123.25 m"),
+        ("GPSAltitudeRef", "Below Sea Level"),
+        ("GPSLatitude", "51 deg 30' 26.50\""),
+        ("GPSLatitudeRef", "South"),
+        ("GPSVersionID", "2.3.0.0"),
+        ("NativeFormat", "L008"),
+        ("StoredFormat", "12"),
+        ("HDRGainMapVersion", "0.1.0.0"),
+        ("GPSLatitude", "33 deg 51' 24.48\" S"),
+        ("GPSLongitude", "151 deg 12' 55.08\" E"),
+    ] {
+        assert!(
+            printed.contains(&(expected.0, expected.1.to_owned())),
+            "{expected:?} in {printed:?}"
+        );
+    }
+    let fields = |name| match metadata
+        .get(&TagSelector::qualified(Group::Xmp, name))
+        .unwrap()
+        .printed_value()
+    {
+        Value::Struct(fields) => fields.clone(),
+        Value::List(items) => match &items[0] {
+            Value::Struct(fields) => fields.clone(),
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        fields("LocationCreated"),
+        [
+            (
+                "GPSLatitude".to_owned(),
+                Value::from("40 deg 26' 46.02\" S")
+            ),
+            (
+                "GPSLongitude".to_owned(),
+                Value::from("79 deg 58' 56.00\" E")
+            ),
+        ]
+    );
+    assert_eq!(
+        fields("Pose"),
+        [(
+            "Timestamp".to_owned(),
+            Value::from("2020:09:13 12:26:40.123+00:00")
+        )]
+    );
+}

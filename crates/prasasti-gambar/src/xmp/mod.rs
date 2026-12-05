@@ -61,9 +61,24 @@ enum Convert {
     Aperture,
     /// Four rationals as numbers, `inf` or `undef`.
     RationalList,
-    /// shortcut: Perl code conversions without a port yet keep the value,
-    /// add them when a fixture needs one
-    Unported,
+    /// `ConvertUnixTime` of seconds, in UTC.
+    UnixTime,
+    /// `ConvertUnixTime` of milliseconds with three decimals in the local
+    /// zone, which is UTC here as elsewhere in this crate.
+    UnixMillis,
+    /// `ToDegrees` with the sign of an S or W reference.
+    Degrees,
+    PdfDate,
+    /// 0xffffffff, as some software writes, is the EXIF 0xffff.
+    ColorSpace,
+    /// Base64 of a little-endian double.
+    Base64Double,
+    /// Base64 of three little-endian doubles: degrees, minutes, seconds.
+    Base64Degrees,
+    /// Base64 bytes joined with dots.
+    Base64Bytes,
+    /// Base64 of a little-endian 32-bit number.
+    Base64Long,
 }
 
 /// The tag's print conversion when it is code rather than a table.
@@ -80,7 +95,163 @@ enum Print {
     ExposureTime,
     LensInfo,
     MediaSummary,
-    NotPorted,
+    /// `ToDMS` without a reference, then with the N or E one (S or W when
+    /// negative).
+    Dms,
+    DmsNorth,
+    DmsEast,
+    Fraction,
+    FNumber,
+    /// An integer printed as its four characters when they are word
+    /// characters.
+    FourCc,
+    /// An integer's four bytes joined with dots.
+    PackedVersion,
+}
+
+/// A value as Perl reads it as a number: its leading number, or zero.
+fn numeric(value: &Value) -> f64 {
+    static LEADING: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?").expect("number pattern")
+    });
+    value.as_f64().unwrap_or_else(|| {
+        let text = value.to_string();
+        LEADING
+            .find(&text)
+            .and_then(|found| found.as_str().trim().parse().ok())
+            .unwrap_or(0.0)
+    })
+}
+
+fn le_double(bytes: &[u8], at: usize) -> Option<f64> {
+    Some(f64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?))
+}
+
+/// The four bytes of `pack("N", $val)` for an integer (`IsInt`).
+fn packed(text: &str) -> Option<[u8; 4]> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    // pack keeps the low 32 bits
+    let number: i64 = text.parse().ok()?;
+    Some((number as u32).to_be_bytes())
+}
+
+/// The reference's `ConvertUnixTime` with `decimals` places and a zone.
+fn unix_time(time: f64, decimals: usize, zone: &str) -> String {
+    if time == 0.0 {
+        return "0000:00:00 00:00:00".into();
+    }
+    let mut whole = time.floor();
+    let fraction = format!("{:.decimals$}", time - whole);
+    // the digit before the point carries into the seconds
+    let (carry, rest) = fraction.split_at(1);
+    if carry == "1" {
+        whole += 1.0;
+    }
+    format!("{}{rest}{zone}", crate::number::unix_time(whole))
+}
+
+/// The reference's `ToDegrees` with the sign taken from an S or W
+/// reference; empty for `inf`, `undef` or no number.
+fn to_degrees(text: &str) -> Value {
+    static INVALID: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\b(?:inf|undef)\b").expect("invalid pattern"));
+    static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]\d+)?").expect("number pattern")
+    });
+    static SOUTH_WEST: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)[^A-Z](?:S(?:outh)?|W(?:est)?)\s*$").expect("reference pattern")
+    });
+    if INVALID.is_match(text) {
+        return Value::Text(String::new());
+    }
+    let parts: Vec<f64> = NUMBER
+        .find_iter(text)
+        .take(3)
+        .filter_map(|found| found.as_str().parse().ok())
+        .collect();
+    let Some(&degrees) = parts.first() else {
+        return Value::Text(String::new());
+    };
+    let part = |at: usize| parts.get(at).copied().unwrap_or(0.0);
+    let value = degrees + (part(1) + part(2) / 60.0) / 60.0;
+    Value::Float(if SOUTH_WEST.is_match(text) {
+        -value
+    } else {
+        value
+    })
+}
+
+/// The reference's `ToDMS` print conversion, with the reference letters for
+/// a positive and a negative value.
+fn to_dms(value: &Value, reference: Option<(char, char)>) -> String {
+    let text = value.to_string();
+    if text.is_empty() {
+        return text;
+    }
+    let mut number = numeric(value);
+    let suffix = match reference {
+        Some((_, negative)) if number < 0.0 => {
+            number = -number;
+            format!(" {negative}")
+        }
+        Some((positive, _)) => format!(" {positive}"),
+        None => {
+            number = number.abs();
+            String::new()
+        }
+    };
+    let mut degrees = number.trunc();
+    let mut minutes = ((number - degrees) * 60.0).trunc();
+    let mut seconds = format!("{:.2}", (number - degrees - minutes / 60.0) * 3600.0);
+    // round-off: "72 59 60.00" becomes "73 0 0.00"
+    let rounded: f64 = seconds.parse().unwrap_or(0.0);
+    if rounded >= 60.0 {
+        seconds = format!("{:.2}", rounded - 60.0);
+        minutes += 1.0;
+        if minutes >= 60.0 {
+            minutes -= 60.0;
+            degrees += 1.0;
+        }
+    }
+    format!(
+        "{} deg {}' {seconds}\"{suffix}",
+        degrees as i64, minutes as i64
+    )
+}
+
+/// The reference's `ConvertPDFDate`.
+fn pdf_date(text: &str) -> String {
+    static DATE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(.*)").expect("PDF date pattern")
+    });
+    static ZONE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\s*([-+])\s*(\d+)[': ]+(\d*)").expect("PDF zone pattern"));
+    const DEFAULT: &str = "00000101000000";
+    let mut date = text.strip_prefix("D:").unwrap_or(text).to_owned();
+    if date.len() < DEFAULT.len() {
+        date.push_str(&DEFAULT[date.len()..]);
+    }
+    let Some(parts) = DATE.captures(&date) else {
+        return date;
+    };
+    let mut out = format!(
+        "{}:{}:{} {}:{}:{}",
+        &parts[1], &parts[2], &parts[3], &parts[4], &parts[5], &parts[6]
+    );
+    let zone = &parts[7];
+    // Perl's truth: an empty or "0" zone is ignored
+    if !zone.is_empty() && zone != "0" {
+        if zone.trim_start().starts_with(['Z', 'z']) {
+            out.push('Z');
+        } else if let Some(found) = ZONE.captures(zone) {
+            let minutes = if found[3].is_empty() { "00" } else { &found[3] };
+            write!(out, "{}{}:{minutes}", &found[1], &found[2]).expect("writing to String");
+        }
+    }
+    out
 }
 
 /// The reference's `DecodeBase64`, which stops at the first character that
@@ -174,7 +345,34 @@ fn fixed(value: &Value, decimals: usize) -> String {
 fn print(code: Print, value: &Value) -> Option<String> {
     let text = value.to_string();
     Some(match code {
-        Print::Same | Print::MediaSummary | Print::NotPorted => return None,
+        Print::Same | Print::MediaSummary => return None,
+        Print::Dms => to_dms(value, None),
+        Print::DmsNorth => to_dms(value, Some(('N', 'S'))),
+        Print::DmsEast => to_dms(value, Some(('E', 'W'))),
+        Print::Fraction => crate::makernotes::print_fraction(numeric(value)),
+        Print::FNumber => match value.as_f64().or_else(|| {
+            crate::number::is_float(text.trim())
+                .then(|| text.trim().parse().ok())
+                .flatten()
+        }) {
+            Some(number) if number > 0.0 && number < 1.0 => format!("{number:.2}"),
+            Some(number) if number > 0.0 => format!("{number:.1}"),
+            _ => text,
+        },
+        Print::FourCc => match packed(&text) {
+            Some(bytes)
+                if bytes
+                    .iter()
+                    .all(|b| b.is_ascii_alphanumeric() || *b == b'_') =>
+            {
+                String::from_utf8_lossy(&bytes).into_owned()
+            }
+            _ => text,
+        },
+        Print::PackedVersion => match packed(&text) {
+            Some(bytes) => bytes.map(|b| b.to_string()).join("."),
+            None => text,
+        },
         Print::Meters => format!("{text} m"),
         Print::MetersOrInf if matches!(text.as_str(), "inf" | "undef") => text,
         Print::MetersOrInf => format!("{text} m"),
@@ -989,6 +1187,41 @@ fn convert(
                 _ => raw,
             }
         }
+        (Convert::UnixTime, raw) => Value::Text(unix_time(numeric(&raw), 0, "")),
+        (Convert::UnixMillis, raw) => Value::Text(unix_time(numeric(&raw) / 1000.0, 3, "+00:00")),
+        (Convert::Degrees, raw) => to_degrees(&raw.to_string()),
+        (Convert::PdfDate, raw) => Value::Text(pdf_date(&raw.to_string())),
+        (Convert::ColorSpace, raw) if numeric(&raw) == f64::from(u32::MAX) => {
+            Value::Unsigned(0xffff)
+        }
+        (Convert::Base64Bytes, raw) => {
+            let bytes = decode_base64(&raw.to_string());
+            Value::Text(
+                bytes
+                    .iter()
+                    .map(u8::to_string)
+                    .collect::<Vec<_>>()
+                    .join("."),
+            )
+        }
+        // shortcut: data too short for its number keeps the raw value, where
+        // the reference drops the tag; handle it if a file has one
+        (Convert::Base64Double, raw) => match le_double(&decode_base64(&raw.to_string()), 0) {
+            Some(number) => Value::Float(number),
+            None => raw,
+        },
+        (Convert::Base64Degrees, raw) => {
+            let bytes = decode_base64(&raw.to_string());
+            // a missing part counts as zero, as an undefined number does
+            let part = |at| le_double(&bytes, at).unwrap_or(0.0);
+            Value::Float(part(0) + part(8) / 60.0 + part(16) / 3600.0)
+        }
+        (Convert::Base64Long, raw) => match decode_base64(&raw.to_string()).get(..4) {
+            Some(bytes) => Value::Unsigned(u64::from(u32::from_le_bytes(
+                bytes.try_into().expect("four bytes"),
+            ))),
+            None => raw,
+        },
         (Convert::NoSlash, Value::Text(text)) => {
             Value::Text(text.strip_prefix('/').unwrap_or(&text).to_owned())
         }

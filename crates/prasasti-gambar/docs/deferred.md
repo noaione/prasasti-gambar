@@ -45,8 +45,8 @@ Recorded separately from the milestone 2 gate.
     field (`src/xmp/write.rs`, `struct_values`), and so are fields of
     structures without a namespace (`mwg-rs` region extensions), which the
     reference looks up among all XMP tags.
-  - Perl-code value and print conversions without a port keep the raw value
-    (`src/xmp/mod.rs:64`).
+  - Base64 numbers too short for their type keep the raw value, where the
+    reference drops the tag (`src/xmp/mod.rs`, `convert`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID, Canon's and the derived optics composites
   (FOV, CircleOfConfusion, DOF and others) are excluded by the RAW cases.
