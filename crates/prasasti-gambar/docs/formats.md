@@ -28,6 +28,7 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 | HEIF / HEIC / AVIF | `HEIC`, `HEIF`, `HIF`, `AVIF`, `MIF3` (`items` & `Mini`) | Yes | Yes | Primary and secondary item `Exif` and `XMP` (uncompressed and zlib-compressed); `SlimHEIF` `mini` header orientation, `Exif`, `XMP`, and `Icc` chunks; item properties, pixel aspect ratio, clean aperture, grid/tile layout preserved |
 | FLIF | `FLIF` | Yes | Yes | `eXif`, `eXmp`, and `iCCP` chunks (`flate2` deflate-compressed) |
 | Photoshop | `PSD`, `PSB`, `PSDT` | Yes | Yes | Image resources (`EXIF` `0x0422`, `IPTC` `0x0404`, `XMP` `0x0424`, `ICC_Profile` `0x040f`, writable `Photoshop` tags), header and layer tags (names, blend modes, opacities, colours, sections, IDs, modify dates), trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`). Layers and image data are copied verbatim |
+| MIE | `MIE` | Yes | Yes | Every document's MIE groups, with `EXIF`, `IPTC`, `ICC_Profile` and `XMP` in `Meta`. Creatable through `SidecarFormat::Mie`; refuses `ClearAll` and `MIE:All` removal |
 | Netpbm | `PBM`, `PGM`, `PPM` | Yes | Yes | Reads dimensions, `MaxVal`, and `#` comments; writes and clears header `Comment` |
 
 ### trailers and sidecars

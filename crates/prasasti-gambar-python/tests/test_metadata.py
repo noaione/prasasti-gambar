@@ -199,6 +199,12 @@ def test_write_options_and_sidecars() -> None:
     assert exif_meta["Artist"].value == "Bob"
     assert exif_meta["ExifByteOrder"].display_value.startswith("Little-endian")
 
+    mie_sidecar = metadata.create_sidecar({"MIE:Title": "Mine"}, format=metadata.SidecarFormat.MIE)
+    assert mie_sidecar.changed is True
+    mie_meta = metadata.read(mie_sidecar.data)
+    assert mie_meta["FileType"].value == "MIE"
+    assert mie_meta["Title"].value == "Mine"
+
     empty_sidecar = metadata.create_sidecar({"ICC_Profile": None}, format="icc")
     assert empty_sidecar.changed is False
     assert empty_sidecar.data == b""

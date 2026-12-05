@@ -11,7 +11,9 @@ mod photoshop;
 mod shift;
 mod xmp;
 
-use formats::{flif, gif, heif, jpeg, jpeg2000, netpbm, png, psd, raster, sidecar, tiff, webp};
+use formats::{
+    flif, gif, heif, jpeg, jpeg2000, mie, netpbm, png, psd, raster, sidecar, tiff, webp,
+};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -182,6 +184,8 @@ fn read_format(
         flif::read(input, options)
     } else if psd::detect(&head) {
         psd::read(input, options)
+    } else if mie::detect(&head) {
+        mie::read(input, options)
     } else if let Some(format) = raster::detect(input, &head)? {
         raster::read(format, input, options, extension)
     } else {
@@ -468,6 +472,8 @@ pub fn rewrite(
         flif::rewrite(input, output, edits, options)
     } else if psd::detect(&head) {
         psd::rewrite(input, output, edits, options)
+    } else if mie::detect(&head) {
+        mie::rewrite(Some(input), output, edits, options)
     } else if raster::detect(input, &head)?.is_some() {
         Err(Error::UnsafeRewrite("read-only raster image"))
     } else {
@@ -599,6 +605,9 @@ pub enum SidecarFormat {
     Exif,
     Exv,
     Icc,
+    /// A standalone MIE file: MIE tags, with EXIF, IPTC, ICC and XMP in its
+    /// `Meta` group.
+    Mie,
 }
 
 /// Creates a metadata-only file. The edit plan must contain tags writable
@@ -618,6 +627,7 @@ pub fn create_sidecar_as(
         }
         SidecarFormat::Exv => jpeg::create_sidecar(output, &plan.0, options),
         SidecarFormat::Icc => sidecar::rewrite_icc(None::<&mut Cursor<&[u8]>>, output, &plan.0),
+        SidecarFormat::Mie => mie::rewrite(None::<&mut Cursor<&[u8]>>, output, &plan.0, options),
     }
 }
 

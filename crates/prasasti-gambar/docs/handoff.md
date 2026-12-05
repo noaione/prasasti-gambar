@@ -402,8 +402,10 @@ Camera RAW and camera-specific metadata remain paused in milestone 3.
 PSD, PSB and PSDT are done: resources, layers and trailers read and write
 like the reference, with the writable Photoshop tags (`CopyrightFlag`,
 `URL`, `GlobalAngle`, `GlobalAltitude`, `IPTCDigest`, thumbnails, resolution
-and `PhotoshopQuality`) and JFIF density shared with JPEG and TIFF. Standalone
-MIE and the other non-camera formats are in the milestone 4 queue.
+and `PhotoshopQuality`) and JFIF density shared with JPEG and TIFF.
+Standalone MIE reads, rewrites every document and creates a new file through
+`SidecarFormat::Mie`, refusing `-all=` and `MIE:All=` like the reference.
+The other non-camera formats are in the milestone 4 queue.
 DICOM and FITS remain with medical and scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.
 

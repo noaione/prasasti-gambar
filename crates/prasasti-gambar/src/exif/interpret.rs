@@ -921,7 +921,22 @@ pub(crate) fn composites(output: &mut Metadata) {
         );
         tags.push((1, "Exif-Aperture", tag));
     }
-    let sized = dimensions.map(|(w, h)| {
+    // without width and height, Megapixels still follows a stored ImageSize
+    let stored = dimensions.is_none().then(|| {
+        let text = output
+            .get(&TagSelector::named("ImageSize"))?
+            .value()
+            .to_string();
+        let mut numbers = text
+            .split(|c: char| !c.is_ascii_digit())
+            .filter(|part| !part.is_empty());
+        Some((
+            numbers.next()?.parse::<u64>().ok()?,
+            numbers.next()?.parse::<u64>().ok()?,
+        ))
+    });
+    let megapixels_only = stored.flatten();
+    let sized = dimensions.or(megapixels_only).map(|(w, h)| {
         let mut size = Tag::new(group, "ImageSize", format!("{w} {h}").into());
         size.display = Some(format!("{w}x{h}"));
         let pixels = (w * h) as f64 / 1_000_000.0;
@@ -936,8 +951,13 @@ pub(crate) fn composites(output: &mut Metadata) {
     if panasonic.is_none()
         && let Some([size, megapixels]) = &sized
     {
-        tags.push((1, "Exif-ImageSize", size.clone()));
-        tags.push((1, "Exif-Megapixels", megapixels.clone()));
+        // with no composite ImageSize the reference retries in a later pass
+        if megapixels_only.is_none() {
+            tags.push((1, "Exif-ImageSize", size.clone()));
+            tags.push((1, "Exif-Megapixels", megapixels.clone()));
+        } else {
+            tags.push((2, "Exif-Megapixels", megapixels.clone()));
+        }
     }
     if let (Some(width), Some(height)) = (
         output.get(&TagSelector::named("PreviewImageWidth")),

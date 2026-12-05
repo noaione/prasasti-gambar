@@ -36,6 +36,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("Mini") => Group::Mini,
         Some("Trailer") => Group::Trailer,
         Some("PhotoMechanic") => Group::PhotoMechanic,
+        Some("MIE") => Group::Mie,
         Some("XMP") => Group::Xmp,
         Some(other) => return Err(format!("unsupported group {other}").into()),
     };
@@ -358,6 +359,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                         "Error: Writing of {} files is not yet supported - {path}",
                         kind.display_value()
                     );
+                    serde_json::to_writer(io::stdout().lock(), &json!("rejected"))?;
+                    return Ok(());
+                }
+                Err(metagambar::Error::UnsafeRewrite(
+                    message @ "Can't delete all meta information from MIE file",
+                )) => {
+                    eprintln!("Error: {message} - {path}");
                     serde_json::to_writer(io::stdout().lock(), &json!("rejected"))?;
                     return Ok(());
                 }

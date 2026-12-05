@@ -32,6 +32,7 @@ const SIDECAR_FORMAT_CHOICES: &[(&str, SidecarFormat)] = &[
     ("exif", SidecarFormat::Exif),
     ("exv", SidecarFormat::Exv),
     ("icc", SidecarFormat::Icc),
+    ("mie", SidecarFormat::Mie),
 ];
 
 fn u64_opt(dict: &Bound<'_, PyDict>, key: &str) -> PyResult<Option<u64>> {

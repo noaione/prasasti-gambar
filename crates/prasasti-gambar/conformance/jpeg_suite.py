@@ -308,6 +308,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "ppm": ("PPM", "PPM"),
         "flif": ("FLIF", "FLIF"),
         "psd": ("PSD", "PSD"),
+        "mie": ("MIE", "MIE"),
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
@@ -1905,6 +1906,24 @@ def scenarios() -> list[Scenario]:
                     [remove_tag("URL")],
                     "updated",
                 ),
+            )
+        ],
+        *[
+            scenario_read(f"mie-{mode}", "MIE.mie", f"jpeg-grouped-{mode}", metadata="MIE")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(f"mie-{action}", "MIE.mie", args, edits, metadata="MIE", expected=expected)
+            for action, args, edits, expected in (
+                ("title", ["-MIE:Title=Mine"], [set_tag("Title", "Mine", "MIE")], "updated"),
+                ("iso", ["-ISO=200"], [set_tag("ISO", 200)], "updated"),
+                ("delete-model", ["-MIE:Model="], [remove_tag("Model", "MIE")], "updated"),
+                ("artist", ["-Artist=Me"], [set_tag("Artist", "Me")], "updated"),
+                ("ifd0-artist", ["-IFD0:Artist=Me"], [set_tag("Artist", "Me", "IFD0")], "updated"),
+                ("xmp-title", ["-XMP:Title=T"], [set_tag("Title", "T", "XMP")], "updated"),
+                ("iptc-city", ["-IPTC:City=C"], [set_tag("City", "C", "IPTC")], "updated"),
+                ("clear-all", ["-all="], [{"edit": "clear_all"}], "rejected"),
+                ("delete-all", ["-MIE:All="], [remove_tag("All", "MIE")], "rejected"),
             )
         ],
         *[

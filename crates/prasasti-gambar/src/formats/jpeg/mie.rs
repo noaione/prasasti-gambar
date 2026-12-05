@@ -1230,7 +1230,7 @@ impl Writer<'_, '_> {
 /// Rewrites the trailer like the reference: every stacked document, its
 /// MIE tags and the EXIF, IPTC and XMP of its `Meta` group. Each document
 /// ends with its size. `MIE:All` removal drops the trailer.
-pub(super) fn edit(
+pub(in crate::formats) fn edit(
     data: &[u8],
     edits: &[&Edit],
     meta: Option<&MetaEdits<'_>>,
@@ -1283,6 +1283,41 @@ pub(super) fn edit(
             out.truncate(base);
         }
         at = end;
+    }
+    Ok(out)
+}
+
+/// Writes a new document, big-endian as the reference prefers, like its
+/// `ProcessMIE` creating a file from nothing. Empty when nothing applies.
+pub(in crate::formats) fn create(
+    edits: &[&Edit],
+    meta: Option<&MetaEdits<'_>>,
+    plan: &Plan,
+    applied: &mut [bool],
+    offset_minutes: Option<i16>,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<u8>, Error> {
+    let mut writer = Writer {
+        edits,
+        meta,
+        plan,
+        shifted: vec![None; plan.values.len()],
+        applied,
+        offset_minutes,
+        warnings,
+        budget: crate::ReadOptions::default().max_metadata_bytes,
+    };
+    let format = group_format(true);
+    let mut out = vec![b'~', format, 4, 0xfe];
+    out.extend(b"0MIE\0\0\0\0");
+    let place = Place {
+        packed: false,
+        extended: true,
+        base: 0,
+    };
+    let (_, wrote) = writer.group(None, true, Table::Main, place, &mut out)?;
+    if !wrote {
+        out.clear();
     }
     Ok(out)
 }

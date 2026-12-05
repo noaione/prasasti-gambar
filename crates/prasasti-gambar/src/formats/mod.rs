@@ -17,7 +17,7 @@ pub(crate) mod heif;
 pub(crate) mod jpeg2000;
 mod jumbf;
 mod kyocera;
-mod mie;
+pub(crate) mod mie;
 mod miff;
 mod mime_types;
 mod mrw;

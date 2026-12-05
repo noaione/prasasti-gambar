@@ -40,7 +40,7 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `IND` | `RW-` | `IND` | Adobe InDesign | page-layout document | `applicable` |  |
 | `INDD` | `RW-` | `IND` | Adobe InDesign Document | page-layout document | `applicable` |  |
 | `INDT` | `RW-` | `IND` | Adobe InDesign Template | page-layout document | `applicable` |  |
-| `MIE` | `RWC` | `MIE` | Meta Information Encapsulation format | image metadata container | `applicable` | Standalone MIE RWC; JPEG/TIFF MIE trailers done in M2, ID3 block deferred to M5 audio. |
+| `MIE` | `RWC` | `MIE` | Meta Information Encapsulation format | image metadata container | `applicable` | Done: standalone MIE read, write and create; JPEG/TIFF MIE trailers done in M2, ID3 block deferred to M5 audio. |
 | `MSF3` | `RW-` | `MOV` | Multi-Sequence Format v3 | image burst sequence (BMFF) | `applicable` | ISO BMFF multi-sequence image container (`msf3`); still `MIF3` done in M2. |
 | `NKSC` | `RWC` | `XMP` | Nikon Sidecar | photo edit XMP sidecar | `applicable` | Nikon Capture NX-D / NX Studio XMP sidecar. |
 | `NXD` | `R-C` | `XMP` | Nikon NX-D Settings | photo edit XMP sidecar | `applicable` | Nikon NX-D XMP sidecar (create via XMP). |

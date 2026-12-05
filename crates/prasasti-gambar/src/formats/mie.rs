@@ -925,6 +925,40 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads the documents of a standalone file, which warns where the
+    /// reference's `ProcessMIE` does when the file-level data goes wrong.
+    pub fn file(&mut self, data: &[u8]) {
+        let mut at = 0;
+        let message = loop {
+            let Some(header) = data.get(at..at + 8) else {
+                if at == data.len() {
+                    return;
+                }
+                break "Truncated MIE element header".to_owned();
+            };
+            if header[0] != b'~'
+                || !matches!(header[1], 0x10 | 0x18)
+                || header[2] != 4
+                || &header[4..] != b"0MIE"
+            {
+                break if header[0] == b'~' {
+                    "Non-standard file-level MIE element".to_owned()
+                } else {
+                    "Invalid MIE file-level data".to_owned()
+                };
+            }
+            at += 8;
+            if header[3] > 252 {
+                at += 1 << (256 - usize::from(header[3]));
+            }
+            if let Some(message) = self.group(data, &mut at, header[1] == 0x10, Table::Main, true) {
+                self.warnings.push((message, Some(self.main.clone())));
+                return;
+            }
+        };
+        self.warnings.push((message, None));
+    }
+
     /// The family 1 group of the next group read from `table`.
     fn group_name(&mut self, table: Table) -> String {
         let n = self.counts.get("MIE-Main").copied().unwrap_or(0);
@@ -1220,6 +1254,204 @@ fn unknown(tag: &str) -> Info {
         print: Print::Limit,
         numeric: false,
     }
+}
+
+/// A standalone MIE file starts with its first document's `0MIE` group.
+pub(crate) fn detect(head: &[u8]) -> bool {
+    head.len() >= 8
+        && head[0] == b'~'
+        && matches!(head[1], 0x10 | 0x18)
+        && head[2] == 4
+        && &head[4..8] == b"0MIE"
+}
+
+/// Reads a standalone MIE file: every document, like a trailer, under the
+/// reference's MIE file type.
+pub(crate) fn read(
+    input: &mut (impl std::io::Read + std::io::Seek),
+    options: &ReadOptions,
+) -> Result<Metadata, crate::Error> {
+    let mut budget = options.max_metadata_bytes;
+    let len = input.seek(std::io::SeekFrom::End(0))?;
+    let data = super::blocks::bytes(input, 0..len, &mut budget)?;
+    let mut output = super::blocks::file("MIE", "MIE", "application/x-mie");
+    let (mut count, mut seen) = (0, false);
+    let unknown_tags = options.unknown_tags;
+    // the file's first IPTC block is its main one, with the digest
+    let mut iptc = |data: &[u8], output: &mut Metadata, found: &mut Vec<String>| {
+        if seen {
+            found.extend(crate::iptc::extract_numbered(
+                data,
+                output,
+                &mut count,
+                unknown_tags,
+            ));
+        } else {
+            seen = true;
+            let digest = crate::photoshop::hex(&crate::photoshop::md5(data));
+            output
+                .tags
+                .push(Tag::new(Group::File, "CurrentIPTCDigest", digest.into()));
+            found.extend(crate::iptc::extract(data, output, unknown_tags));
+        }
+    };
+    let mut reader = Reader::new(&mut output, options, &mut budget, &mut iptc);
+    reader.file(&data);
+    let warnings = std::mem::take(&mut reader.warnings);
+    for (message, location) in warnings {
+        output.diagnostics.push(crate::Diagnostic {
+            offset: 0,
+            message,
+            location,
+        });
+    }
+    crate::exif::composites(&mut output);
+    Ok(output)
+}
+
+/// Rewrites a standalone MIE file, or creates one when there is no input,
+/// as the reference's `ProcessMIE` does: every document is rewritten, and
+/// the EXIF, IPTC, ICC and XMP edits go into its `Meta` group.
+pub(crate) fn rewrite(
+    input: Option<&mut (impl std::io::Read + std::io::Seek)>,
+    output: &mut impl std::io::Write,
+    edits: &[crate::Edit],
+    options: &crate::WriteOptions,
+) -> Result<crate::WriteReport, crate::Error> {
+    use super::jpeg::mie as writer;
+    use crate::{Edit, EditOutcome, iptc};
+
+    if edits.iter().any(|edit| {
+        edit.is_clear_all()
+            || matches!(edit, Edit::Remove(selector)
+                if selector.group == Some(Group::Mie) && selector.name.eq_ignore_ascii_case("All"))
+    }) {
+        return Err(crate::Error::UnsafeRewrite(
+            "Can't delete all meta information from MIE file",
+        ));
+    }
+    let data = match input {
+        Some(input) => {
+            let mut budget = crate::ReadOptions::default().max_metadata_bytes;
+            let len = input.seek(std::io::SeekFrom::End(0))?;
+            Some(super::blocks::bytes(input, 0..len, &mut budget)?)
+        }
+        None => None,
+    };
+    let takes_mie: Vec<usize> = (0..edits.len())
+        .filter(|&index| writer::takes(&edits[index]))
+        .collect();
+    let secondary = |edit: &Edit| {
+        edit.selector().is_some_and(|selector| {
+            selector.group.is_none()
+                && (exif::writes(selector)
+                    || iptc::writes(selector)
+                    || icc::writes(selector)
+                    || xmp::writes(selector))
+        })
+    };
+    let mie_edits: Vec<&Edit> = takes_mie.iter().map(|&index| &edits[index]).collect();
+    let mie_secondary: Vec<bool> = mie_edits.iter().map(|edit| secondary(edit)).collect();
+    let plan = writer::plan(&mie_edits, &mie_secondary)?;
+    let iptc_indices: Vec<usize> = (0..edits.len())
+        .filter(|&index| {
+            edits[index]
+                .selector()
+                .is_some_and(|selector| iptc::writes(selector) && !exif::writes(selector))
+        })
+        .collect();
+    let iptc_edits: Vec<&Edit> = iptc_indices.iter().map(|&index| &edits[index]).collect();
+    let exif_indices: Vec<usize> = (0..edits.len())
+        .filter(|&index| edits[index].selector().is_some_and(exif::writes))
+        .collect();
+    let exif_edits: Vec<Edit> = exif_indices
+        .iter()
+        .map(|&index| edits[index].clone())
+        .collect();
+    let xmp_indices: Vec<usize> = (0..edits.len())
+        .filter(|&index| {
+            edits[index].selector().is_some_and(|selector| {
+                xmp::writes(selector) && !exif::writes(selector) && !iptc::writes(selector)
+            })
+        })
+        .collect();
+    let xmp_edits: Vec<&Edit> = xmp_indices.iter().map(|&index| &edits[index]).collect();
+    let xmp_edit_only = vec![false; xmp_edits.len()];
+    let toolkit = xmp::toolkit(options);
+    let icc_indices: Vec<usize> = (0..edits.len())
+        .filter(|&index| edits[index].selector().is_some_and(icc::writes))
+        .collect();
+    let icc_pairs: Vec<_> = icc_indices
+        .iter()
+        .filter_map(|&index| match &edits[index] {
+            Edit::Set(selector, value) => Some((selector, Some(value))),
+            Edit::Remove(selector) => Some((selector, None)),
+            _ => None,
+        })
+        .collect();
+    let (icc, _) = icc::apply(false, icc_pairs)?;
+    let meta = writer::MetaEdits {
+        icc,
+        exif: &exif_edits,
+        options,
+        density: None,
+        xmp: &xmp_edits,
+        xmp_edit_only: &xmp_edit_only,
+        toolkit: &toolkit,
+    };
+    let mut report = crate::WriteReport {
+        outcomes: vec![EditOutcome::Absent; edits.len()],
+        warnings: Vec::new(),
+    };
+    let mut iptc_applied = vec![false; iptc_edits.len()];
+    let offset = options.iptc_time_offset_minutes;
+    let rewritten = match &data {
+        Some(data) => writer::edit(
+            data,
+            &iptc_edits,
+            Some(&meta),
+            &plan,
+            &mut iptc_applied,
+            offset,
+            &mut report.warnings,
+        )?,
+        None => writer::create(
+            &iptc_edits,
+            Some(&meta),
+            &plan,
+            &mut iptc_applied,
+            offset,
+            &mut report.warnings,
+        )?,
+    };
+    for (index, applied) in iptc_indices
+        .iter()
+        .zip(iptc_applied)
+        .chain(takes_mie.iter().zip(plan.applied()))
+    {
+        if applied {
+            report.outcomes[*index] = EditOutcome::Applied;
+        }
+    }
+    // shortcut: the writer does not report which EXIF, ICC or XMP edit landed
+    // in `Meta`, so they count as applied when the file changed; track them
+    // per edit if a caller needs the finer outcome.
+    let changed = data
+        .as_deref()
+        .map_or(!rewritten.is_empty(), |data| data != rewritten);
+    if changed {
+        for &index in exif_indices.iter().chain(&xmp_indices).chain(&icc_indices) {
+            report.outcomes[index] = EditOutcome::Applied;
+        }
+    }
+    if !changed || !report.changed() {
+        if let Some(data) = &data {
+            output.write_all(data)?;
+        }
+        return Ok(report);
+    }
+    output.write_all(&rewritten)?;
+    Ok(report)
 }
 
 #[cfg(test)]
