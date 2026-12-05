@@ -108,6 +108,8 @@ enum Family {
     Exif,
     Iptc,
     Digest,
+    /// The density fields of the JFIF APP0 segment
+    Jfif,
     Icc,
     Xmp,
     Trailer,
@@ -169,8 +171,10 @@ fn route(edit: &Edit) -> Result<Family, Error> {
         Ok(Family::Exif)
     } else if iptc::writes(selector) {
         Ok(Family::Iptc)
-    } else if photoshop::writes_digest(selector) {
+    } else if photoshop::writes_resource(selector) {
         Ok(Family::Digest)
+    } else if writes_jfif(selector) {
+        Ok(Family::Jfif)
     } else if icc::writes(selector) {
         Ok(Family::Icc)
     } else if xmp::writes(selector) {
@@ -208,6 +212,9 @@ pub(crate) fn rewrite(
     let keep_block = |block| clear_pos.is_some_and(|pos| edits[pos].keeps_block(block));
     let mut cleared = vec![false; segments.len()];
     let mut initial_exif_segments = Vec::new();
+    // the first JFIF APP0 (index, data) and whether an Adobe APP14 exists
+    let mut jfif_segment: Option<(usize, Vec<u8>)> = None;
+    let mut adobe = false;
     for (index, part) in segments.iter().enumerate() {
         let bytes = if matches!(part.marker, 0xe0..=0xef) {
             part.bytes(input)?
@@ -248,6 +255,9 @@ pub(crate) fn rewrite(
                 if let [b'J', b'F', b'I', b'F', 0, _, _, unit, x1, x2, y1, y2, ..] =
                     bytes.as_slice()
                 {
+                    if jfif_segment.is_none() {
+                        jfif_segment = Some((index, bytes.clone()));
+                    }
                     density = Some(Density {
                         unit: *unit,
                         x: u16::from_be_bytes([*x1, *x2]),
@@ -255,6 +265,7 @@ pub(crate) fn rewrite(
                     });
                 }
             }
+            0xee if bytes.starts_with(b"Adobe") => adobe = true,
             0xe1 if bytes.starts_with(EXIF_ID) => match exif_segments.last_mut() {
                 Some((_, last, joined))
                     if *last + 1 == index && !super::is_tiff(&bytes[EXIF_ID.len()..]) =>
@@ -368,7 +379,22 @@ pub(crate) fn rewrite(
     }
 
     let iptc_edits: Vec<&Edit> = select(Family::Iptc).collect();
-    let digest_edits: Vec<_> = select(Family::Digest).map(selector_and_value).collect();
+    // Photoshop resources, and the existing resolutions unqualified EXIF edits also update
+    let digest_indices: Vec<usize> = (routes.iter().enumerate())
+        .filter(|(index, route)| {
+            **route == Family::Digest
+                || (**route == Family::Exif
+                    && matches!(active_edits[*index], Edit::Set(..) | Edit::Remove(_))
+                    && active_edits[*index]
+                        .selector()
+                        .is_some_and(photoshop::shadows_resource))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let digest_edits: Vec<_> = digest_indices
+        .iter()
+        .map(|&index| selector_and_value(&active_edits[index]))
+        .collect();
     let mut irb_changes = Vec::new();
     let mut iptc_applied = vec![false; iptc_edits.len()];
     let mut digest_applied = vec![false; digest_edits.len()];
@@ -406,7 +432,7 @@ pub(crate) fn rewrite(
             let rewritten = new_irb.as_deref().unwrap_or(original);
             let after = photoshop::first_iptc_block(rewritten)?;
             let (digested, applied) =
-                photoshop::apply_digest(rewritten, &digest_edits, block, after)?;
+                photoshop::apply_resources(rewritten, &digest_edits, block, after)?;
             for (combined, applied) in digest_applied.iter_mut().zip(applied) {
                 *combined |= applied;
             }
@@ -464,21 +490,47 @@ pub(crate) fn rewrite(
         warnings.push(icc::DELETED_WARNING.to_owned());
     }
 
-    let (mut exif_outcomes, mut iptc_outcomes, mut digest_outcomes, mut icc_outcomes) = (
+    // JFIF density, and the existing fields unqualified resolution edits also update
+    let jfif_indices: Vec<usize> = (routes.iter().enumerate())
+        .filter(|(index, route)| {
+            **route == Family::Jfif
+                || (**route == Family::Exif
+                    && matches!(active_edits[*index], Edit::Set(..))
+                    && active_edits[*index].selector().is_some_and(shadows_jfif))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    let jfif_edits: Vec<_> = jfif_indices
+        .iter()
+        .map(|&index| selector_and_value(&active_edits[index]))
+        .collect();
+    let (new_jfif, jfif_applied) = apply_jfif(
+        jfif_segment.as_ref().map(|(_, data)| data.as_slice()),
+        &jfif_edits,
+        !adobe,
+        &mut warnings,
+    )?;
+    let (mut exif_outcomes, mut iptc_outcomes, (), mut icc_outcomes) = (
         exif_applied.iter().copied(),
         iptc_applied.into_iter(),
-        digest_applied.into_iter(),
+        (),
         icc_applied.iter().copied(),
     );
     let mut applied_xmp = vec![false; active_edits.len()];
     for ((index, _), applied) in xmp_indices.iter().zip(&xmp_applied) {
         applied_xmp[*index] |= applied;
     }
+    for (index, applied) in digest_indices.iter().zip(digest_applied) {
+        applied_xmp[*index] |= applied;
+    }
+    for (index, applied) in jfif_indices.iter().zip(&jfif_applied) {
+        applied_xmp[*index] |= applied;
+    }
     for (route, xmp_done) in routes.iter().zip(applied_xmp) {
         let applied = match route {
             Family::Exif => exif_outcomes.next(),
             Family::Iptc => iptc_outcomes.next(),
-            Family::Digest => digest_outcomes.next(),
+            Family::Digest | Family::Jfif => Some(false),
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => Some(false),
             Family::Trailer | Family::Mpf | Family::Mie | Family::Soft => Some(false),
@@ -637,6 +689,22 @@ pub(crate) fn rewrite(
         } else {
             let at = insertion(&segments, &classes, &cleared, Class::Icc);
             splices.push((at, at, bytes));
+        }
+    }
+    if let Some(data) = new_jfif {
+        let mut bytes = vec![0xff, 0xe0];
+        bytes.extend(
+            u16::try_from(data.len() + 2)
+                .expect("short JFIF")
+                .to_be_bytes(),
+        );
+        bytes.extend(&data);
+        match &jfif_segment {
+            Some((index, _)) => {
+                splices.push((segments[*index].start, segments[*index].data.end, bytes));
+            }
+            // a new JFIF segment goes first, after the start of image
+            None => splices.push((2, 2, bytes)),
         }
     }
     if clear_mpf {
@@ -923,6 +991,107 @@ fn extended_segments(guid: &str, data: &[u8]) -> Vec<u8> {
         out.extend(chunk);
     }
     out
+}
+
+const JFIF_FIELDS: [&str; 3] = ["ResolutionUnit", "XResolution", "YResolution"];
+
+fn jfif_field(selector: &TagSelector) -> Option<usize> {
+    JFIF_FIELDS
+        .iter()
+        .position(|name| name.eq_ignore_ascii_case(&selector.name))
+}
+
+fn writes_jfif(selector: &TagSelector) -> bool {
+    selector.group == Some(Group::Jfif) && jfif_field(selector).is_some()
+}
+
+/// An unqualified edit that EXIF takes and that also updates existing JFIF.
+fn shadows_jfif(selector: &TagSelector) -> bool {
+    selector.group.is_none() && jfif_field(selector).is_some()
+}
+
+/// Edits the density of the JFIF APP0 `data`, as the reference's binary
+/// data writer does: the fields are mandatory, so deletes do nothing, and
+/// a missing segment is created only by a `JFIF:` edit.
+fn apply_jfif(
+    data: Option<&[u8]>,
+    edits: &[(&TagSelector, Option<&Value>)],
+    may_create: bool,
+    warnings: &mut Vec<String>,
+) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
+    let mut applied = vec![false; edits.len()];
+    // the reference refuses a value out of range before it looks at the file
+    for (selector, value) in edits {
+        if selector.group == Some(Group::Jfif)
+            && jfif_field(selector) != Some(0)
+            && let Some(value) = value
+            && match value {
+                Value::Text(text) => text.trim().parse::<f64>().ok(),
+                other => other.as_f64(),
+            }
+            .is_some_and(|number| number > 65535.0)
+        {
+            return Err(Error::InvalidValue {
+                tag: (*selector).clone(),
+                reason: "Value above int16u maximum",
+            });
+        }
+    }
+    let creates = data.is_none()
+        && edits
+            .iter()
+            .any(|(selector, value)| value.is_some() && selector.group == Some(Group::Jfif));
+    if creates && !may_create {
+        warnings.push("Not creating JFIF in JPEG with Adobe APP14".into());
+        return Ok((None, applied));
+    }
+    let mut out = match data {
+        Some(data) if data.len() >= 12 => data.to_vec(),
+        Some(_) => return Ok((None, applied)),
+        None if creates => b"JFIF\0\x01\x02\x01\0\x48\0\x48\0\0".to_vec(),
+        None => return Ok((None, applied)),
+    };
+    for ((selector, value), applied) in edits.iter().zip(&mut applied) {
+        let Some(value) = value else {
+            continue;
+        };
+        let field = jfif_field(selector).expect("JFIF field");
+        let number = match value {
+            Value::Text(text) => text.trim().parse::<f64>().ok(),
+            other => other.as_f64(),
+        };
+        if field == 0 {
+            let unit = match value {
+                Value::Text(text) if text.eq_ignore_ascii_case("None") => Some(0),
+                Value::Text(text) if text.eq_ignore_ascii_case("inches") => Some(1),
+                Value::Text(text) if text.eq_ignore_ascii_case("cm") => Some(2),
+                Value::Unsigned(_) | Value::Signed(_) => number
+                    .filter(|unit| (0.0..=255.0).contains(unit))
+                    .map(|unit| unit as u8),
+                _ => None,
+            };
+            if let Some(unit) = unit {
+                out[7] = unit;
+                *applied = true;
+            }
+            continue;
+        }
+        let Some(number) = number.filter(|number| number.fract() == 0.0 && *number >= 0.0) else {
+            continue;
+        };
+        if number > 65535.0 {
+            // an unqualified edit still goes to EXIF
+            warnings.push(format!(
+                "Value above int16u maximum for JFIF:{}",
+                JFIF_FIELDS[field]
+            ));
+            continue;
+        }
+        let at = 6 + field * 2;
+        out[at..at + 2].copy_from_slice(&(number as u16).to_be_bytes());
+        *applied = true;
+    }
+    Ok((applied.contains(&true).then_some(out), applied))
 }
 
 fn selector_and_value(edit: &Edit) -> (&TagSelector, Option<&Value>) {

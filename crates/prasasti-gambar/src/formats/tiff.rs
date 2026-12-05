@@ -245,7 +245,7 @@ pub(crate) fn rewrite(
                 selector.group.is_none()
                     && (exif::writes(selector)
                         || iptc::writes(selector)
-                        || photoshop::writes_digest(selector)
+                        || photoshop::writes_resource(selector)
                         || icc::writes(selector)
                         || xmp::writes(selector))
             })
@@ -264,7 +264,7 @@ pub(crate) fn rewrite(
                 selector.group.is_none()
                     && (exif::writes(selector)
                         || iptc::writes(selector)
-                        || photoshop::writes_digest(selector)
+                        || photoshop::writes_resource(selector)
                         || icc::writes(selector)
                         || xmp::writes(selector)
                         || mie::writes(selector))
@@ -331,12 +331,15 @@ pub(crate) fn rewrite(
             if active {
                 exif_positions.push(index);
                 exif_edits.push(edit.clone());
+                if photoshop::shadows_resource(selector) {
+                    digest_edits.push((index, (selector, value)));
+                }
             }
         } else if iptc::writes(selector) {
             if active {
                 iptc_edits.push((index, edit));
             }
-        } else if photoshop::writes_digest(selector) {
+        } else if photoshop::writes_resource(selector) {
             if active {
                 digest_edits.push((index, (selector, value)));
             }
@@ -441,7 +444,7 @@ pub(crate) fn rewrite(
         save_outcomes(&mut outcomes, &xmp_edits, edited.xmp);
     }
     if !digest_edits.is_empty() {
-        let (digested, applied) = photoshop::apply_digest(
+        let (digested, applied) = photoshop::apply_resources(
             new_irb.as_deref().or(original_irb).unwrap_or_default(),
             &values(&digest_edits),
             original_iptc,

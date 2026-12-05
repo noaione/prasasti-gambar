@@ -10,8 +10,8 @@ use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 use self::resource::{Out, resource};
 
 pub(crate) use write::{
-    apply_digest, edit_iptc_resources, edit_tiff_resources, first_iptc_block, iptc_block,
-    with_iptc, writes_digest,
+    apply_resources, edit_iptc_resources, edit_tiff_resources, first_iptc_block, iptc_block,
+    push as push_resource, shadows_resource, with_iptc, writes_resource,
 };
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
