@@ -1089,6 +1089,10 @@ impl Builder<'_> {
             }
             return;
         }
+        // the reference's ValueConv gives undef, so the tag is not stored
+        if too_short(&raw, value_code) {
+            return;
+        }
         let (raw, display) = convert(raw, kind, conversion, value_code, print_code);
         // lang-alt items are alternatives, not list items
         if kind == Some(Kind::LangAlt)
@@ -1143,6 +1147,16 @@ impl Builder<'_> {
             self.simple(location, name, raw, display);
         }
     }
+}
+
+/// Whether base64 data is too short for the number its conversion unpacks.
+fn too_short(raw: &Value, code: Convert) -> bool {
+    let need = match code {
+        Convert::Base64Double => 8,
+        Convert::Base64Long => 4,
+        _ => return false,
+    };
+    decode_base64(&raw.to_string()).len() < need
 }
 
 /// The value and print conversions of a tag's raw value.
@@ -1204,8 +1218,6 @@ fn convert(
                     .join("."),
             )
         }
-        // shortcut: data too short for its number keeps the raw value, where
-        // the reference drops the tag; handle it if a file has one
         (Convert::Base64Double, raw) => match le_double(&decode_base64(&raw.to_string()), 0) {
             Some(number) => Value::Float(number),
             None => raw,

@@ -720,6 +720,7 @@ fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized
         }
         let (value, attrs) = &packet.capture[path];
         let last_prop = props.len() - 1;
+        let mut dummy = false;
         for n in current.len()..last_prop {
             let prop = props[n].clone();
             current.push(prop.clone());
@@ -729,10 +730,20 @@ fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized
             if name != DESCRIPTION
                 && (!next.starts_with("rdf:") || (next == "rdf:type" && n + 1 == last_prop))
             {
+                // an empty structure holds only the placeholder field
+                if next.ends_with(":~dummy~") {
+                    body.push_str(" rdf:parseType='Resource'/>\n");
+                    current.pop();
+                    dummy = true;
+                    break;
+                }
                 body.push_str(" rdf:parseType='Resource'>\n");
             } else {
                 body.push_str(">\n");
             }
+        }
+        if dummy || (value.is_empty() && props[last_prop].ends_with(":~dummy~")) {
+            continue;
         }
         let name = props[last_prop].split(' ').next().unwrap_or_default();
         body.push_str(&format!("{}<{name}", " ".repeat(current.len() + 1)));
@@ -1738,7 +1749,7 @@ type Props = Vec<(String, Captured)>;
 static STRUCT_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
     catalog::STRUCTS
         .iter()
-        .map(|&(group, id, name, list, avoided, _)| {
+        .map(|&(group, id, name, list, avoided, ..)| {
             let list = if list { List::Bag } else { List::Single };
             let flags = if avoided { AVOID } else { 0 };
             (
@@ -1827,6 +1838,59 @@ fn struct_fields(group: &str, parent: &str) -> Vec<(&'static str, &'static Entry
         .collect()
 }
 
+/// The reference's wildcard field of a variable-namespace structure: the
+/// XMP tag of that name, optionally `XMP-group:` qualified or with a
+/// language, ranked like its tag lookup (the first in table order, avoided
+/// tags last). Returns the field key, the tag and the language.
+fn any_tag(key: &str) -> Option<(String, &'static Entry, Option<String>)> {
+    let (group, name) = match key.rsplit_once(':') {
+        Some((group, name)) if !group.is_empty() && !name.is_empty() => {
+            let group = group.to_ascii_lowercase();
+            (Some(group).filter(|group| group != "xmp"), name)
+        }
+        _ => (None, key),
+    };
+    let pick = |name: &str, lang_alt: bool| {
+        let mut found: Vec<(usize, &'static Entry)> = catalog::TAGS
+            .iter()
+            .chain(STRUCT_ENTRIES.iter())
+            .filter(|entry| entry.2.eq_ignore_ascii_case(name))
+            .filter(|entry| !lang_alt || entry.3 == Kind::LangAlt)
+            .filter(|entry| {
+                group
+                    .as_ref()
+                    .is_none_or(|group| *group == format!("xmp-{}", entry.0.to_ascii_lowercase()))
+            })
+            .filter_map(|entry| {
+                let at = catalog::LOOKUP_ORDER.iter().position(|g| *g == entry.0)?;
+                Some((at, entry))
+            })
+            .collect();
+        found.sort_by_key(|(at, _)| *at);
+        found
+            .iter()
+            .find(|(_, entry)| entry.8 & AVOID == 0)
+            .or(found.first())
+            .map(|(_, entry)| *entry)
+    };
+    let (entry, lang) = match pick(name, false) {
+        Some(entry) => (entry, None),
+        None => {
+            let (base, lang) = name.split_once('-')?;
+            let lang = super::standard_lang(&lang.replace('_', "-"));
+            (pick(base, true)?, Some(lang))
+        }
+    };
+    let mut tag = entry.2.to_owned();
+    if group.is_some() {
+        tag = format!("XMP-{}:{tag}", entry.0);
+    }
+    if let Some(lang) = &lang {
+        tag = format!("{tag}-{lang}");
+    }
+    Some((tag, entry, lang))
+}
+
 /// The tag ID of a field's relative property path.
 fn field_id(rel: &str) -> &str {
     let prop = rel.split('/').next().unwrap_or(rel);
@@ -1864,13 +1928,7 @@ fn struct_values(
         let mut warn = None;
         let props = structure(entry.0, path, struct_name(entry), fields, &mut warn);
         if props.is_empty() {
-            // shortcut: an empty structure is refused, where the reference
-            // writes a placeholder field; add one if anyone needs it
-            return Err(if warn.is_some() {
-                "no field of the structure can be written"
-            } else {
-                "empty structures are not written"
-            });
+            return Err("no field of the structure can be written");
         }
         if let Some(warn) = warn
             && !warnings.contains(&warn)
@@ -1891,9 +1949,14 @@ fn structure(
     fields: &[(String, Value)],
     warn: &mut Option<String>,
 ) -> Props {
-    // shortcut: a structure without a namespace (mwg-rs extensions) takes
-    // any XMP tag as a field in the reference; here it has none, which
-    // refuses its fields, until someone writes them
+    let namespace = catalog::STRUCTS
+        .iter()
+        .find(|s| s.0 == group && catalog_path(s.0, s.1) == Some(parent))
+        .map_or("", |s| s.6);
+    if fields.is_empty() {
+        // the reference's placeholder field, written as an empty resource
+        return vec![(format!("{namespace}:~dummy~"), Captured::default())];
+    }
     let table = struct_fields(group, parent);
     let find = |key: &str| {
         table
@@ -1913,7 +1976,24 @@ fn structure(
         // a trailing '#' only disables print conversion, which is not applied
         let key = key.strip_suffix('#').unwrap_or(key);
         if let Some((rel, entry)) = find(key) {
-            found.push((field_id(rel).to_owned(), rel, entry, None, value));
+            found.push((
+                field_id(rel).to_owned(),
+                rel.to_owned(),
+                entry,
+                None,
+                value,
+                false,
+            ));
+            continue;
+        }
+        if namespace.is_empty() {
+            // a variable-namespace structure takes any XMP tag as a field
+            match any_tag(key) {
+                Some((tag, entry, lang)) => {
+                    found.push((tag, property_path(entry), entry, lang, value, true));
+                }
+                None => *warn = Some(format!("'{key}' is not a writable XMP tag")),
+            }
             continue;
         }
         // a lang-alt alternative is the field ID and a language code
@@ -1926,10 +2006,11 @@ fn structure(
             Some((rel, entry, lang)) => {
                 found.push((
                     format!("{}-{lang}", field_id(rel)),
-                    rel,
+                    rel.to_owned(),
                     entry,
                     Some(lang),
                     value,
+                    false,
                 ));
             }
             None => *warn = Some(format!("'{key}' is not a field of {name}")),
@@ -1939,15 +2020,21 @@ fn structure(
     found.sort_by(|a, b| a.0.cmp(&b.0));
     let mut lang_index: HashMap<String, usize> = HashMap::new();
     let mut props = Props::new();
-    for (tag, rel, entry, lang, value) in found {
+    for (tag, rel, entry, lang, value, wildcard) in found {
         if is_struct(entry) {
-            match nested((group, parent, name), &tag, rel, entry, value, warn) {
+            // a wildcard structure's fields are listed under its own path
+            let inner = if wildcard {
+                rel.clone()
+            } else {
+                format!("{parent}/{rel}")
+            };
+            match nested((entry.0, &inner, name), &tag, &rel, entry, value, warn) {
                 Ok(nested) => props.extend(nested),
                 Err(message) => *warn = Some(message),
             }
             continue;
         }
-        match field(name, &tag, rel, entry, value) {
+        match field(name, &tag, &rel, entry, value) {
             Ok(items) => {
                 for (path, value) in items {
                     props.push(new_tag(
@@ -1997,19 +2084,18 @@ fn new_tag(
 /// The properties of a structure field, relative to the outer structure
 /// (its namespace, catalog path and name), or the reason it is skipped.
 fn nested(
-    (group, parent, name): (&str, &str, &str),
+    (group, inner, name): (&str, &str, &str),
     tag: &str,
     rel: &str,
     entry: &Entry,
     value: &Value,
     warn: &mut Option<String>,
 ) -> Result<Props, String> {
-    let inner = format!("{parent}/{rel}");
     let mut one = |fields: &[(String, Value)], at: &str| -> Result<Props, String> {
         let mut own = None;
-        let props = structure(group, &inner, struct_name(entry), fields, &mut own);
+        let props = structure(group, inner, struct_name(entry), fields, &mut own);
         if props.is_empty() {
-            return Err(own.unwrap_or_else(|| "empty structures are not written".to_owned()));
+            return Err(own.unwrap_or_else(|| format!("no field of {tag} can be written")));
         }
         if own.is_some() {
             *warn = own;

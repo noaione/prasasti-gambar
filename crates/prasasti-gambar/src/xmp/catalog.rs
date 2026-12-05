@@ -60404,9 +60404,10 @@ pub(super) const PATHS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// (namespace, tag ID, name, list, avoided, structure name) of the structure
-/// tags.
-pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
+/// (namespace, tag ID, name, list, avoided, structure name, structure
+/// namespace or "" when its fields may come from any namespace) of the
+/// structure tags.
+pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str, &str)] = &[
     (
         "Device",
         "AppInfo",
@@ -60414,6 +60415,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Google AppInfo",
+        "AppInfo",
     ),
     (
         "Device",
@@ -60422,6 +60424,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceCameras",
+        "Device",
     ),
     (
         "Device",
@@ -60430,6 +60433,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceCamera",
+        "Camera",
     ),
     (
         "Device",
@@ -60438,6 +60442,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google AppInfo",
+        "AppInfo",
     ),
     (
         "Device",
@@ -60446,6 +60451,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceDepthMap",
+        "DepthMap",
     ),
     (
         "Device",
@@ -60454,6 +60460,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceImage",
+        "Image",
     ),
     (
         "Device",
@@ -60462,6 +60469,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceImagingModel",
+        "ImagingModel",
     ),
     (
         "Device",
@@ -60470,6 +60478,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceLightEstimate",
+        "LightEstimate",
     ),
     (
         "Device",
@@ -60478,6 +60487,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DevicePointCloud",
+        "PointCloud",
     ),
     (
         "Device",
@@ -60486,6 +60496,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google Pose",
+        "Pose",
     ),
     (
         "Device",
@@ -60494,6 +60505,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google VendorInfo",
+        "VendorInfo",
     ),
     (
         "Device",
@@ -60502,6 +60514,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Google DeviceContainer",
+        "Container",
     ),
     (
         "Device",
@@ -60510,6 +60523,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceDirectory",
+        "Container",
     ),
     (
         "Device",
@@ -60518,6 +60532,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceItem",
+        "Item",
     ),
     (
         "Device",
@@ -60526,6 +60541,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Google EarthPose",
+        "EarthPose",
     ),
     (
         "Device",
@@ -60534,6 +60550,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DevicePlanes",
+        "Device",
     ),
     (
         "Device",
@@ -60542,6 +60559,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DevicePlane",
+        "Plane",
     ),
     (
         "Device",
@@ -60550,8 +60568,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google Pose",
+        "Pose",
     ),
-    ("Device", "Pose", "Pose", false, false, "Google Pose"),
+    (
+        "Device",
+        "Pose",
+        "Pose",
+        false,
+        false,
+        "Google Pose",
+        "Pose",
+    ),
     (
         "Device",
         "Profiles",
@@ -60559,6 +60586,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceProfiles",
+        "Device",
     ),
     (
         "Device",
@@ -60567,6 +60595,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google DeviceProfile",
+        "Profile",
     ),
     (
         "Device",
@@ -60575,6 +60604,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Google VendorInfo",
+        "VendorInfo",
     ),
     (
         "GContainer",
@@ -60583,6 +60613,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google Directory",
+        "",
     ),
     (
         "GContainer",
@@ -60591,6 +60622,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Google Item",
+        "GItem",
     ),
     (
         "MP",
@@ -60599,6 +60631,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Microsoft RegionInfo",
+        "MPRI",
     ),
     (
         "MP",
@@ -60607,6 +60640,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Microsoft Regions",
+        "MPReg",
     ),
     (
         "acdsee-rs",
@@ -60615,6 +60649,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "ACDSeeRegionInfo",
+        "acdsee-rs",
     ),
     (
         "acdsee-rs",
@@ -60623,6 +60658,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "ACDSeeDimensions",
+        "acdsee-stDim",
     ),
     (
         "acdsee-rs",
@@ -60631,6 +60667,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "ACDSeeRegion",
+        "acdsee-rs",
     ),
     (
         "acdsee-rs",
@@ -60639,6 +60676,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "ACDSeeArea",
+        "acdsee-stArea",
     ),
     (
         "acdsee-rs",
@@ -60647,6 +60685,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "ACDSeeArea",
+        "acdsee-stArea",
     ),
     (
         "crd",
@@ -60655,6 +60694,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "Correction",
+        "crs",
     ),
     (
         "crd",
@@ -60663,6 +60703,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60671,6 +60712,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60679,6 +60721,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60687,6 +60730,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60695,6 +60739,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60703,6 +60748,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60711,6 +60757,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "DepthBasedCorr",
+        "crs",
     ),
     (
         "crd",
@@ -60719,6 +60766,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60727,6 +60775,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60735,6 +60784,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60743,6 +60793,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60751,6 +60802,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "DepthMapInfo",
+        "crs",
     ),
     (
         "crd",
@@ -60759,6 +60811,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "Correction",
+        "crs",
     ),
     (
         "crd",
@@ -60767,6 +60820,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60775,6 +60829,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60783,6 +60838,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60791,6 +60847,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60799,6 +60856,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60807,9 +60865,12 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
-    ("crd", "LensBlur", "LensBlur", false, true, "LensBlur"),
-    ("crd", "Look", "Look", false, true, "Look"),
+    (
+        "crd", "LensBlur", "LensBlur", false, true, "LensBlur", "crs",
+    ),
+    ("crd", "Look", "Look", false, true, "Look", "crs"),
     (
         "crd",
         "LookParameters",
@@ -60817,6 +60878,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "LookParms",
+        "crs",
     ),
     (
         "crd",
@@ -60825,6 +60887,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "Correction",
+        "crs",
     ),
     (
         "crd",
@@ -60833,6 +60896,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60841,6 +60905,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60849,6 +60914,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60857,6 +60923,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60865,6 +60932,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60873,6 +60941,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60881,6 +60950,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "Correction",
+        "crs",
     ),
     (
         "crd",
@@ -60889,6 +60959,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60897,6 +60968,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60905,6 +60977,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60913,6 +60986,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60921,6 +60995,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60929,6 +61004,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60937,6 +61013,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "RangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60945,6 +61022,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "MapInfo",
+        "crs",
     ),
     (
         "crd",
@@ -60953,6 +61031,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "RetouchArea",
+        "crs",
     ),
     (
         "crd",
@@ -60961,6 +61040,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crd",
@@ -60969,6 +61049,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crd",
@@ -60977,6 +61058,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "AreaModels",
+        "crs",
     ),
     (
         "crd",
@@ -60985,6 +61067,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "CorrectionMask",
+        "crs",
     ),
     (
         "creatorAtom",
@@ -60993,8 +61076,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "AEProjectLink",
+        "creatorAtom",
     ),
-    ("creatorAtom", "macAtom", "MacAtom", false, false, "MacAtom"),
+    (
+        "creatorAtom",
+        "macAtom",
+        "MacAtom",
+        false,
+        false,
+        "MacAtom",
+        "creatorAtom",
+    ),
     (
         "creatorAtom",
         "windowsAtom",
@@ -61002,6 +61094,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "WindowsAtom",
+        "creatorAtom",
     ),
     (
         "crs",
@@ -61010,6 +61103,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Correction",
+        "crs",
     ),
     (
         "crs",
@@ -61018,6 +61112,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61026,6 +61121,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61034,6 +61130,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61042,6 +61139,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61050,6 +61148,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61058,6 +61157,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61066,6 +61166,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "DepthBasedCorr",
+        "crs",
     ),
     (
         "crs",
@@ -61074,6 +61175,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61082,6 +61184,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61090,6 +61193,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61098,6 +61202,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61106,6 +61211,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DepthMapInfo",
+        "crs",
     ),
     (
         "crs",
@@ -61114,6 +61220,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Correction",
+        "crs",
     ),
     (
         "crs",
@@ -61122,6 +61229,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61130,6 +61238,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61138,6 +61247,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61146,6 +61256,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61154,6 +61265,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61162,9 +61274,12 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
-    ("crs", "LensBlur", "LensBlur", false, false, "LensBlur"),
-    ("crs", "Look", "Look", false, false, "Look"),
+    (
+        "crs", "LensBlur", "LensBlur", false, false, "LensBlur", "crs",
+    ),
+    ("crs", "Look", "Look", false, false, "Look", "crs"),
     (
         "crs",
         "LookParameters",
@@ -61172,6 +61287,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "LookParms",
+        "crs",
     ),
     (
         "crs",
@@ -61180,6 +61296,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Correction",
+        "crs",
     ),
     (
         "crs",
@@ -61188,6 +61305,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61196,6 +61314,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61204,6 +61323,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61212,6 +61332,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61220,6 +61341,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61228,6 +61350,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61236,6 +61359,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Correction",
+        "crs",
     ),
     (
         "crs",
@@ -61244,6 +61368,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61252,6 +61377,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61260,6 +61386,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61268,6 +61395,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61276,6 +61404,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61284,6 +61413,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61292,6 +61422,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "RangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61300,6 +61431,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "MapInfo",
+        "crs",
     ),
     (
         "crs",
@@ -61308,6 +61440,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "RetouchArea",
+        "crs",
     ),
     (
         "crs",
@@ -61316,6 +61449,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
     (
         "crs",
@@ -61324,6 +61458,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrRangeMask",
+        "crs",
     ),
     (
         "crs",
@@ -61332,6 +61467,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "AreaModels",
+        "crs",
     ),
     (
         "crs",
@@ -61340,8 +61476,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CorrectionMask",
+        "crs",
     ),
-    ("dwc", "Event", "DCEvent", false, false, "DarwinCore Event"),
+    (
+        "dwc",
+        "Event",
+        "DCEvent",
+        false,
+        false,
+        "DarwinCore Event",
+        "dwc",
+    ),
     (
         "dwc",
         "FossilSpecimen",
@@ -61349,6 +61494,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore MaterialSample",
+        "dwc",
     ),
     (
         "dwc",
@@ -61357,6 +61503,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore GeologicalContext",
+        "dwc",
     ),
     (
         "dwc",
@@ -61365,6 +61512,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore Event",
+        "dwc",
     ),
     (
         "dwc",
@@ -61373,6 +61521,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore Identification",
+        "dwc",
     ),
     (
         "dwc",
@@ -61381,6 +61530,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore MaterialSample",
+        "dwc",
     ),
     (
         "dwc",
@@ -61389,6 +61539,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore Event",
+        "dwc",
     ),
     (
         "dwc",
@@ -61397,6 +61548,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore MaterialSample",
+        "dwc",
     ),
     (
         "dwc",
@@ -61405,6 +61557,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore MeasurementOrFact",
+        "dwc",
     ),
     (
         "dwc",
@@ -61413,6 +61566,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore Occurrence",
+        "dwc",
     ),
     (
         "dwc",
@@ -61421,6 +61575,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore Organism",
+        "dwc",
     ),
     (
         "dwc",
@@ -61429,8 +61584,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore MaterialSample",
+        "dwc",
     ),
-    ("dwc", "Record", "Record", false, false, "DarwinCore Record"),
+    (
+        "dwc",
+        "Record",
+        "Record",
+        false,
+        false,
+        "DarwinCore Record",
+        "dwc",
+    ),
     (
         "dwc",
         "ResourceRelationship",
@@ -61438,8 +61602,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore ResourceRelationship",
+        "dwc",
     ),
-    ("dwc", "Taxon", "Taxon", false, false, "DarwinCore Taxon"),
+    (
+        "dwc",
+        "Taxon",
+        "Taxon",
+        false,
+        false,
+        "DarwinCore Taxon",
+        "dwc",
+    ),
     (
         "dwc",
         "dctermsLocation",
@@ -61447,6 +61620,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DarwinCore DCTermsLocation",
+        "dwc",
     ),
     (
         "exif",
@@ -61455,6 +61629,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "CFAPattern",
+        "exif",
     ),
     (
         "exif",
@@ -61463,8 +61638,9 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DeviceSettings",
+        "exif",
     ),
-    ("exif", "Flash", "Flash", false, false, "Flash"),
+    ("exif", "Flash", "Flash", false, false, "Flash", "exif"),
     (
         "exif",
         "OECF",
@@ -61472,6 +61648,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "OECF",
+        "exif",
     ),
     (
         "exif",
@@ -61480,6 +61657,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "OECF",
+        "exif",
     ),
     (
         "exifEX",
@@ -61488,6 +61666,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "CompImageExp",
+        "exifEX",
     ),
     (
         "exifEX",
@@ -61496,6 +61675,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "DevelopmentType",
+        "exifEX",
     ),
     (
         "exifEX",
@@ -61504,6 +61684,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "LearningOptOutIn",
+        "exifEX",
     ),
     (
         "ics",
@@ -61512,6 +61693,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "SubVersion",
+        "ics",
     ),
     (
         "ics",
@@ -61520,6 +61702,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "ics",
@@ -61528,6 +61711,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "ics",
@@ -61536,6 +61720,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "ics",
@@ -61544,6 +61729,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "ics",
@@ -61552,6 +61738,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "ics",
@@ -61560,6 +61747,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TagStructure",
+        "ics",
     ),
     (
         "iptcCore",
@@ -61568,6 +61756,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ContactInfo",
+        "Iptc4xmpCore",
     ),
     (
         "iptcExt",
@@ -61576,6 +61765,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CVTermDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61584,6 +61774,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ArtworkOrObjectDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61592,6 +61783,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61600,6 +61792,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "EntityWithRole",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61608,6 +61801,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "EntityWithRole",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61616,6 +61810,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "TextRegion",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61624,6 +61819,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Area",
+        "stArea",
     ),
     (
         "iptcExt",
@@ -61632,6 +61828,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "QualifiedLink",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61640,6 +61837,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "EEREDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61648,9 +61846,26 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "EpisodeOrSeason",
+        "Iptc4xmpExt",
     ),
-    ("iptcExt", "EventExt", "ShownEvent", true, false, "Entity"),
-    ("iptcExt", "Genre", "Genre", true, false, "CVTermDetails"),
+    (
+        "iptcExt",
+        "EventExt",
+        "ShownEvent",
+        true,
+        false,
+        "Entity",
+        "Iptc4xmpExt",
+    ),
+    (
+        "iptcExt",
+        "Genre",
+        "Genre",
+        true,
+        false,
+        "CVTermDetails",
+        "Iptc4xmpExt",
+    ),
     (
         "iptcExt",
         "ImageRegion",
@@ -61658,6 +61873,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ImageRegion",
+        "",
     ),
     (
         "iptcExt",
@@ -61666,6 +61882,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61674,6 +61891,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61682,6 +61900,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "RegionBoundary",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61690,6 +61909,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "BoundaryPoint",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61698,6 +61918,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "LEREDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61706,6 +61927,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "LocationDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61714,6 +61936,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "LocationDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61722,6 +61945,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61730,6 +61954,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "PersonDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61738,6 +61963,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CVTermDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61746,6 +61972,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "EntityWithRole",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61754,6 +61981,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ProductDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61762,8 +61990,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "PublicationEvent",
+        "Iptc4xmpExt",
     ),
-    ("iptcExt", "Rating", "Rating", true, false, "Rating"),
+    (
+        "iptcExt",
+        "Rating",
+        "Rating",
+        true,
+        false,
+        "Rating",
+        "Iptc4xmpExt",
+    ),
     (
         "iptcExt",
         "RatingRatingRegion",
@@ -61771,8 +62008,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "LocationDetails",
+        "Iptc4xmpExt",
     ),
-    ("iptcExt", "RecDevice", "RecDevice", false, false, "Device"),
+    (
+        "iptcExt",
+        "RecDevice",
+        "RecDevice",
+        false,
+        false,
+        "Device",
+        "Iptc4xmpExt",
+    ),
     (
         "iptcExt",
         "RegistryId",
@@ -61780,6 +62026,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "RegistryEntryDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61788,8 +62035,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "EpisodeOrSeason",
+        "Iptc4xmpExt",
     ),
-    ("iptcExt", "Series", "Series", false, false, "Series"),
+    (
+        "iptcExt",
+        "Series",
+        "Series",
+        false,
+        false,
+        "Series",
+        "Iptc4xmpExt",
+    ),
     (
         "iptcExt",
         "SnapshotLink",
@@ -61797,6 +62053,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "LinkedImage",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61805,6 +62062,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Timecode",
+        "xmpDM",
     ),
     (
         "iptcExt",
@@ -61813,6 +62071,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61821,6 +62080,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "TemporalCoverage",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61829,6 +62089,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "QualifiedLink",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61837,6 +62098,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61845,6 +62107,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "CVTermDetails",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61853,6 +62116,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "iptcExt",
@@ -61861,6 +62125,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Entity",
+        "Iptc4xmpExt",
     ),
     (
         "mwg-coll",
@@ -61869,6 +62134,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG CollectionInfo",
+        "mwg-coll",
     ),
     (
         "mwg-kw",
@@ -61877,6 +62143,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "MWG KeywordInfo",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61885,6 +62152,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61893,6 +62161,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61901,6 +62170,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61909,6 +62179,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61917,6 +62188,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-kw",
@@ -61925,6 +62197,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG KeywordStruct",
+        "mwg-kw",
     ),
     (
         "mwg-rs",
@@ -61933,6 +62206,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "MWG RegionInfo",
+        "mwg-rs",
     ),
     (
         "mwg-rs",
@@ -61941,6 +62215,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Dimensions",
+        "stDim",
     ),
     (
         "mwg-rs",
@@ -61949,6 +62224,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG RegionStruct",
+        "mwg-rs",
     ),
     (
         "mwg-rs",
@@ -61957,6 +62233,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Area",
+        "stArea",
     ),
     (
         "mwg-rs",
@@ -61965,6 +62242,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "MWG Extensions",
+        "",
     ),
     (
         "photoshop",
@@ -61973,6 +62251,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Camera",
+        "stCamera",
     ),
     (
         "photoshop",
@@ -61981,6 +62260,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "PerspectiveModel",
+        "stCamera",
     ),
     (
         "photoshop",
@@ -61989,6 +62269,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "VignetteModel",
+        "stCamera",
     ),
     (
         "photoshop",
@@ -61997,6 +62278,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Layer",
+        "photoshop",
     ),
     (
         "plus",
@@ -62005,8 +62287,9 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CopyrightOwner",
+        "plus",
     ),
-    ("plus", "EndUser", "EndUser", true, false, "EndUser"),
+    ("plus", "EndUser", "EndUser", true, false, "EndUser", "plus"),
     (
         "plus",
         "ImageCreator",
@@ -62014,6 +62297,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ImageCreator",
+        "plus",
     ),
     (
         "plus",
@@ -62022,9 +62306,14 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ImageSupplier",
+        "plus",
     ),
-    ("plus", "Licensee", "Licensee", true, false, "Licensee"),
-    ("plus", "Licensor", "Licensor", true, false, "Licensor"),
+    (
+        "plus", "Licensee", "Licensee", true, false, "Licensee", "plus",
+    ),
+    (
+        "plus", "Licensor", "Licensor", true, false, "Licensor", "plus",
+    ),
     (
         "prism",
         "alternateTitle",
@@ -62032,8 +62321,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismAlternateTitle",
+        "prism",
     ),
-    ("prism", "channel", "Channel", true, true, "prismChannel"),
+    (
+        "prism",
+        "channel",
+        "Channel",
+        true,
+        true,
+        "prismChannel",
+        "prism",
+    ),
     (
         "prism",
         "hasCorrection",
@@ -62041,6 +62339,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "prismHasCorrection",
+        "prism",
     ),
     (
         "prism",
@@ -62049,6 +62348,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         true,
         "prismKillDate",
+        "prism",
     ),
     (
         "prism",
@@ -62057,6 +62357,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismOffSaleDate",
+        "prism",
     ),
     (
         "prism",
@@ -62065,6 +62366,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismOnSaleDate",
+        "prism",
     ),
     (
         "prism",
@@ -62073,6 +62375,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismOnSaleDay",
+        "prism",
     ),
     (
         "prism",
@@ -62081,6 +62384,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismPublicationDate",
+        "prism",
     ),
     (
         "prism",
@@ -62089,12 +62393,23 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         true,
         "prismPublicationDate",
+        "prism",
     ),
-    ("prism", "url", "URL", true, true, "prismUrl"),
-    ("xmp", "PageInfo", "PageInfo", true, false, "PageInfo"),
-    ("xmp", "Thumbnails", "Thumbnails", true, false, "Thumbnail"),
-    ("xmpBJ", "JobRef", "JobRef", true, false, "JobRef"),
-    ("xmpDM", "Tracks", "Tracks", true, false, "Track"),
+    ("prism", "url", "URL", true, true, "prismUrl", "prism"),
+    (
+        "xmp", "PageInfo", "PageInfo", true, false, "PageInfo", "xmpGImg",
+    ),
+    (
+        "xmp",
+        "Thumbnails",
+        "Thumbnails",
+        true,
+        false,
+        "Thumbnail",
+        "xmpGImg",
+    ),
+    ("xmpBJ", "JobRef", "JobRef", true, false, "JobRef", "stJob"),
+    ("xmpDM", "Tracks", "Tracks", true, false, "Track", "xmpDM"),
     (
         "xmpDM",
         "TracksMarkers",
@@ -62102,6 +62417,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Marker",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62110,6 +62426,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CuePointParam",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62118,6 +62435,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Timecode",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62126,6 +62444,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "BeatSpliceStretch",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62134,6 +62453,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Time",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62142,6 +62462,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Media",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62150,6 +62471,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Time",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62158,10 +62480,23 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Time",
+        "xmpDM",
     ),
-    ("xmpDM", "duration", "Duration", false, false, "Time"),
-    ("xmpDM", "introTime", "IntroTime", false, false, "Time"),
-    ("xmpDM", "markers", "Markers", true, false, "Marker"),
+    (
+        "xmpDM", "duration", "Duration", false, false, "Time", "xmpDM",
+    ),
+    (
+        "xmpDM",
+        "introTime",
+        "IntroTime",
+        false,
+        false,
+        "Time",
+        "xmpDM",
+    ),
+    (
+        "xmpDM", "markers", "Markers", true, false, "Marker", "xmpDM",
+    ),
     (
         "xmpDM",
         "markersCuePointParams",
@@ -62169,8 +62504,9 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "CuePointParam",
+        "xmpDM",
     ),
-    ("xmpDM", "outCue", "OutCue", false, false, "Time"),
+    ("xmpDM", "outCue", "OutCue", false, false, "Time", "xmpDM"),
     (
         "xmpDM",
         "projectRef",
@@ -62178,6 +62514,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ProjectLink",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62186,6 +62523,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Time",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62194,6 +62532,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ResampleStretch",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62202,6 +62541,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Timecode",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62210,6 +62550,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "TimeScaleStretch",
+        "xmpDM",
     ),
     (
         "xmpDM",
@@ -62218,6 +62559,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Colorant",
+        "xmpG",
     ),
     (
         "xmpDM",
@@ -62226,6 +62568,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Dimensions",
+        "stDim",
     ),
     (
         "xmpMM",
@@ -62234,8 +62577,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ResourceRef",
+        "stRef",
     ),
-    ("xmpMM", "History", "History", true, false, "ResourceEvent"),
+    (
+        "xmpMM",
+        "History",
+        "History",
+        true,
+        false,
+        "ResourceEvent",
+        "stEvt",
+    ),
     (
         "xmpMM",
         "Ingredients",
@@ -62243,6 +62595,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ResourceRef",
+        "stRef",
     ),
     (
         "xmpMM",
@@ -62251,8 +62604,17 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ResourceRef",
+        "stRef",
     ),
-    ("xmpMM", "Manifest", "Manifest", true, false, "ManifestItem"),
+    (
+        "xmpMM",
+        "Manifest",
+        "Manifest",
+        true,
+        false,
+        "ManifestItem",
+        "stMfs",
+    ),
     (
         "xmpMM",
         "ManifestReference",
@@ -62260,8 +62622,9 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ResourceRef",
+        "stRef",
     ),
-    ("xmpMM", "Pantry", "Pantry", true, false, "PantryItem"),
+    ("xmpMM", "Pantry", "Pantry", true, false, "PantryItem", ""),
     (
         "xmpMM",
         "RenditionOf",
@@ -62269,8 +62632,11 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "ResourceRef",
+        "stRef",
     ),
-    ("xmpMM", "Versions", "Versions", true, false, "Version"),
+    (
+        "xmpMM", "Versions", "Versions", true, false, "Version", "stVer",
+    ),
     (
         "xmpMM",
         "VersionsEvent",
@@ -62278,9 +62644,18 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "ResourceEvent",
+        "stEvt",
     ),
-    ("xmpTPg", "Colorants", "Colorants", true, false, "Colorant"),
-    ("xmpTPg", "Fonts", "Fonts", true, false, "Font"),
+    (
+        "xmpTPg",
+        "Colorants",
+        "Colorants",
+        true,
+        false,
+        "Colorant",
+        "xmpG",
+    ),
+    ("xmpTPg", "Fonts", "Fonts", true, false, "Font", "stFnt"),
     (
         "xmpTPg",
         "MaxPageSize",
@@ -62288,6 +62663,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         false,
         false,
         "Dimensions",
+        "stDim",
     ),
     (
         "xmpTPg",
@@ -62296,6 +62672,7 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "SwatchGroup",
+        "xmpG",
     ),
     (
         "xmpTPg",
@@ -62304,5 +62681,85 @@ pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[
         true,
         false,
         "Colorant",
+        "xmpG",
     ),
+];
+
+/// The namespaces in the order the reference's tag lookup lists their
+/// tables, which decides between tags of the same name.
+pub(super) const LOOKUP_ORDER: &[&str] = &[
+    "drone-dji",
+    "dwc",
+    "Device",
+    "GAudio",
+    "GCamera",
+    "GContainer",
+    "GCreations",
+    "GDepth",
+    "GFocus",
+    "GImage",
+    "GPano",
+    "GSpherical",
+    "mwg-coll",
+    "mwg-kw",
+    "mwg-rs",
+    "MP",
+    "MP1",
+    "microsoft",
+    "plus",
+    "xmpDSA",
+    "photomech",
+    "acdsee-rs",
+    "album",
+    "DICOM",
+    "et",
+    "expressionmedia",
+    "getty",
+    "HDRGainMap",
+    "LImage",
+    "lr",
+    "mediapro",
+    "aas",
+    "acdsee",
+    "apdi",
+    "apple-fi",
+    "aux",
+    "cc",
+    "cell",
+    "crd",
+    "creatorAtom",
+    "crs",
+    "dc",
+    "dex",
+    "digiKam",
+    "exif",
+    "exifEX",
+    "extensis",
+    "fpv",
+    "hdr",
+    "hdrgm",
+    "ics",
+    "iptcCore",
+    "iptcExt",
+    "panorama",
+    "pdf",
+    "pdfx",
+    "photoshop",
+    "pmi",
+    "prism",
+    "prl",
+    "prm",
+    "pur",
+    "rdf",
+    "swf",
+    "tiff",
+    "x",
+    "xmp",
+    "xmpBJ",
+    "xmpDM",
+    "xmpMM",
+    "xmpNote",
+    "xmpPLUS",
+    "xmpRights",
+    "xmpTPg",
 ];

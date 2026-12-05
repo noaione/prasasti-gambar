@@ -568,3 +568,91 @@ fn converts_xmp_values_like_the_reference() {
         )]
     );
 }
+
+#[test]
+fn drops_base64_numbers_too_short_for_their_type() {
+    // the reference keeps only the two whose data is long enough
+    let xmp = br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:ast="http://ns.nikon.com/asteroid/1.0/">
+<ast:GPSAltitude>AAAA</ast:GPSAltitude>
+<ast:GPSLatitudeRef>AA==</ast:GPSLatitudeRef>
+<ast:GPSLongitudeRef>AQAAAA==</ast:GPSLongitudeRef>
+<ast:GPSMapDatum>AAAAAAAAWUA=</ast:GPSMapDatum>
+</rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    let metadata = read_bytes(xmp, &ReadOptions::default()).unwrap();
+    let tags: Vec<_> = metadata
+        .tags()
+        .iter()
+        .filter(|tag| tag.group() == Group::Xmp)
+        .map(|tag| format!("{}: {}", tag.name(), tag.display_value()))
+        .collect();
+    assert_eq!(
+        tags,
+        ["GPSLongitudeRef: Unknown (1)", "GPSMapDatum: AAAAAAAAWUA="]
+    );
+}
+
+#[test]
+fn writes_empty_and_variable_namespace_structures_like_the_reference() {
+    // written by the reference from the same values
+    let s = |fields: Vec<(&str, Value)>| {
+        Value::Struct(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect(),
+        )
+    };
+    let v = |text: &str| Value::from(text);
+    let set = |name, value| Edit::set(TagSelector::qualified(Group::Xmp, name), value);
+    let plan = EditPlan::from([
+        set("LocationCreated", s(vec![])),
+        set("DerivedFrom", s(vec![])),
+        set(
+            "RegionInfo",
+            s(vec![(
+                "RegionList",
+                Value::List(vec![
+                    s(vec![
+                        ("Name", v("a")),
+                        (
+                            "Extensions",
+                            s(vec![
+                                ("XMP-xmp:Rating", v("3")),
+                                ("Title-fr", v("y")),
+                                ("City", v("Paris")),
+                                ("xmp:Rating", v("3")),
+                            ]),
+                        ),
+                    ]),
+                    s(vec![
+                        ("Name", v("c")),
+                        ("Extensions", s(vec![("Rating", v("3"))])),
+                    ]),
+                ]),
+            )]),
+        ),
+        set(
+            "ImageRegion",
+            Value::List(vec![
+                s(vec![]),
+                s(vec![("Name", v("b")), ("XMP-dc:Creator", v("z"))]),
+            ]),
+        ),
+        set(
+            "Pantry",
+            Value::List(vec![s(vec![("InstanceID", v("i")), ("Label", v("l"))])]),
+        ),
+    ]);
+    let mut created = Vec::new();
+    let report = create_sidecar(&mut created, &plan, &options()).unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied; 5]);
+    assert_eq!(
+        report.warnings(),
+        ["Improperly formed structure in MWG Extensions Rating"]
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&created),
+        String::from_utf8_lossy(include_bytes!("data/structs.xmp"))
+    );
+}

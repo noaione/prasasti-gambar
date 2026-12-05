@@ -12,6 +12,7 @@ without a port stops the generator.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CRATE = ROOT / "crates/metagambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 OUTPUT = CRATE / "src/xmp/catalog.rs"
+TAG_LOOKUP = EXIFTOOL / "Image/ExifTool/TagLookup.pm"
 
 KIND = {
     None: "Str",
@@ -133,6 +135,26 @@ def flags(table: dict[str, Any], tag: dict[str, Any]) -> int:
     )
 
 
+def lookup_order(dump: dict[str, Any]) -> list[str]:
+    """The namespaces of the dumped tables in TagLookup's @tableList order;
+    tables missing from that list are not found by name."""
+    text = TAG_LOOKUP.read_text(encoding="latin-1")
+    start = text.index("my @tableList = (")
+    names = re.findall(
+        r"'(Image::ExifTool::[^']+)'", text[start : text.index(");", start)]
+    )
+    position = {name: at for at, name in reversed(list(enumerate(names)))}
+    order: list[str] = []
+    for table in sorted(
+        (t for t in dump["tables"] if t["table"] in position),
+        key=lambda t: position[t["table"]],
+    ):
+        group = table["group1"].removeprefix("XMP-")
+        if group not in order:
+            order.append(group)
+    return order
+
+
 def main() -> None:
     dump = json.loads(
         subprocess.run(
@@ -156,6 +178,7 @@ def main() -> None:
             tag["list"] not in (None, "0"),
             bool(tag["avoid"]),
             tag["struct_name"],
+            tag["struct_namespace"] or "",
         )
         for table in dump["tables"]
         for tag in table["tags"]
@@ -250,14 +273,21 @@ def main() -> None:
         *(f"({rust(group)}, {rust(id)}, {rust(path)})," for group, id, path in paths),
         "];",
         "",
-        "/// (namespace, tag ID, name, list, avoided, structure name) of the structure",
-        "/// tags.",
-        "pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[",
+        "/// (namespace, tag ID, name, list, avoided, structure name, structure",
+        '/// namespace or "" when its fields may come from any namespace) of the',
+        "/// structure tags.",
+        "pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str, &str)] = &[",
         *(
             f"({rust(group)}, {rust(id)}, {rust(name)}, {str(is_list).lower()}, "
-            f"{str(avoided).lower()}, {rust(struct_name)}),"
-            for group, id, name, is_list, avoided, struct_name in structs
+            f"{str(avoided).lower()}, {rust(struct_name)}, {rust(struct_ns)}),"
+            for group, id, name, is_list, avoided, struct_name, struct_ns in structs
         ),
+        "];",
+        "",
+        "/// The namespaces in the order the reference's tag lookup lists their",
+        "/// tables, which decides between tags of the same name.",
+        "pub(super) const LOOKUP_ORDER: &[&str] = &[",
+        *(f"{rust(group)}," for group in lookup_order(dump)),
         "];",
     ]
     OUTPUT.write_text("\n".join(out) + "\n")

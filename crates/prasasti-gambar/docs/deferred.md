@@ -40,13 +40,6 @@ them first.
 
 Recorded separately from the milestone 2 gate.
 
-- **XMP**
-  - Empty structures are refused, where the reference writes a placeholder
-    field (`src/xmp/write.rs`, `struct_values`), and so are fields of
-    structures without a namespace (`mwg-rs` region extensions), which the
-    reference looks up among all XMP tags.
-  - Base64 numbers too short for their type keep the raw value, where the
-    reference drops the tag (`src/xmp/mod.rs`, `convert`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID and Canon's are camera work. The derived optics
   composites are built, but take their inputs only from EXIF and XMP, so
