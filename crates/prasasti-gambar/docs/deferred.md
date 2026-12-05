@@ -1,12 +1,18 @@
 # deferred work
 
-Work deferred at the milestone 2 and milestone 3 checkpoints, kept here so
-it can be picked up without the conversation that produced it. Each item names where it
-lives, why it waited, and how to know it is done. Code-level limits also carry
-a `shortcut:` comment at the named line; `grep -rn "shortcut:" src` lists them.
+[The handoff](handoff.md#where-to-pick-up) gives the current starting point.
+The remaining milestone 2 work is active, and the non-camera milestone 4
+work follows it. Every in-scope item and every new in-scope variant found
+while testing is required. Agents and human contributors should use the
+order below and carry each stage through its full backlog without asking for
+approval on individual variants.
 
-The milestone plan stays in [the plan](README.md) and
-[the handoff](handoff.md).
+Keep implementation and fixture gaps in the active stage until they are
+resolved. If a fixture is missing, find a suitable upstream sample or build a
+spec-backed one. If an external blocker remains, record the exact variant,
+reproduction and dependency, and continue any unblocked work in that stage.
+Milestone 3 camera work is paused by the maintainer and its checkpoint is
+preserved below.
 
 ## how to verify any item
 
@@ -20,10 +26,87 @@ The milestone plan stays in [the plan](README.md) and
 3. Fix until it matches, then run the whole suite, `cargo test -p metagambar`,
    clippy, and the harness unit tests, and update the handoff.
 
-## 1. writes that differ from the reference
+For each variant, compare grouped numeric and display reads, diagnostics, and
+binary payloads where present. Exercise the applicable create, replace,
+delete, copy, and no-op operations. Compare deterministic rewrites byte for
+byte and independently check the coded image or media payload. Where ExifTool
+refuses an operation, test that refusal. Record the fixture, case ID and
+verified result in the handoff before closing a row.
 
-These change user-visible output or refuse a file the reference writes. Do
-them first.
+## 1. format variants
+
+Start with APNG frame layouts. Add a case for a partial frame with its own
+offset, blend and disposal settings and compare metadata edits and frame
+payloads. Then work through the full table. Use the
+[ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
+[carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
+with distinct layouts and reference policies.
+
+| Carrier | Required coverage |
+| --- | --- |
+| PNG and APNG | More frame and chunk layouts, including partial frames and their blend and disposal settings. |
+| GIF | More animation layouts and metadata placement across frames and extensions. |
+| WebP | Broader animation and ICC layouts. |
+| JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |
+| JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |
+| HEIF and AVIF | Multiple primary relationships, compressed and HDR variants, and SlimHEIF rewrite behavior within the metadata budget. |
+| JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
+| TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
+| Sidecars | More copy cases, ExifTool-exported XML tag mappings, and nested SVG JUMBF reads. SVG already exposes the raw manifest and JPEG APP11 JUMBF is covered. |
+| FLIF, JNG/MNG, JXR | More animation and metadata layouts, plus JXR bit depths and multi-image layouts. |
+| WPG, PSP, BMP, ICO | WPG version 2, more PSP versions and aliases, additional BMP profiles, and multi-icon ICOs. |
+| BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |
+
+## 2. jpeg trailers
+
+Work through the non-camera formats and layouts in the pinned reference's
+trailer handlers. Cover standalone and stacked trailers, including mixed
+layouts where a metadata edit shifts a later payload.
+
+- Extend Google XMP trailer item semantics beyond the currently covered JPEG
+  and MP4 payloads. Compare item detection, extraction, diagnostics and
+  preservation when editing the enclosing JPEG.
+- Extend MIE beyond the EXIF, ICC, IPTC and XMP already read and written in
+  its `Meta` group. Cover remaining groups and fields used as JPEG trailers.
+  Carry standalone MIE operations into milestone 4.
+- Cover every additional non-camera trailer and layout the reference
+  handles, including read, editing, deletion, and relocation where applicable.
+  Test the scan boundary when unknown data prevents traversal, which already
+  follows the reference's stop behavior.
+
+## 3. tiff precedence
+
+Match which IPTC and XMP tags ExifTool exposes and edits when the same
+metadata appears in multiple TIFF directories or carriers. Check default
+selection and explicit groups, duplicates, numeric and display values, and
+readback after edits. IFDs after IFD1 already use the reference's numbering.
+
+Use the completed JPEG trailer cases to cover applicable TIFF trailers and
+stacked layouts. AFCP offsets and AFCP and FotoStation IPTC edits already
+match in standalone and stacked cases.
+
+## 4. finish the remaining non-camera work
+
+- Finish the remaining compound-document coverage in
+  [the FPX reader](../src/formats/fpx.rs), including Word tables, FLA contents
+  and embedded-document numbering. FlashPix image property sets are covered.
+- Complete the non-camera writable and creatable formats in
+  [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
+  tracks and timed metadata, PDF, PostScript/EPS, PSD, InDesign, standalone
+  MIE and Meta Image Format, other legacy formats and applicable sidecars.
+  Cover the reference's remaining write, copy and creation recipes and use
+  its per-format completion gate.
+- Finish the harness configuration by setting its Ruff line length to the
+  repository's 120 columns and verifying its formatting and lint checks.
+
+## 5. paused camera work
+
+Keep the milestone 3 checkpoint for RAW and MakerNotes. This pause also
+covers camera-specific work listed under other milestones, including DJI
+thermal APP data, Insta360 and NikonApp trailers, Canon VRD, Sony PMP
+buffering and camera-derived composite gaps in fixtures such as BPG.
+
+### writes that differ from the reference
 
 | Item | Where | Why it waited | Done when |
 | --- | --- | --- | --- |
@@ -36,9 +119,7 @@ them first.
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
 | DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
 
-## 2. shared tag coverage
-
-Recorded separately from the milestone 2 gate.
+### shared camera tag coverage
 
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
   LensSpec exist; LensID and Canon's are camera work. The derived optics
@@ -51,56 +132,17 @@ Recorded separately from the milestone 2 gate.
   prints, and the EXIF LensInfo print differ; `CR3_DEFERRED` in
   [jpeg_suite.py](../conformance/jpeg_suite.py) lists them. Remove each
   from the list as it is fixed.
-- **CR3 movie structure**: the movie header, tracks, Canon timed metadata
-  (CTMD), PRVW and `mdat` are milestone 4 QuickTime work
-  (`src/formats/cr3.rs`).
+- **CR3 movie structure.** The movie header, tracks, Canon timed metadata
+  (CTMD), PRVW and `mdat` share milestone 4 QuickTime infrastructure and
+  stay paused with CR3 (`src/formats/cr3.rs`).
 - **CanonVRD**: of a CRW's VRD trailer only the XMP block is read; the
   Digital Photo Professional edit data is not decoded
   (`src/formats/crw.rs` `vrd`).
-- **TIFF and precedence**: more IPTC and XMP precedence combinations.
-  IFDs after IFD1 are numbered IFD2, IFD3 and so on as the reference does.
-- **TIFF trailers**: AFCP offsets and AFCP and FotoStation IPTC edits match
-  on standalone and stacked trailers. More trailer formats and layouts
-  listed for JPEG below still need TIFF fixtures where applicable.
-
-## 3. carrier variant depth
-
-The `matrix-*` cases cover create, replace, delete and no-op per family. These
-are further layouts, each needing a fixture.
-
-| Carrier | Open variants |
-| --- | --- |
-| JPEG | More Google trailer semantics, remaining vendor trailers (Insta360 and NikonApp are camera trailers, out of scope here), MIE trailer contents other than the EXIF, ICC, IPTC and XMP of its `Meta` group, Canon VRD trailer contents (only the boundary is found), unknown data before a trailer without a length stops the scan, as in the reference |
-| TIFF | More IFD layouts and relocations |
-| PNG and APNG | More APNG frame layouts |
-| GIF | More animation layouts |
-| WebP | Broader animation and ICC cases |
-| JPEG 2000 | Fragmented JPX is read-only, more JP2-family variants |
-| JPEG XL | More boxed layouts |
-| HEIF and AVIF | Multiple primary relationships, more compressed and HDR variants; SlimHEIF is rebuilt in memory up to the rewrite budget (`src/formats/heif/mini.rs:412`) |
-| Sidecars | More copy cases, ExifTool-exported XML tag mappings, SVG JUMBF subdirectories |
-| FLIF, JNG/MNG, JXR | Animated variants, more JXR bit depths and multi-image layouts |
-
-## 4. read-only formats
-
-| Format | Open | Where |
-| --- | --- | --- |
-| FPX and compound documents | Word tables, FLA contents, embedded-document numbering | `src/formats/fpx.rs:1062` |
-| PMP | The whole file is buffered within the metadata budget | `src/formats/pmp.rs:33` |
-| BPG | Some photographic composites | `src/formats/raster.rs` |
-| WPG, PSP, BMP, ICO | Fixtures for WPG version 2, more PSP versions and aliases, more BMP profiles and multi-icon files | |
-
-## 5. harness and tooling
-
-- `crates/metagambar/conformance` has no Ruff configuration, so
-  `ruff format` uses 88 columns there while the rest of the repository uses
-  120. Add a config if the wider style is wanted.
-
 
 ## 6. native RAW conformance
 
 The 34 captures in the [native RAW manifest](native-raw.tsv) are deferred.
-The upstream RAW fixture checks are the current milestone 3 checkpoint.
+The upstream RAW fixture checks are the saved milestone 3 checkpoint.
 The native set includes Olympus ORF, which has no upstream fixture, and
 a `moto g8plus` sample with a `.dng` extension that the reference detects as
 JPEG.

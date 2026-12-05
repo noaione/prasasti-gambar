@@ -1,5 +1,36 @@
 # implementation handoff
 
+## where to pick up
+
+The active work is to finish the non-camera milestone 2 backlog and then
+complete non-camera milestone 4. Milestone 3 camera work is paused, with its
+checkpoint recorded below. Start at stage 1 in the
+[deferred work list](deferred.md#1-format-variants).
+
+Agents and human contributors must finish every in-scope item and new
+in-scope variant they uncover. Never defer required work or ask whether to
+skip a variant. Add newly found gaps to the active stage and work through
+them. Record any external blocker and keep the affected item open while
+continuing other work in that stage. An item closes when its reference
+comparisons and applicable payload checks pass.
+
+1. **Format variants.** Start with an APNG partial-frame fixture covering
+   offsets, blending and disposal. Finish every non-camera carrier and
+   sidecar variant in the backlog.
+2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
+   including Google semantics and the remaining MIE trailer contents.
+3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
+   along with the applicable TIFF trailer cases from stage 2.
+
+Then finish the remaining non-camera gaps and the writable and creatable
+formats in [milestone 4](README.md#milestones). Run the full conformance
+suite, crate tests and payload checks, and update this handoff and the
+deferred list as each stage closes.
+
+At the APP11 JUMBF checkpoint (`81efc53`), ExifTool 13.64 matched all 510
+conformance cases, including the Brotli cases. Crate tests, harness unit tests
+and workspace Clippy passed.
+
 ## milestone 0 complete
 
 - [The plan](README.md) pins ExifTool 13.64 across 334 readable, 111 writable,
@@ -77,7 +108,7 @@ data relocation, and raw-value oracle comparisons are still incomplete.
 Thumbnail editing and path-level backup or timestamp policy also remain
 open. Keep the JPEG cases' recorded scopes when reporting parity.
 
-## milestone 2 complete
+## milestone 2 base gate complete
 
 ### done: JPEG APP13 Photoshop resources and IPTC
 
@@ -279,12 +310,13 @@ lets the reference prepare a family the upstream fixture lacks, and both
 sides start from the same prepared bytes. HEIF payloads compare per
 `iloc` item, so metadata placed in a shared `mdat` does not hide image changes.
 
-The right-hand column lists variant depth that is not part of the gate. It
-moves to the coverage matrix and the release audit.
+The right-hand column records follow-up variants beyond the original
+milestone 2 gate. The active ones are required for closeout and tracked in
+[deferred work](deferred.md#1-format-variants).
 
-| Carrier | Verified operations | Follow-up variants (not gating) |
+| Carrier | Verified operations | Follow-up variants |
 | --- | --- | --- |
-| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and valid Google gain-map extraction and preservation. | More Google semantics and remaining vendor trailers. The reader finds MIE and Canon VRD boundaries, with their inner formats still open. |
+| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and valid Google gain-map extraction and preservation. | More Google semantics, remaining non-camera trailers and MIE fields outside EXIF, ICC, IPTC and XMP in `Meta`. Canon VRD is paused with camera work. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. Classic TIFF reads trailers through the shared parser. AFCP offsets relocate and IPTC edits reach AFCP and FotoStation records, including stacked trailers after an odd-length strip. BigTIFF read and write refusal. | More IFD and trailer layouts. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. IPTC edits reach raw Photoshop profiles and preserve their other resources. Native density, timestamp, gamma, sRGB intent and ICC profile-name creation matches on APNG. More APNG frame layouts remain open. |
 | GIF | Comments, XMP and ICC replacement and deletion. Creation and removal on a two-frame GIF with looping and an unrelated application extension. | More animation layouts. Repeated XMP and ICC edits run per extension, and an edited XMP packet with NUL is refused as in ExifTool. |
@@ -321,10 +353,11 @@ candidate handler can still reject their signatures or miss their variant rules.
 | Sony PMP | The DSC-F1 header as `MakerNotes:Sony`, the reference's own `Make` and `Model`, and the embedded JPEG through the JPEG reader. Both read modes and write refusal match upstream. |
 | PICT, PCT | Version 1 and 2 picture frames at offset 0 or after the 512-byte file header, with extended version 2 resolution. `ReadOptions::unknown_tags` walks the opcodes and reads the QuickTime JPEG preview. Both read modes and write refusal match upstream. The preview and truncated-opcode cases are covered by a local fixture. |
 | QTIF, QTI, QIF | `idsc` sample description, `iicc` profile and `idat` image atoms. Sample descriptions also read color, pixel aspect ratio, gamma and field order child atoms. Local fixtures match the reference's values in both modes, and write refusal matches. |
-| FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. Strings honor the reference's 21 Windows, DOS and Mac single-byte code pages as well as UTF-8 and UTF-16. FlashPix image property sets, Word tables, FLA contents and embedded-document numbering remain open. |
+| FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. Strings honor the reference's 21 Windows, DOS and Mac single-byte code pages as well as UTF-8 and UTF-16. FlashPix image property sets and JPEG FPXR streams are covered. Word tables, FLA contents and embedded-document numbering remain open. |
 
-Camera RAW and camera-specific metadata remain in milestone 3. PSD-family
-project files and MIE stay in the milestone 4 work already assigned to them.
+Camera RAW and camera-specific metadata remain paused in milestone 3.
+PSD-family project files and standalone MIE are in the non-camera
+milestone 4 queue.
 DICOM and FITS remain with medical and scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.
 
@@ -342,7 +375,7 @@ executable where the extension inventory and format-specific behavior differ.
 - Additional IPTC and XMP precedence combinations, and the reference's handling of offset-bearing
   MakerNotes.
 
-### latest verification
+### milestone 2 gate verification
 
 The ExifTool 13.64 differential suite matched 333 standard cases, 78 of
 them in the carrier matrix, and five additional JXL Brotli cases with
@@ -353,7 +386,7 @@ checks ran on macOS. The conformance folder has no Ruff configuration, so
 `ruff format` there falls back to 88 columns; the code follows the
 repository's 120.
 
-## milestone 3 in progress
+## milestone 3 paused
 
 ### approach
 
@@ -380,13 +413,14 @@ conformance diff needs, so milestone 3 is built in three layers:
    `MakerNotes.pm`, byte order and offset base, relocation on write), then the
    RAW containers on the TIFF and ISO BMFF handlers.
 
-### order
+### order when resumed
 
 1. Commit the dumper and a generator that emits the catalog data and a
    report of which snippets and conditions are not yet ported.
 2. Maker-note framework with Canon: `Canon.jpg` reads match in both modes,
    and an edit that resizes EXIF relocates the maker note byte for byte (this
-   also closes the first item in [deferred work](deferred.md)).
+   also closes the MakerNote trailer relocation item in
+   [paused camera work](deferred.md#5-paused-camera-work)).
 3. The other vendors with upstream JPEG fixtures (Nikon, Olympus, Panasonic,
    Pentax, FujiFilm, Sony and the rest), then the MakerNote JPEG corpus in
    `sandbox/`.
@@ -395,10 +429,11 @@ conformance diff needs, so milestone 3 is built in three layers:
 
 ### status
 
-- Done: steps 1 and 2. `makernotes-canon-numeric` and
+- Step 1 and the Canon framework are complete. `makernotes-canon-numeric` and
   `makernotes-canon-display` match ExifTool for every `MakerNotes:` tag of
   `Canon.jpg`. `makernotes-canon-copy-artist` also matches the reference's
   complete output, backup, and source warning when copying from `ExifTool.jpg`.
+  Resizing EXIF with a trailer-backed MakerNote preview remains open.
 - [tools/gen_makernotes.py](../tools/gen_makernotes.py) writes Rust code into
   `src/makernotes/<vendor>/tables.rs`, never data for the runtime to
   interpret:
@@ -531,7 +566,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   as TIFF blocks with their own root IFD through `exif::extract_as`, CMT3
   as the Canon maker note, THMB) and the XMP `uuid` box. The movie header,
   tracks, timed metadata, PRVW, `mdat` and the QuickTime composites are
-  excluded (`CR3_DEFERRED`) for milestone 4. CR3_DEFERRED also lists the
+  excluded (`CR3_DEFERRED`) while camera work is paused. The generic
+  QuickTime infrastructure is in milestone 4. `CR3_DEFERRED` also lists the
   Canon maker-note tags the EOS M50 note gets wrong; that is a Canon table
   coverage gap, listed in deferred work. CR3 writes are refused.
 - Kyocera RAW reads match for the Contax N Digital. The parser recognizes
@@ -551,14 +587,6 @@ conformance diff needs, so milestone 3 is built in three layers:
   Brotli cases, and five optional MakerNote JPEG corpus cases against ExifTool
   13.64. All 119 Rust tests and four harness tests passed.
 
-## resume at milestone 3
-
-Everything milestone 2 left open is listed, with locations and completion
-checks, in [deferred work](deferred.md). Do its first section before relying
-on writes.
-
-Start Camera RAW and MakerNotes on top of the TIFF and ISO BMFF handlers.
-Keep the full byte, payload and matrix comparisons enabled, and add a matrix
-carrier row when a RAW format advertises writes. The shared tag gaps above
-stay open alongside that work. Run the adapter and crate tests as described in
-the [conformance guide](conformance.md).
+If the maintainer resumes milestone 3, continue from the checkpoint above.
+Keep whole-file, media payload and carrier matrix comparisons enabled, and
+add a carrier row when the reference writes a RAW format.

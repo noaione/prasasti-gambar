@@ -58,13 +58,15 @@ together before expanding the public surface.
 
 ## current state
 
-Milestones 0, 1 and 2 are complete. Every still-image format in milestone 2 has
+Milestones 0 and 1 and the milestone 2 base gate are complete. Every
+still-image format in milestone 2 has
 a native handler, and every writable carrier passes the create, replace,
 delete and no-op matrix for each metadata family the reference writes there.
 Variant depth and open namespace and tag coverage are recorded separately in
 the [implementation handoff](handoff.md), and every deferred item with its
-location and completion check is in [deferred work](deferred.md). Milestone 3
-is next.
+location and completion check is in [deferred work](deferred.md). Follow
+[the current handoff](handoff.md#where-to-pick-up) to close the non-camera
+milestone 2 backlog, then finish non-camera milestone 4. Milestone 3 is paused.
 
 ## references
 
