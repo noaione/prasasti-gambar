@@ -59,6 +59,14 @@ incremental PDF updates, TIFF/MakerNote relocation, and container size or
 checksum updates in their own writers. Run data-preservation checks outside
 the tag reader so a shared parser mistake cannot validate its own output.
 
+## code markers
+
+- `// shortcut: ...` marks an intentional simplification, skipped field, or
+  temporary limit that future work should revisit.
+- `// alignment: ...` marks behavior deliberately matched to an ExifTool quirk,
+  omission, or refusal even though `metagambar` could handle the case more
+  broadly, so later work can decide whether to diverge and improve on it.
+
 ## source and dependencies
 
 Use public format specifications, fixture observations, and documented

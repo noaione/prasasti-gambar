@@ -451,6 +451,7 @@ impl Plan {
         let mut written = Vec::new();
         let mut found = Vec::new();
         let mut pending = true;
+        let mut changed = false;
         let write = |out: &mut Vec<u8>, id: u8, value: &[u8]| {
             out.extend([0x1c, 2, id]);
             out.extend(u16::try_from(value.len()).unwrap_or(4).to_be_bytes());
@@ -469,6 +470,7 @@ impl Plan {
                         write(&mut out, id, value);
                         written.push(id);
                         new.applied.set(true);
+                        changed = true;
                     }
                 }
             }
@@ -481,6 +483,7 @@ impl Plan {
                     && let Some(replacement) = new.replace(dataset.data)
                 {
                     new.applied.set(true);
+                    changed = true;
                     if let Some(value) = replacement
                         && !written.contains(&dataset.id)
                     {
@@ -492,6 +495,16 @@ impl Plan {
             }
             out.extend_from_slice(dataset.raw);
         }
+        if !changed {
+            let mut unchanged = data.to_vec();
+            let size = u32::try_from(unchanged.len())
+                .map_err(|_| Error::LimitExceeded("PhotoMechanic trailer bytes"))?;
+            unchanged.extend(size.to_be_bytes());
+            unchanged.extend(b"cbipcbbl");
+            return Ok(unchanged);
+        }
+        // alignment: PhotoMechanic.pm pads rewritten trailers to 2 KiB unless
+        // Compact=NoPadding is set.
         if out.len() < 0x800 {
             out.resize(0x800, 0);
         }

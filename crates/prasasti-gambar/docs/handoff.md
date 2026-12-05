@@ -47,11 +47,14 @@ comparisons and applicable payload checks pass.
    original tag groups and printed values in exported XML.
    Continue with unresolved carrier variants and sidecar cases before
    starting the trailer work.
-2. **JPEG trailers.** Google item indexing and MIE trailer reads and
-   writes are committed. The `trailer-soft-jpeg.jpg`, `trailer-soft-tiff.tif`,
-   and `trailer-boundary.jpg` cases verify soft edits, whole-group removal,
-   shifted AFCP offsets, and the unknown-data scan boundary. Continue
-   with the remaining non-camera trailer layouts.
+2. **JPEG trailers.** Complete for non-camera trailers: Google item indexing,
+   MIE trailer reads and writes, soft edits, whole-group removal (`-Trailer:All=`
+   on JPEG and TIFF), little-endian and shifted AFCP offsets, empty IPTC
+   preservation in AFCP and FotoStation, unpadded PhotoMechanic no-op behavior,
+   stacked MIE/AFCP and OnePlus/AFCP rewrites and refusals, Vivo `HDRImage`
+   and `JSONInfo`, Samsung `QDIO` relocation and trailer tags, and unknown-data
+   scan boundaries are verified against ExifTool 13.64. ID3 in MIE `Meta` waits
+   for Milestone 4, and camera-specific trailers stay paused in Milestone 3.
 3. **TIFF precedence.** The two-page fixture `tiff-metadata-precedence.tif`
    verifies default selection, all four IPTC copies and both XMP packets,
    and seven byte-for-byte metadata edits that preserve both image strips.

@@ -243,16 +243,20 @@ pub(in crate::formats) fn scan(
     Ok(found)
 }
 
-/// The trailers a write may rewrite: the reference copies a OnePlus
-/// trailer together with everything before it.
-pub(in crate::formats) fn for_writing(mut found: Vec<Trailer>) -> Vec<Trailer> {
+/// The trailers a write may rewrite.
+// alignment: ExifTool copies OnePlus and earlier trailers verbatim and fails
+// when another trailer follows OnePlus, even though metagambar could preserve
+// OnePlus and rewrite surrounding trailers.
+pub(in crate::formats) fn for_writing(mut found: Vec<Trailer>) -> (Vec<Trailer>, bool) {
+    let mut blocked_oneplus = false;
     if let Some(at) = found
         .iter()
         .position(|trailer| trailer.kind == Kind::OnePlus)
     {
+        blocked_oneplus = at > 0;
         found.truncate(at);
     }
-    found
+    (found, blocked_oneplus)
 }
 
 /// The (offset, name, length) entries of a OnePlus JSON index, offsets
@@ -447,12 +451,9 @@ fn samsung_at(data: &[u8], start: u64) -> Result<Vec<u8>, Error> {
     let invalid = || Error::UnsafeRewrite("a malformed Samsung trailer");
     let info = samsung(data).ok_or_else(invalid)?;
     let mut output = data.to_vec();
-    if let Some(at) = info.qdio {
-        let audio = info
-            .entries
-            .iter()
-            .find(|entry| entry.id == 0x0100)
-            .ok_or_else(invalid)?;
+    if let Some(at) = info.qdio
+        && let Some(audio) = info.entries.iter().find(|entry| entry.id == 0x0100)
+    {
         let start = u32::try_from(start.checked_add(audio.offset as u64).ok_or_else(invalid)?)
             .map_err(|_| invalid())?;
         let end = start
@@ -464,36 +465,76 @@ fn samsung_at(data: &[u8], start: u64) -> Result<Vec<u8>, Error> {
     Ok(output)
 }
 
-fn samsung_tags(data: &[u8], output: &mut Metadata) {
+fn samsung_tags(data: &[u8], output: &mut Metadata, unknown_tags: bool) {
     let Some(info) = samsung(data) else {
         return;
     };
     for entry in info.entries {
-        let (name, label) = match entry.id {
+        let (name, label, value): (String, String, Value) = match entry.id {
             1 => (
                 if entry.name == b"DualShot_2" {
                     "EmbeddedImage2"
                 } else {
                     "EmbeddedImage"
-                },
-                "EmbeddedImageName",
+                }
+                .into(),
+                "EmbeddedImageName".into(),
+                Value::Bytes(entry.data.to_vec()),
             ),
-            0x0100 => ("EmbeddedAudioFile", "EmbeddedAudioFileName"),
-            0x0201 => ("SurroundShotVideo", "SurroundShotVideoName"),
-            0x0a20 => ("DualCameraImage", "DualCameraImageName"),
-            0x0a30 if entry.data.len() != 12 => ("EmbeddedVideoFile", "EmbeddedVideoType"),
+            0x0100 => (
+                "EmbeddedAudioFile".into(),
+                "EmbeddedAudioFileName".into(),
+                Value::Bytes(entry.data.to_vec()),
+            ),
+            0x0201 => (
+                "SurroundShotVideo".into(),
+                "SurroundShotVideoName".into(),
+                Value::Bytes(entry.data.to_vec()),
+            ),
+            0x0a20 => (
+                "DualCameraImage".into(),
+                "DualCameraImageName".into(),
+                Value::Bytes(entry.data.to_vec()),
+            ),
+            0x0a30 if entry.data.len() == 12 => {
+                let offset = u32::from_be_bytes(entry.data[4..8].try_into().expect("4 bytes"));
+                let size = u32::from_be_bytes(entry.data[8..12].try_into().expect("4 bytes"));
+                (
+                    "EmbeddedVideoOffsetSize".into(),
+                    "EmbeddedVideoType".into(),
+                    format!("{offset} {size}").into(),
+                )
+            }
+            0x0a30 => (
+                "EmbeddedVideoFile".into(),
+                "EmbeddedVideoType".into(),
+                Value::Bytes(entry.data.to_vec()),
+            ),
+            0x0a31 => (
+                "SamsungMotionPhotoVersion".into(),
+                "SamsungMotionPhotoVersionName".into(),
+                String::from_utf8_lossy(entry.data).into_owned().into(),
+            ),
+            0x0a33 => (
+                "MotionPhotoAutoPlayVideo".into(),
+                "MotionPhotoAutoPlayVideoName".into(),
+                Value::Bytes(entry.data.to_vec()),
+            ),
+            _ if unknown_tags => (
+                format!("SamsungTrailer_0x{:04x}", entry.id),
+                format!("SamsungTrailer_0x{:04x}Name", entry.id),
+                Value::Bytes(entry.data.to_vec()),
+            ),
             _ => continue,
         };
-        output.tags.push(Tag::new(
-            Group::Samsung,
-            label,
-            String::from_utf8_lossy(entry.name).into_owned().into(),
-        ));
-        output.tags.push(Tag::new(
-            Group::Samsung,
-            name,
-            Value::Bytes(entry.data.to_vec()),
-        ));
+        if !matches!(entry.id, 0x0a31 | 0x0a33) {
+            output.tags.push(Tag::new(
+                Group::Samsung,
+                label,
+                String::from_utf8_lossy(entry.name).into_owned().into(),
+            ));
+        }
+        output.tags.push(Tag::new(Group::Samsung, name, value));
     }
 }
 
@@ -613,11 +654,9 @@ fn afcp_at(
     let mut records = Vec::new();
     for (id, body) in entries {
         let replacement = if id == b"IPTC" {
-            let edited = edit_iptc(body, edits, applied, offset_minutes, warnings)?;
-            if edited.is_empty() && matches!(edited, Cow::Owned(_)) {
-                continue;
-            }
-            edited
+            // alignment: AFCP.pm keeps a 0-byte IPTC directory entry when all
+            // IPTC datasets are removed rather than dropping the entry.
+            edit_iptc(body, edits, applied, offset_minutes, warnings)?
         } else {
             Cow::Borrowed(body)
         };
@@ -699,14 +738,13 @@ fn foto_edit(
     let mut out = Vec::new();
     for (id, body) in records.into_iter().rev() {
         let body = match id {
+            // alignment: FotoStation.pm writes an empty 10-byte record 1 when
+            // all IPTC datasets are removed rather than dropping the record.
             1 => edit_iptc(body, edits, applied, offset_minutes, warnings)?,
             2 => Cow::Owned(soft.soft_edit(body)),
             3 | 4 => soft.image(id).map_or(Cow::Borrowed(body), Cow::Owned),
             _ => Cow::Borrowed(body),
         };
-        if id == 1 && body.is_empty() && matches!(body, Cow::Owned(_)) {
-            continue;
-        }
         let size = u32::try_from(body.len())
             .ok()
             .and_then(|size| size.checked_add(10))
@@ -751,7 +789,7 @@ pub(in crate::formats) fn extract(
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
             Kind::Vivo => vivo(&data, output),
             Kind::OnePlus => one_plus(&data, output, unknown_tags),
-            Kind::Samsung => samsung_tags(&data, output),
+            Kind::Samsung => samsung_tags(&data, output, unknown_tags),
             Kind::Mie => {
                 let mut iptc = |data: &[u8], output: &mut Metadata, found: &mut Vec<String>| {
                     trailer_iptc(data, output, iptc_count, found, unknown_tags);

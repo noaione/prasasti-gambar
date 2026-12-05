@@ -85,17 +85,16 @@ secondary Artist on readback and preserves all eight coded item payloads.
 
 ## 2. jpeg trailers
 
-Work through the non-camera formats and layouts in the pinned reference's
-trailer handlers. Cover standalone and stacked trailers, including mixed
-layouts where a metadata edit shifts a later payload.
-
-- The stacked JPEG and TIFF cases in
-  [jpeg_trailers.rs](../tests/jpeg_trailers.rs) cover FotoStation and
-  PhotoMechanic soft edits, AFCP offset recovery, whole-group removal,
-  TIFF reads that stop at a Vivo footer, and the unknown-data scan boundary.
-- Cover every additional non-camera trailer and layout the reference
-  handles, including read, editing, deletion, and relocation where applicable.
-  Check the scan boundary in further mixed stacks as their layouts are added.
+Complete for non-camera trailers. The cases in
+[jpeg_trailers.rs](../tests/jpeg_trailers.rs) cover FotoStation and
+PhotoMechanic soft edits and no-op padding rules, little-endian and big-endian
+AFCP offset recovery, empty IPTC retention in AFCP and FotoStation, whole-group
+removal (`-Trailer:All=` on JPEG and TIFF, including odd-strip padding), stacked
+MIE/AFCP and OnePlus/AFCP layouts, Vivo `HDRImage` and `JSONInfo`, Samsung
+`QDIO` audio offset relocation and trailer tags, TIFF reads that stop at a Vivo
+or OnePlus footer, and the unknown-data scan boundary. ID3 inside MIE `Meta`
+waits for Milestone 4, and camera-specific trailers (`CanonVRD`, `Insta360`,
+`NikonApp`) remain paused in [paused camera work](#5-paused-camera-work).
 
 ## 3. tiff precedence
 

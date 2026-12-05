@@ -282,6 +282,8 @@ fn read_jumbf(
 ) -> Result<(), Error> {
     if &item.id == b"jumb" {
         let data = blocks::bytes(input, item.span.clone(), budget)?;
+        // alignment: Jpeg2000.pm uses DirName JUMBFBox rather than JUMBF, so
+        // ExifTool omits the raw JUMBF block tag in JP2/JXL containers.
         jumbf::extract(&data, item.span.start, documents, output, options);
         return Ok(());
     }
@@ -308,8 +310,8 @@ fn read_jumbf(
     }
     let data = blocks::bytes(input, start + 4..item.data.end, budget)?;
     match brotli(&data, budget) {
-        // ExifTool allocates a document for the decoded box without emitting
-        // its nested tags, so later boxes still use the correct numbers.
+        // alignment: ProcessBrotli omits DirLen when calling ProcessJUMB, so
+        // ExifTool allocates a document for the box without emitting its nested tags.
         Ok(_) => *documents += 1,
         Err(Error::InvalidContainer("invalid Brotli metadata box")) => {
             warn("Error decoding 'jumb' brob box".into());
@@ -778,6 +780,7 @@ pub(crate) fn rewrite(
         let mut kept = Vec::new();
         let mut positions = Vec::new();
         for (index, edit) in edits.iter().enumerate() {
+            // alignment: Jpeg2000.pm leaves jumb boxes untouched on JUMBF:All=.
             if !jumbf::removes_all(edit) {
                 kept.push(edit.clone());
                 positions.push(index);
@@ -862,6 +865,7 @@ pub(crate) fn rewrite(
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let have_xml = list.iter().any(|item| &item.id == b"xml ");
     for (index, edit) in edits.iter().enumerate() {
+        // alignment: Jpeg2000.pm leaves jumb boxes untouched on JUMBF:All=.
         if jumbf::removes_all(edit) {
             continue;
         }

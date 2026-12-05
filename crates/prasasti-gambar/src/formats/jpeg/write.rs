@@ -468,14 +468,15 @@ pub(crate) fn rewrite(
         file_len,
     )?;
     let trailer = image_end < file_len;
-    if trailer
-        && clear_trailer
-        && let Some(index) = routes.iter().position(|family| *family == Family::Trailer)
-    {
-        report.outcomes[index] = EditOutcome::Applied;
+    if trailer && clear_trailer {
+        for (route, outcome) in routes.iter().zip(&mut report.outcomes) {
+            if *route == Family::Trailer {
+                *outcome = EditOutcome::Applied;
+            }
+        }
     }
-    let trailers = if clear_trailer {
-        Vec::new()
+    let (trailers, blocked_oneplus) = if clear_trailer {
+        (Vec::new(), false)
     } else {
         trailer::for_writing(trailer::scan(input, image_end, file_len, true)?)
     };
@@ -665,6 +666,9 @@ pub(crate) fn rewrite(
         input.rewind()?;
         io::copy(input, output)?;
         return Ok(report);
+    }
+    if blocked_oneplus {
+        return Err(Error::UnsafeRewrite("Error rewriting OnePlus trailer"));
     }
     if let Some(index) = mpf_segments.first().filter(|_| !clear_mpf)
         && let Some(splice) = relocate_mpf(

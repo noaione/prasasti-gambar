@@ -251,9 +251,11 @@ pub(crate) fn rewrite(
         .collect();
     let soft_plan = soft::plan(&soft_edits, &soft_secondary)?;
     for (index, edit) in edits.iter().enumerate() {
-        if edit.selector().is_some_and(|selector| {
-            selector.group == Some(Group::Mie) || selector.group.is_some() && soft::takes(edit)
-        }) {
+        if is_clear_trailer(edit)
+            || edit.selector().is_some_and(|selector| {
+                selector.group == Some(Group::Mie) || selector.group.is_some() && soft::takes(edit)
+            })
+        {
             continue;
         }
         let (selector, value) = match edit {
@@ -412,16 +414,23 @@ pub(crate) fn rewrite(
         }
         save_outcomes(&mut outcomes, &icc_edits, applied);
     }
-    let trailers = if tiff.tiff_type == Some("TIFF")
+    let clear_trailer = edits.iter().any(is_clear_trailer);
+    let mut has_image_end = false;
+    let (trailers, blocked_oneplus) = if tiff.tiff_type == Some("TIFF")
         && !tiff.big
         && tiff.hdp_version.is_none()
         && tiff.ifd0_entry(0xc612).is_none()
         && let Some(end) = tiff.image_end(tiff_end).filter(|&end| end <= len)
     {
         tiff_end = end;
-        trailer::for_writing(trailer::scan(input, end, len, true)?)
+        has_image_end = true;
+        if clear_trailer {
+            (Vec::new(), false)
+        } else {
+            trailer::for_writing(trailer::scan(input, end, len, true)?)
+        }
     } else {
-        Vec::new()
+        (Vec::new(), false)
     };
     let hd_photo = tiff.hdp_version.is_some();
     let nested_changed = if xmp_selected.is_empty() && iptc_selected.is_empty() {
@@ -480,7 +489,30 @@ pub(crate) fn rewrite(
         }
     }
     let mut report = WriteReport { outcomes, warnings };
+    let mut deleting_trailer = false;
+    if clear_trailer && has_image_end {
+        let mut extra_start = tiff_end;
+        // alignment: ExifTool ignores a single trailing zero byte that pads
+        // an odd-length image block when checking whether a trailer exists.
+        if extra_start < len && !extra_start.is_multiple_of(2) {
+            let mut byte = [0];
+            input.seek(SeekFrom::Start(extra_start))?;
+            input.read_exact(&mut byte)?;
+            if byte[0] == 0 {
+                extra_start += 1;
+            }
+        }
+        if extra_start < len {
+            deleting_trailer = true;
+            for (index, edit) in edits.iter().enumerate() {
+                if is_clear_trailer(edit) {
+                    report.outcomes[index] = EditOutcome::Applied;
+                }
+            }
+        }
+    }
     if file.is_none()
+        && !deleting_trailer
         && (iptc_edits.is_empty() && mie_plan.is_empty() && soft_plan.is_empty()
             || trailers.is_empty())
     {
@@ -522,10 +554,14 @@ pub(crate) fn rewrite(
         }
         header = Some(bytes);
     }
-    let prefix = trailer_prefix(input, tiff_end, first)?;
+    let prefix = if deleting_trailer {
+        len..len
+    } else {
+        trailer_prefix(input, tiff_end, first)?
+    };
     // The reference word-aligns HD Photo image data and the start of TIFF trailers.
-    let pad_image =
-        (hd_photo && header.is_some() || !trailers.is_empty()) && !offset.is_multiple_of(2);
+    let pad_image = (hd_photo && header.is_some() || !trailers.is_empty() || deleting_trailer)
+        && !offset.is_multiple_of(2);
     offset = offset
         .checked_add(u64::from(pad_image))
         .and_then(|offset| offset.checked_add(prefix.end - prefix.start))
@@ -591,6 +627,9 @@ pub(crate) fn rewrite(
         copy(input, output, 0, len)?;
         return Ok(report);
     }
+    if blocked_oneplus {
+        return Err(Error::UnsafeRewrite("Error rewriting OnePlus trailer"));
+    }
 
     if let Some(bytes) = header {
         output.write_all(&bytes)?;
@@ -646,6 +685,11 @@ fn trailer_prefix(
         left -= size as u64;
     }
     Ok(len..len)
+}
+
+fn is_clear_trailer(edit: &Edit) -> bool {
+    matches!(edit, Edit::Remove(selector)
+        if selector.group == Some(Group::Trailer) && selector.name.eq_ignore_ascii_case("All"))
 }
 
 fn copy(
