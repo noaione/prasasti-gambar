@@ -19,9 +19,11 @@ comparisons and applicable payload checks pass.
    JUMBF now have coverage. Mixed lossy/lossless WebP frames with alpha
    and ICC metadata also match. Contiguous JPF/JPH writes, single-page
    JPM writes and fragmented JPX refusal are verified. Extended and
-   end-of-file JPEG XL codestream boxes now have coverage. Continue with
-   HEIF/AVIF primary-image relationships and finish every non-camera
-   carrier and sidecar variant in the backlog.
+   end-of-file JPEG XL codestream boxes now have coverage. AVIF now
+   exposes secondary EXIF/XMP items alongside the primary metadata.
+   Continue with HEIF/AVIF item-property associations for secondary
+   images and finish every non-camera carrier and sidecar variant in
+   the backlog.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
@@ -32,9 +34,9 @@ formats in [milestone 4](README.md#milestones). Run the full conformance
 suite, crate tests and payload checks, and update this handoff and the
 deferred list as each stage closes.
 
-At the APP11 JUMBF checkpoint (`81efc53`), ExifTool 13.64 matched all 510
-conformance cases, including the Brotli cases. Crate tests, harness unit tests
-and workspace Clippy passed.
+At the multi-image AVIF checkpoint, ExifTool 13.64 matched all 510 conformance
+cases, including the Brotli cases. The additional local variant fixtures,
+crate tests, harness unit tests and workspace Clippy passed.
 
 ## milestone 0 complete
 

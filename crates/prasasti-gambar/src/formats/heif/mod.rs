@@ -153,8 +153,17 @@ pub(crate) fn read(
             None,
         );
     }
+    let mut secondary = Metadata::default();
+    let mut documents = 0;
     for meta in deferred {
-        meta.extract_items(input, &mut output, options, &mut budget)?;
+        meta.extract_items(
+            input,
+            &mut output,
+            &mut secondary,
+            &mut documents,
+            options,
+            &mut budget,
+        )?;
     }
     if let Some(index) = output
         .tags
@@ -170,6 +179,8 @@ pub(crate) fn read(
         output.tags.insert(dimensions, order);
     }
     exif::composites(&mut output);
+    output.tags.extend(secondary.tags);
+    output.diagnostics.extend(secondary.diagnostics);
     Ok(output)
 }
 

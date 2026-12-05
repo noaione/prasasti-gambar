@@ -556,6 +556,8 @@ impl Meta {
         &self,
         input: &mut (impl Read + Seek),
         output: &mut Metadata,
+        secondary: &mut Metadata,
+        documents: &mut usize,
         options: &ReadOptions,
         budget: &mut u64,
     ) -> Result<(), Error> {
@@ -566,7 +568,7 @@ impl Meta {
             let Some(family) = info.family else {
                 continue;
             };
-            if info.protection != 0 || !self.is_primary_metadata(id) {
+            if info.protection != 0 {
                 continue;
             }
             let Some(location) = locations.entries.iter().find(|item| item.id == id) else {
@@ -584,7 +586,16 @@ impl Meta {
             } else {
                 0
             };
-            family.extract(&data[start..], at + start as u64, output, options);
+            if self.primary.is_some() && !self.is_primary_metadata(id) {
+                *documents += 1;
+                let first = secondary.tags.len();
+                family.extract(&data[start..], at + start as u64, secondary, options);
+                for tag in &mut secondary.tags[first..] {
+                    tag.document = Some(Box::new([*documents]));
+                }
+            } else {
+                family.extract(&data[start..], at + start as u64, output, options);
+            }
         }
         Ok(())
     }

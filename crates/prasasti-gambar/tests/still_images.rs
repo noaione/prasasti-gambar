@@ -658,6 +658,70 @@ fn reads_content_light_and_preserves_hdr_avif_media() {
     check_avif_media(input, "9c245d2353119841c19f1235e1a171c0");
 }
 
+#[test]
+fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
+    use std::io::Read;
+
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let primary = TagSelector::qualified(Group::QuickTime, "PrimaryItemReference");
+    let check = |data: &[u8], expected: &str| {
+        let info = read_bytes(data, &Default::default()).unwrap();
+        assert!(info.diagnostics().is_empty());
+        assert_eq!(info.get(&primary).unwrap().value().as_u64(), Some(1));
+        for (selector, document) in [(&artist, 1), (&title, 2)] {
+            assert_eq!(info.get(selector).unwrap().display_value(), expected);
+            assert_eq!(
+                info.select(selector)
+                    .map(|tag| (tag.document_number(), tag.display_value()))
+                    .collect::<Vec<_>>(),
+                [
+                    (None, expected.into()),
+                    (Some(document), "Secondary".into())
+                ]
+            );
+        }
+    };
+    let edits = EditPlan::from([
+        Edit::set(artist.clone(), "Edited"),
+        Edit::set(title.clone(), "Edited"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (source, deflated_xmp, expected) in [
+        (
+            include_bytes!("data/avif-multiple-images.avif").as_slice(),
+            None,
+            "11314f56a532aa800805b882d0706fad",
+        ),
+        (
+            include_bytes!("data/avif-compressed-xmp.avif").as_slice(),
+            Some(1214..1535),
+            "56453ec79923cbf2a57f43918f121d01",
+        ),
+    ] {
+        check(source, "Primary");
+        let mut output = Vec::new();
+        let report = rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+        assert!(report.changed());
+        check(&output, "Edited");
+
+        // Compare ExifTool's output after inflating its XMP extent on the compressed variant.
+        if let Some(range) = deflated_xmp {
+            let mut xmp = Vec::new();
+            flate2::read::ZlibDecoder::new(&output[range.clone()])
+                .read_to_end(&mut xmp)
+                .unwrap();
+            output.splice(range, xmp);
+        }
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+    }
+}
+
 fn check_avif_media(source: &[u8], expected: &str) {
     let before = read_bytes(source, &Default::default()).unwrap();
     let width = TagSelector::named("ImageWidth");
