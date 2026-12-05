@@ -35,7 +35,8 @@ comparisons and applicable payload checks pass.
    edits match scoped and unqualified ExifTool writes, including header
    edits that preserve compressed EXIF and XMP. Corrupt compressed XMP
    warns and stays byte-identical while EXIF and header edits still apply.
-   JNG with alpha, mixed
+   Item-based AVIF also preserves corrupt deflate and unsupported gzip
+   XMP items while applying scoped EXIF edits. JNG with alpha, mixed
    PNG/JNG frames in MNG, animated FLIF, and additional JPEG XR bit depths
    have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.

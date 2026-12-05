@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use super::{quicktime, text};
 use crate::formats::{
-    blocks::{self, Family, compress, decompress},
+    blocks::{self, Family, Loaded, compress, decompress},
     boxes::{self, BoxHeader, u32be},
     jpeg2000::exif_start,
 };
@@ -147,11 +147,30 @@ impl Locations {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
+enum Encoding {
+    #[default]
+    Plain,
+    Deflate,
+    Unsupported(String),
+}
+
+#[derive(Default)]
 struct Info {
     family: Option<Family>,
-    compressed: bool,
+    encoding: Encoding,
     protection: u64,
+}
+
+impl Info {
+    fn encoding_warning(&self) -> Option<String> {
+        let Encoding::Unsupported(encoding) = &self.encoding else {
+            return None;
+        };
+        Some(format!(
+            "Can't currently decode {encoding} encoded application/rdf+xml metadata"
+        ))
+    }
 }
 
 pub(super) struct Meta {
@@ -258,10 +277,12 @@ impl Meta {
                             } else {
                                 c_string(&mut bytes)?
                             };
-                            if encoding.is_empty() || encoding == b"deflate" {
-                                info.family = Some(Family::Xmp);
-                                info.compressed = encoding == b"deflate";
-                            }
+                            info.family = Some(Family::Xmp);
+                            info.encoding = match encoding {
+                                b"" => Encoding::Plain,
+                                b"deflate" => Encoding::Deflate,
+                                other => Encoding::Unsupported(text(other)),
+                            };
                         }
                         meta.info.insert(id, info);
                     }
@@ -331,7 +352,7 @@ impl Meta {
         input: &mut (impl Read + Seek),
         item: &Location,
         budget: &mut u64,
-    ) -> Result<(Vec<u8>, u64), Error> {
+    ) -> Result<(Loaded, u64), Error> {
         if item.reference != 0 || item.method > 1 {
             return Err(Error::UnsafeRewrite("external or derived HEIF item data"));
         }
@@ -363,10 +384,22 @@ impl Meta {
                 out.extend(blocks::bytes(input, start..end, budget)?);
             }
         }
-        if self.info.get(&item.id).is_some_and(|info| info.compressed) && !out.is_empty() {
-            out = decompress(&out, budget)?;
+        if self
+            .info
+            .get(&item.id)
+            .is_some_and(|info| matches!(info.encoding, Encoding::Deflate))
+            && !out.is_empty()
+        {
+            return match decompress(&out, budget) {
+                Ok(data) => Ok((Loaded::Read(Some(data)), at)),
+                Err(Error::InvalidContainer("invalid zlib metadata")) => Ok((
+                    Loaded::Unavailable("Error inflating XMP metadata".into()),
+                    at,
+                )),
+                Err(error) => Err(error),
+            };
         }
-        Ok((out, at))
+        Ok((Loaded::Read(Some(out)), at))
     }
 
     pub(super) fn extract(
@@ -709,13 +742,33 @@ impl Meta {
             if info.protection != 0 {
                 continue;
             }
+            if let Some(message) = info.encoding_warning() {
+                output.diagnostics.push(Diagnostic {
+                    offset: self.parent.data.start,
+                    message,
+                    location: None,
+                });
+                continue;
+            }
             let Some(location) = locations.entries.iter().find(|item| item.id == id) else {
                 continue;
             };
             if location.method > 1 || location.reference != 0 {
                 continue;
             }
-            let (data, at) = self.payload(input, location, budget)?;
+            let (loaded, at) = self.payload(input, location, budget)?;
+            let data = match loaded {
+                Loaded::Read(Some(data)) => data,
+                Loaded::Read(None) => continue,
+                Loaded::Unavailable(message) => {
+                    output.diagnostics.push(Diagnostic {
+                        offset: at,
+                        message,
+                        location: None,
+                    });
+                    continue;
+                }
+            };
             if data.is_empty() {
                 continue;
             }
@@ -797,8 +850,9 @@ impl Meta {
             original = &filtered;
         }
         let mut edited = BTreeMap::new();
-        let (changes, mut report) = blocks::rewrite(
+        let (changes, mut report) = blocks::rewrite_available(
             original,
+            &[],
             &[Family::Exif, Family::Xmp],
             options,
             false,
@@ -808,12 +862,15 @@ impl Meta {
                     info.family == Some(family) && self.is_primary_metadata(**id)
                 });
                 let Some((&id, info)) = candidates.next() else {
-                    return Ok(None);
+                    return Ok(Loaded::Read(None));
                 };
                 if candidates.next().is_some() || info.protection != 0 {
                     return Err(Error::UnsafeRewrite(
                         "multiple or protected HEIF metadata items",
                     ));
+                }
+                if let Some(warning) = info.encoding_warning() {
+                    return Ok(Loaded::Unavailable(warning));
                 }
                 let item = self
                     .locations
@@ -825,7 +882,11 @@ impl Meta {
                         "HEIF metadata item is not a single file extent",
                     ));
                 }
-                let (data, at) = self.payload(input, item, budget)?;
+                let (loaded, at) = self.payload(input, item, budget)?;
+                let data = match loaded {
+                    Loaded::Read(Some(data)) => data,
+                    other => return Ok(other),
+                };
                 let start = if family == Family::Exif && !data.is_empty() {
                     exif_start(&data).ok_or(MALFORMED)?
                 } else {
@@ -835,9 +896,16 @@ impl Meta {
                 let end = at.checked_add(extent.length).ok_or(MALFORMED)?;
                 edited.insert(
                     id,
-                    (family, at..end, data[..start].to_vec(), info.compressed),
+                    (
+                        family,
+                        at..end,
+                        data[..start].to_vec(),
+                        matches!(info.encoding, Encoding::Deflate),
+                    ),
                 );
-                Ok(Some(data[start..].to_vec()).filter(|data| !data.is_empty()))
+                Ok(Loaded::Read(
+                    Some(data[start..].to_vec()).filter(|data| !data.is_empty()),
+                ))
             },
         )?;
         if has_icc_edit {

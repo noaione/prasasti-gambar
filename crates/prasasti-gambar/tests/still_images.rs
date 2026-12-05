@@ -906,6 +906,77 @@ fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
 }
 
 #[test]
+fn keeps_unreadable_avif_xmp_while_editing_other_items() {
+    let source = include_bytes!("data/avif-compressed-xmp.avif");
+    let mut invalid_zlib = source.to_vec();
+    assert_eq!(invalid_zlib[1214], 0x78);
+    invalid_zlib[1214] = 0;
+    let mut unsupported = source.to_vec();
+    let type_and_encoding = b"application/rdf+xml\0deflate\0";
+    let at = source
+        .windows(type_and_encoding.len())
+        .position(|bytes| bytes == type_and_encoding)
+        .unwrap();
+    unsupported[at..at + type_and_encoding.len()]
+        .copy_from_slice(b"application/rdf+xml\0gzip\0\0\0\0");
+
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    for (source, warning, digest) in [
+        (
+            &invalid_zlib,
+            "Error inflating XMP metadata",
+            "9530f37aca099f1614ad74f12d052584",
+        ),
+        (
+            &unsupported,
+            "Can't currently decode gzip encoded application/rdf+xml metadata",
+            "ea1cf8ecf77752a4ddfc91cc8eb44b2c",
+        ),
+    ] {
+        let check = |bytes: &[u8], expected_artist| {
+            let info = read_bytes(bytes, &Default::default()).unwrap();
+            assert_eq!(info.diagnostics()[0].message, warning);
+            assert_eq!(info.get(&title).unwrap().display_value(), "Secondary");
+            assert_eq!(info.get(&artist).unwrap().display_value(), expected_artist);
+        };
+        check(source, "Primary");
+        let mut output = Vec::new();
+        let edit = EditPlan::from([Edit::set(title.clone(), "New")]);
+        let report = rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &edit,
+            &Default::default(),
+        )
+        .unwrap();
+        assert!(!report.changed());
+        assert_eq!(report.warnings(), [warning]);
+        assert_eq!(&output, source);
+
+        output.clear();
+        let edit = EditPlan::from([Edit::set(artist.clone(), "Changed")]);
+        let report = rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &edit,
+            &Default::default(),
+        )
+        .unwrap();
+        assert!(report.changed());
+        assert!(report.warnings().is_empty());
+        assert_eq!(
+            Md5::digest(&output)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            digest
+        );
+        check(&output, "Changed");
+    }
+}
+
+#[test]
 fn reads_heic_thumbnail_and_alpha_associations() {
     let source = include_bytes!("data/heic-multiple-images.heic");
     let title = TagSelector::qualified(Group::Xmp, "Title");
