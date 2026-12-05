@@ -1941,7 +1941,7 @@ fn structure(
     let mut props = Props::new();
     for (tag, rel, entry, lang, value) in found {
         if is_struct(entry) {
-            match nested(group, parent, name, &tag, rel, entry, value, warn) {
+            match nested((group, parent, name), &tag, rel, entry, value, warn) {
                 Ok(nested) => props.extend(nested),
                 Err(message) => *warn = Some(message),
             }
@@ -1994,13 +1994,10 @@ fn new_tag(
     (path, (value, attrs))
 }
 
-/// The properties of a structure field, relative to the outer structure,
-/// or the reason it is skipped.
-#[allow(clippy::too_many_arguments)]
+/// The properties of a structure field, relative to the outer structure
+/// (its namespace, catalog path and name), or the reason it is skipped.
 fn nested(
-    group: &str,
-    parent: &str,
-    name: &str,
+    (group, parent, name): (&str, &str, &str),
     tag: &str,
     rel: &str,
     entry: &Entry,
