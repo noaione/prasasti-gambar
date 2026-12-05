@@ -154,6 +154,86 @@ fn reads_animated_flif_headers() {
     }
 }
 
+#[test]
+fn reads_later_legacy_raster_variants_and_refuses_edits() {
+    let file_type = TagSelector::qualified(Group::File, "FileType");
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    for (name, kind, group, tag, expected) in [
+        (
+            "wide-coordinates.wpg",
+            "WPG",
+            Group::File,
+            "RecordsV2",
+            "Start WPG, Comment x 2, End WPG",
+        ),
+        (
+            "legacy-tube.psptube",
+            "PSP",
+            Group::Psp,
+            "FileVersion",
+            "3.1",
+        ),
+        (
+            "color-embedded.bmp",
+            "BMP",
+            Group::IccProfile,
+            "ProfileDescription",
+            "sRGB built-in",
+        ),
+        (
+            "color-linked.bmp",
+            "BMP",
+            Group::File,
+            "LinkedProfileName",
+            "display.icc",
+        ),
+        ("multiple-icons.ico", "ICO", Group::File, "ImageCount", "3"),
+    ] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data")
+            .join(name);
+        let metadata = metagambar::read_path(&path, &Default::default()).unwrap();
+        assert!(metadata.diagnostics().is_empty(), "{name}");
+        assert_eq!(metadata.get(&file_type).unwrap().display_value(), kind);
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(group, tag))
+                .unwrap()
+                .display_value(),
+            expected
+        );
+        if kind == "WPG" {
+            let width = TagSelector::qualified(Group::File, "ImageWidthInches");
+            let height = TagSelector::qualified(Group::File, "ImageHeightInches");
+            assert_eq!(metadata.get(&width).unwrap().value().as_f64(), Some(3.0));
+            assert_eq!(metadata.get(&height).unwrap().value().as_f64(), Some(2.0));
+        } else if kind == "ICO" {
+            for name in ["ImageWidth", "ImageHeight"] {
+                let selector = TagSelector::qualified(Group::File, name);
+                assert_eq!(
+                    metadata
+                        .select(&selector)
+                        .map(|tag| tag.value().as_u64().unwrap())
+                        .collect::<Vec<_>>(),
+                    [16, 32, 256]
+                );
+            }
+        }
+        let mut output = Vec::new();
+        let result = rewrite(
+            &mut std::fs::File::open(path).unwrap(),
+            &mut output,
+            &EditPlan::from([Edit::set(artist.clone(), "Refused")]),
+            &Default::default(),
+        );
+        assert!(matches!(
+            result,
+            Err(metagambar::Error::UnsafeRewrite("read-only raster image"))
+        ));
+        assert!(output.is_empty());
+    }
+}
+
 fn image_chunks(mut bytes: &[u8]) -> Vec<&[u8]> {
     let mut payloads = Vec::new();
     bytes = &bytes[8..];

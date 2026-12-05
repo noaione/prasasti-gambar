@@ -6,7 +6,6 @@ use super::blocks;
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
 const SIGNATURE: &[u8] = b"Paint Shop Pro Image File\n\x1a\0\0\0\0\0";
-const ALIASES: &[&str] = &["PSPFRAME", "PSPIMAGE", "PSPSHAPE", "PSPTUBE", "TUB"];
 
 pub(super) fn detect(head: &[u8]) -> bool {
     head.starts_with(SIGNATURE)
@@ -28,20 +27,11 @@ fn warn(output: &mut Metadata, offset: u64, message: impl Into<String>) {
 pub(super) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
-    extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let end = input.seek(SeekFrom::End(0))?;
     let mut budget = options.max_metadata_bytes;
     let version = blocks::bytes(input, 32..36, &mut budget)?;
-    let kind = extension
-        .and_then(|extension| {
-            ALIASES
-                .iter()
-                .copied()
-                .find(|alias| extension.eq_ignore_ascii_case(alias))
-        })
-        .unwrap_or("PSP");
-    let mut output = blocks::file(kind, kind, "image/x-paintshoppro");
+    let mut output = blocks::file("PSP", "PSP", "image/x-paintshoppro");
     let order = ByteOrder::Little;
     let (major, minor) = (order.u16(&version), order.u16(&version[2..]));
     tag(

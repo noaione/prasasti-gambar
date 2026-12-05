@@ -24,7 +24,9 @@ comparisons and applicable payload checks pass.
    HEIF/AVIF extent and auxiliary image properties now follow their
    associated subdocuments. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
-   Continue with WPG, PSP, BMP and ICO, then the remaining format variants.
+   WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
+   Continue with unresolved carrier variants and sidecar cases before
+   starting the trailer work.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,

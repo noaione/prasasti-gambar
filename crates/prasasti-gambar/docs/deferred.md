@@ -35,7 +35,7 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with WPG, PSP, BMP and ICO and the remaining still-image variants.
+Continue with the unresolved carrier variants and sidecar cases.
 Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
 interleaved text and MIDI extensions match ExifTool byte for byte. GIF
@@ -52,6 +52,8 @@ JNG with alpha and mixed PNG/JNG MNG frames also match. The JPEG XR suite
 now covers 16-bit grayscale HDP and floating-point RGB WDP with an
 odd-length codestream. Animated FLIF coverage includes interlaced RGBA and
 non-interlaced 16-bit grayscale.
+WPG v2 signed coordinates, PSP v3 and suffix aliases, BMP V5 linked and
+embedded profiles, and ICO with multiple images now have regression cases.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -69,7 +71,7 @@ with distinct layouts and reference policies.
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
 | Sidecars | More copy cases and ExifTool-exported XML tag mappings. SVG exposes the raw manifest and nested JUMBF tags. |
 | FLIF, JNG/MNG, JXR | Further animation and metadata layouts and remaining JPEG XR bit depths and multi-image layouts. |
-| WPG, PSP, BMP, ICO | WPG version 2, more PSP versions and aliases, additional BMP profiles, and multi-icon ICOs. |
+| WPG, PSP, BMP, ICO | Further record, profile and image layouts beyond the verified WPG v2, legacy PSP aliases, BMP V5 profiles and multi-size ICO fixtures. |
 | BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |
 
 ## 2. jpeg trailers

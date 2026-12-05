@@ -163,7 +163,7 @@ pub(crate) fn read(
         Format::Miff => miff::read(input, options)?,
         Format::Xisf => xisf(input, options, &mut budget)?,
         Format::Wpg => wpg::read(input, options)?,
-        Format::Psp => psp::read(input, options, file_extension)?,
+        Format::Psp => psp::read(input, options)?,
         Format::PhotoCd => photocd::read(input, options)?,
         Format::Pmp => pmp::read(input, options)?,
         Format::Raf => raf::read(input, options)?,
