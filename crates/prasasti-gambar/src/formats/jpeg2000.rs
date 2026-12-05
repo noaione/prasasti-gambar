@@ -5,10 +5,11 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use super::{
     blocks::{self, Family},
     boxes::{self, BoxHeader, u32be},
+    jumbf,
 };
 use crate::{
-    Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
-    exif, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions,
+    WriteReport, exif, xmp,
 };
 
 const JP2: &[u8] = b"\0\0\0\x0cjP  \r\n\x87\n";
@@ -271,6 +272,54 @@ fn brotli(data: &[u8], budget: &mut u64) -> Result<Vec<u8>, Error> {
     Ok(plain)
 }
 
+fn read_jumbf(
+    input: &mut (impl Read + Seek),
+    item: &BoxHeader,
+    output: &mut Metadata,
+    options: &ReadOptions,
+    budget: &mut u64,
+    documents: &mut usize,
+) -> Result<(), Error> {
+    if &item.id == b"jumb" {
+        let data = blocks::bytes(input, item.span.clone(), budget)?;
+        jumbf::extract(&data, item.span.start, documents, output, options);
+        return Ok(());
+    }
+    if item.data.end - item.data.start <= 4 {
+        return Ok(());
+    }
+    let start = item.data.start;
+    let kind = blocks::bytes(input, start..start + 4, &mut 4)?;
+    if !kind.eq_ignore_ascii_case(b"jumb") {
+        return Ok(());
+    }
+    let mut warn = |message: String| {
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset: start,
+            message,
+        });
+    };
+    if kind != b"jumb" {
+        let kind = String::from_utf8_lossy(&kind);
+        warn(format!(
+            "Incorrect case for Brotli '{kind}' data (should be 'jumb')"
+        ));
+    }
+    let data = blocks::bytes(input, start + 4..item.data.end, budget)?;
+    match brotli(&data, budget) {
+        // ExifTool allocates a document for the decoded box without emitting
+        // its nested tags, so later boxes still use the correct numbers.
+        Ok(_) => *documents += 1,
+        Err(Error::InvalidContainer("invalid Brotli metadata box")) => {
+            warn("Error decoding 'jumb' brob box".into());
+            warn("Try updating to IO::Uncompress::Brotli 0.004 or later".into());
+        }
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
 pub(super) fn exif_start(data: &[u8]) -> Option<usize> {
     if data.starts_with(b"II\x2a\0") || data.starts_with(b"MM\0\x2a") {
         return Some(0);
@@ -330,6 +379,7 @@ pub(crate) fn read(
     let mut output = file_type(input, &list, jxl)?;
     let mut budget = options.max_metadata_bytes;
     let mut codestream = false;
+    let mut documents = 0;
     for item in &list {
         if let Some((family, prefix)) = lookup(input, item, jxl)? {
             let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
@@ -399,7 +449,24 @@ pub(crate) fn read(
                     }
                 }
             }
-            b"jp2h" => read_header(input, item, &mut output, options, &mut budget)?,
+            b"jp2h" => read_header(
+                input,
+                item,
+                &mut output,
+                options,
+                &mut budget,
+                &mut documents,
+            )?,
+            b"jumb" | b"brob" => {
+                read_jumbf(
+                    input,
+                    item,
+                    &mut output,
+                    options,
+                    &mut budget,
+                    &mut documents,
+                )?;
+            }
             b"xml " | b"jp2i" if !jxl => {
                 let data = blocks::bytes(input, item.data.clone(), &mut budget)?;
                 if &item.id == b"jp2i" {
@@ -447,9 +514,11 @@ fn read_header(
     output: &mut Metadata,
     options: &ReadOptions,
     budget: &mut u64,
+    documents: &mut usize,
 ) -> Result<(), Error> {
     for item in boxes::scan(input, parent.data.clone())? {
         match &item.id {
+            b"jumb" | b"brob" => read_jumbf(input, &item, output, options, budget, documents)?,
             b"ihdr" => {
                 let data = blocks::bytes(input, item.data, budget)?;
                 if data.len() < 14 {
@@ -706,14 +775,27 @@ pub(crate) fn rewrite(
                 "writing a JPEG XL codestream requires wrapping it in a container",
             ));
         }
+        let mut kept = Vec::new();
+        let mut positions = Vec::new();
+        for (index, edit) in edits.iter().enumerate() {
+            if !jumbf::removes_all(edit) {
+                kept.push(edit.clone());
+                positions.push(index);
+            }
+        }
         let (changes, mut report) = blocks::rewrite(
-            edits,
+            &kept,
             &[Family::Exif, Family::Xmp],
             options,
             false,
             xmp::Carrier::Embedded,
             |_| Ok(None),
         )?;
+        let mut outcomes = vec![EditOutcome::Absent; edits.len()];
+        for (index, outcome) in positions.into_iter().zip(report.outcomes) {
+            outcomes[index] = outcome;
+        }
+        report.outcomes = outcomes;
         if !report.changed() {
             boxes::copy(input, output, 0..len)?;
             return Ok(report);
@@ -780,6 +862,9 @@ pub(crate) fn rewrite(
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let have_xml = list.iter().any(|item| &item.id == b"xml ");
     for (index, edit) in edits.iter().enumerate() {
+        if jumbf::removes_all(edit) {
+            continue;
+        }
         // a JXL profile lives in the codestream, which the reference leaves alone
         if jxl
             && let Edit::Set(selector, _) | Edit::Remove(selector) = edit

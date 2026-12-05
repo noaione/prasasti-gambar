@@ -538,6 +538,181 @@ fn reads_and_removes_jumbf_in_still_image_variants() {
 }
 
 #[test]
+fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
+    use std::io::Write;
+
+    let mut read_options = metagambar::ReadOptions::default();
+    read_options.extract_jumbf_blocks = true;
+    let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
+    let jpeg = read_bytes(include_bytes!("data/app11-jumbf.jpg"), &read_options).unwrap();
+    let jumb_box = jpeg.get(&raw).unwrap().binary_value().unwrap().unwrap();
+    let make_box = |id: &[u8; 4], body: &[u8]| -> Vec<u8> {
+        let mut out = u32::try_from(body.len() + 8)
+            .unwrap()
+            .to_be_bytes()
+            .to_vec();
+        out.extend_from_slice(id);
+        out.extend_from_slice(body);
+        out
+    };
+
+    let jp2 = include_bytes!("data/resolution.jp2");
+    let jxl = include_bytes!("data/dup-xmp.jxl");
+    for carrier in [
+        [jp2.as_slice(), jumb_box].concat(),
+        [jxl.as_slice(), jumb_box].concat(),
+    ] {
+        let metadata = read_bytes(&carrier, &read_options).unwrap();
+        assert!(metadata.diagnostics().is_empty());
+        assert!(metadata.get(&raw).is_none());
+        for (name, path, value) in [
+            ("Title", &[1, 1][..], "demo"),
+            ("AuthorName", &[1, 2][..], "Ada"),
+            ("ExampleDataType", &[1, 3][..], "text/plain, note.txt"),
+        ] {
+            let tag = metadata
+                .get(&TagSelector::qualified(Group::Jumbf, name))
+                .unwrap();
+            assert_eq!(tag.document_path(), path);
+            assert_eq!(tag.display_value(), value);
+        }
+    }
+
+    // JUMBF nested inside jp2h gets Doc1, followed by a top-level box at Doc2.
+    let mut jp2_nested = jp2[..12].to_vec();
+    let mut pos = 12;
+    while pos < jp2.len() {
+        let size = u32::from_be_bytes(jp2[pos..pos + 4].try_into().unwrap()) as usize;
+        if &jp2[pos + 4..pos + 8] == b"jp2h" {
+            jp2_nested.extend(make_box(
+                b"jp2h",
+                &[&jp2[pos + 8..pos + size], jumb_box].concat(),
+            ));
+        } else {
+            jp2_nested.extend_from_slice(&jp2[pos..pos + size]);
+        }
+        pos += size;
+    }
+    jp2_nested.extend_from_slice(jumb_box);
+    let nested = read_bytes(&jp2_nested, &Default::default()).unwrap();
+    assert_eq!(
+        nested
+            .select(&TagSelector::qualified(Group::Jumbf, "Title"))
+            .map(|tag| (tag.document_path().to_vec(), tag.display_value()))
+            .collect::<Vec<_>>(),
+        [(vec![1, 1], "demo".into()), (vec![2, 1], "demo".into())]
+    );
+
+    // Brotli-compressed 'jumb' boxes allocate a document without emitting nested tags.
+    let mut compressed = Vec::new();
+    {
+        let mut encoder = brotli::CompressorWriter::new(&mut compressed, 4096, 5, 20);
+        encoder.write_all(jumb_box).unwrap();
+    }
+    let brob_jumb = make_box(b"brob", &[b"jumb".as_slice(), &compressed].concat());
+    let brob_case = make_box(b"brob", &[b"JuMb".as_slice(), &compressed].concat());
+    let brob_bad = make_box(b"brob", b"jumb\xff\xff\xff");
+
+    for carrier in [
+        [jxl.as_slice(), &brob_jumb, jumb_box].concat(),
+        [jp2.as_slice(), &brob_jumb, jumb_box].concat(),
+    ] {
+        let metadata = read_bytes(&carrier, &Default::default()).unwrap();
+        assert!(metadata.diagnostics().is_empty());
+        let title = metadata
+            .get(&TagSelector::qualified(Group::Jumbf, "Title"))
+            .unwrap();
+        assert_eq!(title.document_path(), [2, 1]);
+        assert_eq!(title.display_value(), "demo");
+    }
+
+    let case_read = read_bytes(
+        &[jxl.as_slice(), &brob_case, jumb_box].concat(),
+        &Default::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        case_read
+            .diagnostics()
+            .iter()
+            .map(|item| item.message.as_str())
+            .collect::<Vec<_>>(),
+        ["Incorrect case for Brotli 'JuMb' data (should be 'jumb')"]
+    );
+    assert_eq!(
+        case_read
+            .get(&TagSelector::qualified(Group::Jumbf, "Title"))
+            .unwrap()
+            .document_path(),
+        [2, 1]
+    );
+
+    let corrupt_read =
+        read_bytes(&[jxl.as_slice(), &brob_bad].concat(), &Default::default()).unwrap();
+    assert_eq!(
+        corrupt_read
+            .diagnostics()
+            .iter()
+            .map(|item| item.message.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Error decoding 'jumb' brob box",
+            "Try updating to IO::Uncompress::Brotli 0.004 or later",
+        ]
+    );
+
+    // ExifTool leaves JUMBF boxes intact on -JUMBF:All= and preserves them during EXIF/XMP edits.
+    let remove = EditPlan::from([Edit::remove(TagSelector::qualified(Group::Jumbf, "All"))]);
+    for carrier in [
+        [jp2.as_slice(), jumb_box].concat(),
+        [jxl.as_slice(), jumb_box].concat(),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(&carrier),
+            &mut output,
+            &remove,
+            &Default::default(),
+        )
+        .unwrap();
+        assert!(!report.changed());
+        assert_eq!(output, carrier);
+    }
+
+    let edits = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Variant"),
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Variant"),
+    ]);
+    let mut write_options = WriteOptions::default();
+    write_options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (carrier, expected) in [
+        (
+            [jp2.as_slice(), jumb_box].concat(),
+            "afebe89dacd2c37f5384db86de2d4b3f",
+        ),
+        (
+            [jxl.as_slice(), jumb_box].concat(),
+            "6e5f9e7cf72f9df763b3620b2502ab78",
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(&carrier),
+            &mut output,
+            &edits,
+            &write_options,
+        )
+        .unwrap();
+        assert!(report.changed());
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+    }
+}
+
+#[test]
 fn rewrites_legacy_png_raw_profiles() {
     use metagambar::Value;
 

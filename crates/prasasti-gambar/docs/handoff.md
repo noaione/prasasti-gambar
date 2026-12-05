@@ -15,8 +15,9 @@ continuing other work in that stage. An item closes when its reference
 comparisons and applicable payload checks pass.
 
 1. **Format variants.** APNG partial frames, GIF87a local palettes,
-   interleaved GIF text and MIDI extensions, and GIF, SVG, PNG and WebP
-   JUMBF now have coverage. Mixed lossy/lossless WebP frames with alpha
+   interleaved GIF text and MIDI extensions, and GIF, SVG, PNG, WebP,
+   JPEG 2000 and JPEG XL JUMBF (including Brotli `jumb` boxes) now have
+   coverage. Mixed lossy/lossless WebP frames with alpha
    and ICC metadata also match. Contiguous JPF/JPH writes, single-page
    JPM writes and fragmented JPX refusal are verified. Extended and
    end-of-file JPEG XL codestream boxes now have coverage. AVIF now
