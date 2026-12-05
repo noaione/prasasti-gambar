@@ -3,6 +3,7 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
+mod app;
 pub(super) mod mie;
 mod mpf;
 pub(super) mod trailer;
@@ -345,6 +346,8 @@ pub(crate) fn read(
     let mut extended: Extended = BTreeMap::new();
     let mut mpf_images = Vec::new();
     let mut fpxr = crate::formats::fpx::Fpxr::default();
+    let mut app_state = app::State::default();
+    let mut jps = false;
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
     };
@@ -354,11 +357,12 @@ pub(crate) fn read(
         if joined > index {
             continue;
         }
-        if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xe4 | 0xed | 0xfe) {
+        if matches!(part.marker, 0xe0..=0xef | 0xfe) {
             budget = budget
                 .checked_sub(part.data.end - part.data.start)
                 .ok_or(Error::LimitExceeded("JPEG metadata bytes"))?;
         }
+        let next_marker = segments.get(index + 1).map(|next| next.marker);
         match part.marker {
             0xe1 => {
                 let bytes = part.bytes(input)?;
@@ -447,6 +451,8 @@ pub(crate) fn read(
                         "ThumbnailImage",
                         Value::Bytes(image.to_vec()),
                     ));
+                } else {
+                    app::app0(&bytes, &mut output);
                 }
             }
             0xe2 => {
@@ -462,6 +468,17 @@ pub(crate) fn read(
                         Ok(found) => mpf_images.extend(found),
                         Err(message) => warn(&mut output, part.start, message),
                     }
+                } else {
+                    app::app2(&bytes, &mut app_state, &mut output);
+                }
+                if next_marker != Some(0xe2) {
+                    app::preview(&mut app_state, &mut output);
+                }
+            }
+            0xe3 => {
+                jps |= app::app3(&part.bytes(input)?, &mut app_state, &mut output);
+                if next_marker != Some(0xe4) {
+                    app::preview(&mut app_state, &mut output);
                 }
             }
             0xe4 => {
@@ -469,8 +486,28 @@ pub(crate) fn read(
                 if bytes.starts_with(b"FPXR\0") {
                     let last = !next_is_fpxr(input, &segments, index)?;
                     fpxr.segment(&bytes, last, part.start, &mut output, options);
+                } else {
+                    app::app4(&bytes, &mut app_state, part.start, &mut output, options);
+                }
+                if next_marker != Some(0xe5) {
+                    app::preview(&mut app_state, &mut output);
                 }
             }
+            0xe5 => app::app5(&part.bytes(input)?, &mut app_state, &mut output),
+            0xe6 => app::app6(&part.bytes(input)?, part.data.start, &mut output, options),
+            0xe8 => app::app8(&part.bytes(input)?, &mut output),
+            0xea => app::app10(&part.bytes(input)?, &mut output),
+            0xeb => {
+                let continues = match segments.get(index + 1) {
+                    Some(next) if next.marker == 0xeb => next.bytes(input)?.starts_with(b"HDR_RI "),
+                    _ => false,
+                };
+                let bytes = part.bytes(input)?;
+                app::app11(&bytes, continues, &mut app_state, part.start, &mut output);
+            }
+            0xec => app::app12(&part.bytes(input)?, part.start, &mut output),
+            0xee => app::app14(&part.bytes(input)?, &mut output),
+            0xef => app::app15(&part.bytes(input)?, &mut output),
             0xed => {
                 let bytes = part.bytes(input)?;
                 if let Some((_, combined)) = &mut irb {
@@ -482,6 +519,8 @@ pub(crate) fn read(
                     irb = bytes
                         .get(PHOTOSHOP_OLD_HEADER..)
                         .map(|rest| (part.start, rest.to_vec()));
+                } else {
+                    app::app13(&bytes, &mut output);
                 }
                 // consecutive APP13 segments continue one resource stream
                 let continues = match segments.get(index + 1) {
@@ -504,15 +543,24 @@ pub(crate) fn read(
             }
             0xfe => {
                 let bytes = part.bytes(input)?;
-                // every byte is kept; invalid UTF-8 prints as '?', as in the reference
+                // trailing NULs go; invalid UTF-8 prints as '?', as in the reference
+                let end = bytes
+                    .iter()
+                    .rposition(|byte| *byte != 0)
+                    .map_or(0, |at| at + 1);
                 output.tags.push(Tag::new(
                     Group::File,
                     "Comment",
-                    exif::fix_utf8(&bytes).into(),
+                    exif::fix_utf8(&bytes[..end]).into(),
                 ));
             }
             _ => {}
         }
+    }
+    // a JPS segment makes the reference report a JPEG as JPS
+    if jps && !exv {
+        let file = crate::formats::blocks::file("JPS", "JPS", "image/x-jps");
+        output.tags.splice(..3, file.tags);
     }
     let start = segments.last().map_or(0, |part| part.start);
     extended_xmp(extended, &mut output, start);
@@ -540,6 +588,7 @@ pub(crate) fn read(
         }
     }
     exif::composites(&mut output);
+    app_state.composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
 }

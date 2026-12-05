@@ -870,7 +870,7 @@ impl Exif<'_> {
 /// The reference's ProcessPrintIM: a `PrintIM` header, the version, then
 /// numbered 32-bit values, in the EXIF byte order or, when the count does
 /// not fit, the other one.
-fn print_im(
+pub(crate) fn print_im(
     data: &[u8],
     offset: u64,
     order: ByteOrder,

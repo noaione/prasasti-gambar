@@ -1075,3 +1075,147 @@ fn keeps_every_comment_byte_and_marks_invalid_utf8() {
     let comment = metadata.get(&TagSelector::named("Comment")).unwrap();
     assert_eq!(comment.value(), &Value::from("ab\0cd??é"));
 }
+
+#[test]
+fn reads_the_uncommon_app_segments_like_the_reference() {
+    // printed by the reference with -a -G1 for this file
+    let metadata = read_bytes(
+        include_bytes!("data/app-segments.jpg"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert!(metadata.diagnostics().is_empty());
+    let shown = |tag: &metagambar::Tag| match tag.value() {
+        Value::Bytes(bytes) => format!(
+            "(Binary data {} bytes, use -b option to extract)",
+            bytes.len()
+        ),
+        _ => tag.display_value(),
+    };
+    let tags: Vec<_> = metadata
+        .tags()
+        .iter()
+        .filter(|tag| !matches!(tag.group(), Group::File | Group::Jfif | Group::Composite))
+        .map(|tag| (tag.location().to_owned(), tag.name().to_owned(), shown(tag)))
+        .collect();
+    let expected: Vec<_> = [
+        ("AVI1", "InterleavedField", "Odd"),
+        ("Ocad", "OcadRevision", "1234"),
+        ("Ocad", "Ocad_Foo", "bar baz"),
+        ("APP2", "UniformResourceName", "urn:example:hdr-gain"),
+        ("JPS", "JPSSeparation", "5"),
+        ("JPS", "JPSFlags", "Half height, Half width"),
+        ("JPS", "JPSLayout", "Side By Side"),
+        ("JPS", "JPSType", "Stereo"),
+        ("JPS", "JPSComment", "hello"),
+        ("Scalado", "PreviewImageWidth", "640"),
+        ("Scalado", "PreviewImageHeight", "480"),
+        ("Scalado", "PreviewQuality", "85"),
+        ("NITF", "NITFVersion", "2.01"),
+        ("NITF", "ImageFormat", "IMode B"),
+        ("NITF", "BlocksPerRow", "3"),
+        ("NITF", "BlocksPerColumn", "4"),
+        ("NITF", "ImageColor", "Monochrome"),
+        ("NITF", "BitDepth", "8"),
+        ("NITF", "ImageClass", "General Purpose"),
+        (
+            "NITF",
+            "JPEGProcess",
+            "Baseline sequential DCT, Huffman coding, 8-bit samples",
+        ),
+        ("NITF", "Quality", "75"),
+        ("NITF", "StreamColor", "Monochrome"),
+        ("NITF", "StreamBitDepth", "8"),
+        ("NITF", "Flags", "0x1f"),
+        ("PrintIM", "PrintIMVersion", "0300"),
+        ("SPIFF", "SPIFFVersion", "1.2"),
+        ("SPIFF", "ProfileID", "Continuous-tone Base"),
+        ("SPIFF", "ColorComponents", "3"),
+        ("SPIFF", "ImageHeight", "8"),
+        ("SPIFF", "ImageWidth", "16"),
+        ("SPIFF", "ColorSpace", "YCbCr, ITU-R BT 601-1, RGB"),
+        ("SPIFF", "BitsPerSample", "8"),
+        ("SPIFF", "Compression", "JPEG"),
+        ("SPIFF", "ResolutionUnit", "inches"),
+        ("SPIFF", "YResolution", "72"),
+        ("SPIFF", "XResolution", "96"),
+        ("AROT", "HDRGainCurveSize", "2"),
+        (
+            "AROT",
+            "HDRGainCurve",
+            "(Binary data 3 bytes, use -b option to extract)",
+        ),
+        ("JPEG-HDR", "JPEG-HDRVersion", "11"),
+        ("JPEG-HDR", "Ln0", "0.1"),
+        ("JPEG-HDR", "Ln1", "2.5"),
+        ("JPEG-HDR", "S2n", "1"),
+        ("JPEG-HDR", "Alpha", "0.5"),
+        ("JPEG-HDR", "Beta", "0.3"),
+        ("JPEG-HDR", "CorrectionMethod", "1"),
+        ("JPEG-HDR", "Xyz", "7"),
+        (
+            "JPEG-HDR",
+            "RatioImage",
+            "(Binary data 5 bytes, use -b option to extract)",
+        ),
+        ("Ducky", "Quality", "80%"),
+        ("Ducky", "Comment", "Duck"),
+        ("Ducky", "Copyright", "(c) me"),
+        ("AdobeCM", "AdobeCMType", "3"),
+        ("Adobe", "DCTEncodeVersion", "100"),
+        ("Adobe", "APP14Flags0", "Encoded with Blend=1 downsampling"),
+        ("Adobe", "APP14Flags1", "(none)"),
+        ("Adobe", "ColorTransform", "YCbCr"),
+        ("GraphConv", "Quality", "85"),
+    ]
+    .iter()
+    .map(|(g, n, v)| ((*g).to_owned(), (*n).to_owned(), (*v).to_owned()))
+    .collect();
+    assert_eq!(tags, expected);
+    let file = |name| {
+        metadata
+            .select(&TagSelector::qualified(Group::File, name))
+            .map(|tag| tag.value().clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(file("FileType"), [Value::from("JPS")]);
+    assert_eq!(file("Comment"), [Value::from("Hi é")]);
+    assert_eq!(
+        file("PreviewImage"),
+        [
+            Value::Bytes(b"\xff\xd8\xff\xdbABCD".to_vec()),
+            Value::Bytes(b"\xff\xd8\xff\xdbP3Q4R5".to_vec()),
+        ]
+    );
+    let size = metadata
+        .get(&TagSelector::named("PreviewImageSize"))
+        .unwrap();
+    assert_eq!(size.display_value(), "640x480");
+}
+
+#[test]
+fn a_later_zero_scalado_size_hides_the_preview_size_composite() {
+    // the reference lists the width but keeps the later zero as primary
+    let jpeg = hex(concat!(
+        "ffd8ffe400365343414c41444f0000010000000000245744544800000001fffffd78",
+        "4847485400000001000001b0574454480000000100000000",
+        "ffc0000b080008001001011100ffda0008010100003f002142ffd9"
+    ));
+    let metadata = read_bytes(&jpeg, &ReadOptions::default()).unwrap();
+    let width = metadata
+        .get(&TagSelector::named("PreviewImageWidth"))
+        .unwrap();
+    assert_eq!(width.value(), &Value::Unsigned(648));
+    assert!(
+        metadata
+            .get(&TagSelector::named("PreviewImageSize"))
+            .is_none()
+    );
+}
+
+fn hex(text: &str) -> Vec<u8> {
+    (0..text.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).unwrap())
+        .collect()
+}

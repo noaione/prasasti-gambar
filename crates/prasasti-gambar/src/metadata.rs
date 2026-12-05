@@ -69,6 +69,20 @@ pub enum Group {
     /// The header and raw image directories of a FujiFilm RAF file.
     Raf,
     SigmaRaw,
+    /// Uncommon JPEG APP segments, each its own family 1 group.
+    Avi1,
+    Ocad,
+    App2,
+    Jps,
+    Scalado,
+    Nitf,
+    Spiff,
+    Arot,
+    JpegHdr,
+    Ducky,
+    AdobeCm,
+    Adobe,
+    GraphConv,
     Composite,
 }
 
@@ -125,6 +139,19 @@ impl Group {
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
             Self::SigmaRaw => "SigmaRaw",
+            Self::Avi1 => "AVI1",
+            Self::Ocad => "Ocad",
+            Self::App2 => "APP2",
+            Self::Jps => "JPS",
+            Self::Scalado => "Scalado",
+            Self::Nitf => "NITF",
+            Self::Spiff => "SPIFF",
+            Self::Arot => "AROT",
+            Self::JpegHdr => "JPEG-HDR",
+            Self::Ducky => "Ducky",
+            Self::AdobeCm => "AdobeCM",
+            Self::Adobe => "Adobe",
+            Self::GraphConv => "GraphConv",
             Self::Composite => "Composite",
         }
     }
@@ -147,6 +174,17 @@ impl Group {
             | Self::IccClrt
             | Self::IccMeta => "ICC_Profile",
             Self::Samsung | Self::Sony => "MakerNotes",
+            Self::Avi1 | Self::Ocad => "APP0",
+            Self::App2 => "JPEG",
+            Self::Jps => "APP3",
+            Self::Scalado => "APP4",
+            Self::Nitf => "APP6",
+            Self::Spiff => "APP8",
+            Self::Arot => "APP10",
+            Self::JpegHdr => "APP11",
+            Self::AdobeCm => "APP13",
+            Self::Adobe => "APP14",
+            Self::GraphConv => "APP15",
             _ => self.name(),
         }
     }
@@ -513,6 +551,20 @@ impl Metadata {
                         | Group::PhotoMechanic
                         | Group::Samsung => 3,
                         Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
+                        Group::Avi1
+                        | Group::Ocad
+                        | Group::App2
+                        | Group::Jps
+                        | Group::Scalado
+                        | Group::Nitf
+                        | Group::Spiff
+                        | Group::Arot
+                        | Group::JpegHdr
+                        | Group::AdobeCm
+                        | Group::Adobe
+                        | Group::GraphConv => 1,
+                        // the reference reads Ducky at priority zero
+                        Group::Ducky => 3,
                         // EXIF tags of the same name win over the maker note's
                         Group::MakerNotes => 2,
                         // the reference reads these at priority zero, so the first one found wins
