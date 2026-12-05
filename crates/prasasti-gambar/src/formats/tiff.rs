@@ -4,7 +4,7 @@
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{blocks, jpeg::mie, jpeg::trailer};
+use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -125,7 +125,7 @@ pub(crate) fn read(
     if kind == "TIFF"
         && let Some(end) = tiff.image_end(end).filter(|&end| end <= len)
     {
-        let trailers = trailer::scan(input, end, len)?;
+        let trailers = trailer::scan(input, end, len, false)?;
         let mut iptc_count = output
             .tags
             .iter()
@@ -219,11 +219,30 @@ pub(crate) fn rewrite(
         })
         .collect();
     let mie_plan = mie::plan(&mie_edits, &mie_secondary)?;
+    // FotoStation and PhotoMechanic trailers edit their soft-edit tags
+    let soft_indices: Vec<usize> = (0..edits.len())
+        .filter(|index| soft::takes(&edits[*index]))
+        .collect();
+    let soft_edits: Vec<&Edit> = soft_indices.iter().map(|index| &edits[*index]).collect();
+    let soft_secondary: Vec<bool> = soft_edits
+        .iter()
+        .map(|edit| {
+            edit.selector().is_some_and(|selector| {
+                selector.group.is_none()
+                    && (exif::writes(selector)
+                        || iptc::writes(selector)
+                        || photoshop::writes_digest(selector)
+                        || icc::writes(selector)
+                        || xmp::writes(selector)
+                        || mie::writes(selector))
+            })
+        })
+        .collect();
+    let soft_plan = soft::plan(&soft_edits, &soft_secondary)?;
     for (index, edit) in edits.iter().enumerate() {
-        if edit
-            .selector()
-            .is_some_and(|selector| selector.group == Some(Group::Mie))
-        {
+        if edit.selector().is_some_and(|selector| {
+            selector.group == Some(Group::Mie) || selector.group.is_some() && soft::takes(edit)
+        }) {
             continue;
         }
         let (selector, value) = match edit {
@@ -245,8 +264,8 @@ pub(crate) fn rewrite(
                     }
                 } else if xmp::writes(selector) {
                     xmp_edits.push((index, (selector, Some(value))));
-                    xmp_edit_only.push(false);
-                } else if !mie::writes(selector) {
+                    xmp_edit_only.push(exif::outranks_xmp(selector));
+                } else if !mie::writes(selector) && !soft::writes(selector) {
                     return Err(Error::UnsupportedTag(selector.clone()));
                 }
                 continue;
@@ -273,8 +292,8 @@ pub(crate) fn rewrite(
             icc_edits.push((index, (selector, value)));
         } else if xmp::writes(selector) {
             xmp_edits.push((index, (selector, value)));
-            xmp_edit_only.push(false);
-        } else if !mie::writes(selector) {
+            xmp_edit_only.push(exif::outranks_xmp(selector));
+        } else if !mie::writes(selector) && !soft::writes(selector) {
             return Err(Error::UnsupportedTag(selector.clone()));
         }
     }
@@ -389,7 +408,7 @@ pub(crate) fn rewrite(
         && let Some(end) = tiff.image_end(tiff_end).filter(|&end| end <= len)
     {
         tiff_end = end;
-        trailer::for_writing(trailer::scan(input, end, len)?)
+        trailer::for_writing(trailer::scan(input, end, len, true)?)
     } else {
         Vec::new()
     };
@@ -402,7 +421,10 @@ pub(crate) fn rewrite(
         }
     }
     let mut report = WriteReport { outcomes, warnings };
-    if file.is_none() && (iptc_edits.is_empty() && mie_plan.is_empty() || trailers.is_empty()) {
+    if file.is_none()
+        && (iptc_edits.is_empty() && mie_plan.is_empty() && soft_plan.is_empty()
+            || trailers.is_empty())
+    {
         copy(input, output, 0, len)?;
         return Ok(report);
     }
@@ -466,11 +488,12 @@ pub(crate) fn rewrite(
             toolkit: &toolkit,
         }),
         mie: &mie_plan,
+        soft: &soft_plan,
     };
     for found in trailers.iter().rev() {
         let range = found.start..found.end;
         let original_len = range.end - range.start;
-        let change = if found.needs_rewrite(!selected.is_empty()) {
+        let change = if found.needs_rewrite(&trailer_edits) {
             let data = blocks::bytes(input, range.clone(), &mut budget)?;
             Some(found.rebuild(
                 &data,
@@ -496,7 +519,11 @@ pub(crate) fn rewrite(
             report.outcomes[index] = EditOutcome::Applied;
         }
     }
-    for (index, applied) in mie_indices.iter().zip(mie_plan.applied()) {
+    for (index, applied) in mie_indices
+        .iter()
+        .zip(mie_plan.applied())
+        .chain(soft_indices.iter().zip(soft_plan.applied()))
+    {
         if applied {
             report.outcomes[*index] = EditOutcome::Applied;
         }

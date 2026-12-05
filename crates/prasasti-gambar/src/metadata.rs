@@ -63,6 +63,8 @@ pub enum Group {
     PrintIm,
     FotoStation,
     PhotoMechanic,
+    /// A Vivo trailer, in the reference's `Trailer` family.
+    Vivo,
     Samsung,
     /// The binary directories in IFD0 of a Panasonic RAW file.
     PanasonicRaw,
@@ -138,6 +140,7 @@ impl Group {
             Self::PrintIm => "PrintIM",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
+            Self::Vivo => "Vivo",
             Self::Samsung => "Samsung",
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
@@ -179,6 +182,7 @@ impl Group {
             | Self::IccClrt
             | Self::IccMeta => "ICC_Profile",
             Self::Samsung | Self::Sony => "MakerNotes",
+            Self::Vivo => "Trailer",
             Self::Avi1 | Self::Ocad => "APP0",
             Self::App2 => "JPEG",
             Self::Jps => "APP3",
@@ -217,7 +221,9 @@ impl TagSelector {
     }
 
     fn matches(&self, tag: &Tag) -> bool {
-        self.group.is_none_or(|group| group == tag.group)
+        // a group matches its own tags and those of the family it names
+        self.group
+            .is_none_or(|group| group == tag.group || group.name() == tag.group.family())
             && self.name.eq_ignore_ascii_case(tag.name())
     }
 }
@@ -569,6 +575,7 @@ impl Metadata {
                         | Group::Afcp
                         | Group::FotoStation
                         | Group::PhotoMechanic
+                        | Group::Vivo
                         | Group::Samsung => 3,
                         Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
                         Group::Avi1

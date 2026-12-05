@@ -11,6 +11,7 @@ use self::catalog::Format::{Digits, Int, Text};
 use self::catalog::{Format, dataset, display, is_date, is_time};
 use self::charset::{Charset, DESIGNATION, utf8};
 
+pub(crate) use catalog::label_index;
 pub(crate) use write::{apply, writes};
 
 fn warn(warnings: &mut Vec<String>, message: &str) {

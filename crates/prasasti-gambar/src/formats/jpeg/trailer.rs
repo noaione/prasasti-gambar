@@ -33,10 +33,25 @@ pub(in crate::formats) struct Trailer {
 }
 
 impl Trailer {
-    pub(in crate::formats) fn needs_rewrite(&self, iptc: bool) -> bool {
+    /// The group that deletes this trailer as a whole.
+    fn group(&self) -> Option<Group> {
+        match self.kind {
+            Kind::Afcp => Some(Group::Afcp),
+            Kind::FotoStation => Some(Group::FotoStation),
+            Kind::PhotoMechanic => Some(Group::PhotoMechanic),
+            Kind::Vivo => Some(Group::Vivo),
+            _ => None,
+        }
+    }
+
+    pub(in crate::formats) fn needs_rewrite(&self, edits: &TrailerEdits<'_>) -> bool {
+        let soft = edits.soft;
         // the reference rewrites an MIE trailer on every write
         matches!(self.kind, Kind::Afcp | Kind::Samsung | Kind::Mie)
-            || (self.kind == Kind::FotoStation && iptc)
+            || self.group().is_some_and(|group| soft.deleting(group))
+            || (self.kind == Kind::FotoStation
+                && (!edits.iptc.is_empty() || soft.touches(super::soft::Table::FotoStation)))
+            || (self.kind == Kind::PhotoMechanic && soft.touches(super::soft::Table::PhotoMechanic))
     }
 
     pub(in crate::formats) fn rebuild(
@@ -47,7 +62,15 @@ impl Trailer {
         applied: &mut [bool],
         warnings: &mut Vec<String>,
     ) -> Result<Vec<u8>, Error> {
-        let (meta, offset_minutes, mie) = (edits.meta.as_ref(), edits.offset_minutes, edits.mie);
+        let (meta, offset_minutes, mie, soft) = (
+            edits.meta.as_ref(),
+            edits.offset_minutes,
+            edits.mie,
+            edits.soft,
+        );
+        if self.group().is_some_and(|group| soft.delete(group)) {
+            return Ok(Vec::new());
+        }
         let edits = edits.iptc;
         match self.kind {
             Kind::Afcp => afcp_at(
@@ -60,7 +83,8 @@ impl Trailer {
                 warnings,
             ),
             Kind::Samsung => samsung_at(data, destination),
-            Kind::FotoStation => foto_edit(data, edits, applied, offset_minutes, warnings),
+            Kind::FotoStation => foto_edit(data, edits, soft, applied, offset_minutes, warnings),
+            Kind::PhotoMechanic => soft.photo_mechanic(&data[..data.len() - 12]),
             Kind::Mie => {
                 super::mie::edit(data, edits, meta, mie, applied, offset_minutes, warnings)
             }
@@ -82,6 +106,7 @@ pub(in crate::formats) fn scan(
     input: &mut (impl Read + Seek),
     first: u64,
     end: u64,
+    has_trailer_start: bool,
 ) -> Result<Vec<Trailer>, Error> {
     let mut found = Vec::new();
     let mut end = end;
@@ -89,6 +114,14 @@ pub(in crate::formats) fn scan(
     // Add their own offset handling before changing their payloads.
     while end - first >= 12 {
         let tail = read_at(input, end - 12, 12)?;
+        // ExifTool needs TrailerStart for these trailers. It has that for
+        // JPEG reads and TIFF writes, but not for TIFF reads.
+        if !has_trailer_start
+            && (tail == VIVO_FOOTER[VIVO_FOOTER.len() - 12..]
+                || tail[4..8] == *b"jxrs" && tail[11] == 0)
+        {
+            break;
+        }
         let start = if end - first >= VIVO_FOOTER.len() as u64
             && tail == VIVO_FOOTER[VIVO_FOOTER.len() - 12..]
             && end - first < 10_000_000
@@ -159,14 +192,14 @@ pub(in crate::formats) fn scan(
                 None
             }
         } else if tail.starts_with(b"AXS!") || tail.starts_with(b"AXS*") {
-            let order = tail[3];
-            let at = u64::from(if order == b'!' {
-                u32::from_be_bytes(tail[4..8].try_into().expect("4 bytes"))
-            } else {
-                u32::from_le_bytes(tail[4..8].try_into().expect("4 bytes"))
-            });
+            let at = afcp_start(&tail).expect("AFCP footer");
             let valid = at >= first && at < end - 12 && read_at(input, at, 4)? == tail[..4];
-            valid.then_some((Kind::Afcp, at))
+            let start = if valid {
+                Some(at)
+            } else {
+                find_afcp(input, first..end - 12, &tail[..4])?
+            };
+            start.map(|start| (Kind::Afcp, start))
         } else if tail.ends_with(b"\xa1\xb2\xc3\xd4") {
             // records, each ending in a tag, its size and the signature
             let mut at = end;
@@ -473,10 +506,49 @@ pub(in crate::formats) struct TrailerEdits<'a> {
     pub offset_minutes: Option<i16>,
     pub meta: Option<super::mie::MetaEdits<'a>>,
     pub mie: &'a super::mie::Plan,
+    pub soft: &'a super::soft::Plan,
 }
 type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
 
-fn afcp_entries(data: &[u8], start: u64) -> Option<Vec<AfcpEntry<'_>>> {
+fn afcp_start(footer: &[u8]) -> Option<u64> {
+    let offset = footer.get(4..8)?.try_into().ok()?;
+    Some(u64::from(if *footer.get(3)? == b'!' {
+        u32::from_be_bytes(offset)
+    } else {
+        u32::from_le_bytes(offset)
+    }))
+}
+
+fn find_afcp(
+    input: &mut (impl Read + Seek),
+    range: std::ops::Range<u64>,
+    header: &[u8],
+) -> Result<Option<u64>, Error> {
+    input.seek(SeekFrom::Start(range.start))?;
+    let mut chunk = [0; 8192];
+    let mut start = range.start;
+    let mut carried = 0;
+    while start + carried < range.end {
+        let count = (range.end - start).min(chunk.len() as u64) as usize;
+        input.read_exact(&mut chunk[carried as usize..count])?;
+        if let Some(at) = chunk[..count].windows(4).position(|word| word == header) {
+            let at = start + at as u64;
+            return Ok((range.end - at >= 12).then_some(at));
+        }
+        let keep = count.min(3);
+        chunk.copy_within(count - keep..count, 0);
+        start += (count - keep) as u64;
+        carried = keep as u64;
+    }
+    Ok(None)
+}
+
+fn afcp_entries<'a>(
+    data: &'a [u8],
+    start: u64,
+    warnings: &mut Vec<String>,
+) -> Option<Vec<AfcpEntry<'a>>> {
+    let stored_start = afcp_start(data.last_chunk::<12>()?)?;
     let big = data.get(3)? == &b'!';
     let get32 = |at: usize| -> Option<u32> {
         let bytes = data.get(at..at + 4)?.try_into().ok()?;
@@ -492,15 +564,21 @@ fn afcp_entries(data: &[u8], start: u64) -> Option<Vec<AfcpEntry<'_>>> {
     } else {
         u16::from_le_bytes(count)
     };
-    (0..usize::from(count))
+    let entries = (0..usize::from(count))
         .map(|index| {
             let entry = 12 + 12 * index;
             let size = get32(entry + 4)? as usize;
-            let offset = usize::try_from(u64::from(get32(entry + 8)?).checked_sub(start)?).ok()?;
+            let offset =
+                usize::try_from(u64::from(get32(entry + 8)?).checked_sub(stored_start)?).ok()?;
             let body = data.get(offset..offset.checked_add(size)?)?;
             Some((data.get(entry..entry + 4)?, body))
         })
-        .collect()
+        .collect::<Option<_>>()?;
+    if start != stored_start {
+        let shift = i128::from(start) - i128::from(stored_start);
+        warnings.push(format!("[minor] Adjusted AFCP offsets by {shift}"));
+    }
+    Some(entries)
 }
 
 fn edit_iptc<'a>(
@@ -531,7 +609,7 @@ fn afcp_at(
     warnings: &mut Vec<String>,
 ) -> Result<Vec<u8>, Error> {
     let invalid = || Error::UnsafeRewrite("a malformed AFCP trailer");
-    let entries = afcp_entries(data, start).ok_or_else(invalid)?;
+    let entries = afcp_entries(data, start, warnings).ok_or_else(invalid)?;
     let mut records = Vec::new();
     for (id, body) in entries {
         let replacement = if id == b"IPTC" {
@@ -611,6 +689,7 @@ fn foto_records(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
 fn foto_edit(
     data: &[u8],
     edits: &[IptcEdit<'_>],
+    soft: &super::soft::Plan,
     applied: &mut [bool],
     offset_minutes: Option<i16>,
     warnings: &mut Vec<String>,
@@ -619,10 +698,11 @@ fn foto_edit(
         foto_records(data).ok_or(Error::UnsafeRewrite("a malformed FotoStation trailer"))?;
     let mut out = Vec::new();
     for (id, body) in records.into_iter().rev() {
-        let body = if id == 1 {
-            edit_iptc(body, edits, applied, offset_minutes, warnings)?
-        } else {
-            Cow::Borrowed(body)
+        let body = match id {
+            1 => edit_iptc(body, edits, applied, offset_minutes, warnings)?,
+            2 => Cow::Owned(soft.soft_edit(body)),
+            3 | 4 => soft.image(id).map_or(Cow::Borrowed(body), Cow::Owned),
+            _ => Cow::Borrowed(body),
         };
         if id == 1 && body.is_empty() && matches!(body, Cow::Owned(_)) {
             continue;
@@ -698,9 +778,7 @@ pub(in crate::formats) fn extract(
 
 fn vivo(data: &[u8], output: &mut Metadata) {
     let mut tag = |name, value| {
-        let mut tag = Tag::new(Group::Trailer, name, value);
-        tag.location = Some("Vivo".into());
-        output.tags.push(tag);
+        output.tags.push(Tag::new(Group::Vivo, name, value));
     };
     if let Some(image) = data.strip_prefix(b"streamdata")
         && image.starts_with(b"\xff\xd8\xff")
@@ -941,7 +1019,7 @@ fn afcp(
     warnings: &mut Vec<String>,
     unknown_tags: bool,
 ) {
-    let Some(entries) = afcp_entries(data, start) else {
+    let Some(entries) = afcp_entries(data, start, warnings) else {
         warnings.push("Bad AFCP directory".into());
         return;
     };
@@ -1122,7 +1200,7 @@ mod tests {
         mechanic.extend(9u32.to_be_bytes());
         mechanic.extend(b"cbipcbbl");
         file.extend(&mechanic);
-        let found = scan(&mut Cursor::new(&file), 2, file.len() as u64).unwrap();
+        let found = scan(&mut Cursor::new(&file), 2, file.len() as u64, true).unwrap();
         let kinds: Vec<_> = found.iter().map(|t| (t.kind, t.start)).collect();
         assert_eq!(kinds, [(Kind::PhotoMechanic, 40), (Kind::Afcp, 2)]);
 

@@ -118,13 +118,13 @@ fn invalid_value(selector: &TagSelector, reason: &'static str) -> Error {
 }
 
 /// The reference's `IsInt`.
-fn is_int(text: &str) -> bool {
+pub(super) fn is_int(text: &str) -> bool {
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 /// The reference's `IsHex`.
-fn hex(text: &str) -> Option<u64> {
+pub(super) fn hex(text: &str) -> Option<u64> {
     let digits = text.strip_prefix("0x").unwrap_or(text);
     (1..=8)
         .contains(&digits.len())
@@ -145,13 +145,15 @@ fn int_range(format: &str) -> (i128, i128) {
         "int8u" => (0, 0xff),
         "int8s" => (-0x80, 0x7f),
         "int16u" => (0, 0xffff),
+        "int16s" => (-0x8000, 0x7fff),
         "int32u" => (0, 0xffff_ffff),
+        "int32s" => (-0x8000_0000, 0x7fff_ffff),
         _ => (i128::MIN, i128::MAX),
     }
 }
 
 /// The reference's `CheckValue`, returning the value as it would store it.
-fn check_value(text: &str, format: &str, count: i32) -> Result<String, &'static str> {
+pub(super) fn check_value(text: &str, format: &str, count: i32) -> Result<String, &'static str> {
     if matches!(format, "string" | "undef") {
         return Ok(text.to_owned());
     }

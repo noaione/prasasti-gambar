@@ -214,7 +214,10 @@ pub(super) fn display(record: u8, id: u8, value: &Value) -> Option<String> {
 }
 
 /// Inverts an exact label first, then an unambiguous prefix or substring.
-fn label_index(labels: impl Iterator<Item = &'static str> + Clone, input: &str) -> Option<usize> {
+pub(crate) fn label_index(
+    labels: impl Iterator<Item = &'static str> + Clone,
+    input: &str,
+) -> Option<usize> {
     let input = input.trim_end();
     if let Some(index) = labels.clone().position(|label| label == input).or_else(|| {
         labels

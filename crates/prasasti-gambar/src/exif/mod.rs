@@ -28,6 +28,7 @@ use self::field::Entry;
 
 pub(crate) use field::Kind;
 pub(crate) use interpret::{composites, dms, fix_utf8, lens_info};
+pub(crate) use panasonic_raw::outranks_xmp;
 pub(crate) use write::{apply, apply_embedded, apply_file, avoided, has_directory, to_dms, writes};
 
 const MAX_IFDS: usize = 32;

@@ -7,6 +7,7 @@ mod app;
 mod jumbf;
 pub(super) mod mie;
 mod mpf;
+pub(super) mod soft;
 pub(super) mod trailer;
 mod write;
 
@@ -585,7 +586,7 @@ pub(crate) fn read(
     if let Some(last) = segments.last()
         && let Ok(image_end) = verify_scan(input, last, file_len)
     {
-        let trailers = trailer::scan(input, image_end, file_len)?;
+        let trailers = trailer::scan(input, image_end, file_len, true)?;
         let mut iptc_count = 0;
         for message in trailer::extract(
             input,

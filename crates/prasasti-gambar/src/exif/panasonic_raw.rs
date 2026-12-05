@@ -57,6 +57,41 @@ pub(super) fn name(id: u16) -> Option<&'static str> {
     })
 }
 
+/// The writable tags of `PanasonicRaw::Main` that EXIF itself does not
+/// have. For an unqualified name the reference prefers them to XMP, but
+/// writes them only in RW2 files, so elsewhere XMP is edited, not created.
+const PREFERRED: &[&str] = &[
+    "LinearityLimitRed",
+    "LinearityLimitGreen",
+    "LinearityLimitBlue",
+    "RedBalance",
+    "BlueBalance",
+    "HighISOMultiplierRed",
+    "HighISOMultiplierGreen",
+    "HighISOMultiplierBlue",
+    "BlackLevelRed",
+    "BlackLevelGreen",
+    "BlackLevelBlue",
+    "WBRedLevel",
+    "WBGreenLevel",
+    "WBBlueLevel",
+    "CropTop",
+    "CropLeft",
+    "CropBottom",
+    "CropRight",
+    "Gamma",
+    "Multishot",
+];
+
+/// Whether an unqualified name only edits XMP because the reference
+/// prefers a Panasonic RAW tag of that name.
+pub(crate) fn outranks_xmp(selector: &crate::TagSelector) -> bool {
+    selector.group.is_none()
+        && PREFERRED
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(&selector.name))
+}
+
 /// Whether the tag's conversions are this table's rather than EXIF's.
 pub(super) fn own(id: u16) -> bool {
     id < 0x0100 || (0x0118..=0x0127).contains(&id) || id == 0x013b

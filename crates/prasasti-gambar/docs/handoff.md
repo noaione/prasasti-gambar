@@ -35,7 +35,11 @@ comparisons and applicable payload checks pass.
    original tag groups and printed values in exported XML.
    Continue with unresolved carrier variants and sidecar cases before
    starting the trailer work.
-2. **JPEG trailers.** Finish all non-camera trailer formats and layouts.
+2. **JPEG trailers.** Google item indexing and MIE trailer reads and
+   writes are committed. The `trailer-soft-jpeg.jpg`, `trailer-soft-tiff.tif`,
+   and `trailer-boundary.jpg` cases verify soft edits, whole-group removal,
+   shifted AFCP offsets, and the unknown-data scan boundary. Continue
+   with the remaining non-camera trailer layouts.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
    along with the applicable TIFF trailer cases from stage 2.
 

@@ -87,10 +87,13 @@ Work through the non-camera formats and layouts in the pinned reference's
 trailer handlers. Cover standalone and stacked trailers, including mixed
 layouts where a metadata edit shifts a later payload.
 
+- The stacked JPEG and TIFF cases in
+  [jpeg_trailers.rs](../tests/jpeg_trailers.rs) cover FotoStation and
+  PhotoMechanic soft edits, AFCP offset recovery, whole-group removal,
+  TIFF reads that stop at a Vivo footer, and the unknown-data scan boundary.
 - Cover every additional non-camera trailer and layout the reference
   handles, including read, editing, deletion, and relocation where applicable.
-  Test the scan boundary when unknown data prevents traversal, which already
-  follows the reference's stop behavior.
+  Check the scan boundary in further mixed stacks as their layouts are added.
 
 ## 3. tiff precedence
 
