@@ -946,39 +946,74 @@ fn reads_heic_thumbnail_and_alpha_associations() {
 
 #[test]
 fn edits_heic_with_exif_and_xmp_on_both_images() {
-    // heif-enc -q 67 -t 8 on two generated images, each with EXIF and XMP.
-    let source = include_bytes!("data/heic-multiple-exif.heic").as_slice();
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let title = TagSelector::qualified(Group::Xmp, "Title");
-    let check = |bytes: &[u8], primary: &str| {
+    let check = |bytes: &[u8], primary: &str, collision: bool| {
         let info = read_bytes(bytes, &Default::default()).unwrap();
-        assert!(info.diagnostics().is_empty());
+        let warnings: Vec<_> = info
+            .diagnostics()
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect();
+        if collision {
+            assert_eq!(
+                warnings,
+                ["IFD0 pointer references previous EXIF directory"]
+            );
+        } else {
+            assert!(warnings.is_empty());
+        }
+        assert_eq!(
+            info.select(&TagSelector::named("ExifByteOrder"))
+                .map(|tag| (tag.document_number(), tag.raw_value().to_string()))
+                .collect::<Vec<_>>(),
+            [(None, "MM".into()), (Some(1), "MM".into())]
+        );
         for (selector, document) in [(&artist, 1), (&title, 2)] {
+            let mut expected = vec![(None, primary.into())];
+            if !collision || document != 1 {
+                expected.push((Some(document), "Secondary".into()));
+            }
             assert_eq!(
                 info.select(selector)
                     .map(|tag| (tag.document_number(), tag.display_value()))
                     .collect::<Vec<_>>(),
-                [(None, primary.into()), (Some(document), "Secondary".into())]
+                expected
             );
         }
     };
-    check(source, "Primary");
     let edits = EditPlan::from([
         Edit::set(artist.clone(), "Edited"),
         Edit::set(title.clone(), "Edited"),
     ]);
     let mut options = WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
-    let mut output = Vec::new();
-    rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
-    assert_eq!(
-        Md5::digest(&output)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>(),
-        "8ccc544dd0d1666eccee666864002291"
-    );
-    check(&output, "Edited");
+    // Two generated images with EXIF and XMP. The second layout has an
+    // ExifTool directory address collision before the edit relocates its items.
+    for (source, collision, digest) in [
+        (
+            include_bytes!("data/heic-multiple-exif.heic").as_slice(),
+            false,
+            "8ccc544dd0d1666eccee666864002291",
+        ),
+        (
+            include_bytes!("data/heic-exif-offset-collision.heic").as_slice(),
+            true,
+            "3b7e41eaefc8a4589553d8b71d86ed82",
+        ),
+    ] {
+        check(source, "Primary", collision);
+        let mut output = Vec::new();
+        rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+        assert_eq!(
+            Md5::digest(&output)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            digest
+        );
+        check(&output, "Edited", false);
+    }
 }
 
 fn check_avif_media(source: &[u8], expected: &str, dimensions: [u64; 2]) {

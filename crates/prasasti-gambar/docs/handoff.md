@@ -27,8 +27,9 @@ comparisons and applicable payload checks pass.
    and XMP rewrite matches ExifTool byte for byte and preserves the coded
    image and alpha. On `heic-multiple-exif.heic`, primary EXIF/XMP edits
    match ExifTool byte for byte and preserve both secondary tags and all
-   eight coded items. The separate directory offset collision is still
-   active in the deferred list. JNG with alpha, mixed PNG/JNG frames in
+   eight coded items. `heic-exif-offset-collision.heic` now matches the
+   directory warning and visible tags, and the byte-for-byte rewrite
+   restores the secondary Artist when the items move. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
    JPEG APP13 reads and edits distinct IPTC resources in the same

@@ -70,6 +70,37 @@ pub(super) enum Family {
     Irb,
 }
 
+pub(super) fn extract_exif(
+    data: &[u8],
+    at: u64,
+    output: &mut Metadata,
+    options: &ReadOptions,
+    tracking: Option<exif::DirectoryTracking<'_>>,
+) {
+    let embedded = exif::extract_with_tracking(data, Group::Ifd0, at, output, options, tracking);
+    match embedded {
+        Ok(embedded) => {
+            for (id, _, position, block) in embedded.into_iter().rev() {
+                let mut found = Metadata::default();
+                match id {
+                    0x02bc => Family::Xmp,
+                    0x83bb => Family::Iptc,
+                    0x8649 => Family::Irb,
+                    _ => Family::Icc,
+                }
+                .extract(&block, at, &mut found, options);
+                output.tags.splice(position..position, found.tags);
+                output.diagnostics.extend(found.diagnostics);
+            }
+        }
+        Err(error) => output.diagnostics.push(Diagnostic {
+            location: None,
+            offset: at,
+            message: error.to_string(),
+        }),
+    }
+}
+
 impl Family {
     pub(super) fn extract(
         self,
@@ -79,24 +110,7 @@ impl Family {
         options: &ReadOptions,
     ) {
         let messages = match self {
-            Self::Exif => match exif::extract(data, at, output, options) {
-                Ok(embedded) => {
-                    for (id, _, position, block) in embedded.into_iter().rev() {
-                        let mut found = Metadata::default();
-                        match id {
-                            0x02bc => Self::Xmp,
-                            0x83bb => Self::Iptc,
-                            0x8649 => Self::Irb,
-                            _ => Self::Icc,
-                        }
-                        .extract(&block, at, &mut found, options);
-                        output.tags.splice(position..position, found.tags);
-                        output.diagnostics.extend(found.diagnostics);
-                    }
-                    Vec::new()
-                }
-                Err(error) => vec![error.to_string()],
-            },
+            Self::Exif => return extract_exif(data, at, output, options, None),
             Self::Iptc => {
                 let digest = photoshop::hex(&photoshop::md5(data));
                 output

@@ -12,7 +12,8 @@ use crate::formats::{
 };
 use crate::number::general;
 use crate::{
-    Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport, icc, xmp,
+    Diagnostic, Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
+    exif, icc, xmp,
 };
 
 const MALFORMED: Error = Error::InvalidContainer("invalid HEIF item table");
@@ -167,6 +168,7 @@ pub(super) struct Meta {
 pub(super) struct ItemDocuments {
     count: usize,
     numbers: BTreeMap<u64, usize>,
+    directories: exif::DirectoryAddresses,
 }
 
 impl ItemDocuments {
@@ -722,16 +724,49 @@ impl Meta {
             } else {
                 0
             };
-            if self.primary.is_some() && !self.is_primary_metadata(id) {
+            let (target, document) = if self.primary.is_some() && !self.is_primary_metadata(id) {
                 let item = *self.references[&id].iter().min().expect("described item");
-                let document = documents.add(item);
-                let first = secondary.tags.len();
-                family.extract(&data[start..], at + start as u64, secondary, options);
-                for tag in &mut secondary.tags[first..] {
+                (&mut *secondary, Some(documents.add(item)))
+            } else {
+                (&mut *output, None)
+            };
+
+            // QuickTime adds the item position to BASE, and ProcessDirectory
+            // also adds the item's DataPos, Base and DirStart.
+            let item_base = u128::from(at);
+            let tiff_base = 2 * item_base + start as u128;
+            let item_address = tiff_base + item_base + start as u128;
+            let name = match family {
+                Family::Exif => "EXIF",
+                _ => "XMP",
+            };
+            if start < data.len()
+                && let Some(previous) = documents.directories.visit(item_address, name)
+            {
+                target.diagnostics.push(Diagnostic {
+                    offset: at + start as u64,
+                    message: format!("{name} pointer references previous {previous} directory"),
+                    location: None,
+                });
+                continue;
+            }
+
+            let first = target.tags.len();
+            if family == Family::Exif {
+                blocks::extract_exif(
+                    &data[start..],
+                    at + start as u64,
+                    target,
+                    options,
+                    Some((&mut documents.directories, tiff_base)),
+                );
+            } else {
+                family.extract(&data, at, target, options);
+            }
+            if let Some(document) = document {
+                for tag in &mut target.tags[first..] {
                     tag.document = Some(Box::new([document]));
                 }
-            } else {
-                family.extract(&data[start..], at + start as u64, output, options);
             }
         }
         Ok(())

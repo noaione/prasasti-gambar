@@ -182,12 +182,31 @@ enum Step<'a> {
     Stop,
 }
 
-struct Parser<F> {
+/// Directory addresses already visited in the containing metadata stream.
+#[derive(Default)]
+pub(crate) struct DirectoryAddresses(HashMap<u128, Box<str>>);
+
+impl DirectoryAddresses {
+    pub(crate) fn visit(&mut self, address: u128, name: &str) -> Option<Box<str>> {
+        match self.0.entry(address) {
+            std::collections::hash_map::Entry::Occupied(entry) => Some(entry.get().clone()),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(name.into());
+                None
+            }
+        }
+    }
+}
+
+pub(crate) type DirectoryTracking<'a> = (&'a mut DirectoryAddresses, u128);
+
+struct Parser<'r, F> {
     order: ByteOrder,
     big: bool,
     bytes: F,
     /// Directories read so far, by offset, with their names.
     visited: HashMap<u64, Box<str>>,
+    tracking: Option<DirectoryTracking<'r>>,
     /// When reading, the reference's warnings: a damaged entry or
     /// subdirectory is skipped with one, where a write refuses the block.
     warnings: Option<Vec<String>>,
@@ -223,7 +242,7 @@ fn byte_range(bytes: &[u8], offset: u64, size: usize) -> Result<&[u8], Error> {
         .ok_or(Error::InvalidExif("offset outside the TIFF block"))
 }
 
-impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
+impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
     fn sub_ifd(&mut self, offset: u64) -> Result<Directory<'a>, Error> {
         let number = self.sub_ifd_count;
         self.sub_ifd_count += 1;
@@ -426,6 +445,15 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
             )?;
             return Ok(directory);
         }
+        if let Some((addresses, base)) = &mut self.tracking
+            && let Some(previous) = addresses.visit(*base + u128::from(offset), &name)
+        {
+            self.tolerate(
+                || format!("{name} pointer references previous {previous} directory"),
+                Error::InvalidExif("invalid or repeated directory offset"),
+            )?;
+            return Ok(directory);
+        }
         self.visited.insert(offset, name.clone());
         // classic TIFF: a 2-byte count, 12-byte entries and a 4-byte link;
         // BigTIFF: 8, 20 and 8 bytes
@@ -589,15 +617,16 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
 
 impl<'a> Exif<'a> {
     fn parse(bytes: &'a [u8], root: Group) -> Result<Self, Error> {
-        Self::parse_as(bytes, root, false)
+        Self::parse_as(bytes, root, false, None)
     }
 
     /// Parses a block to read it: damaged entries are skipped with a warning.
-    fn read(bytes: &'a [u8], root: Group) -> Result<Self, Error> {
-        Self::parse_as(bytes, root, true)
-    }
-
-    fn parse_as(bytes: &'a [u8], root: Group, tolerant: bool) -> Result<Self, Error> {
+    fn parse_as(
+        bytes: &'a [u8],
+        root: Group,
+        tolerant: bool,
+        tracking: Option<DirectoryTracking<'_>>,
+    ) -> Result<Self, Error> {
         if bytes.len() < 8 {
             return Err(Error::InvalidExif("truncated TIFF header"));
         }
@@ -608,6 +637,7 @@ impl<'a> Exif<'a> {
             None,
             root,
             tolerant,
+            tracking,
         )?;
         exif.block = Some(bytes);
         Ok(exif)
@@ -620,6 +650,7 @@ impl<'a> Exif<'a> {
         tiff_type: Option<&'static str>,
         root: Group,
         tolerant: bool,
+        tracking: Option<DirectoryTracking<'_>>,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -652,6 +683,7 @@ impl<'a> Exif<'a> {
             big,
             bytes,
             visited: HashMap::new(),
+            tracking,
             warnings: tolerant.then(Vec::new),
             field_bytes: 0,
             field_limit,
@@ -716,6 +748,7 @@ pub(crate) fn open_tiff(
         Some(tiff_type),
         Group::Ifd0,
         tolerant,
+        None,
     )?;
     Ok((exif, len, end))
 }
@@ -793,7 +826,18 @@ pub(crate) fn extract_as(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Result<Vec<Embedded>, Error> {
-    let exif = Exif::read(bytes, root)?;
+    extract_with_tracking(bytes, root, base, output, options, None)
+}
+
+pub(crate) fn extract_with_tracking(
+    bytes: &[u8],
+    root: Group,
+    base: u64,
+    output: &mut Metadata,
+    options: &ReadOptions,
+    tracking: Option<DirectoryTracking<'_>>,
+) -> Result<Vec<Embedded>, Error> {
+    let exif = Exif::parse_as(bytes, root, true, tracking)?;
     warn(&exif, base, output);
     Ok(exif.tags(base, output, options))
 }
@@ -812,6 +856,7 @@ pub(crate) fn extract_psp(
         None,
         Group::Ifd0,
         true,
+        None,
     )?;
     warn(&exif, base, output);
     collect_tags(
