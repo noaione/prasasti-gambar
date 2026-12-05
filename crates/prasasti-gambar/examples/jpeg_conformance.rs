@@ -179,7 +179,10 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                         0 => 1,
                         priority => priority,
                     };
-                    if tag.priority() >= current {
+                    if tag.document_path() < previous.document_path()
+                        || (tag.document_path() == previous.document_path()
+                            && tag.priority() >= current)
+                    {
                         *previous = tag;
                     }
                 })

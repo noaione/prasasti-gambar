@@ -21,9 +21,9 @@ comparisons and applicable payload checks pass.
    JPM writes and fragmented JPX refusal are verified. Extended and
    end-of-file JPEG XL codestream boxes now have coverage. AVIF now
    exposes secondary EXIF/XMP items alongside the primary metadata.
-   Continue with HEIF/AVIF item-property associations for secondary
-   images and finish every non-camera carrier and sidecar variant in
-   the backlog.
+   HEIF/AVIF extent and auxiliary image properties now follow their
+   associated subdocuments. Continue with the remaining JNG/MNG, FLIF
+   and JXR layouts and finish the rest of the format backlog.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,

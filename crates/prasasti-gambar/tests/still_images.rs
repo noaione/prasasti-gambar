@@ -669,6 +669,24 @@ fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
         let info = read_bytes(data, &Default::default()).unwrap();
         assert!(info.diagnostics().is_empty());
         assert_eq!(info.get(&primary).unwrap().value().as_u64(), Some(1));
+        let extents = TagSelector::qualified(Group::QuickTime, "ImageSpatialExtent");
+        assert_eq!(
+            info.select(&extents)
+                .map(|tag| (tag.document_number(), tag.display_value()))
+                .collect::<Vec<_>>(),
+            [
+                (None, "24x16".into()),
+                (Some(4), "8x4".into()),
+                (Some(2), "18x10".into())
+            ]
+        );
+        let alpha = TagSelector::qualified(Group::QuickTime, "AuxiliaryImageType");
+        let alpha = info.get(&alpha).unwrap();
+        assert_eq!(alpha.document_number(), Some(3));
+        assert_eq!(
+            alpha.display_value(),
+            "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha"
+        );
         for (selector, document) in [(&artist, 1), (&title, 2)] {
             assert_eq!(info.get(selector).unwrap().display_value(), expected);
             assert_eq!(
@@ -720,6 +738,45 @@ fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
             .collect();
         assert_eq!(digest, expected);
     }
+}
+
+#[test]
+fn reads_heic_thumbnail_and_alpha_associations() {
+    let source = include_bytes!("data/heic-multiple-images.heic");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let info = read_bytes(source, &Default::default()).unwrap();
+    assert!(info.diagnostics().is_empty());
+    let aux = info
+        .get(&TagSelector::qualified(
+            Group::QuickTime,
+            "AuxiliaryImageType",
+        ))
+        .unwrap();
+    assert_eq!(aux.document_number(), Some(2));
+    assert_eq!(aux.display_value(), "urn:mpeg:hevc:2015:auxid:1");
+
+    let edits = EditPlan::from([
+        Edit::set(artist, "Edited"),
+        Edit::set(title.clone(), "Edited"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut output = Vec::new();
+    rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+    let digest: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(digest, "3800c52a1938e0a8d2ccfd0d24b87553");
+    assert_eq!(
+        read_bytes(&output, &Default::default())
+            .unwrap()
+            .select(&title)
+            .map(|tag| (tag.document_number(), tag.display_value()))
+            .collect::<Vec<_>>(),
+        [(None, "Edited".into()), (Some(1), "Secondary".into())]
+    );
 }
 
 fn check_avif_media(source: &[u8], expected: &str) {

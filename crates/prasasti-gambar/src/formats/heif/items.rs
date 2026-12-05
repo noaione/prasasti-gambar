@@ -162,6 +162,24 @@ pub(super) struct Meta {
     primary: Option<u64>,
 }
 
+#[derive(Default)]
+pub(super) struct ItemDocuments {
+    count: usize,
+    numbers: BTreeMap<u64, usize>,
+}
+
+impl ItemDocuments {
+    pub(super) fn next_meta(&mut self) {
+        self.numbers.clear();
+    }
+
+    fn add(&mut self, id: u64) -> usize {
+        self.count += 1;
+        self.numbers.insert(id, self.count);
+        self.count
+    }
+}
+
 impl Meta {
     pub(super) fn read(
         input: &mut (impl Read + Seek),
@@ -249,7 +267,10 @@ impl Meta {
                     let version = take(&mut bytes, 4)?[0];
                     let width = if version == 0 { 2 } else { 4 };
                     let entries = boxes::scan(&mut Cursor::new(bytes), 0..bytes.len() as u64)?;
-                    for entry in entries.iter().filter(|entry| &entry.id == b"cdsc") {
+                    for entry in entries
+                        .iter()
+                        .filter(|entry| matches!(&entry.id, b"cdsc" | b"dimg"))
+                    {
                         let mut data = range(bytes, entry.data.clone());
                         let from = uint(&mut data, width)?;
                         let count = uint(&mut data, 2)?;
@@ -280,6 +301,26 @@ impl Meta {
             self.primary()
                 .is_some_and(|primary| targets.contains(&primary))
         })
+    }
+
+    fn is_primary_property(&self, id: u64, property: &[u8; 4]) -> bool {
+        let Some(primary) = self.primary() else {
+            return false;
+        };
+        if id == primary {
+            return true;
+        }
+        if matches!(property, b"ispe" | b"pixi" | b"irot" | b"imir") {
+            return false;
+        }
+        self.references
+            .get(&primary)
+            .is_some_and(|ids| ids.contains(&id))
+            || (!matches!(property, b"hvcC" | b"colr")
+                && self
+                    .references
+                    .get(&id)
+                    .is_some_and(|ids| ids.contains(&primary)))
     }
 
     fn payload(
@@ -351,6 +392,15 @@ impl Meta {
                 None,
             );
         }
+        self.extract_properties(output, options, None)
+    }
+
+    pub(super) fn extract_properties(
+        &self,
+        output: &mut Metadata,
+        options: &ReadOptions,
+        mut documents: Option<&mut ItemDocuments>,
+    ) -> Result<(), Error> {
         if let Some(child) = self.child(b"iprp") {
             let data = range(&self.data, child.data.clone());
             let reader = &mut Cursor::new(data);
@@ -360,6 +410,7 @@ impl Meta {
             };
             let properties = boxes::scan(reader, container.data.clone())?;
             let mut selected = Vec::new();
+            let mut associations = BTreeMap::<usize, Vec<u64>>::new();
             for child in children.iter().filter(|child| &child.id == b"ipma") {
                 let mut data = range(data, child.data.clone());
                 let header = take(&mut data, 4)?;
@@ -372,14 +423,24 @@ impl Meta {
                     for _ in 0..count {
                         let index = uint(&mut data, property_width)?
                             & if property_width == 1 { 127 } else { 32767 };
-                        if Some(id) == self.primary() && index != 0 {
-                            selected.push(usize::try_from(index - 1).map_err(|_| MALFORMED)?);
+                        if index != 0 {
+                            let index = usize::try_from(index - 1).map_err(|_| MALFORMED)?;
+                            let property = properties.get(index).ok_or(MALFORMED)?;
+                            if documents.is_some() {
+                                associations.entry(index).or_default().push(id);
+                            } else if self.is_primary_property(id, &property.id)
+                                && !selected.contains(&index)
+                            {
+                                selected.push(index);
+                            }
                         }
                     }
                 }
             }
             // Without item associations, use the first spatial extent as the reference does.
-            if selected.is_empty()
+            if documents.is_some() {
+                selected.extend(associations.keys().copied());
+            } else if selected.is_empty()
                 && let Some(index) = properties.iter().position(|item| &item.id == b"ispe")
             {
                 selected.push(index);
@@ -387,14 +448,52 @@ impl Meta {
             for index in selected {
                 let property = properties.get(index).ok_or(MALFORMED)?;
                 let bytes = range(data, property.data.clone());
+                let document = if let Some(documents) = documents.as_deref_mut() {
+                    if !matches!(
+                        &property.id,
+                        b"ispe"
+                            | b"colr"
+                            | b"av1C"
+                            | b"hvcC"
+                            | b"irot"
+                            | b"imir"
+                            | b"pixi"
+                            | b"clli"
+                            | b"auxC"
+                    ) {
+                        continue;
+                    }
+                    let related = &associations[&index];
+                    if related
+                        .iter()
+                        .any(|id| self.is_primary_property(*id, &property.id))
+                    {
+                        continue;
+                    }
+                    Some(
+                        related
+                            .iter()
+                            .filter_map(|id| documents.numbers.get(id))
+                            .copied()
+                            .min()
+                            .unwrap_or_else(|| {
+                                documents.add(*related.iter().min().expect("associated item"))
+                            }),
+                    )
+                } else {
+                    None
+                };
+                let first_tag = output.tags.len();
                 match (&property.id, bytes) {
                     (b"ispe", [0, 0, 0, 0, rest @ ..]) if rest.len() == 8 => {
                         let w = u32be(rest);
                         let h = u32be(&rest[4..]);
-                        output.tags.extend([
-                            Tag::new(Group::File, "ImageWidth", w.into()),
-                            Tag::new(Group::File, "ImageHeight", h.into()),
-                        ]);
+                        if document.is_none() {
+                            output.tags.extend([
+                                Tag::new(Group::File, "ImageWidth", w.into()),
+                                Tag::new(Group::File, "ImageHeight", h.into()),
+                            ]);
+                        }
                         quicktime(
                             output,
                             None,
@@ -545,7 +644,18 @@ impl Meta {
                             );
                         }
                     }
+                    (b"auxC", [0, 0, 0, 0, name @ ..]) => {
+                        let mut name = name;
+                        if let Ok(name) = c_string(&mut name) {
+                            quicktime(output, None, "AuxiliaryImageType", text(name), None);
+                        }
+                    }
                     _ => {}
+                }
+                if let Some(document) = document {
+                    for tag in &mut output.tags[first_tag..] {
+                        tag.document = Some(Box::new([document]));
+                    }
                 }
             }
         }
@@ -557,7 +667,7 @@ impl Meta {
         input: &mut (impl Read + Seek),
         output: &mut Metadata,
         secondary: &mut Metadata,
-        documents: &mut usize,
+        documents: &mut ItemDocuments,
         options: &ReadOptions,
         budget: &mut u64,
     ) -> Result<(), Error> {
@@ -587,11 +697,12 @@ impl Meta {
                 0
             };
             if self.primary.is_some() && !self.is_primary_metadata(id) {
-                *documents += 1;
+                let item = *self.references[&id].iter().min().expect("described item");
+                let document = documents.add(item);
                 let first = secondary.tags.len();
                 family.extract(&data[start..], at + start as u64, secondary, options);
                 for tag in &mut secondary.tags[first..] {
-                    tag.document = Some(Box::new([*documents]));
+                    tag.document = Some(Box::new([document]));
                 }
             } else {
                 family.extract(&data[start..], at + start as u64, output, options);

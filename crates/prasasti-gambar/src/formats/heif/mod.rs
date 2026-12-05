@@ -154,8 +154,9 @@ pub(crate) fn read(
         );
     }
     let mut secondary = Metadata::default();
-    let mut documents = 0;
+    let mut documents = items::ItemDocuments::default();
     for meta in deferred {
+        documents.next_meta();
         meta.extract_items(
             input,
             &mut output,
@@ -164,6 +165,7 @@ pub(crate) fn read(
             options,
             &mut budget,
         )?;
+        meta.extract_properties(&mut secondary, options, Some(&mut documents))?;
     }
     if let Some(index) = output
         .tags

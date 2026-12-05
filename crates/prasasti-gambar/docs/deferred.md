@@ -35,9 +35,9 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with HEIF/AVIF item-property associations for secondary images.
-Metadata edits on APNG partial frames, interlaced GIF87a with a local palette, and GIF animation with
-interleaved text and MIDI extensions now match ExifTool byte for byte. GIF
+Continue with JNG/MNG, FLIF and JXR variants. Metadata edits on APNG partial
+frames, interlaced GIF87a with a local palette, and GIF animation with
+interleaved text and MIDI extensions match ExifTool byte for byte. GIF
 JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
 are also covered. WebP now has a mixed lossy/lossless animation fixture
 with transparency and ICC edits. Contiguous JPF and JPH edits, single-page
@@ -45,7 +45,8 @@ JPM edits, and fragmented JPX reads and refusal are verified. Boxed JPEG XL
 edits now match for extended-size and end-of-file codestream boxes.
 Separate AVIF EXIF and XMP items now yield secondary subdocuments. The
 compressed-XMP fixture compares the rewritten extent after decompression
-and preserves all eight coded image items.
+and preserves all eight coded image items. HEIC and AVIF fixtures also
+cover image extents, auxiliary alpha properties and thumbnail associations.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -58,7 +59,7 @@ with distinct layouts and reference policies.
 | WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
 | JPEG 2000 | Additional JP2-family layouts and aliases, including further JPM page and reference layouts. Contiguous JPF/JPH edits and single-page JPM edits preserve the codestream. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
 | JPEG XL | Further boxed layouts and metadata placement beyond the verified contiguous, split, extended-size and end-of-file codestream layouts. |
-| HEIF and AVIF | Secondary image property associations, remaining primary-item relationships, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. |
+| HEIF and AVIF | Further primary-item relationships, HEIC files with multiple EXIF items, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
 | Sidecars | More copy cases and ExifTool-exported XML tag mappings. SVG exposes the raw manifest and nested JUMBF tags. |
