@@ -35,13 +35,13 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with the remaining JPEG 2000 layouts and then JPEG XL. Metadata edits on APNG partial
+Continue with boxed JPEG XL layouts. Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
 interleaved text and MIDI extensions now match ExifTool byte for byte. GIF
 JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
 are also covered. WebP now has a mixed lossy/lossless animation fixture
-with transparency and ICC edits. Contiguous JPF and JPH edits and fragmented
-JPX reads and refusal are verified.
+with transparency and ICC edits. Contiguous JPF and JPH edits, single-page
+JPM edits, and fragmented JPX reads and refusal are verified.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -52,7 +52,7 @@ with distinct layouts and reference policies.
 | PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
 | GIF | More animation layouts and additional metadata placement across frames and extensions. |
 | WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
-| JPEG 2000 | Remaining JP2-family layouts and aliases, including compound JPM. Contiguous JPF/JPH edits match. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
+| JPEG 2000 | Additional JP2-family layouts and aliases, including further JPM page and reference layouts. Contiguous JPF/JPH edits and single-page JPM edits preserve the codestream. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
 | JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |
 | HEIF and AVIF | Multiple primary relationships, compressed and HDR variants, and SlimHEIF rewrite behavior within the metadata budget. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |

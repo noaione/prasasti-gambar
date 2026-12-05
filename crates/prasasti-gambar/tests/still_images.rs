@@ -1157,7 +1157,7 @@ fn reads_fragmented_jpx_and_refuses_even_no_op_edits() {
 }
 
 #[test]
-fn edits_contiguous_jpf_and_high_throughput_jph() {
+fn edits_contiguous_jpeg_2000_variants() {
     fn codestream(mut boxes: &[u8]) -> &[u8] {
         while !boxes.is_empty() {
             let length = u32::from_be_bytes(boxes[..4].try_into().unwrap()) as usize;
@@ -1188,6 +1188,11 @@ fn edits_contiguous_jpf_and_high_throughput_jph() {
             "JPH",
             "4d3d2ce94bc274840b7a05e2b261e9fe",
         ),
+        (
+            include_bytes!("data/single-page.jpm").as_slice(),
+            "JPM",
+            "db45135765379815bbc8da1d0dd5749c",
+        ),
     ] {
         let info = read_bytes(source, &Default::default()).unwrap();
         assert_eq!(
@@ -1205,6 +1210,12 @@ fn edits_contiguous_jpf_and_high_throughput_jph() {
             .collect();
         assert_eq!(digest, expected);
         assert_eq!(codestream(&output), codestream(source));
+        if file_type == "JPM" {
+            assert!(
+                output.starts_with(source),
+                "JPM page and object offsets must stay valid"
+            );
+        }
     }
 }
 

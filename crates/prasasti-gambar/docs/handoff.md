@@ -17,10 +17,10 @@ comparisons and applicable payload checks pass.
 1. **Format variants.** APNG partial frames, GIF87a local palettes,
    interleaved GIF text and MIDI extensions, and GIF, SVG, PNG and WebP
    JUMBF now have coverage. Mixed lossy/lossless WebP frames with alpha
-   and ICC metadata also match. Contiguous JPF/JPH writes and fragmented
-   JPX reads and refusal are verified. Continue with the remaining JPEG
-   2000 layouts and then JPEG XL. Finish every non-camera carrier and
-   sidecar variant in the backlog.
+   and ICC metadata also match. Contiguous JPF/JPH writes, single-page
+   JPM writes and fragmented JPX refusal are verified. Continue with
+   boxed JPEG XL layouts and finish every non-camera carrier and sidecar
+   variant in the backlog.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
