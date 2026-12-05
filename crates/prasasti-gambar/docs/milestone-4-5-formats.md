@@ -31,12 +31,12 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `AI` | `RW-` | `PDF,PS` | Adobe Illustrator Artwork (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier. |
-| `AIT` | `RW-` | `PDF,PS` | Adobe Illustrator Template (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier. |
-| `EPS` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` |  |
-| `EPS2` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
-| `EPS3` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
-| `EPSF` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
+| `AI` | `RW-` | `PDF,PS` | Adobe Illustrator Artwork (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier; the PostScript form is done (read, and the reference's Illustrator write refusals). |
+| `AIT` | `RW-` | `PDF,PS` | Adobe Illustrator Template (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier; the PostScript form is done (read, and the reference's Illustrator write refusals). |
+| `EPS` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. |
+| `EPS2` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. Alias of EPS. |
+| `EPS3` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. Alias of EPS. |
+| `EPSF` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. Alias of EPS. |
 | `IND` | `RW-` | `IND` | Adobe InDesign | page-layout document | `applicable` | Done. |
 | `INDD` | `RW-` | `IND` | Adobe InDesign Document | page-layout document | `applicable` | Done. |
 | `INDT` | `RW-` | `IND` | Adobe InDesign Template | page-layout document | `applicable` | Done. The reference reads a template as `INDD`. |
@@ -45,9 +45,9 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `NKSC` | `RWC` | `XMP` | Nikon Sidecar | photo edit XMP sidecar | `applicable` | Done. Nikon Capture NX-D / NX Studio XMP sidecar. |
 | `NXD` | `R-C` | `XMP` | Nikon NX-D Settings | photo edit XMP sidecar | `applicable` | Done. Nikon NX-D XMP sidecar (create via XMP). |
 | `PDF` | `RW-` | `PDF` | Adobe Portable Document Format | page document | `applicable` |  |
-| `PS` | `RW-` | `PS` | PostScript | page-description document | `applicable` |  |
-| `PS2` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Alias of PS. |
-| `PS3` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Alias of PS. |
+| `PS` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. |
+| `PS2` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. Alias of PS. |
+| `PS3` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. Alias of PS. |
 | `PSB` | `RW-` | `PSD` | Photoshop Large Document | layered raster image | `applicable` | Done. |
 | `PSD` | `RW-` | `PSD` | Photoshop Document | layered raster image | `applicable` | Done. |
 | `PSDT` | `RW-` | `PSD` | Photoshop Document Template | layered raster image | `applicable` | Done. |

@@ -39,6 +39,29 @@ pub(crate) fn empty_packet(toolkit: &str) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// The empty packet of an in-place rewrite, padded to `target` bytes like
+/// the reference's `WriteXMP`; `None` when it does not fit.
+pub(crate) fn empty_in_place(toolkit: &str, target: usize) -> Option<Vec<u8>> {
+    let mut out = format!(
+        "{PACKET_OPEN}<x:xmpmeta xmlns:x='adobe:ns:meta/' x:xmptk='{toolkit}'>\n{RDF_OPEN}{RDF_CLOSE}{XMP_CLOSE}"
+    );
+    let len = out.len() + PACKET_CLOSE.len();
+    if len > target {
+        return None;
+    }
+    for _ in 0..(target - len) / 101 {
+        out.push_str(&" ".repeat(100));
+        out.push('\n');
+    }
+    let len = out.len() + PACKET_CLOSE.len();
+    if len < target {
+        out.push_str(&" ".repeat(target - len - 1));
+        out.push('\n');
+    }
+    out.push_str(PACKET_CLOSE);
+    Some(out.into_bytes())
+}
+
 /// A writable tag and the language of a lang-alt alternative.
 struct Target {
     entry: &'static Entry,
@@ -1046,6 +1069,9 @@ pub(crate) enum Carrier {
     /// A block the reference may not delete, such as InDesign's XMP
     /// stream: padded, and kept when it is empty.
     Kept,
+    /// A packet rewritten in place, such as PostScript's: padded to its
+    /// old length, kept when empty, and left alone when it no longer fits.
+    InPlace(usize),
 }
 
 /// Applies XMP edits to an existing packet, or creates one. Returns the new
@@ -1062,9 +1088,12 @@ pub(crate) fn apply(
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let max_len = match carrier {
         Carrier::Segment(max) => Some(max),
-        Carrier::Embedded | Carrier::Tiff | Carrier::ReadOnly | Carrier::File | Carrier::Kept => {
-            None
-        }
+        Carrier::Embedded
+        | Carrier::Tiff
+        | Carrier::ReadOnly
+        | Carrier::File
+        | Carrier::Kept
+        | Carrier::InPlace(_) => None,
     };
     let mut packet = match existing.filter(|data| !data.is_empty()) {
         Some(data) => capture(data)
@@ -1249,7 +1278,9 @@ pub(crate) fn apply(
         return Ok((None, applied));
     }
     // an XMP file keeps its packet even when it is empty
-    if packet.capture.is_empty() && !matches!(carrier, Carrier::File | Carrier::Kept) {
+    if packet.capture.is_empty()
+        && !matches!(carrier, Carrier::File | Carrier::Kept | Carrier::InPlace(_))
+    {
         let empty = Rewritten {
             packet: Vec::new(),
             extended: None,
@@ -1272,7 +1303,22 @@ pub(crate) fn apply(
         out.push_str(XMP_CLOSE);
     }
     if !packet.no_xpacket {
-        if !no_padding {
+        if let Carrier::InPlace(target) = carrier {
+            let len = out.len() + PACKET_CLOSE.len();
+            if len > target {
+                warnings.push("Not enough room to edit XMP in place. Try Shorthand feature".into());
+                return Ok((None, vec![false; applied.len()]));
+            }
+            for _ in 0..(target - len) / 101 {
+                out.push_str(&" ".repeat(100));
+                out.push('\n');
+            }
+            let len = out.len() + PACKET_CLOSE.len();
+            if len < target {
+                out.push_str(&" ".repeat(target - len - 1));
+                out.push('\n');
+            }
+        } else if !no_padding {
             for _ in 0..PADDING_LINES {
                 out.push_str(&" ".repeat(100));
                 out.push('\n');

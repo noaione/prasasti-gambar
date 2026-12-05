@@ -29,6 +29,7 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 | FLIF | `FLIF` | Yes | Yes | `eXif`, `eXmp`, and `iCCP` chunks (`flate2` deflate-compressed) |
 | Photoshop | `PSD`, `PSB`, `PSDT` | Yes | Yes | Image resources (`EXIF` `0x0422`, `IPTC` `0x0404`, `XMP` `0x0424`, `ICC_Profile` `0x040f`, writable `Photoshop` tags), header and layer tags (names, blend modes, opacities, colours, sections, IDs, modify dates), trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`). Layers and image data are copied verbatim |
 | InDesign | `IND`, `INDD`, `INDT` | Yes | Yes | The XMP stream among the contiguous objects. Every edit goes to XMP; the stream is never deleted (`ClearAll` leaves an empty packet), and the objects are re-padded to a whole 4096-byte page |
+| PostScript | `PS`, `EPS` (and `PS2`, `PS3`, `EPS2`, `EPS3`, `EPSF`), DOS EPS, PostScript `AI` | Yes | Yes | DSC comments (`PostScript` group), embedded `XMP` (rewritten in place), `Photoshop` IRB with `IPTC` and `EXIF`, and `ICC_Profile` hex blocks; creates missing blocks like the reference. DOS EPS TIFF previews are rewritten with the EXIF edits. Refuses documents older than DSC 3.0 |
 | MIE | `MIE` | Yes | Yes | Every document's MIE groups, with `EXIF`, `IPTC`, `ICC_Profile` and `XMP` in `Meta`. Creatable through `SidecarFormat::Mie`; refuses `ClearAll` and `MIE:All` removal |
 | Netpbm | `PBM`, `PGM`, `PPM` | Yes | Yes | Reads dimensions, `MaxVal`, and `#` comments; writes and clears header `Comment` |
 

@@ -310,6 +310,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "psd": ("PSD", "PSD"),
         "mie": ("MIE", "MIE"),
         "indd": ("INDD", "INDD"),
+        "eps": ("EPS", "EPS"),
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
@@ -1912,6 +1913,31 @@ def scenarios() -> list[Scenario]:
         *[
             scenario_read(f"mie-{mode}", "MIE.mie", f"jpeg-grouped-{mode}", metadata="MIE")
             for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(f"eps-{mode}", "PostScript.eps", f"jpeg-grouped-{mode}", metadata="PostScript")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(f"eps-{action}", "PostScript.eps", args, edits, metadata="PostScript", expected=expected)
+            for action, args, edits, expected in (
+                ("title", ["-PostScript:Title=New"], [set_tag("Title", "New", "PostScript")], "updated"),
+                ("title-all", ["-Title=New"], [set_tag("Title", "New")], "updated"),
+                ("xmp-title", ["-XMP:Title=New"], [set_tag("Title", "New", "XMP")], "updated"),
+                ("iptc-city", ["-IPTC:City=X"], [set_tag("City", "X", "IPTC")], "updated"),
+                ("ifd0-artist", ["-IFD0:Artist=Me"], [set_tag("Artist", "Me", "IFD0")], "updated"),
+                ("artist", ["-Artist=Me"], [set_tag("Artist", "Me")], "updated"),
+                ("author", ["-PostScript:Author=Me"], [set_tag("Author", "Me", "PostScript")], "updated"),
+                ("delete-title", ["-PostScript:Title="], [remove_tag("Title", "PostScript")], "updated"),
+                ("clear-all", ["-all="], [{"edit": "clear_all"}], "updated"),
+                (
+                    "create-date",
+                    ["-CreateDate=2020:01:02 03:04:05"],
+                    [set_tag("CreateDate", "2020:01:02 03:04:05")],
+                    "updated",
+                ),
+                ("keywords", ["-Keywords=k1"], [set_tag("Keywords", "k1")], "updated"),
+            )
         ],
         *[
             scenario_read(f"indd-{mode}", "InDesign.indd", f"jpeg-grouped-{mode}", metadata="InDesign")

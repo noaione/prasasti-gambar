@@ -573,15 +573,17 @@ fn trailer_only(edit: &Edit) -> bool {
         })
 }
 
-pub(crate) fn rewrite(
-    input: &mut (impl Read + Seek),
-    output: &mut impl Write,
+/// Edits a Photoshop IRB like the reference: the `families` stored in
+/// resources, then the writable Photoshop tags. Returns the new resources
+/// (unchanged ones copied) and the outcome of each edit.
+pub(in crate::formats) fn edit_irb(
+    irb: &[u8],
     edits: &[Edit],
+    secondary: &[bool],
+    families: &[Family],
     options: &WriteOptions,
-) -> Result<WriteReport, Error> {
-    let mut budget = ReadOptions::default().max_metadata_bytes;
-    let layout = layout(input, &mut budget)?;
-    let (resources, warning) = photoshop::resources(&layout.irb);
+) -> Result<(Vec<u8>, WriteReport), Error> {
+    let (resources, warning) = photoshop::resources(irb);
     if warning.is_some() {
         return Err(Error::UnsafeRewrite("bad Photoshop IRB resource"));
     }
@@ -599,14 +601,24 @@ pub(crate) fn rewrite(
         Family::Irb => unreachable!("not a PSD family"),
     };
 
-    // the metadata families, routed as the reference's default write groups
-    let main: Vec<usize> = (0..edits.len())
-        .filter(|&index| !trailer_only(&edits[index]))
+    // the metadata families, routed as the reference's default write groups;
+    // the writable Photoshop tags are applied to the resources afterwards
+    let routed: Vec<usize> = (0..edits.len())
+        .filter(|&index| {
+            !edits[index]
+                .selector()
+                .is_some_and(photoshop::writes_resource)
+        })
         .collect();
-    let main_edits: Vec<Edit> = main.iter().map(|&index| edits[index].clone()).collect();
-    let (changes, main_report) = blocks::rewrite(
+    let main_edits: Vec<Edit> = routed.iter().map(|&index| edits[index].clone()).collect();
+    let main_secondary: Vec<bool> = routed
+        .iter()
+        .map(|&index| secondary.get(index).copied().unwrap_or(false))
+        .collect();
+    let (changes, main_report) = blocks::rewrite_secondary(
         &main_edits,
-        &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp],
+        &main_secondary,
+        families,
         options,
         false,
         xmp::Carrier::Embedded,
@@ -616,7 +628,7 @@ pub(crate) fn rewrite(
         outcomes: vec![EditOutcome::Absent; edits.len()],
         warnings: main_report.warnings,
     };
-    for (index, outcome) in main.iter().zip(main_report.outcomes) {
+    for (index, outcome) in routed.iter().zip(main_report.outcomes) {
         report.outcomes[*index] = outcome;
     }
     let mut replaced: Vec<(u16, Vec<u8>)> = changes
@@ -638,7 +650,7 @@ pub(crate) fn rewrite(
     {
         replaced.push((EXIF_RESOURCE, bytes));
     }
-    let mut irb = Vec::with_capacity(layout.irb.len());
+    let mut out = Vec::with_capacity(irb.len());
     let mut added: Vec<(u16, Vec<u8>)> = Vec::new();
     for item in &resources {
         let data = if item.kind == b"8BIM"
@@ -652,12 +664,12 @@ pub(crate) fn rewrite(
         } else {
             item.data.to_vec()
         };
-        photoshop::push_resource(&mut irb, item.kind, item.id, item.name, &data)?;
+        photoshop::push_resource(&mut out, item.kind, item.id, item.name, &data)?;
     }
     added.extend(replaced.into_iter().filter(|(_, bytes)| !bytes.is_empty()));
     added.sort_by_key(|(id, _)| *id);
     for (id, data) in &added {
-        photoshop::push_resource(&mut irb, b"8BIM", *id, &[0, 0], data)?;
+        photoshop::push_resource(&mut out, b"8BIM", *id, &[0, 0], data)?;
     }
     let before_iptc = resource(photoshop::IPTC_RESOURCE);
     let resource_edits: Vec<usize> = (0..edits.len())
@@ -676,17 +688,58 @@ pub(crate) fn rewrite(
                 _ => unreachable!("filtered above"),
             })
             .collect();
-        let after = photoshop::first_iptc_block(&irb)?.map(<[u8]>::to_vec);
+        let after = photoshop::first_iptc_block(&out)?.map(<[u8]>::to_vec);
         let (edited, applied) =
-            photoshop::apply_resources(&irb, &pairs, before_iptc.as_deref(), after.as_deref())?;
+            photoshop::apply_resources(&out, &pairs, before_iptc.as_deref(), after.as_deref())?;
         if let Some(edited) = edited {
-            irb = edited;
+            out = edited;
         }
         for (index, applied) in resource_edits.iter().zip(applied) {
             if applied {
                 report.outcomes[*index] = EditOutcome::Applied;
             }
         }
+    }
+    Ok((out, report))
+}
+
+pub(crate) fn rewrite(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    let mut budget = ReadOptions::default().max_metadata_bytes;
+    let layout = layout(input, &mut budget)?;
+    let main: Vec<usize> = (0..edits.len())
+        .filter(|&index| {
+            !trailer_only(&edits[index])
+                || edits[index]
+                    .selector()
+                    .is_some_and(photoshop::writes_resource)
+        })
+        .collect();
+    let main_edits: Vec<Edit> = main.iter().map(|&index| edits[index].clone()).collect();
+    let (irb, main_report) = edit_irb(
+        &layout.irb,
+        &main_edits,
+        &[],
+        &[Family::Exif, Family::Iptc, Family::Icc, Family::Xmp],
+        options,
+    )?;
+    let (resources, _) = photoshop::resources(&layout.irb);
+    let resource = |id: u16| {
+        resources
+            .iter()
+            .find(|item| item.kind == b"8BIM" && item.id == id)
+            .map(|item| item.data.to_vec())
+    };
+    let mut report = WriteReport {
+        outcomes: vec![EditOutcome::Absent; edits.len()],
+        warnings: main_report.warnings,
+    };
+    for (index, outcome) in main.iter().zip(main_report.outcomes) {
+        report.outcomes[*index] = outcome;
     }
 
     // trailers after the image data, edited as JPEG and TIFF trailers are

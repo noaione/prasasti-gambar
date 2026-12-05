@@ -12,7 +12,8 @@ mod shift;
 mod xmp;
 
 use formats::{
-    flif, gif, heif, indesign, jpeg, jpeg2000, mie, netpbm, png, psd, raster, sidecar, tiff, webp,
+    flif, gif, heif, indesign, jpeg, jpeg2000, mie, netpbm, png, postscript, psd, raster, sidecar,
+    tiff, webp,
 };
 use std::fmt;
 use std::fs::File;
@@ -188,6 +189,8 @@ fn read_format(
         mie::read(input, options)
     } else if indesign::detect(&head) {
         indesign::read(input, options)
+    } else if postscript::detect(&head) {
+        postscript::read(input, options)
     } else if let Some(format) = raster::detect(input, &head)? {
         raster::read(format, input, options, extension)
     } else {
@@ -479,6 +482,8 @@ pub fn rewrite(
         mie::rewrite(Some(input), output, edits, options)
     } else if indesign::detect(&head) {
         indesign::rewrite(input, output, edits, options)
+    } else if postscript::detect(&head) {
+        postscript::rewrite(input, output, edits, options)
     } else if raster::detect(input, &head)?.is_some() {
         Err(Error::UnsafeRewrite("read-only raster image"))
     } else {

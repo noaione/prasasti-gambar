@@ -90,6 +90,8 @@ pub enum Group {
     Stim,
     /// MIE groups; the family 1 group, such as `MIE-Doc`, is the location.
     Mie,
+    /// PostScript DSC comments.
+    PostScript,
     Composite,
 }
 
@@ -163,6 +165,7 @@ impl Group {
             Self::GraphConv => "GraphConv",
             Self::Stim => "Stim",
             Self::Mie => "MIE",
+            Self::PostScript => "PostScript",
             Self::Composite => "Composite",
         }
     }
@@ -599,7 +602,7 @@ impl Metadata {
                         // read last at the default priority, so the reference keeps it
                         Group::Mie => 0,
                         // the reference reads Ducky at priority zero
-                        Group::Ducky => 3,
+                        Group::Ducky | Group::PostScript => 3,
                         // EXIF tags of the same name win over the maker note's
                         Group::MakerNotes => 2,
                         // the reference reads these at priority zero, so the first one found wins

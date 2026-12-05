@@ -209,6 +209,19 @@ pub(crate) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
+    rewrite_forced(input, output, edits, options, false)
+}
+
+/// [`rewrite`] that, with `force`, writes the TIFF structure again even
+/// when no edit applies, as the reference's `WriteTIFF` does for an
+/// embedded TIFF such as a DOS EPS preview.
+pub(crate) fn rewrite_forced(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+    force: bool,
+) -> Result<WriteReport, Error> {
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let (mut tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF", false)?;
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
@@ -671,7 +684,8 @@ pub(crate) fn rewrite(
     {
         outcomes[pos] = EditOutcome::Applied;
     }
-    let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, nested_changed, options)?;
+    let (file, exif_report) =
+        exif::apply_file(tiff, &exif_edits, &raw, nested_changed || force, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
         if *outcome == EditOutcome::Applied {
@@ -818,7 +832,7 @@ pub(crate) fn rewrite(
             report.outcomes[*index] = EditOutcome::Applied;
         }
     }
-    if !report.changed() {
+    if !report.changed() && !force {
         copy(input, output, 0, len)?;
         return Ok(report);
     }
