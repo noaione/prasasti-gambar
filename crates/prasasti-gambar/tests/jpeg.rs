@@ -896,3 +896,70 @@ fn extracts_every_mpf_image_and_skips_those_outside_the_file() {
         (vec!["MPImage3".into()], vec![])
     );
 }
+
+#[test]
+fn reads_damaged_exif_and_its_values_like_the_reference() {
+    // values and warnings printed by the reference for this file
+    let image = include_bytes!("data/exif-damaged.jpg");
+    let metadata = read_bytes(image, &ReadOptions::default()).unwrap();
+    let warnings: Vec<_> = metadata
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "Bad offset for IFD0 ImageDescription [x2]",
+            "Bad format (99) for IFD0 entry 3",
+            "Invalid EXIF text encoding for UserComment",
+        ]
+    );
+    for (group, name, expected) in [
+        (Group::Ifd0, "Make", "Maker"),
+        (Group::Ifd0, "Artist", "Artist"),
+        (Group::Ifd0, "Copyright", "Phot\nEditor"),
+        (Group::Ifd0, "XPTitle", "Hi"),
+        // the reference's JSON drops the NULs it keeps
+        (Group::ExifIfd, "ExifVersion", "\x02\x02"),
+        (Group::ExifIfd, "ComponentsConfiguration", "Y, Cb, Cr, -"),
+        (Group::ExifIfd, "ExposureCompensation", "+Inf"),
+        (Group::ExifIfd, "Flash", "Auto, Fired, Return detected"),
+        (Group::ExifIfd, "UserComment", "KONICACamera "),
+        (Group::ExifIfd, "SubSecTime", "12"),
+        (Group::ExifIfd, "ColorSpace", "Unknown (0x0)"),
+        (Group::Gps, "GPSLatitude", ""),
+        (Group::Gps, "GPSAltitude", "12 m"),
+        (Group::InteropIfd, "InteropIndex", "Unknown (ASCIIR98)"),
+        (Group::PrintIm, "PrintIMVersion", "0300"),
+    ] {
+        let tag = metadata
+            .get(&TagSelector::qualified(group, name))
+            .unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(tag.display_value().replace('\0', ""), expected, "{name}");
+    }
+    assert!(
+        metadata
+            .get(&TagSelector::named("PrintIM_0x0001"))
+            .is_none()
+    );
+
+    let mut unknown = ReadOptions::default();
+    unknown.unknown_tags = true;
+    let metadata = read_bytes(image, &unknown).unwrap();
+    let tag = metadata.get(&TagSelector::named("PrintIM_0x0001")).unwrap();
+    assert_eq!(tag.display_value(), "0x00010203");
+
+    // up to four bytes of garbage before the EXIF header
+    let mut garbage = image[..4].to_vec();
+    let length = u16::from_be_bytes([image[4], image[5]]) + 4;
+    garbage.extend(length.to_be_bytes());
+    garbage.extend(b"\xff\xe1\x12\x34");
+    garbage.extend(&image[6..]);
+    let metadata = read_bytes(&garbage, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        metadata.diagnostics()[0].message,
+        "[minor] Unknown garbage at start of EXIF segment"
+    );
+    assert!(metadata.get(&TagSelector::named("Make")).is_some());
+}

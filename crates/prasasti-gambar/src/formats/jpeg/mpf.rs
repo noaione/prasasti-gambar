@@ -218,15 +218,11 @@ fn directory(
 
 /// Reads the MPF index (the APP2 data after `MPF\0`, whose TIFF header is at
 /// file offset `base`). Returns the images its lists hold.
-pub(crate) fn extract(
-    data: &[u8],
-    base: u64,
-    output: &mut Metadata,
-) -> Result<Vec<Image>, &'static str> {
+pub(crate) fn extract(data: &[u8], base: u64, output: &mut Metadata) -> Result<Vec<Image>, String> {
     let order = match data.get(..4) {
         Some(b"II\x2a\0") => ByteOrder::Little,
         Some(b"MM\0\x2a") => ByteOrder::Big,
-        _ => return Err("Invalid MPF header"),
+        _ => return Err("Invalid MPF header".into()),
     };
     let mut found = Vec::new();
     let mut offset = order.u32(&data[4..8]);
@@ -237,7 +233,7 @@ pub(crate) fn extract(
         }
         let location = format!("MPF{number}");
         offset = directory(data, order, offset, &location, output, base, &mut found)
-            .ok_or("Bad MPF directory")?;
+            .ok_or_else(|| format!("Bad {location} directory"))?;
     }
     Ok(found)
 }

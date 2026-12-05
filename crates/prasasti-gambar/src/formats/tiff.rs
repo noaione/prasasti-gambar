@@ -67,7 +67,7 @@ pub(crate) fn read(
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let mut budget = options.max_metadata_bytes;
-    let (tiff, len, end) = exif::open_tiff(input, &mut budget, tiff_type(extension))?;
+    let (tiff, len, end) = exif::open_tiff(input, &mut budget, tiff_type(extension), true)?;
     let mut output = Metadata::default();
     let kind = tiff.tiff_type.unwrap_or("TIFF");
     let (kind, mime) = if tiff.big {
@@ -181,7 +181,7 @@ pub(crate) fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let mut budget = ReadOptions::default().max_metadata_bytes;
-    let (tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF")?;
+    let (tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF", false)?;
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
     // offset and a JpgFromRaw with full EXIF; port WriteJpgFromRaw and
     // PatchRawDataOffset to rewrite one

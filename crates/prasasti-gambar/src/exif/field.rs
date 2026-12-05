@@ -178,10 +178,7 @@ pub(super) fn text(bytes: &[u8]) -> String {
         .iter()
         .position(|byte| *byte == 0)
         .unwrap_or(bytes.len());
-    match std::str::from_utf8(&bytes[..end]) {
-        Ok(text) => text.to_owned(),
-        Err(_) => bytes[..end].iter().copied().map(char::from).collect(),
-    }
+    super::interpret::fix_utf8(&bytes[..end])
 }
 
 impl ByteOrder {

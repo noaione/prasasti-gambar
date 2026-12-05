@@ -935,6 +935,7 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
         root,
         block: None,
         tiff_type: None,
+        warnings: Vec::new(),
     }
 }
 

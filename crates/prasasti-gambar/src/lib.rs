@@ -128,6 +128,32 @@ fn read_with_extension(
     options: &ReadOptions,
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
+    let mut metadata = read_format(input, options, extension)?;
+    fold_warnings(&mut metadata);
+    Ok(metadata)
+}
+
+/// Keeps each warning once, counted as the reference does: " [x3]".
+fn fold_warnings(metadata: &mut Metadata) {
+    let mut counts = std::collections::HashMap::<String, usize>::new();
+    metadata.diagnostics.retain(|diagnostic| {
+        let count = counts.entry(diagnostic.message.clone()).or_default();
+        *count += 1;
+        *count == 1
+    });
+    for diagnostic in &mut metadata.diagnostics {
+        let count = counts[&diagnostic.message];
+        if count > 1 {
+            diagnostic.message = format!("{} [x{count}]", diagnostic.message);
+        }
+    }
+}
+
+fn read_format(
+    input: &mut (impl Read + Seek),
+    options: &ReadOptions,
+    extension: Option<&str>,
+) -> Result<Metadata, Error> {
     let head = head(input)?;
     if jpeg::detect(&head) {
         jpeg::read(input, options)

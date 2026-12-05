@@ -13,6 +13,26 @@ use crate::{exif, icc, iptc, photoshop, xmp};
 pub(crate) use write::rewrite;
 
 pub(super) const EXIF_ID: &[u8] = b"Exif\0\0";
+
+/// Where the TIFF data of an APP1 EXIF segment starts, and the warning the
+/// reference gives for its header: it accepts up to four bytes of garbage
+/// before `Exif\0`, in any case, and any byte after it.
+fn exif_header(bytes: &[u8]) -> Option<(usize, Option<&'static str>)> {
+    let at = (0..=4).find(|&at| {
+        bytes
+            .get(at..at + 5)
+            .is_some_and(|id| id.eq_ignore_ascii_case(b"Exif\0"))
+            && bytes.len() > at + 5
+    })?;
+    let warning = if at > 0 {
+        Some("[minor] Unknown garbage at start of EXIF segment")
+    } else if !bytes.starts_with(EXIF_ID) {
+        Some("[minor] Incorrect EXIF segment identifier")
+    } else {
+        None
+    };
+    Some((at + EXIF_ID.len(), warning))
+}
 pub(super) const ICC_ID: &[u8] = b"ICC_PROFILE\0";
 pub(super) const PHOTOSHOP_ID: &[u8] = b"Photoshop 3.0\0";
 pub(super) const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
@@ -377,8 +397,11 @@ pub(crate) fn read(
                             entry.1.insert(offset, chunk[40..].to_vec());
                         }
                     }
-                } else if let Some(first) = bytes.strip_prefix(EXIF_ID) {
-                    let mut tiff = first.to_vec();
+                } else if let Some((skip, warning)) = exif_header(&bytes) {
+                    if let Some(message) = warning {
+                        warn(&mut output, part.start, message.into());
+                    }
+                    let mut tiff = bytes[skip..].to_vec();
                     joined = index + 1;
                     while let Some(next) = segments.get(joined).filter(|next| next.marker == 0xe1) {
                         let more = next.bytes(input)?;
@@ -399,12 +422,9 @@ pub(crate) fn read(
                         tiff.extend_from_slice(more);
                         joined += 1;
                     }
-                    if let Err(error) = exif::extract(
-                        &tiff,
-                        part.data.start + EXIF_ID.len() as u64,
-                        &mut output,
-                        options,
-                    ) {
+                    if let Err(error) =
+                        exif::extract(&tiff, part.data.start + skip as u64, &mut output, options)
+                    {
                         output.diagnostics.push(Diagnostic {
                             offset: part.start,
                             message: error.to_string(),
@@ -435,7 +455,7 @@ pub(crate) fn read(
                     // the image offsets count from the MPF TIFF header
                     match mpf::extract(rest, part.data.start + 4, &mut output) {
                         Ok(found) => mpf_images.extend(found),
-                        Err(message) => warn(&mut output, part.start, message.into()),
+                        Err(message) => warn(&mut output, part.start, message),
                     }
                 }
             }

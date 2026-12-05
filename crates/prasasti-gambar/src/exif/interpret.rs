@@ -139,25 +139,20 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 );
             }
         }
-        (Group::Gps, 1 | 3 | 19 | 21) => {
-            if let Value::Text(value) = &tag.raw {
-                tag.display = Some(
-                    match value.as_str() {
-                        "N" => "North",
-                        "S" => "South",
-                        "E" => "East",
-                        "W" => "West",
-                        _ => return None,
-                    }
-                    .into(),
-                );
-            }
-        }
         (Group::Gps, 2 | 4 | 20 | 22) => {
             if let Some([degrees, minutes, seconds]) = triple(&tag.raw) {
                 let value = degrees + minutes / 60.0 + seconds / 3600.0;
                 tag.converted = Some(Value::Float(value));
                 tag.display = Some(dms(value));
+            } else if rational_values(&tag.raw).is_some_and(|value| {
+                value
+                    .to_string()
+                    .split(' ')
+                    .any(|item| matches!(item, "inf" | "undef"))
+            }) {
+                // the reference's ToDegrees gives up on a zero denominator
+                tag.converted = Some(Value::Text(String::new()));
+                tag.display = Some(String::new());
             }
         }
         (Group::Gps, 7) => {
@@ -171,7 +166,8 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.converted = Some(format!("{hours:02.0}:{minutes:02.0}:{seconds}").into());
             }
         }
-        (Group::Gps, 27 | 28) | (Group::ExifIfd, 0x9286) => {
+        (Group::Gps, 27 | 28)
+        | (Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd, 0x9286) => {
             if let Value::Bytes(bytes) = &tag.raw {
                 let (text, valid) = comment(bytes, order);
                 if !valid {
@@ -180,24 +176,33 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.converted = text.map(Value::from);
             }
         }
+        // only trailing NULs go, so "\0\x02\x02\0" keeps its leading one
         (Group::InteropIfd, 2) | (Group::ExifIfd, 0x9000 | 0xa000) => {
             if let Value::Bytes(bytes) = &tag.raw {
-                tag.converted = Some(text(bytes).into());
+                tag.converted = Some(fix_utf8(bytes).trim_end_matches('\0').into());
             }
         }
         (Group::ExifIfd, 0x9101) => {
-            if let Value::Bytes(bytes) = &tag.raw {
+            let bytes: Vec<u8> = match &tag.raw {
+                Value::Bytes(bytes) => bytes.clone(),
+                Value::List(items) => items
+                    .iter()
+                    .filter_map(|item| item.as_u64().map(|value| value as u8))
+                    .collect(),
+                item => item.as_u64().map(|value| value as u8).into_iter().collect(),
+            };
+            {
                 let display = bytes
                     .iter()
                     .map(|byte| match byte {
-                        0 => "-",
-                        1 => "Y",
-                        2 => "Cb",
-                        3 => "Cr",
-                        4 => "R",
-                        5 => "G",
-                        6 => "B",
-                        _ => "?",
+                        0 => "-".into(),
+                        1 => "Y".into(),
+                        2 => "Cb".into(),
+                        3 => "Cr".into(),
+                        4 => "R".into(),
+                        5 => "G".into(),
+                        6 => "B".into(),
+                        _ => format!("Err ({byte})"),
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
@@ -227,28 +232,9 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 };
                 tag.converted = Some(Value::Float(converted));
                 tag.display = Some(if id == 0x9201 {
-                    exposure(converted)
+                    super::print::exposure(converted)
                 } else {
                     format!("{converted:.1}")
-                });
-            }
-        }
-        (Group::ExifIfd, 0x829a | 0x829d | 0x9204 | 0x920a) => {
-            if let Some(value) = tag.raw.as_f64() {
-                tag.display = Some(match id {
-                    0x829a => exposure(value),
-                    0x829d => {
-                        let mut rounded = format!("{value:.2}");
-                        if rounded.ends_with('0') {
-                            rounded.pop();
-                        }
-                        rounded
-                    }
-                    0x9204 => format!("{value:.2}")
-                        .trim_end_matches('0')
-                        .trim_end_matches('.')
-                        .into(),
-                    _ => format!("{value:.1} mm"),
                 });
             }
         }
@@ -266,29 +252,17 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 });
             }
         }
-        (Group::InteropIfd, 1) => {
-            if let Value::Text(index) = &tag.raw {
-                tag.display = match index.as_str() {
-                    "R98" => Some("R98 - DCF basic file (sRGB)".into()),
-                    "R03" => Some("R03 - DCF option file (Adobe RGB)".into()),
-                    "THM" => Some("THM - DCF thumbnail file".into()),
-                    _ => None,
-                };
-            }
-        }
-        (Group::ExifIfd, 0xa405) => tag.display = Some(format!("{} mm", tag.raw)),
-        // the reference trims trailing blanks from Make, Model and Software
-        (Group::Ifd0 | Group::Ifd1, 0x010f | 0x0110 | 0x0131) => {
+        // the reference trims trailing whitespace from Make, Model, Software
+        // and Artist
+        (_, 0x010f | 0x0110 | 0x0131 | 0x013b) => {
             if let Value::Text(text) = &tag.raw {
                 tag.raw = Value::Text(text.trim_end().to_owned());
             }
         }
-        // and the spaces before the NUL that ends Copyright's photographer
-        // shortcut: the text stops at the first NUL, so an editor's notice
-        // after it is lost; read the whole field when a fixture has one
-        (Group::Ifd0, 0x8298) => {
-            if let Value::Text(text) = &tag.raw {
-                tag.raw = Value::Text(text.trim_end_matches(' ').to_owned());
+        // the photographer's notice, then the editor's after a newline
+        (_, 0x8298) => {
+            if let Value::Bytes(bytes) = &tag.raw {
+                tag.raw = Value::Text(copyright(&fix_utf8(bytes)));
             }
         }
         (Group::Ifd0 | Group::Ifd1, 0x0212) => {
@@ -354,16 +328,79 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.converted = Some(values);
             }
         }
-        _ => {
-            if let Some(number) = tag.raw.as_u64() {
-                tag.display = label(group, id, number);
-            }
-        }
+        _ => {}
     }
     if tag.converted.is_none() {
         tag.converted = rational_values(&tag.raw);
     }
+    let table = matches!(
+        group,
+        Group::Ifd0 | Group::Ifd1 | Group::ExifIfd | Group::InteropIfd | Group::Gps
+    );
+    if table {
+        let flags = super::print::named(group == Group::Gps, id).map_or(0, |(_, flags, _)| flags);
+        reference_values(tag, id, flags);
+    }
+    if table && tag.display.is_none() {
+        let value = tag.converted.as_ref().unwrap_or(&tag.raw);
+        tag.display = super::print::display(group == Group::Gps, id, &tag.name, value, order);
+    }
     warning
+}
+
+/// The reference's value conversions for what the cases above leave as
+/// read, and its rule that undefined data is text unless the tag is binary.
+fn reference_values(tag: &mut Tag, id: u16, flags: u8) {
+    let stored = tag.stored.as_deref().unwrap_or_default();
+    let converted = match id {
+        // Windows XP tags: UCS-2, little-endian, up to the first NUL
+        0x4747 | 0x9c9b..=0x9c9f => Some(Value::Text(
+            char::decode_utf16(
+                stored
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|pair| u16::from_le_bytes(*pair))
+                    .take_while(|unit| *unit != 0),
+            )
+            .map(|char| char.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect(),
+        )),
+        0x9290..=0x9292 => Some(Value::Text(
+            fix_utf8(stored).trim_end_matches(' ').to_owned(),
+        )),
+        0xc719 | 0xc71c | 0xc71d | 0xc7a7 => Some(Value::Text(
+            stored.iter().map(|byte| format!("{byte:02x}")).collect(),
+        )),
+        0xa40d => tag
+            .raw
+            .as_u64()
+            .map(|value| Value::Text(format!("{} {}", value >> 8, value & 0xff))),
+        _ => None,
+    };
+    if let Some(value) = converted {
+        tag.converted = Some(value);
+    } else if tag.converted.is_none()
+        && flags & super::print::BINARY == 0
+        && let Value::Bytes(bytes) = &tag.raw
+        && bytes.len() != 1
+        && let Ok(text) = std::str::from_utf8(bytes)
+    {
+        tag.converted = Some(Value::Text(text.trim_end_matches('\0').to_owned()));
+    }
+    // binary data, or a long list the reference keeps as binary
+    let limit = match id {
+        0x0111 | 0x0117 | 0x0120 | 0x0121 | 0x0144 | 0x0145 => Some(32),
+        0x927c | 0xc61b | 0xc61c | 0xc6fa | 0xc6fb | 0xc6fc | 0xc726 | 0xcd39 => Some(64),
+        _ => None,
+    };
+    let value = tag.converted.as_ref().unwrap_or(&tag.raw);
+    if !matches!(value, Value::Bytes(_)) {
+        let text = value.to_string();
+        if flags & super::print::BINARY != 0 || limit.is_some_and(|limit| text.len() > limit) {
+            tag.converted = Some(Value::Bytes(text.into_bytes()));
+        }
+    }
 }
 
 fn rational_number(value: f64) -> f64 {
@@ -379,9 +416,8 @@ fn rational_values(raw: &Value) -> Option<Value> {
     match raw {
         // the reference's ReadValue spells a zero denominator out
         Value::Rational(value) if value.as_f64().is_nan() => Some(Value::Text("undef".into())),
-        Value::Rational(value) if value.as_f64().is_infinite() => Some(Value::Text(
-            if value.as_f64() < 0.0 { "-inf" } else { "inf" }.into(),
-        )),
+        // whatever the numerator's sign
+        Value::Rational(value) if value.as_f64().is_infinite() => Some(Value::Text("inf".into())),
         Value::Rational(value) => Some(Value::Float(rational_number(value.as_f64()))),
         Value::List(values)
             if values
@@ -493,8 +529,9 @@ fn print_cfa_pattern(values: &[u16]) -> String {
 /// The reference's `ConvertExifText`: the text, or `None` when it is shorter
 /// than its header, and whether the header named a known encoding.
 fn comment(bytes: &[u8], order: ByteOrder) -> (Option<String>, bool) {
+    // shorter than its header: the value as it is
     let Some((id, rest)) = bytes.split_at_checked(8) else {
-        return (None, true);
+        return (Some(fix_utf8(bytes)), true);
     };
     let after = id.strip_prefix(b"ASCII").unwrap_or(id);
     let (text, valid) =
@@ -506,9 +543,45 @@ fn comment(bytes: &[u8], order: ByteOrder) -> (Option<String>, bool) {
             (jis(rest, order), true)
         } else {
             // the whole value, header and NULs included
-            (bytes_text(bytes), false)
+            (fix_utf8(bytes), false)
         };
     (Some(text.trim_end_matches(' ').to_owned()), valid)
+}
+
+/// The reference's Copyright RawConv: the first NUL becomes a newline, the
+/// second ends the text, and blanks before either go.
+fn copyright(text: &str) -> String {
+    let (photographer, rest) = match text.split_once('\0') {
+        Some((photographer, rest)) => (photographer.trim_end_matches(' '), Some(rest)),
+        None => (text, None),
+    };
+    let Some(rest) = rest else {
+        return photographer.to_owned();
+    };
+    let editor = rest.split('\0').next().unwrap_or_default();
+    // a NUL after the editor's notice also drops the blanks before it
+    let editor = if rest.contains('\0') {
+        editor.trim_end_matches(' ')
+    } else {
+        editor
+    };
+    if editor.is_empty() {
+        photographer.to_owned()
+    } else {
+        format!("{photographer}\n{editor}")
+    }
+}
+
+/// Text with each byte that is not part of a UTF-8 character as "?", like
+/// the reference's FixUTF8.
+pub(super) fn fix_utf8(bytes: &[u8]) -> String {
+    bytes
+        .utf8_chunks()
+        .flat_map(|chunk| {
+            std::iter::once(chunk.valid().to_owned())
+                .chain(std::iter::once("?".repeat(chunk.invalid().len())))
+        })
+        .collect()
 }
 
 /// 16-bit units in the given order; a trailing odd byte is dropped.
@@ -589,14 +662,6 @@ fn jis(bytes: &[u8], order: ByteOrder) -> String {
         .collect()
 }
 
-/// Bytes as UTF-8 when they are, otherwise as Latin-1, keeping NULs.
-fn bytes_text(bytes: &[u8]) -> String {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text.to_owned(),
-        Err(_) => bytes.iter().copied().map(char::from).collect(),
-    }
-}
-
 fn triple(value: &Value) -> Option<[f64; 3]> {
     let Value::List(values) = value else {
         return None;
@@ -621,298 +686,6 @@ pub(crate) fn dms(value: f64) -> String {
         seconds / 100,
         seconds % 100
     )
-}
-
-fn exposure(seconds: f64) -> String {
-    if seconds > 0.0 && seconds < 0.5 {
-        format!("1/{:.0}", seconds.recip())
-    } else {
-        let rendered = format!("{seconds:.3}");
-        rendered.trim_end_matches('0').trim_end_matches('.').into()
-    }
-}
-
-fn label(group: Group, id: u16, value: u64) -> Option<String> {
-    let label = match (group, id) {
-        (Group::Ifd0 | Group::Ifd1, 0x00fe) => lookup(
-            value,
-            &[
-                (0, "Full-resolution image"),
-                (1, "Reduced-resolution image"),
-                (2, "Single page of multi-page image"),
-                (3, "Single page of multi-page reduced-resolution image"),
-                (4, "Transparency mask"),
-                (5, "Transparency mask of reduced-resolution image"),
-                (6, "Transparency mask of multi-page image"),
-                (
-                    7,
-                    "Transparency mask of reduced-resolution multi-page image",
-                ),
-                (8, "Depth map"),
-                (9, "Depth map of reduced-resolution image"),
-                (16, "Enhanced image data"),
-                (0x10001, "Alternate reduced-resolution image"),
-                (0x10004, "Semantic Mask"),
-                (0xffffffff, "invalid"),
-            ],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x0106) => lookup(
-            value,
-            &[
-                (0, "WhiteIsZero"),
-                (1, "BlackIsZero"),
-                (2, "RGB"),
-                (3, "RGB Palette"),
-                (4, "Transparency Mask"),
-                (5, "CMYK"),
-                (6, "YCbCr"),
-                (8, "CIELab"),
-                (9, "ICCLab"),
-                (10, "ITULab"),
-                (32803, "Color Filter Array"),
-                (32844, "Pixar LogL"),
-                (32845, "Pixar LogLuv"),
-                (32892, "Sequential Color Filter"),
-                (34892, "Linear Raw"),
-                (51177, "Depth Map"),
-                (52527, "Semantic Mask"),
-            ],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x011c) => lookup(value, &[(1, "Chunky"), (2, "Planar")]),
-        (Group::Ifd0 | Group::Ifd1, 0x013d) => lookup(
-            value,
-            &[
-                (1, "None"),
-                (2, "Horizontal differencing"),
-                (3, "Floating point"),
-                (34892, "Horizontal difference X2"),
-                (34893, "Horizontal difference X4"),
-                (34894, "Floating point X2"),
-                (34895, "Floating point X4"),
-            ],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x0103) => lookup(
-            value,
-            &[
-                (1, "Uncompressed"),
-                (2, "CCITT 1D"),
-                (3, "T4/Group 3 Fax"),
-                (4, "T6/Group 4 Fax"),
-                (5, "LZW"),
-                (6, "JPEG (old-style)"),
-                (7, "JPEG"),
-                (8, "Adobe Deflate"),
-                (9, "JBIG B&W or VC-5"),
-                (10, "JBIG Color"),
-                (99, "JPEG"),
-                (262, "Kodak 262"),
-                (32766, "NeXt or Sony ARW Compressed 2"),
-                (32767, "Sony ARW Compressed"),
-                (32769, "Packed RAW"),
-                (32770, "Samsung SRW Compressed"),
-                (32771, "CCIRLEW"),
-                (32772, "Samsung SRW Compressed 2"),
-                (32773, "PackBits"),
-                (32809, "Thunderscan"),
-                (32867, "Kodak KDC Compressed"),
-                (32895, "IT8CTPAD"),
-                (32896, "IT8LW"),
-                (32897, "IT8MP"),
-                (32898, "IT8BL"),
-                (32908, "PixarFilm"),
-                (32909, "PixarLog"),
-                (32946, "Deflate"),
-                (32947, "DCS"),
-                (33003, "Aperio JPEG 2000 YCbCr"),
-                (33005, "Aperio JPEG 2000 RGB"),
-                (34661, "JBIG"),
-                (34676, "SGILog"),
-                (34677, "SGILog24"),
-                (34712, "JPEG 2000"),
-                (34713, "Nikon NEF Compressed"),
-                (34715, "JBIG2 TIFF FX"),
-                (34718, "Microsoft Document Imaging (MDI) Binary Level Codec"),
-                (
-                    34719,
-                    "Microsoft Document Imaging (MDI) Progressive Transform Codec",
-                ),
-                (34720, "Microsoft Document Imaging (MDI) Vector"),
-                (34887, "ESRI Lerc"),
-                (34892, "Lossy JPEG"),
-                (34925, "LZMA2"),
-                (34926, "Zstd (old)"),
-                (34927, "WebP (old)"),
-                (34933, "PNG"),
-                (34934, "JPEG XR"),
-                (50000, "Zstd"),
-                (50001, "WebP"),
-                (50002, "JPEG XL (old)"),
-                (52546, "JPEG XL"),
-                (65000, "Kodak DCR Compressed"),
-                (65535, "Pentax PEF Compressed"),
-            ],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x0112) => lookup(
-            value,
-            &[
-                (1, "Horizontal (normal)"),
-                (2, "Mirror horizontal"),
-                (3, "Rotate 180"),
-                (4, "Mirror vertical"),
-                (5, "Mirror horizontal and rotate 270 CW"),
-                (6, "Rotate 90 CW"),
-                (7, "Mirror horizontal and rotate 90 CW"),
-                (8, "Rotate 270 CW"),
-            ],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x0128) | (Group::ExifIfd, 0xa210) => lookup(
-            value,
-            &[(1, "None"), (2, "inches"), (3, "cm"), (4, "mm"), (5, "um")],
-        ),
-        (Group::Ifd0 | Group::Ifd1, 0x0213) => lookup(value, &[(1, "Centered"), (2, "Co-sited")]),
-        (Group::ExifIfd, 0x8822) => lookup(
-            value,
-            &[
-                (0, "Not Defined"),
-                (1, "Manual"),
-                (2, "Program AE"),
-                (3, "Aperture-priority AE"),
-                (4, "Shutter speed priority AE"),
-                (5, "Creative (Slow speed)"),
-                (6, "Action (High speed)"),
-                (7, "Portrait"),
-                (8, "Landscape"),
-                (9, "Bulb"),
-            ],
-        ),
-        (Group::ExifIfd, 0x9207) => lookup(
-            value,
-            &[
-                (0, "Unknown"),
-                (1, "Average"),
-                (2, "Center-weighted average"),
-                (3, "Spot"),
-                (4, "Multi-spot"),
-                (5, "Multi-segment"),
-                (6, "Partial"),
-                (255, "Other"),
-            ],
-        ),
-        (Group::ExifIfd, 0x9208) | (_, 0xc65a | 0xc65b) => lookup(value, LIGHT_SOURCE),
-        (_, 0xc617) => lookup(
-            value,
-            &[
-                (1, "Rectangular"),
-                (2, "Even columns offset down 1/2 row"),
-                (3, "Even columns offset up 1/2 row"),
-                (4, "Even rows offset right 1/2 column"),
-                (5, "Even rows offset left 1/2 column"),
-                (
-                    6,
-                    "Even rows offset up by 1/2 row, even columns offset left by 1/2 column",
-                ),
-                (
-                    7,
-                    "Even rows offset up by 1/2 row, even columns offset right by 1/2 column",
-                ),
-                (
-                    8,
-                    "Even rows offset down by 1/2 row, even columns offset left by 1/2 column",
-                ),
-                (
-                    9,
-                    "Even rows offset down by 1/2 row, even columns offset right by 1/2 column",
-                ),
-            ],
-        ),
-        (Group::ExifIfd, 0x9209) => lookup(
-            value,
-            &[
-                (0, "No Flash"),
-                (1, "Fired"),
-                (5, "Fired, Return not detected"),
-                (7, "Fired, Return detected"),
-                (8, "On, Did not fire"),
-                (9, "On, Fired"),
-                (16, "Off, Did not fire"),
-                (24, "Auto, Did not fire"),
-                (25, "Auto, Fired"),
-                (32, "No flash function"),
-                (65, "Fired, Red-eye reduction"),
-                (89, "Auto, Fired, Red-eye reduction"),
-            ],
-        ),
-        (Group::ExifIfd, 0xa001) => lookup(
-            value,
-            &[(1, "sRGB"), (2, "Adobe RGB"), (65535, "Uncalibrated")],
-        ),
-        (Group::ExifIfd, 0xa217) => lookup(
-            value,
-            &[
-                (1, "Not defined"),
-                (2, "One-chip color area"),
-                (3, "Two-chip color area"),
-                (4, "Three-chip color area"),
-                (5, "Color sequential area"),
-                (7, "Trilinear"),
-                (8, "Color sequential linear"),
-            ],
-        ),
-        (Group::ExifIfd, 0xa401) => lookup(value, &[(0, "Normal"), (1, "Custom")]),
-        (Group::ExifIfd, 0xa402) => {
-            lookup(value, &[(0, "Auto"), (1, "Manual"), (2, "Auto bracket")])
-        }
-        (Group::ExifIfd, 0xa403) => lookup(value, &[(0, "Auto"), (1, "Manual")]),
-        (Group::ExifIfd, 0xa406) => lookup(
-            value,
-            &[
-                (0, "Standard"),
-                (1, "Landscape"),
-                (2, "Portrait"),
-                (3, "Night"),
-            ],
-        ),
-        (Group::ExifIfd, 0xa408 | 0xa40a) => {
-            lookup(value, &[(0, "Normal"), (1, "Soft"), (2, "Hard")])
-        }
-        (Group::ExifIfd, 0xa409) => lookup(value, &[(0, "Normal"), (1, "Low"), (2, "High")]),
-        (Group::ExifIfd, 0xa407) => lookup(
-            value,
-            &[
-                (0, "None"),
-                (1, "Low gain up"),
-                (2, "High gain up"),
-                (3, "Low gain down"),
-                (4, "High gain down"),
-            ],
-        ),
-        (Group::ExifIfd, 0xa40c) => lookup(
-            value,
-            &[(0, "Unknown"), (1, "Macro"), (2, "Close"), (3, "Distant")],
-        ),
-        (Group::ExifIfd, 0x8830) => lookup(
-            value,
-            &[
-                (0, "Unknown"),
-                (1, "Standard Output Sensitivity"),
-                (2, "Recommended Exposure Index"),
-                (3, "ISO Speed"),
-                (
-                    4,
-                    "Standard Output Sensitivity and Recommended Exposure Index",
-                ),
-                (5, "Standard Output Sensitivity and ISO Speed"),
-                (6, "Recommended Exposure Index and ISO Speed"),
-                (
-                    7,
-                    "Standard Output Sensitivity, Recommended Exposure Index and ISO Speed",
-                ),
-            ],
-        ),
-        (Group::Gps, 5) => lookup(value, &[(0, "Above Sea Level"), (1, "Below Sea Level")]),
-        _ => return None,
-    };
-    Some(label.map_or_else(|| format!("Unknown ({value})"), str::to_owned))
 }
 
 pub(super) const LIGHT_SOURCE: &[(u64, &str)] = &[

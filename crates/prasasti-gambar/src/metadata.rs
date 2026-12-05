@@ -60,6 +60,7 @@ pub enum Group {
     /// JPEG trailers.
     Trailer,
     Afcp,
+    PrintIm,
     FotoStation,
     PhotoMechanic,
     Samsung,
@@ -117,6 +118,7 @@ impl Group {
             Self::QuickTime => "QuickTime",
             Self::Trailer => "Trailer",
             Self::Afcp => "AFCP",
+            Self::PrintIm => "PrintIM",
             Self::FotoStation => "FotoStation",
             Self::PhotoMechanic => "PhotoMechanic",
             Self::Samsung => "Samsung",
@@ -499,6 +501,7 @@ impl Metadata {
                         Group::Iptc if tag.location.is_some() => 3,
                         Group::Ifd0
                         | Group::ExifIfd
+                        | Group::PrintIm
                         | Group::Gps
                         | Group::InteropIfd
                         | Group::Iptc

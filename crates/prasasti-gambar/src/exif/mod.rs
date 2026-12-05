@@ -6,11 +6,19 @@ mod geotiff_catalog;
 mod interpret;
 mod jis;
 mod panasonic_raw;
+mod print;
 mod rebuild;
+mod reference;
+
+/// The tags the reference's Exif table marks IsOffset: file offsets, counted
+/// from the start of the TIFF header in the file.
+const OFFSET_TAGS: &[u16] = &[
+    0x0111, 0x0120, 0x0144, 0x0201, 0x0207, 0x0208, 0x0209, 0x8781, 0xa010, 0xbcc0, 0xbcc2,
+];
 mod write;
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 
 use crate::makernotes::Parent;
@@ -150,13 +158,38 @@ pub(crate) struct Exif<'a> {
     pub(crate) block: Option<&'a [u8]>,
     /// The TIFF type of a TIFF file, as `Parser::tiff_type`.
     pub(crate) tiff_type: Option<&'static str>,
+    /// What a tolerant read skipped, in the reference's words.
+    pub(crate) warnings: Vec<String>,
+}
+
+/// Where an entry sits: its directory's group, name and extent, its index
+/// and where its inline value starts in the directory's bytes.
+struct Place<'n> {
+    group: Group,
+    name: &'n str,
+    start: u64,
+    end: u64,
+    index: usize,
+    value_at: usize,
+}
+
+/// What a directory does with one entry.
+enum Step<'a> {
+    Keep(Entry<'a>),
+    Skip,
+    /// The rest of the directory is not read.
+    Stop,
 }
 
 struct Parser<F> {
     order: ByteOrder,
     big: bool,
     bytes: F,
-    visited: HashSet<u64>,
+    /// Directories read so far, by offset, with their names.
+    visited: HashMap<u64, Box<str>>,
+    /// When reading, the reference's warnings: a damaged entry or
+    /// subdirectory is skipped with one, where a write refuses the block.
+    warnings: Option<Vec<String>>,
     field_bytes: usize,
     field_limit: usize,
     offset_base: u64,
@@ -172,7 +205,9 @@ fn subdirectory(group: Group, id: u16) -> Option<Group> {
     match (group, id) {
         (Group::Ifd0, 0x8769) => Some(Group::ExifIfd),
         (Group::Ifd0, 0x8825) => Some(Group::Gps),
-        (Group::ExifIfd, 0xa005) => Some(Group::InteropIfd),
+        // the reference reads every IFD with one table, so an interop pointer
+        // works wherever a camera puts it
+        (Group::Ifd0 | Group::Ifd1 | Group::ExifIfd, 0xa005) => Some(Group::InteropIfd),
         _ => None,
     }
 }
@@ -209,102 +244,266 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         }
     }
 
+    /// Reads one directory entry, with its subdirectories.
+    fn entry(
+        &mut self,
+        place: &Place<'_>,
+        raw: &[u8],
+        fields: &Cow<'a, [u8]>,
+        link: usize,
+    ) -> Result<Step<'a>, Error> {
+        let Place {
+            group, name, index, ..
+        } = *place;
+        let id = self.order.u16(raw);
+        let tag_name = || catalog::by_id(group, id);
+        let format = self.order.u16(&raw[2..]);
+        let kind = Kind::from_id(format).filter(|kind| {
+            self.big || !matches!(kind, Kind::Long8 | Kind::SignedLong8 | Kind::Ifd8)
+        });
+        let Some(kind) = kind else {
+            if format != 0 {
+                self.tolerate(
+                    || format!("Bad format ({format}) for {name} entry {index}"),
+                    Error::InvalidExif("unsupported TIFF field type"),
+                )?;
+            } else if self.warnings.is_none() {
+                return Err(Error::InvalidExif("unsupported TIFF field type"));
+            }
+            if index != 0 {
+                return Ok(Step::Skip);
+            }
+            self.tolerate(
+                || format!("First entry for {name} has an invalid format. Ignoring possibly corrupted IFD"),
+                Error::InvalidExif("unsupported TIFF field type"),
+            )?;
+            return Ok(Step::Stop);
+        };
+        let count = if self.big {
+            u32::try_from(self.order.u64(&raw[4..]))
+                .map_err(|_| Error::InvalidExif("field size overflow"))?
+        } else {
+            self.order.u32(&raw[4..])
+        };
+        let value = &raw[raw.len() - link..];
+        let size = u64::from(count) * kind.width() as u64;
+        if size > 0x7fff_ffff {
+            let described = match tag_name() {
+                Some(tag) => format!("tag 0x{id:04x} {tag}"),
+                None => format!("tag 0x{id:04x}"),
+            };
+            self.tolerate(
+                || format!("Invalid size ({size}) for {name} {described}"),
+                Error::InvalidExif("field size overflow"),
+            )?;
+            return Ok(Step::Skip);
+        }
+        let size = size as usize;
+        let mut offset = 0;
+        let data = if size <= link {
+            let start = place.value_at;
+            match fields {
+                Cow::Borrowed(fields) => Cow::Borrowed(&fields[start..start + size]),
+                Cow::Owned(_) => Cow::Owned(value[..size].to_vec()),
+            }
+        } else {
+            let pointer = self.order.u32(value);
+            offset = self.link(value);
+            let shown = || tag_name().map_or_else(|| format!("tag 0x{id:04x}"), str::to_owned);
+            let data = match (self.bytes)(offset, size) {
+                Ok(data) => data,
+                // a TIFF file stops the directory at a value it cannot read
+                Err(_) if self.tiff_type.is_some() => {
+                    let message = format!(
+                        "Error reading value for {name} entry {index}, ID 0x{id:04x}{}",
+                        tag_name().map(|tag| format!(" {tag}")).unwrap_or_default()
+                    );
+                    self.tolerate(
+                        || message,
+                        Error::InvalidExif("offset outside the TIFF file"),
+                    )?;
+                    return Ok(Step::Stop);
+                }
+                Err(_) => {
+                    let message = format!("Bad offset for {name} {}", shown());
+                    self.tolerate(
+                        || message,
+                        Error::InvalidExif("offset outside the TIFF block"),
+                    )?;
+                    return Ok(Step::Skip);
+                }
+            };
+            // an offset into the header or the directory itself is suspect,
+            // once the value has been read without another warning
+            let overlaps = offset < place.end && offset + size as u64 > place.start;
+            if self.warnings.is_some() && !self.big && (pointer < 8 || overlaps) {
+                let message = format!("Suspicious {name} offset for {}", shown());
+                self.tolerate(|| message, Error::InvalidExif("suspicious offset"))?;
+                return Ok(Step::Skip);
+            }
+            data
+        };
+        self.field_bytes = self
+            .field_bytes
+            .checked_add(size)
+            .filter(|size| *size <= self.field_limit)
+            .ok_or(Error::InvalidExif("too much referenced field data"))?;
+        let mut entry = Entry {
+            id,
+            kind,
+            count,
+            data,
+            child: None,
+            sub_ifds: Vec::new(),
+            offset,
+        };
+        if let Some(child_group) = subdirectory(group, id) {
+            let child_offset = entry
+                .integer(self.order)
+                .ok_or(Error::InvalidExif("invalid subdirectory pointer"))?;
+            if child_offset != 0 {
+                if child_offset < 8 || (self.bytes)(child_offset, 2).is_err() {
+                    let tag = tag_name().unwrap_or_default();
+                    self.tolerate(
+                        || format!("Bad {tag} SubDirectory start"),
+                        Error::InvalidExif("offset outside the TIFF block"),
+                    )?;
+                } else {
+                    entry.child =
+                        Some(Box::new(self.directory(child_group, child_offset, None)?));
+                }
+            }
+        }
+        if id == 0x014a && matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
+            let width = match kind {
+                Kind::Long | Kind::Ifd => 4,
+                Kind::Long8 | Kind::Ifd8 => 8,
+                _ => return Err(Error::InvalidExif("invalid SubIFD offset type")),
+            };
+            for (index, value) in entry.data.chunks_exact(width).enumerate() {
+                let offset = if width == 4 {
+                    self.order.u32(value).into()
+                } else {
+                    self.order.u64(value)
+                };
+                if offset != 0 {
+                    entry.sub_ifds.push((index, self.sub_ifd(offset)?));
+                }
+            }
+        }
+        Ok(Step::Keep(entry))
+    }
+
+    /// Records a warning when reading; `Err(error)` when writing.
+    fn tolerate(&mut self, message: impl FnOnce() -> String, error: Error) -> Result<(), Error> {
+        match &mut self.warnings {
+            Some(warnings) => {
+                warnings.push(message());
+                Ok(())
+            }
+            None => Err(error),
+        }
+    }
+
     fn directory(
         &mut self,
         group: Group,
         offset: u64,
         location: Option<Box<str>>,
     ) -> Result<Directory<'a>, Error> {
-        if offset < 8 || self.visited.len() >= MAX_IFDS || !self.visited.insert(offset) {
+        let name: Box<str> = location.clone().unwrap_or_else(|| group.name().into());
+        let mut directory = Directory::new(group);
+        directory.location = location;
+        if offset < 8 || self.visited.len() >= MAX_IFDS {
             return Err(Error::InvalidExif("invalid or repeated directory offset"));
         }
+        if let Some(previous) = self.visited.get(&offset) {
+            let message = format!("{name} pointer references previous {previous} directory");
+            self.tolerate(
+                || message,
+                Error::InvalidExif("invalid or repeated directory offset"),
+            )?;
+            return Ok(directory);
+        }
+        self.visited.insert(offset, name.clone());
         // classic TIFF: a 2-byte count, 12-byte entries and a 4-byte link;
         // BigTIFF: 8, 20 and 8 bytes
         let (head, width, link) = if self.big { (8, 20, 8) } else { (2, 12, 4) };
         let count = if self.big {
-            usize::try_from(self.order.u64(&(self.bytes)(offset, 8)?))
-                .ok()
-                .filter(|count| *count <= usize::from(u16::MAX))
-                .ok_or(Error::InvalidExif("too many directory entries"))?
+            (self.bytes)(offset, 8).ok().and_then(|bytes| {
+                usize::try_from(self.order.u64(&bytes))
+                    .ok()
+                    .filter(|count| *count <= usize::from(u16::MAX))
+            })
         } else {
-            usize::from(self.order.u16(&(self.bytes)(offset, 2)?))
+            (self.bytes)(offset, 2)
+                .ok()
+                .map(|bytes| usize::from(self.order.u16(&bytes)))
         };
-        let fields = (self.bytes)(offset, head + width * count + link)?;
-        let mut directory = Directory::new(group);
-        directory.location = location;
+        let fields = count.and_then(|count| {
+            // without its link the directory ends the data, as some writers do
+            (self.bytes)(offset, head + width * count + link)
+                .map(|fields| (fields, true))
+                .or_else(|_| {
+                    (self.bytes)(offset, head + width * count).map(|fields| (fields, false))
+                })
+                .ok()
+        });
+        let (Some(count), Some((fields, linked))) = (count, fields) else {
+            self.tolerate(
+                || format!("Bad {name} directory"),
+                Error::InvalidExif("offset outside the TIFF block"),
+            )?;
+            return Ok(directory);
+        };
+        if !linked {
+            // the reference accepts a directory that ends the data, or is
+            // followed by two bytes of padding, without a link
+            let end = offset + (head + width * count) as u64;
+            let padding = (self.bytes)(end, 2).is_ok();
+            let odd = if padding {
+                (self.bytes)(end, 3).is_ok()
+            } else {
+                (self.bytes)(end, 1).is_ok()
+            };
+            if odd || self.warnings.is_none() {
+                self.tolerate(
+                    || format!("Illegal {name} directory size ({count} entries)"),
+                    Error::InvalidExif("offset outside the TIFF block"),
+                )?;
+                return Ok(directory);
+            }
+        }
         directory.panasonic = group == Group::Ifd0 && matches!(self.tiff_type, Some("RW2" | "RWL"));
+        let mut warned = 0;
         for (index, raw) in fields[head..head + width * count]
             .chunks_exact(width)
             .enumerate()
         {
-            let id = self.order.u16(raw);
-            let kind = Kind::from_id(self.order.u16(&raw[2..]))
-                .ok_or(Error::InvalidExif("unsupported TIFF field type"))?;
-            let count = if self.big {
-                u32::try_from(self.order.u64(&raw[4..]))
-                    .map_err(|_| Error::InvalidExif("field size overflow"))?
-            } else {
-                self.order.u32(&raw[4..])
-            };
-            let value = &raw[width - link..];
-            let size = usize::try_from(count)
-                .ok()
-                .and_then(|count| count.checked_mul(kind.width()))
-                .ok_or(Error::InvalidExif("field size overflow"))?;
-            self.field_bytes = self
-                .field_bytes
-                .checked_add(size)
-                .filter(|size| *size <= self.field_limit)
-                .ok_or(Error::InvalidExif("too much referenced field data"))?;
-            let mut offset = 0;
-            let data = if size <= link {
-                let start = head + width * (index + 1) - link;
-                match &fields {
-                    Cow::Borrowed(fields) => Cow::Borrowed(&fields[start..start + size]),
-                    Cow::Owned(_) => Cow::Owned(value[..size].to_vec()),
-                }
-            } else {
-                offset = self.link(value);
-                (self.bytes)(offset, size)?
-            };
-            let mut entry = Entry {
-                id,
-                kind,
-                count,
-                data,
-                child: None,
-                sub_ifds: Vec::new(),
-                offset,
-            };
-            if let Some(child_group) = subdirectory(group, id) {
-                let child_offset = entry
-                    .integer(self.order)
-                    .ok_or(Error::InvalidExif("invalid subdirectory pointer"))?;
-                if child_offset != 0 {
-                    entry.child =
-                        Some(Box::new(self.directory(child_group, child_offset, None)?));
-                }
+            if self.warnings.is_some() && warned > 10 {
+                self.tolerate(
+                    || format!("[Minor] Too many warnings -- {name} parsing aborted"),
+                    Error::InvalidExif("too many warnings"),
+                )?;
+                return Ok(directory);
             }
-            if id == 0x014a && matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
-                let width = match kind {
-                    Kind::Long | Kind::Ifd => 4,
-                    Kind::Long8 | Kind::Ifd8 => 8,
-                    _ => return Err(Error::InvalidExif("invalid SubIFD offset type")),
-                };
-                for (index, value) in entry.data.chunks_exact(width).enumerate() {
-                    let offset = if width == 4 {
-                        self.order.u32(value).into()
-                    } else {
-                        self.order.u64(value)
-                    };
-                    if offset != 0 {
-                        entry.sub_ifds.push((index, self.sub_ifd(offset)?));
-                    }
-                }
+            let before = self.warnings.as_ref().map_or(0, Vec::len);
+            let place = Place {
+                group,
+                name: &name,
+                start: offset,
+                end: offset + (head + width * count) as u64,
+                index,
+                value_at: head + width * (index + 1) - link,
+            };
+            let step = self.entry(&place, raw, &fields, link)?;
+            warned += self.warnings.as_ref().map_or(0, Vec::len) - before;
+            match step {
+                Step::Keep(entry) => directory.entries.push(entry),
+                Step::Skip => {}
+                Step::Stop => return Ok(directory),
             }
-            directory.entries.push(entry);
         }
-
         if group == Group::Ifd1
             && directory.location.is_none()
             && let (Some(offset), Some(size)) = (
@@ -318,7 +517,13 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
         {
             let size =
                 usize::try_from(size).map_err(|_| Error::InvalidExif("thumbnail is too large"))?;
-            directory.thumbnail = Some((self.bytes)(offset, size)?);
+            // a plain read of the reference lists a thumbnail outside the
+            // data without a warning; it is left out here
+            match (self.bytes)(offset, size) {
+                Ok(image) => directory.thumbnail = Some(image),
+                Err(_) if self.warnings.is_some() => {}
+                Err(error) => return Err(error),
+            }
         }
 
         let integer = |id| {
@@ -353,8 +558,14 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
             directory.preview = Some((offset, size, start));
         }
 
-        let next = self.link(&fields[head + width * count..]);
-        if next != 0 {
+        let next = if linked {
+            self.link(&fields[head + width * count..])
+        } else {
+            0
+        };
+        // the reference ignores the link of an EXIF subdirectory when reading
+        let chained = matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd);
+        if next != 0 && (chained || self.warnings.is_none()) {
             directory.next = Some(Box::new(match group {
                 Group::Ifd0 | Group::Ifd1 => {
                     self.chain += 1;
@@ -377,6 +588,15 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<F> {
 
 impl<'a> Exif<'a> {
     fn parse(bytes: &'a [u8], root: Group) -> Result<Self, Error> {
+        Self::parse_as(bytes, root, false)
+    }
+
+    /// Parses a block to read it: damaged entries are skipped with a warning.
+    fn read(bytes: &'a [u8], root: Group) -> Result<Self, Error> {
+        Self::parse_as(bytes, root, true)
+    }
+
+    fn parse_as(bytes: &'a [u8], root: Group, tolerant: bool) -> Result<Self, Error> {
         if bytes.len() < 8 {
             return Err(Error::InvalidExif("truncated TIFF header"));
         }
@@ -386,6 +606,7 @@ impl<'a> Exif<'a> {
             0,
             None,
             root,
+            tolerant,
         )?;
         exif.block = Some(bytes);
         Ok(exif)
@@ -397,6 +618,7 @@ impl<'a> Exif<'a> {
         offset_base: u64,
         tiff_type: Option<&'static str>,
         root: Group,
+        tolerant: bool,
     ) -> Result<Self, Error> {
         let header = bytes(0, 8)?;
         let (order, big, hdp_version) = match &header[..4] {
@@ -428,7 +650,8 @@ impl<'a> Exif<'a> {
             order,
             big,
             bytes,
-            visited: HashSet::new(),
+            visited: HashMap::new(),
+            warnings: tolerant.then(Vec::new),
             field_bytes: 0,
             field_limit,
             offset_base,
@@ -455,6 +678,7 @@ impl<'a> Exif<'a> {
             root,
             block: None,
             tiff_type,
+            warnings: parser.warnings.unwrap_or_default(),
         })
     }
 }
@@ -466,6 +690,7 @@ pub(crate) fn open_tiff(
     input: &mut (impl Read + Seek),
     budget: &mut u64,
     tiff_type: &'static str,
+    tolerant: bool,
 ) -> Result<(Exif<'static>, u64, u64), Error> {
     let len = input.seek(SeekFrom::End(0))?;
     let mut end = 0;
@@ -483,7 +708,14 @@ pub(crate) fn open_tiff(
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    let exif = Exif::parse_source(source, field_limit, 0, Some(tiff_type), Group::Ifd0)?;
+    let exif = Exif::parse_source(
+        source,
+        field_limit,
+        0,
+        Some(tiff_type),
+        Group::Ifd0,
+        tolerant,
+    )?;
     Ok((exif, len, end))
 }
 
@@ -523,6 +755,18 @@ impl Exif<'_> {
     }
 }
 
+/// Reports what a tolerant read skipped.
+pub(crate) fn warn(exif: &Exif<'_>, offset: u64, output: &mut Metadata) {
+    output.diagnostics.extend(
+        exif.warnings
+            .iter()
+            .map(|message| crate::metadata::Diagnostic {
+                offset,
+                message: message.clone(),
+            }),
+    );
+}
+
 /// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
 /// resources, ICC), the number of tags read before it, and its data.
 pub(crate) type Embedded = (u16, usize, Vec<u8>);
@@ -547,7 +791,8 @@ pub(crate) fn extract_as(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Result<Vec<Embedded>, Error> {
-    let exif = Exif::parse(bytes, root)?;
+    let exif = Exif::read(bytes, root)?;
+    warn(&exif, base, output);
     Ok(exif.tags(base, output, options))
 }
 
@@ -564,7 +809,9 @@ pub(crate) fn extract_psp(
         8,
         None,
         Group::Ifd0,
+        true,
     )?;
+    warn(&exif, base, output);
     collect_tags(
         &exif.root,
         exif.order,
@@ -620,6 +867,64 @@ impl Exif<'_> {
 
 /// Whether the EXIF block has a maker note, whose own offsets may point
 /// anywhere in the file.
+/// The reference's ProcessPrintIM: a `PrintIM` header, the version, then
+/// numbered 32-bit values, in the EXIF byte order or, when the count does
+/// not fit, the other one.
+fn print_im(
+    data: &[u8],
+    offset: u64,
+    order: ByteOrder,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    let mut warn = |message: &str| {
+        output.diagnostics.push(crate::Diagnostic {
+            offset,
+            message: message.into(),
+        })
+    };
+    if data.is_empty() {
+        return warn("[minor] Empty PrintIM data");
+    }
+    if data.len() <= 15 {
+        return warn("Bad PrintIM data");
+    }
+    if !data.starts_with(b"PrintIM") {
+        return warn("Invalid PrintIM header");
+    }
+    let fits = |order: ByteOrder| {
+        let count = usize::from(order.u16(&data[14..16]));
+        (data.len() >= 16 + count * 6).then_some((order, count))
+    };
+    let other = match order {
+        ByteOrder::Little => ByteOrder::Big,
+        ByteOrder::Big => ByteOrder::Little,
+    };
+    let Some((order, count)) = fits(order).or_else(|| fits(other)) else {
+        return warn("Bad PrintIM size");
+    };
+    let version = String::from_utf8_lossy(&data[8..12]).into_owned();
+    output.tags.push(Tag::new(
+        Group::PrintIm,
+        "PrintIMVersion",
+        Value::Text(version),
+    ));
+    // the numbered values have no known meaning, so they are unknown tags
+    if !options.unknown_tags {
+        return;
+    }
+    for item in data[16..16 + count * 6].as_chunks::<6>().0 {
+        let value = order.u32(&item[2..]);
+        let mut tag = Tag::new(
+            Group::PrintIm,
+            format!("PrintIM_0x{:04x}", order.u16(item)),
+            Value::Unsigned(value.into()),
+        );
+        tag.display = Some(format!("0x{value:08x}"));
+        output.tags.push(tag);
+    }
+}
+
 pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
     Exif::parse(bytes, Group::Ifd0).is_ok_and(|exif| {
         exif.root
@@ -702,6 +1007,15 @@ fn collect_tags(
             }
             continue;
         }
+        if entry.id == 0xc4a5
+            && matches!(
+                directory.group,
+                Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd
+            )
+        {
+            print_im(&entry.data, base + entry.offset, order, output, options);
+            continue;
+        }
         if directory.group == Group::ExifIfd && entry.id == 0x927c {
             crate::makernotes::extract(
                 &entry.data,
@@ -728,7 +1042,38 @@ fn collect_tags(
                 Some(format!("{preview}Length"))
             }
             _ if directory.panasonic => panasonic_raw::name(entry.id).map(str::to_owned),
-            _ => catalog::by_id(directory.group, entry.id).map(str::to_owned),
+            // the JPEG pointer is a thumbnail only in IFD1
+            _ if matches!(entry.id, 0x0201 | 0x0202)
+                && matches!(
+                    directory.group,
+                    Group::Ifd0 | Group::ExifIfd | Group::InteropIfd
+                ) =>
+            {
+                Some(
+                    if entry.id == 0x0201 {
+                        "OtherImageStart"
+                    } else {
+                        "OtherImageLength"
+                    }
+                    .into(),
+                )
+            }
+            _ => catalog::by_id(directory.group, entry.id)
+                .or_else(|| {
+                    let gps = match directory.group {
+                        Group::Gps => true,
+                        Group::Ifd0
+                        | Group::Ifd1
+                        | Group::SubIfd
+                        | Group::ExifIfd
+                        | Group::InteropIfd => false,
+                        _ => return None,
+                    };
+                    print::named(gps, entry.id)
+                        .filter(|(_, flags, _)| flags & print::UNKNOWN == 0 || options.unknown_tags)
+                        .map(|(name, _, _)| name)
+                })
+                .map(str::to_owned),
         };
         let name = match name {
             Some(name) if name == "MakerNote" && !options.unknown_tags => continue,
@@ -736,15 +1081,44 @@ fn collect_tags(
             None if options.unknown_tags => format!("Unknown_0x{:04x}", entry.id),
             None => continue,
         };
-        let mut tag = Tag::new(directory.group, name, entry.kind.decode(&entry.data, order));
+        // the reference reads some tags in its own format, whatever the file says
+        let forced = match directory.group {
+            Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd | Group::InteropIfd => {
+                print::named(false, entry.id)
+            }
+            Group::Gps => print::named(true, entry.id),
+            _ => None,
+        }
+        .and_then(|(_, _, kind)| Kind::from_id(kind));
+        let value = forced.unwrap_or(entry.kind).decode(&entry.data, order);
+        // the reference's RawConv drops an empty PanasonicTitle
+        if matches!(entry.id, 0xc6d2 | 0xc6d3) && value == Value::Text(String::new()) {
+            continue;
+        }
+        let mut tag = Tag::new(directory.group, name, value);
         tag.id = TagId::Tiff(entry.id);
         tag.location = directory.location.clone();
         tag.stored = Some(entry.data.to_vec());
-        if (directory.group == Group::Ifd1 && entry.id == 0x0201
-            || tags.is_some_and(|(start, _)| entry.id == start))
-            && let Some(offset) = tag.raw_value().as_u64()
-        {
-            tag.converted = base.checked_add(offset).map(Value::Unsigned);
+        // the reference reads IFD1 at priority zero: the first of a repeated tag wins
+        if directory.group == Group::Ifd1 {
+            tag.priority = 0;
+        }
+        // the reference's IsOffset tags count from the start of the file
+        let offsets = matches!(
+            directory.group,
+            Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd | Group::InteropIfd
+        ) && OFFSET_TAGS.contains(&entry.id);
+        if offsets || tags.is_some_and(|(start, _)| entry.id == start) {
+            let absolute =
+                |value: &Value| value.as_u64().and_then(|offset| base.checked_add(offset));
+            tag.converted = match tag.raw_value() {
+                Value::List(items) => items
+                    .iter()
+                    .map(|item| absolute(item).map(Value::Unsigned))
+                    .collect::<Option<Vec<_>>>()
+                    .map(Value::List),
+                value => absolute(value).map(Value::Unsigned),
+            };
         }
         if directory.panasonic && panasonic_raw::own(entry.id) {
             panasonic_raw::convert(&mut tag, entry.id, order);
