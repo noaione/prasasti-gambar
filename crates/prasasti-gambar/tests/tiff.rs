@@ -297,16 +297,34 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
     let edits = EditPlan::from([Edit::set(artist, "Frames"), Edit::set(title, "Frames")]);
     let mut options = WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
-    for (name, input, expected) in [
+    for (name, kind, format, input, expected) in [
         (
             "simple.jxr",
+            "JXR",
+            "24-bit RGB",
             include_bytes!("data/simple.jxr").as_slice(),
             include_bytes!("data/simple-edited.jxr").as_slice(),
         ),
         (
             "alpha.jxr",
+            "JXR",
+            "Unknown (F5C7AD2D-6A8D-43DD-A7A8-A29935261AE9)",
             include_bytes!("data/alpha.jxr").as_slice(),
             include_bytes!("data/alpha-edited.jxr").as_slice(),
+        ),
+        (
+            "gray16.hdp",
+            "HDP",
+            "16-bit Gray",
+            include_bytes!("data/gray16.hdp").as_slice(),
+            include_bytes!("data/gray16-edited.hdp").as_slice(),
+        ),
+        (
+            "float-rgb.wdp",
+            "WDP",
+            "Unknown (E3FED78F-E8DB-4ACF-84C1-E97F6136B327)",
+            include_bytes!("data/float-rgb.wdp").as_slice(),
+            include_bytes!("data/float-rgb-edited.wdp").as_slice(),
         ),
     ] {
         let file_type = TagSelector::named("FileType");
@@ -314,7 +332,9 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
             .join("tests/data")
             .join(name);
         let named = metagambar::read_path(path, &Default::default()).unwrap();
-        assert_eq!(named.get(&file_type).unwrap().display_value(), "JXR");
+        assert_eq!(named.get(&file_type).unwrap().display_value(), kind);
+        let pixel_format = TagSelector::qualified(Group::Ifd0, "PixelFormat");
+        assert_eq!(named.get(&pixel_format).unwrap().display_value(), format);
         let original = read_bytes(input, &Default::default()).unwrap();
         assert_eq!(original.get(&file_type).unwrap().display_value(), "HDP");
         let mut out = Vec::new();

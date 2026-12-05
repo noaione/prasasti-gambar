@@ -366,6 +366,7 @@ pub(crate) fn rewrite(
     } else {
         Vec::new()
     };
+    let hd_photo = tiff.hdp_version.is_some();
     let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
@@ -414,10 +415,11 @@ pub(crate) fn rewrite(
         header = Some(bytes);
     }
     let prefix = trailer_prefix(input, tiff_end, first)?;
-    // The reference word-aligns the end of TIFF image data before a trailer.
-    let pad_trailer = !trailers.is_empty() && !offset.is_multiple_of(2);
+    // The reference word-aligns HD Photo image data and the start of TIFF trailers.
+    let pad_image =
+        (hd_photo && header.is_some() || !trailers.is_empty()) && !offset.is_multiple_of(2);
     offset = offset
-        .checked_add(u64::from(pad_trailer))
+        .checked_add(u64::from(pad_image))
         .and_then(|offset| offset.checked_add(prefix.end - prefix.start))
         .ok_or(Error::LimitExceeded("TIFF file bytes"))?;
 
@@ -482,7 +484,7 @@ pub(crate) fn rewrite(
         }
         copy(input, output, start, size)?;
     }
-    if pad_trailer {
+    if pad_image {
         output.write_all(&[0])?;
     }
     copy(input, output, prefix.start, prefix.end - prefix.start)?;
