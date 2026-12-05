@@ -68,11 +68,7 @@ DNG_DEFERRED = (
 # the QuickTime movie support of milestone 4
 CR3_DEFERRED = (
     *DNG_DEFERRED,
-    *(
-        f"{group}:Track{number}:"
-        for group in ("QuickTime", "MakerNotes", "File")
-        for number in range(1, 5)
-    ),
+    *(f"{group}:Track{number}:" for group in ("QuickTime", "MakerNotes", "File") for number in range(1, 5)),
     "Composite:AvgBitrate",
     "Composite:Rotation",
     # Canon maker-note coverage for newer bodies (EOS M50): AFInfo2, the
@@ -430,9 +426,7 @@ def iptc_edit(
     edits: Sequence[dict[str, Any]],
     **kwargs: Any,
 ) -> Scenario:
-    return scenario_edit(
-        case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs
-    )
+    return scenario_edit(case_id, filename, reference_args, edits, metadata="Photoshop/IPTC", **kwargs)
 
 
 def icc_edit(
@@ -1115,9 +1109,7 @@ def scenarios() -> list[Scenario]:
                 "binary",
                 selector={"name": tag, "group": "SigmaRaw"},
                 # The name also requests the dummy preview in the Sigma MakerNote.
-                deferred_diagnostics=(
-                    "Warning: [minor] PreviewImage is not a valid JPEG image - SigmaDP2.x3f",
-                )
+                deferred_diagnostics=("Warning: [minor] PreviewImage is not a valid JPEG image - SigmaDP2.x3f",)
                 if tag == "PreviewImage"
                 else (),
             )
@@ -1152,9 +1144,7 @@ def scenarios() -> list[Scenario]:
             COMBINED,
             "binary",
             selector={"name": "ThumbnailImage", "group": "JFXX"},
-            deferred_diagnostics=(
-                "Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",
-            ),
+            deferred_diagnostics=("Warning: IPTCDigest is not current. XMP may be out of sync - ExifTool.jpg",),
         ),
         *[
             scenario_read(
@@ -1199,9 +1189,7 @@ def scenarios() -> list[Scenario]:
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
                 include=("XMP:", "ExifTool:Warning"),
-                exclude=(*DEFERRED, "ExifTool:Warning")
-                if stem == "Google"
-                else DEFERRED,
+                exclude=(*DEFERRED, "ExifTool:Warning") if stem == "Google" else DEFERRED,
                 metadata="XMP",
             )
             for stem in (
@@ -1507,9 +1495,7 @@ def scenarios() -> list[Scenario]:
             [set_tag("Artist", "Someone Long Name Here")],
             include=("EXIF:", "MakerNotes:"),
         ),
-        scenario_edit(
-            "jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]
-        ),
+        scenario_edit("jpeg-preferred-artist", BARE, ["-Artist=Ada"], [set_tag("Artist", "Ada")]),
         scenario_edit(
             "jpeg-explicit-artist",
             GPS,
@@ -1550,9 +1536,7 @@ def scenarios() -> list[Scenario]:
             ["-GPSLatitude=37 25 19.2", "-GPSLatitudeRef=N"],
             [set_tag("GPSLatitude", latitude), set_tag("GPSLatitudeRef", "N")],
         ),
-        scenario_edit(
-            "jpeg-orientation", GPS, ["-Orientation#=3"], [set_tag("Orientation", 3)]
-        ),
+        scenario_edit("jpeg-orientation", GPS, ["-Orientation#=3"], [set_tag("Orientation", 3)]),
         scenario_edit("jpeg-remove-artist", GPS, ["-Artist="], [remove_tag("Artist")]),
         scenario_edit("jpeg-remove-exif", GPS, ["-EXIF:all="], [{"edit": "clear"}]),
         scenario_edit(
@@ -1878,9 +1862,7 @@ def scenarios() -> list[Scenario]:
                 name,
                 f"jpeg-grouped-{mode}",
                 include=JP2_READ,
-                exclude=(*DEFERRED, "File:Comment")
-                if name.endswith(".j2c")
-                else DEFERRED,
+                exclude=(*DEFERRED, "File:Comment") if name.endswith(".j2c") else DEFERRED,
                 metadata="JPEG 2000 or JPEG XL",
             )
             for name in ("Jpeg2000.jp2", "Jpeg2000.j2c", "JXL.jxl")
@@ -1915,9 +1897,7 @@ def scenarios() -> list[Scenario]:
             ["-Artist=A", "-XMP:Title=A"],
             [set_tag("Artist", "A"), set_tag("Title", "A", "XMP")],
         ),
-        heif_edit(
-            "avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]
-        ),
+        heif_edit("avif-exif-edit", "Mini.avif", ["-Artist=A"], [set_tag("Artist", "A")]),
         heif_edit(
             "avif-xmp-edit",
             "Mini.avif",
@@ -1961,22 +1941,16 @@ def scenarios() -> list[Scenario]:
             include=JP2_READ,
         ),
         jp2_edit("jp2-exif-edit", ["-Artist=Updated"], [set_tag("Artist", "Updated")]),
-        jp2_edit(
-            "jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]
-        ),
+        jp2_edit("jp2-xmp-create", ["-XMP:Title=Box"], [set_tag("Title", "Box", "XMP")]),
         jp2_edit(
             "jp2-iptc-create",
             ["-IPTC:City=Toronto"],
             [set_tag("City", "Toronto", "IPTC")],
         ),
         jp2_edit("jp2-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
-        gif_edit(
-            "gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]
-        ),
+        gif_edit("gif-comment-edit", ["-Comment=Updated"], [set_tag("Comment", "Updated")]),
         gif_edit("gif-comment-delete", ["-Comment="], [remove_tag("Comment")]),
-        gif_edit(
-            "gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]
-        ),
+        gif_edit("gif-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
         gif_edit("gif-xmp-delete", ["-XMP:Title="], [remove_tag("Title", "XMP")]),
         gif_edit("gif-icc-embed", *EMBED_ICC, extra=[ICC_FILE]),
         gif_edit("gif-icc-delete", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
@@ -1985,12 +1959,8 @@ def scenarios() -> list[Scenario]:
             ["-PNG:Comment=Updated"],
             [set_tag("Comment", "Updated", "PNG")],
         ),
-        png_edit(
-            "png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]
-        ),
-        png_edit(
-            "png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]
-        ),
+        png_edit("png-exif-create", ["-EXIF:Artist=A"], [set_tag("Artist", "A", "IFD0")]),
+        png_edit("png-xmp-edit", ["-XMP:Title=Example"], [set_tag("Title", "Example", "XMP")]),
         png_edit("png-xmp-delete", ["-XMP:Creator="], [remove_tag("Creator", "XMP")]),
         # a text name without a group: the EXIF tag is created in the existing
         # block, the XMP copy only edited where it exists
@@ -2019,9 +1989,7 @@ def scenarios() -> list[Scenario]:
             ["-IPTC:City=Toronto"],
             [set_tag("City", "Toronto", "IPTC")],
         ),
-        webp_edit(
-            "webp-exif-edit", ["-Artist=Somebody"], [set_tag("Artist", "Somebody")]
-        ),
+        webp_edit("webp-exif-edit", ["-Artist=Somebody"], [set_tag("Artist", "Somebody")]),
         webp_edit(
             "webp-xmp-edit",
             ["-XMP:Title=Web image"],
@@ -2124,9 +2092,7 @@ def scenarios() -> list[Scenario]:
                 )
             ],
             [
-                set_tag(
-                    name, {"source_tag": {"path": "GeoTiff.tif", "name": name}}, "IFD0"
-                )
+                set_tag(name, {"source_tag": {"path": "GeoTiff.tif", "name": name}}, "IFD0")
                 for name in (
                     "GeoTiffDirectory",
                     "GeoTiffDoubleParams",
@@ -2268,9 +2234,7 @@ def scenarios() -> list[Scenario]:
                 set_tag("ObjectCycle", "mor", "IPTC"),
                 set_tag("ImageOrientation", "Landscape", "IPTC"),
                 set_tag("AudioType", "Stereo Music", "IPTC"),
-                set_tag(
-                    "Prefs", "Tagged:1, ColorClass:2, Rating:3, FrameNum:005", "IPTC"
-                ),
+                set_tag("Prefs", "Tagged:1, ColorClass:2, Rating:3, FrameNum:005", "IPTC"),
             ],
         ),
         iptc_edit(
@@ -2347,9 +2311,7 @@ def scenarios() -> list[Scenario]:
             ["-XMP:Title-fr=Titre"],
             [set_tag("Title-fr", "Titre", "XMP")],
         ),
-        xmp_edit(
-            "xmp-remove", "XMP.jpg", ["-XMP:Headline="], [remove_tag("Headline", "XMP")]
-        ),
+        xmp_edit("xmp-remove", "XMP.jpg", ["-XMP:Headline="], [remove_tag("Headline", "XMP")]),
         xmp_edit(
             "xmp-remove-struct-sibling",
             "XMP.jpg",
@@ -2562,30 +2524,22 @@ def scenarios() -> list[Scenario]:
                     ),
                     set_tag(
                         "RegionInfo",
-                        structure(
-                            {
-                                "AppliedToDimensions": structure(
-                                    {"W": "10", "H": "5", "Unit": "pixel"}
-                                ),
-                                "RegionList": [
-                                    structure(
-                                        {
-                                            "Area": structure(
-                                                {
-                                                    "X": "0.5",
-                                                    "Y": "0.5",
-                                                    "W": "0.1",
-                                                    "H": "0.1",
-                                                    "Unit": "normalized",
-                                                }
-                                            ),
-                                            "Name": "Bob",
-                                            "Type": "Face",
-                                        }
-                                    )
-                                ],
-                            }
-                        ),
+                        structure({
+                            "AppliedToDimensions": structure({"W": "10", "H": "5", "Unit": "pixel"}),
+                            "RegionList": [
+                                structure({
+                                    "Area": structure({
+                                        "X": "0.5",
+                                        "Y": "0.5",
+                                        "W": "0.1",
+                                        "H": "0.1",
+                                        "Unit": "normalized",
+                                    }),
+                                    "Name": "Bob",
+                                    "Type": "Face",
+                                })
+                            ],
+                        }),
                         "XMP",
                     ),
                     set_tag("Look", structure({"Name": "x", "Amount": "0.5"}), "XMP"),
@@ -2715,9 +2669,7 @@ def scenarios() -> list[Scenario]:
         icc_edit("icc-embed", BARE, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-embed-after-app13", GPS, *EMBED_ICC, extra=[ICC_FILE]),
         icc_edit("icc-replace", "XMP.jpg", *EMBED_ICC, extra=[ICC_FILE]),
-        icc_edit(
-            "icc-delete", "XMP.jpg", ["-ICC_Profile="], [remove_tag("ICC_Profile")]
-        ),
+        icc_edit("icc-delete", "XMP.jpg", ["-ICC_Profile="], [remove_tag("ICC_Profile")]),
         icc_edit(
             "icc-delete-absent",
             BARE,
@@ -2776,9 +2728,7 @@ def structure_value(value: Any) -> Any:
     if isinstance(value, dict) and "list" in value:
         return [structure_value(item) for item in value["list"]]
     if isinstance(value, dict):
-        return {
-            "fields": [[name, structure_value(item)] for name, item in value["fields"]]
-        }
+        return {"fields": [[name, structure_value(item)] for name, item in value["fields"]]}
     if isinstance(value, float):
         return format(value, ".15g")
     return value
@@ -2786,9 +2736,7 @@ def structure_value(value: Any) -> Any:
 
 def selected(key: str, selectors: tuple[str, ...]) -> bool:
     # a selector ending with ":" matches a whole group prefix
-    return key in selectors or any(
-        key.startswith(item) for item in selectors if item.endswith(":")
-    )
+    return key in selectors or any(key.startswith(item) for item in selectors if item.endswith(":"))
 
 
 def duplicate_key(key: str) -> str:
@@ -2798,14 +2746,10 @@ def duplicate_key(key: str) -> str:
     return key
 
 
-def project(
-    observation: dict[str, Any], scenario: Scenario, *, native: bool = False
-) -> None:
+def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = False) -> None:
     if scenario.deferred_diagnostics:
         observation["diagnostics"] = [
-            line
-            for line in observation["diagnostics"]
-            if line not in scenario.deferred_diagnostics
+            line for line in observation["diagnostics"] if line not in scenario.deferred_diagnostics
         ]
     if observation.get("readback") is not None:
         project(observation["readback"], scenario, native=native)
@@ -2814,15 +2758,12 @@ def project(
             [key, comparison_value(value) if native else value]
             for stored, value in observation["tags"]
             for key in (duplicate_key(stored),)
-            if not selected(key, scenario.exclude)
-            and (not scenario.include or selected(key, scenario.include))
+            if not selected(key, scenario.exclude) and (not scenario.include or selected(key, scenario.include))
         ]
         if native and scenario.case["extension"] == "PSP":
             # ExifTool's default ASCII decoding substitutes '?' in these fields.
             for tag in observation["tags"]:
-                if tag[0] in ("EXIF:IFD0:Copyright", "PSP:Copyright") and isinstance(
-                    tag[1], str
-                ):
+                if tag[0] in ("EXIF:IFD0:Copyright", "PSP:Copyright") and isinstance(tag[1], str):
                     tag[1] = tag[1].encode("ascii", "replace").decode("ascii")
         if scenario.case["id"] in ("jp2-xml-numeric", "jp2-xml-display"):
             # The JSON reference serializes the extra copies after the main groups.
@@ -2908,13 +2849,9 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
             size = {3: 2, 4: 4, 13: 4}[integer(entry + 2, 2)]
             count = integer(entry + 4, 4)
             start = entry + 8 if size * count <= 4 else integer(entry + 8, 4)
-            values[tag] = [
-                integer(start + index * size, size) for index in range(count)
-            ]
+            values[tag] = [integer(start + index * size, size) for index in range(count)]
         for offset_tag, size_tag in pairs:
-            for start, size in zip(
-                values.get(offset_tag, ()), values.get(size_tag, ()), strict=True
-            ):
+            for start, size in zip(values.get(offset_tag, ()), values.get(size_tag, ()), strict=True):
                 if start + size > len(data):
                     raise ValueError("TIFF image data is outside the file")
                 payload.append(data[start : start + size])
@@ -2943,7 +2880,10 @@ def heif_media(data: bytes) -> dict[int, bytes]:
     """The stored bytes of every HEIF item that is not EXIF or XMP metadata."""
     meta = next(body for kind, body in bmff_boxes(data) if kind == b"meta")
     boxes = dict(bmff_boxes(meta[4:]))
-    number = lambda raw, at, size: int.from_bytes(raw[at : at + size], "big")
+
+    def number(raw, at, size):
+        return int.from_bytes(raw[at : at + size], "big")
+
     kinds = {}
     iinf = boxes[b"iinf"]
     for kind, infe in bmff_boxes(iinf[(6 if iinf[0] == 0 else 8) :]):
@@ -2975,9 +2915,7 @@ def heif_media(data: bytes) -> dict[int, bytes]:
             offset = number(iloc, at, offset_size)
             length = number(iloc, at + offset_size, length_size)
             at += offset_size + length_size
-            chunks.append(
-                data[base + offset : base + offset + length] if method == 0 else b""
-            )
+            chunks.append(data[base + offset : base + offset + length] if method == 0 else b"")
         if kinds.get(item) not in (b"Exif", b"mime"):
             media[item] = b"".join(chunks)
     return media
@@ -3015,11 +2953,7 @@ def mini_image_payload(data: bytes) -> tuple[bytes, bytes]:
 def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
     if data.startswith(b"\xff\x0a"):
         return (data,)
-    return tuple(
-        body
-        for kind, body in bmff_boxes(data)
-        if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd")
-    )
+    return tuple(body for kind, body in bmff_boxes(data) if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"))
 
 
 def flif_payload(data: bytes) -> bytes:
@@ -3061,9 +2995,7 @@ def gif_payload(data: bytes) -> tuple[bytes, ...]:
             position += 1 + data[position]
         position += 1
         app_id = data[start + 3 : start + 14]
-        if marker == 0x2C or (
-            data[start + 1] != 0xFE and app_id not in (b"XMP DataXMP", b"ICCRGBG1012")
-        ):
+        if marker == 0x2C or (data[start + 1] != 0xFE and app_id not in (b"XMP DataXMP", b"ICCRGBG1012")):
             payload.append(data[start:position])
     return (*payload, data[position:])
 
@@ -3113,9 +3045,7 @@ def invoke(
     return process
 
 
-def candidate_observation(
-    scenario: Scenario, adapter: Path, scratch: Path
-) -> dict[str, Any]:
+def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> dict[str, Any]:
     case = scenario.case
     filename = Path(case["fixtures"][0]).name
     if case["operation"] == "read":
@@ -3165,9 +3095,7 @@ def candidate_observation(
         return {
             "outcome": "rejected",
             "diagnostics": process.stderr.decode().splitlines(),
-            "outputs": {
-                path.name: output_digest(path) for path in sorted(scratch.iterdir())
-            },
+            "outputs": {path.name: output_digest(path) for path in sorted(scratch.iterdir())},
             "readback": json.loads(readback.stdout),
         }
     original = target.read_bytes()
@@ -3179,13 +3107,9 @@ def candidate_observation(
         "jpeg-mpf-exiftool-iptc",
         "jpeg-mie-meta-blocks",
     )
-    if without_exif(original, trailer_changes=trailer_changes) != without_exif(
-        result, trailer_changes=trailer_changes
-    ):
+    if without_exif(original, trailer_changes=trailer_changes) != without_exif(result, trailer_changes=trailer_changes):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
-    if case["format"] in ("TIFF", "DNG") and tiff_payload(original) != tiff_payload(
-        result
-    ):
+    if case["format"] in ("TIFF", "DNG") and tiff_payload(original) != tiff_payload(result):
         raise ValueError("native writer changed a TIFF image strip or tile")
     if case["extension"] == "WEBP" and webp_payload(original) != webp_payload(result):
         raise ValueError("native writer changed an unrelated WebP chunk")
@@ -3197,18 +3121,12 @@ def candidate_observation(
         raise ValueError("native writer changed the upstream PPM fixture's raster")
     if case["extension"] == "FLIF" and flif_payload(original) != flif_payload(result):
         raise ValueError("native writer changed the FLIF image stream")
-    if case["extension"] in ("JP2", "JXL") and boxed_codestream(
-        original
-    ) != boxed_codestream(result):
+    if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):
         raise ValueError("native writer changed a JP2 or JXL codestream")
     if case["extension"] == "HEIC" and heif_media(original) != heif_media(result):
         raise ValueError("native writer changed the HEIF image media")
-    if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(
-        result
-    ):
-        raise ValueError(
-            "native writer changed the SlimHEIF image or its codec configuration"
-        )
+    if case["format"] == "MIF3" and mini_image_payload(original) != mini_image_payload(result):
+        raise ValueError("native writer changed the SlimHEIF image or its codec configuration")
     if not changed and original != result:
         raise ValueError("native writer changed a file during a no-op")
     if scenario.backup and changed:
@@ -3224,9 +3142,7 @@ def candidate_observation(
     return {
         "outcome": "updated" if changed else "unchanged",
         "diagnostics": process.stderr.decode().splitlines(),
-        "outputs": {
-            path.name: output_digest(path) for path in sorted(scratch.iterdir())
-        },
+        "outputs": {path.name: output_digest(path) for path in sorted(scratch.iterdir())},
         "readback": json.loads(readback.stdout),
     }
 
@@ -3271,18 +3187,12 @@ def brotli_cases() -> list[Scenario]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Compare the native JPEG/EXIF slice with ExifTool 13.64"
-    )
+    parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.64")
     name = "jpeg_conformance.exe" if os.name == "nt" else "jpeg_conformance"
-    parser.add_argument(
-        "--adapter", type=Path, default=REPO / "target/debug/examples" / name
-    )
+    parser.add_argument("--adapter", type=Path, default=REPO / "target/debug/examples" / name)
     parser.add_argument("--reference", type=Path, default=REFERENCE)
     parser.add_argument("--output", type=Path, default=RESULTS / "jpeg")
-    parser.add_argument(
-        "--case", action="append", default=[], help="select a case ID, repeat for more"
-    )
+    parser.add_argument("--case", action="append", default=[], help="select a case ID, repeat for more")
     parser.add_argument(
         "--with-brotli",
         action="store_true",
@@ -3297,9 +3207,7 @@ def main() -> int:
     options = parser.parse_args()
     adapter = options.adapter.resolve()
     if not adapter.is_file():
-        parser.error(
-            "build the adapter with cargo build -p metagambar --example jpeg_conformance"
-        )
+        parser.error("build the adapter with cargo build -p metagambar --example jpeg_conformance")
     try:
         oracle = Oracle(options.reference)
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
@@ -3366,18 +3274,14 @@ def main() -> int:
                 reference["capability"]["timezone"] = scenario.timezone
             reference["capability"]["include_tags"] = scenario.include
             reference["capability"]["exclude_tags"] = scenario.exclude
-            reference["capability"]["deferred_diagnostics"] = (
-                scenario.deferred_diagnostics
-            )
+            reference["capability"]["deferred_diagnostics"] = scenario.deferred_diagnostics
             reference_cases.append(reference)
             if reference["status"] != "captured":
                 print(
                     f"{case['id']}: {reference['status']} {reference['detail']}",
                     file=sys.stderr,
                 )
-                candidate_cases.append(
-                    {"id": case["id"], "status": "reference_unavailable"}
-                )
+                candidate_cases.append({"id": case["id"], "status": "reference_unavailable"})
                 continue
             project(reference["observation"], scenario)
             candidate = {key: reference[key] for key in ("id", "capability", "inputs")}
@@ -3388,17 +3292,10 @@ def main() -> int:
                     staged = scratch / source.name
                     shutil.copyfile(source, staged)
                     if digest(staged) != reference["inputs"][filename]:
-                        raise ValueError(
-                            f"candidate fixture changed after reference capture: {filename}"
-                        )
+                        raise ValueError(f"candidate fixture changed after reference capture: {filename}")
                 # the candidate starts from the reference's prepared file, so only the step under test differs
-                if (
-                    "setup" in case
-                    and prepare(case, case_oracle, scratch) != reference["prepared"]
-                ):
-                    raise ValueError(
-                        f"setup produced a different file than at reference capture: {case['id']}"
-                    )
+                if "setup" in case and prepare(case, case_oracle, scratch) != reference["prepared"]:
+                    raise ValueError(f"setup produced a different file than at reference capture: {case['id']}")
                 try:
                     observation = candidate_observation(scenario, adapter, scratch)
                     project(observation, scenario, native=True)
@@ -3418,9 +3315,7 @@ def main() -> int:
                 "cases": reference_cases,
             },
         )
-        write_json(
-            candidate_path, {"schema_version": SCHEMA_VERSION, "cases": candidate_cases}
-        )
+        write_json(candidate_path, {"schema_version": SCHEMA_VERSION, "cases": candidate_cases})
         return compare(reference_path, candidate_path)
     except (OSError, ReferenceError, ValueError) as exc:
         print(exc, file=sys.stderr)

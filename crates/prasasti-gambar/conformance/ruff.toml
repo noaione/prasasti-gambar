@@ -1,0 +1,2 @@
+# the harness follows the repository settings in crates/jixelli
+extend = "../../jixelli/pyproject.toml"

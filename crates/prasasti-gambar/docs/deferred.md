@@ -113,8 +113,6 @@ match in standalone and stacked cases.
   MIE and Meta Image Format, other legacy formats and applicable sidecars.
   Cover the reference's remaining write, copy and creation recipes and use
   its per-format completion gate.
-- Finish the harness configuration by setting its Ruff line length to the
-  repository's 120 columns and verifying its formatting and lint checks.
 
 ## 5. paused camera work
 

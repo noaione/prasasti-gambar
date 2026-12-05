@@ -16,9 +16,7 @@ class HarnessTests(unittest.TestCase):
     def test_decode_keeps_occurrences_and_distinguishes_structures_from_lists(
         self,
     ) -> None:
-        payload = (
-            b'[{"SourceFile":"test.jpg","A":"001","B":{"n":"1","n":"2"},"A":["001"]}]'
-        )
+        payload = b'[{"SourceFile":"test.jpg","A":"001","B":{"n":"1","n":"2"},"A":["001"]}]'
         self.assertEqual(
             decode_tags(payload),
             [["A", "001"], ["B", {"fields": [["n", "1"], ["n", "2"]]}], ["A", ["001"]]],
@@ -40,13 +38,9 @@ class HarnessTests(unittest.TestCase):
         oracle = Mock(spec=Oracle)
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            self.assertEqual(
-                capture_case(case, oracle, root, pins)["status"], "missing_fixture"
-            )
+            self.assertEqual(capture_case(case, oracle, root, pins)["status"], "missing_fixture")
             (root / "test.jpg").write_bytes(b"changed")
-            self.assertEqual(
-                capture_case(case, oracle, root, pins)["status"], "invalid_fixture"
-            )
+            self.assertEqual(capture_case(case, oracle, root, pins)["status"], "invalid_fixture")
         self.assertEqual(oracle.mock_calls, [])
 
     def test_compare_requires_ordered_observations_and_every_case(self) -> None:
@@ -76,9 +70,7 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(compare(reference, candidate), 0)
 
             reordered = {**case, "observation": {"tags": [["A", "2"], ["A", "1"]]}}
-            write_json(
-                candidate, {"schema_version": SCHEMA_VERSION, "cases": [reordered]}
-            )
+            write_json(candidate, {"schema_version": SCHEMA_VERSION, "cases": [reordered]})
             self.assertEqual(compare(reference, candidate), 1)
             self.assertIn("order: mismatched observation", stderr.getvalue())
             self.assertIn("other: missing_candidate", stderr.getvalue())
@@ -96,32 +88,19 @@ class HarnessTests(unittest.TestCase):
             path = Path(directory) / "missing.json"
             write_json(path, document)
             self.assertEqual(compare(path, path), 1)
-            self.assertIn(
-                "missing: reference_unavailable missing_fixture", stderr.getvalue()
-            )
+            self.assertIn("missing: reference_unavailable missing_fixture", stderr.getvalue())
 
     def test_output_digest_ignores_deflate_choices(self) -> None:
         text = b"profile data " * 40
 
         def png(level: int) -> bytes:
             body = b"icc\0\0" + zlib.compress(text, level)
-            return (
-                b"\x89PNG\r\n\x1a\n"
-                + len(body).to_bytes(4, "big")
-                + b"iCCP"
-                + body
-                + b"crc!"
-            )
+            return b"\x89PNG\r\n\x1a\n" + len(body).to_bytes(4, "big") + b"iCCP" + body + b"crc!"
 
         def flif(level: int) -> bytes:
             packer = zlib.compressobj(level, zlib.DEFLATED, -15)
             body = packer.compress(text) + packer.flush()
-            return (
-                b"FLIF\x31\x01\x0f\x0feXmp"
-                + bytes([0x80 | len(body) >> 7, len(body) & 127])
-                + body
-                + b"\0rest"
-            )
+            return b"FLIF\x31\x01\x0f\x0feXmp" + bytes([0x80 | len(body) >> 7, len(body) & 127]) + body + b"\0rest"
 
         self.assertNotEqual(png(1), png(9))
         self.assertEqual(_inflated(png(1)), _inflated(png(9)))

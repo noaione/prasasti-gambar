@@ -61,53 +61,39 @@ def native_cases(rows: list[dict[str, str]]) -> list[Case]:
     cases: list[Case] = []
     for row in rows:
         path = Path(row["path"])
-        cases.append(
-            {
-                "id": f"native-{path.stem}",
-                "extension": path.suffix[1:].upper(),
-                "format": row["file_type"],
-                "variant": f"{row['camera']} ({row['variant']})",
-                "metadata": "all",
-                "operation": "read",
-                "profile": "grouped-display",
-                "fixtures": [row["path"]],
-                "args": [path.name],
-                "expected": "read",
-            }
-        )
+        cases.append({
+            "id": f"native-{path.stem}",
+            "extension": path.suffix[1:].upper(),
+            "format": row["file_type"],
+            "variant": f"{row['camera']} ({row['variant']})",
+            "metadata": "all",
+            "operation": "read",
+            "profile": "grouped-display",
+            "fixtures": [row["path"]],
+            "args": [path.name],
+            "expected": "read",
+        })
     return cases
 
 
-def observe(
-    case: Case, oracle: Oracle, scratch: Path
-) -> tuple[dict[str, object], list[dict[str, object]]]:
+def observe(case: Case, oracle: Oracle, scratch: Path) -> tuple[dict[str, object], list[dict[str, object]]]:
     if case["operation"] == "read":
         observation, evidence = oracle.read(case["profile"], case["args"], scratch)
         tags = observation.get("tags")
         if observation["outcome"] == "read" and isinstance(tags, list):
-            file_types = [
-                value for key, value in tags if key.rsplit(":", 1)[-1] == "FileType"
-            ]
+            file_types = [value for key, value in tags if key.rsplit(":", 1)[-1] == "FileType"]
             if file_types[:1] != [case["format"]]:
-                raise ReferenceError(
-                    f"expected detected format {case['format']}, got {file_types}"
-                )
+                raise ReferenceError(f"expected detected format {case['format']}, got {file_types}")
         return observation, [evidence]
 
     result = oracle.cli(case["args"], scratch)
     outcome = write_outcome(result)
-    outputs = {
-        path.name: output_digest(path)
-        for path in sorted(scratch.iterdir())
-        if path.is_file()
-    }
+    outputs = {path.name: output_digest(path) for path in sorted(scratch.iterdir()) if path.is_file()}
     target = case["target"]
     if outcome == "rejected" and target not in outputs:
         readback, read_command = None, None
     elif target not in outputs:
-        raise ReferenceError(
-            f"the reference did not leave the expected target {target}"
-        )
+        raise ReferenceError(f"the reference did not leave the expected target {target}")
     else:
         profile = case.get("readback_profile", "grouped-numeric")
         readback, read_command = oracle.read(profile, (target,), scratch)
@@ -137,9 +123,7 @@ def prepare(case: Case, oracle: Oracle, scratch: Path) -> dict[str, object]:
     return digest(scratch / target)
 
 
-def capture_case(
-    case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str, dict[str, str]]
-) -> dict[str, object]:
+def capture_case(case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str, dict[str, str]]) -> dict[str, object]:
     capability = {key: case.get(key, "default") for key in CAPABILITY_KEYS}
     record: dict[str, object] = {"id": case["id"], "capability": capability}
     with TemporaryDirectory(prefix="metagambar-") as directory:
@@ -149,9 +133,7 @@ def capture_case(
             source = fixture_root / filename
             destination = scratch / source.name
             if destination.exists():
-                raise ValueError(
-                    f"duplicate fixture basename in {case['id']}: {source.name}"
-                )
+                raise ValueError(f"duplicate fixture basename in {case['id']}: {source.name}")
             try:
                 shutil.copyfile(source, destination)
             except FileNotFoundError:
@@ -187,9 +169,7 @@ def capture_case(
     }
 
 
-def uncovered(
-    cases: list[Case], records: Sequence[dict[str, object]]
-) -> dict[str, list[str]]:
+def uncovered(cases: list[Case], records: Sequence[dict[str, object]]) -> dict[str, list[str]]:
     covered = {
         (case["extension"], case["operation"])
         for case, record in zip(cases, records, strict=True)
@@ -206,9 +186,7 @@ def uncovered(
     }
 
 
-def capture(
-    oracle: Oracle, corpus: Path, suite: str, selected: list[str], output: Path
-) -> int:
+def capture(oracle: Oracle, corpus: Path, suite: str, selected: list[str], output: Path) -> int:
     if suite == "upstream":
         pins = tsv("upstream-fixtures.tsv")
         cases: list[Case] = json.loads(CASES.read_text(encoding="utf-8"))
@@ -246,22 +224,15 @@ def capture(
                 f"{record['id']}: {record['status']} ({record['detail']})",
                 file=sys.stderr,
             )
-    omissions = ", ".join(
-        f"{len(extensions)} {operation}" for operation, extensions in coverage.items()
-    )
-    print(
-        f"{len(records) - failed}/{len(records)} reference cases captured in {output}"
-    )
+    omissions = ", ".join(f"{len(extensions)} {operation}" for operation, extensions in coverage.items())
+    print(f"{len(records) - failed}/{len(records)} reference cases captured in {output}")
     print(f"Advertised extensions without a positive capture in this run: {omissions}")
     return int(failed != 0)
 
 
 def load_records(path: Path) -> dict[str, dict[str, object]]:
     document = json.loads(path.read_text(encoding="utf-8"))
-    if (
-        not isinstance(document, dict)
-        or document.get("schema_version") != SCHEMA_VERSION
-    ):
+    if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
         raise ValueError(f"{path}: expected comparison schema {SCHEMA_VERSION}")
     records = {record["id"]: record for record in document["cases"]}
     if not records or len(records) != len(document["cases"]):
@@ -285,12 +256,9 @@ def compare(reference: Path, candidate: Path) -> int:
             fields = [
                 field
                 for field in ("capability", "inputs", "observation")
-                if json.dumps(record[field], sort_keys=True)
-                != json.dumps(other[field], sort_keys=True)
+                if json.dumps(record[field], sort_keys=True) != json.dumps(other[field], sort_keys=True)
             ]
-            status, detail = (
-                ("mismatched", ", ".join(fields)) if fields else ("matched", "")
-            )
+            status, detail = ("mismatched", ", ".join(fields)) if fields else ("matched", "")
         counts[status] = counts.get(status, 0) + 1
         if status != "matched":
             print(f"{case_id}: {status} {detail}".rstrip(), file=sys.stderr)
@@ -303,32 +271,20 @@ def compare(reference: Path, candidate: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="metagambar's pinned ExifTool conformance harness"
-    )
+    parser = argparse.ArgumentParser(description="metagambar's pinned ExifTool conformance harness")
     subcommands = parser.add_subparsers(dest="command", required=True)
-    inventory = subcommands.add_parser(
-        "inventory", help="inventory the pinned ExifTool distribution"
-    )
+    inventory = subcommands.add_parser("inventory", help="inventory the pinned ExifTool distribution")
     inventory.add_argument("--reference", type=Path, default=REFERENCE)
     inventory.add_argument("--output", type=Path, default=RESULTS / "inventory")
 
-    snapshot = subcommands.add_parser(
-        "capture", help="capture reference observations on scratch copies"
-    )
+    snapshot = subcommands.add_parser("capture", help="capture reference observations on scratch copies")
     snapshot.add_argument("--reference", type=Path, default=REFERENCE)
     snapshot.add_argument("--corpus", type=Path, default=CORPUS)
-    snapshot.add_argument(
-        "--suite", choices=("upstream", "native-raw"), default="upstream"
-    )
-    snapshot.add_argument(
-        "--case", action="append", default=[], help="select a case ID, repeat for more"
-    )
+    snapshot.add_argument("--suite", choices=("upstream", "native-raw"), default="upstream")
+    snapshot.add_argument("--case", action="append", default=[], help="select a case ID, repeat for more")
     snapshot.add_argument("--output", type=Path)
 
-    diff = subcommands.add_parser(
-        "compare", help="compare a capture against a candidate JSON document"
-    )
+    diff = subcommands.add_parser("compare", help="compare a capture against a candidate JSON document")
     diff.add_argument("reference", type=Path)
     diff.add_argument("candidate", type=Path)
 
