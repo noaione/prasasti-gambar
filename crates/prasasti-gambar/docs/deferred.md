@@ -35,11 +35,12 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with WebP animation and ICC layouts. Metadata edits on APNG partial
+Continue with JPEG 2000 family variants. Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
 interleaved text and MIDI extensions now match ExifTool byte for byte. GIF
 JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
-are also covered.
+are also covered. WebP now has a mixed lossy/lossless animation fixture
+with transparency and ICC edits.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -49,7 +50,7 @@ with distinct layouts and reference policies.
 | --- | --- |
 | PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
 | GIF | More animation layouts and additional metadata placement across frames and extensions. |
-| WebP | Broader animation and ICC layouts. |
+| WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
 | JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |
 | JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |
 | HEIF and AVIF | Multiple primary relationships, compressed and HDR variants, and SlimHEIF rewrite behavior within the metadata budget. |

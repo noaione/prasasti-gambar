@@ -979,6 +979,70 @@ fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
 }
 
 #[test]
+fn edits_metadata_on_a_mixed_webp_animation_with_transparency() {
+    fn animation_chunks(mut bytes: &[u8]) -> Vec<&[u8]> {
+        bytes = &bytes[12..];
+        let mut chunks = Vec::new();
+        while !bytes.is_empty() {
+            let length = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+            let (chunk, rest) = bytes.split_at(8 + length + length % 2);
+            if matches!(&chunk[..4], b"ANIM" | b"ANMF") {
+                chunks.push(chunk);
+            }
+            bytes = rest;
+        }
+        chunks
+    }
+
+    let source = include_bytes!("data/webp-mixed-icc.webp");
+    let metadata = read_bytes(source, &Default::default()).unwrap();
+    let display = |name| {
+        metadata
+            .get(&TagSelector::named(name))
+            .unwrap()
+            .display_value()
+    };
+    assert_eq!(display("WebP_Flags"), "Animation, Alpha, ICC Profile");
+    assert_eq!(display("AnimationLoopCount"), "inf");
+    assert_eq!(display("BackgroundColor"), "255 128 64 32");
+    assert_eq!(display("Duration"), "0.65 s");
+
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut input = source.to_vec();
+    // ExifTool 13.64 with -XMP:Title=Mixed, followed by -ICC_Profile=.
+    for (edit, expected, warnings) in [
+        (
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Mixed"),
+            "e34cbbbfac9191bd4d84d85e86d6f4cc",
+            &[][..],
+        ),
+        (
+            Edit::remove(TagSelector::named("ICC_Profile")),
+            "3f053bcbde8a8f6f11edf45a8623aed4",
+            &["ICC_Profile deleted. Image colors may be affected"][..],
+        ),
+    ] {
+        let mut output = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert_eq!(report.warnings(), warnings);
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+        assert_eq!(animation_chunks(&output), animation_chunks(source));
+        input = output;
+    }
+}
+
+#[test]
 fn edits_each_repeated_jp2_and_jxl_metadata_box() {
     let mut options = WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
