@@ -405,6 +405,8 @@ like the reference, with the writable Photoshop tags (`CopyrightFlag`,
 and `PhotoshopQuality`) and JFIF density shared with JPEG and TIFF.
 Standalone MIE reads, rewrites every document and creates a new file through
 `SidecarFormat::Mie`, refusing `-all=` and `MIE:All=` like the reference.
+Nikon `NKSC` and `NXD` XMP sidecars read and write as XMP under the
+reference's file types.
 The other non-camera formats are in the milestone 4 queue.
 DICOM and FITS remain with medical and scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.

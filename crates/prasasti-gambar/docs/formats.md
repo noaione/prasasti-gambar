@@ -36,6 +36,7 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 | Format | Identifiers / Extensions | Read | Write | Create | Notes |
 | --- | --- | --- | --- | --- | --- |
 | XMP sidecar | `XMP` | Yes | Yes | Yes | Packeted (`<?xpacket?>`) and wrapperless RDF/XML XMP packets |
+| Nikon sidecars | `NKSC`, `NXD` | Yes | Yes | Yes | XMP files: `NKSC` by its extension in `read_path`, `NXD` by its `BASIC_PARAM` namespace. Created as XMP. The reference refuses to write a file named `.nxd`; content-only rewrites write it as XMP |
 | EXIF sidecar | `EXIF` (`ExifMeta` / standalone EXIF TIFF) | Yes | Yes | Yes | Refuses deleting the entire sidecar on `ClearExif`/`ClearAll` |
 | EXV sidecar | `EXV` (`\xff\x01Exiv2`) | Yes | Yes | Yes | Holds any JPEG-writable metadata segment (`EXIF`, `IPTC`, `XMP`, `ICC`, etc.) |
 | ICC profile | `ICC`, `ICM` | Yes | Yes | Yes | Refuses deleting the entire profile unless `ICC_Profile` is kept via `ClearExcept` |

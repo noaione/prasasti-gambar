@@ -205,6 +205,7 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
         tiff::photo_alias(&mut metadata, extension);
         jpeg::photo_alias(&mut metadata, extension);
         psd::template_alias(&mut metadata, extension);
+        sidecar::nikon_alias(&mut metadata, extension);
     }
     Ok(metadata)
 }

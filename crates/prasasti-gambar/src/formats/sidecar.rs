@@ -105,6 +105,13 @@ pub(crate) fn read(
     let data = xmp::decode(&contents(input, options.max_metadata_bytes)?);
     let document = detect(&data).ok_or(Error::UnsupportedFormat)?;
     let (kind, mime) = match document {
+        // the reference names a document declaring Nikon's settings namespace NXD
+        Document::Xmp
+            if find(&data, b"=\"http://ns.nikon.com/BASIC_PARAM").is_some()
+                || find(&data, b"='http://ns.nikon.com/BASIC_PARAM").is_some() =>
+        {
+            ("NXD", "application/rdf+xml")
+        }
         Document::Xmp => ("XMP", "application/rdf+xml"),
         Document::Svg => ("SVG", "image/svg+xml"),
         Document::Inx => ("INX", "application/x-indesign-interchange"),
@@ -347,6 +354,22 @@ pub(crate) fn rewrite_icc(
         outcomes,
         warnings: Vec::new(),
     })
+}
+
+/// An XMP file read as `.nksc` is the reference's Nikon sidecar type.
+pub(crate) fn nikon_alias(output: &mut Metadata, extension: &str) {
+    if extension.eq_ignore_ascii_case("nksc")
+        && output.tags.first().is_some_and(|tag| {
+            tag.group == Group::File
+                && tag.name() == "FileType"
+                && tag.value() == &Value::from("XMP")
+        })
+    {
+        output.tags.splice(
+            ..3,
+            super::blocks::file("NKSC", "NKSC", "application/x-nikon-nxstudio").tags,
+        );
+    }
 }
 
 #[cfg(test)]
