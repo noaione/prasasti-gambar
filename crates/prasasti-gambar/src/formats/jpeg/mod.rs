@@ -431,6 +431,7 @@ pub(crate) fn read(
                             message: error.to_string(),
                         });
                     }
+                    outside_thumbnail(input, file_len, &mut output, &mut budget)?;
                 }
             }
             0xe0 => {
@@ -503,14 +504,11 @@ pub(crate) fn read(
             }
             0xfe => {
                 let bytes = part.bytes(input)?;
-                let end = bytes
-                    .iter()
-                    .position(|byte| *byte == 0)
-                    .unwrap_or(bytes.len());
+                // every byte is kept; invalid UTF-8 prints as '?', as in the reference
                 output.tags.push(Tag::new(
                     Group::File,
                     "Comment",
-                    String::from_utf8_lossy(&bytes[..end]).into_owned().into(),
+                    exif::fix_utf8(&bytes).into(),
                 ));
             }
             _ => {}
@@ -544,6 +542,54 @@ pub(crate) fn read(
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
+}
+
+/// Reads an IFD1 thumbnail that lies past the EXIF segment from the file,
+/// as the reference's `ExtractImage` does; its offset is absolute.
+fn outside_thumbnail(
+    input: &mut (impl Read + Seek),
+    file_len: u64,
+    output: &mut Metadata,
+    budget: &mut u64,
+) -> Result<(), Error> {
+    let ifd1 = |name| {
+        output
+            .get(&crate::TagSelector::qualified(Group::Ifd1, name))
+            .and_then(|tag| tag.value().as_u64())
+    };
+    if output
+        .get(&crate::TagSelector::qualified(
+            Group::Ifd1,
+            "ThumbnailImage",
+        ))
+        .is_some()
+    {
+        return Ok(());
+    }
+    let (Some(start), Some(length)) = (ifd1("ThumbnailOffset"), ifd1("ThumbnailLength")) else {
+        return Ok(());
+    };
+    let Some(end) = start
+        .checked_add(length)
+        .filter(|end| length > 0 && *end <= file_len)
+    else {
+        return Ok(());
+    };
+    let mut image = crate::formats::blocks::bytes(input, start..end, budget)?;
+    if image.get(1..4) == Some(&[0xd8, 0xff, 0xdb]) {
+        // the reference repairs a damaged first SOI byte
+        image[0] = 0xff;
+    }
+    let at = output
+        .tags
+        .iter()
+        .rposition(|tag| tag.group == Group::Ifd1)
+        .map_or(output.tags.len(), |at| at + 1);
+    output.tags.insert(
+        at,
+        Tag::new(Group::Ifd1, "ThumbnailImage", Value::Bytes(image)),
+    );
+    Ok(())
 }
 
 /// Whether the segment after `index` is an FPXR segment of the same marker,

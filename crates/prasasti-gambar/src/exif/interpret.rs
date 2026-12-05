@@ -574,7 +574,7 @@ fn copyright(text: &str) -> String {
 
 /// Text with each byte that is not part of a UTF-8 character as "?", like
 /// the reference's FixUTF8.
-pub(super) fn fix_utf8(bytes: &[u8]) -> String {
+pub(crate) fn fix_utf8(bytes: &[u8]) -> String {
     bytes
         .utf8_chunks()
         .flat_map(|chunk| {

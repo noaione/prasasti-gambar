@@ -1045,3 +1045,33 @@ fn reads_flashpix_streams_from_fpxr_segments() {
         ]
     );
 }
+
+#[test]
+fn reads_a_thumbnail_stored_past_the_exif_segment() {
+    // the reference reads the IFD1 thumbnail from the file at its offset
+    let metadata = read_bytes(
+        include_bytes!("data/thumb-outside.jpg"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let tag = metadata
+        .get(&TagSelector::qualified(Group::Ifd1, "ThumbnailImage"))
+        .unwrap();
+    assert_eq!(
+        tag.value(),
+        &Value::Bytes(b"\xff\xd8\xff\xdbthumb\xff\xd9".to_vec())
+    );
+    assert!(metadata.diagnostics().is_empty());
+}
+
+#[test]
+fn keeps_every_comment_byte_and_marks_invalid_utf8() {
+    // the reference keeps the NUL and its JSON prints "abcd??é"
+    let metadata = read_bytes(
+        include_bytes!("data/com-bytes.jpg"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let comment = metadata.get(&TagSelector::named("Comment")).unwrap();
+    assert_eq!(comment.value(), &Value::from("ab\0cd??é"));
+}
