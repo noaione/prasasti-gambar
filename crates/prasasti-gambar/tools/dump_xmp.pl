@@ -70,6 +70,8 @@ for my $name (@tables) {
             value_conv => code($$info{ValueConv}),
             value_conv_inv => code($$info{ValueConvInv}),
             print_conv => code($$info{PrintConv}),
+            print_other => ref $$info{PrintConv} eq 'HASH' ? code($$info{PrintConv}{OTHER}) : undef,
+            print_bitmask => ref $$info{PrintConv} eq 'HASH' ? code($$info{PrintConv}{BITMASK}) : undef,
             binary => $$info{Binary} ? 1 : 0,
             raw_join => $$info{RawJoin} ? 1 : 0,
             path => $path,

@@ -656,3 +656,32 @@ fn writes_empty_and_variable_namespace_structures_like_the_reference() {
         String::from_utf8_lossy(include_bytes!("data/structs.xmp"))
     );
 }
+
+#[test]
+fn prints_unlisted_values_of_pass_through_lookups_as_themselves() {
+    // printed by the reference: OTHER returns the value, except GPSAltitudeRef's
+    let metadata = read_bytes(
+        include_bytes!("data/xmp-other.xmp"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let shown = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Xmp, name))
+            .unwrap()
+            .display_value()
+    };
+    assert_eq!(shown("ApproximateFocusDistance"), "0.098");
+    let flash = metadata
+        .get(&TagSelector::qualified(Group::Xmp, "Flash"))
+        .unwrap()
+        .printed_value();
+    assert_eq!(
+        flash,
+        Value::Struct(vec![
+            ("Fired".into(), Value::from("maybe")),
+            ("Function".into(), Value::from("False")),
+        ])
+    );
+    assert_eq!(shown("GPSAltitudeRef"), "Unknown (7)");
+}

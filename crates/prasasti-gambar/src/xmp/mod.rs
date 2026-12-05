@@ -95,6 +95,9 @@ enum Print {
     ExposureTime,
     LensInfo,
     MediaSummary,
+    /// A lookup whose unlisted values print as themselves (an `OTHER` sub
+    /// that returns its value).
+    PassOther,
     /// `ToDMS` without a reference, then with the N or E one (S or W when
     /// negative).
     Dms,
@@ -345,7 +348,7 @@ fn fixed(value: &Value, decimals: usize) -> String {
 fn print(code: Print, value: &Value) -> Option<String> {
     let text = value.to_string();
     Some(match code {
-        Print::Same | Print::MediaSummary => return None,
+        Print::Same | Print::MediaSummary | Print::PassOther => return None,
         Print::Dms => to_dms(value, None),
         Print::DmsNorth => to_dms(value, Some(('N', 'S'))),
         Print::DmsEast => to_dms(value, Some(('E', 'W'))),
@@ -1251,6 +1254,8 @@ fn convert(
                 || {
                     if print_code == Print::MediaSummary {
                         media_summary(&text, choices)
+                    } else if print_code == Print::PassOther {
+                        text.clone()
                     } else {
                         format!("Unknown ({text})")
                     }

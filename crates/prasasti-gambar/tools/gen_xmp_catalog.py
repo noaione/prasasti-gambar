@@ -100,6 +100,16 @@ PRINT_CONV = {
 PREFS = "\n            $val =~ s[\\s*(\\d+):\\s*(\\d+):\\s*(\\d+):\\s*(\\S*)]"
 # PLUS MediaSummaryCode prints through its hash and a custom formatter
 MEDIA_SUMMARY = ("plus", "MediaSummaryCode")
+# lookups whose OTHER sub returns the value itself when reading (boolConv's
+# and ApproximateFocusDistance's); GPSAltitudeRef's only converts when
+# writing, so its unlisted values print as unknown
+OTHER_PASS = {("aux", "ApproximateFocusDistance")}
+OTHER_UNKNOWN = {
+    "GPSAltitudeRef",
+    "LocationCreatedGPSAltitudeRef",
+    "LocationShownGPSAltitudeRef",
+    "RatingRegionGPSAltitudeRef",
+}
 AVOID, NOT_WRITABLE, FLAT, RESOURCE = 1, 2, 4, 8
 
 
@@ -113,7 +123,12 @@ def print_conv(key: tuple[str, str], tag: dict[str, Any]) -> str:
     if key == MEDIA_SUMMARY:
         return "MediaSummary"
     if isinstance(code, dict):
-        return "Same"
+        other = tag.get("print_other")
+        if other is None or tag["name"] in OTHER_UNKNOWN:
+            return "Same"
+        if key in OTHER_PASS or tag["writable"] == "boolean":
+            return "PassOther"
+        raise SystemExit(f"no port of the OTHER print conversion of {key}: {other!r}")
     if isinstance(code, str) and code.startswith(PREFS):
         return "Prefs"
     if code not in PRINT_CONV:

@@ -3067,7 +3067,7 @@ pub(super) static TAGS: &[Entry] = &[
         Single,
         9,
         Plain,
-        Same,
+        PassOther,
         0,
     ),
     (
@@ -29648,7 +29648,7 @@ pub(super) static TAGS: &[Entry] = &[
         Single,
         27,
         Plain,
-        Same,
+        PassOther,
         4,
     ),
     (
@@ -29659,7 +29659,7 @@ pub(super) static TAGS: &[Entry] = &[
         Single,
         27,
         Plain,
-        Same,
+        PassOther,
         4,
     ),
     (
@@ -29681,7 +29681,7 @@ pub(super) static TAGS: &[Entry] = &[
         Single,
         27,
         Plain,
-        Same,
+        PassOther,
         4,
     ),
     (
