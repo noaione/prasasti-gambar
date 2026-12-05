@@ -9,7 +9,7 @@ use regex::Regex;
 use md5::Digest;
 
 use super::parse::{Event, Parser, unescape};
-use super::{Entry, Kind, List, catalog, decode, lookup};
+use super::{Convert, Entry, Kind, List, Print, catalog, decode, lookup};
 use crate::{Edit, Error, Group, TagSelector, Value};
 
 const AVOID: u8 = 1;
@@ -40,13 +40,13 @@ fn resolve(selector: &TagSelector) -> Option<Target> {
     let candidates = |name: &str| {
         catalog::TAGS
             .iter()
+            .chain(STRUCT_ENTRIES.iter())
             .filter(move |entry| entry.2.eq_ignore_ascii_case(name) && entry.8 & NOT_WRITABLE == 0)
             .collect::<Vec<_>>()
     };
     let pick = |found: Vec<&'static Entry>| {
         // every namespace has the same priority: a name in several of them
-        // is created where it is not avoided (no name has two such places),
-        // and all its copies are edited
+        // is created wherever it is not avoided, and all its copies are edited
         found
             .iter()
             .find(|entry| entry.8 & AVOID == 0)
@@ -293,7 +293,7 @@ fn repair_chain(entry: &Entry) -> Vec<(String, String)> {
     let mut chain: Vec<(String, String)> = catalog::STRUCTS
         .iter()
         .filter(|(group, ..)| *group == entry.0)
-        .filter_map(|(group, id, name, _)| {
+        .filter_map(|(group, id, name, ..)| {
             let parent = catalog_path(group, id)?;
             path.strip_prefix(parent)?
                 .starts_with('/')
@@ -307,7 +307,7 @@ fn repair_chain(entry: &Entry) -> Vec<(String, String)> {
 
 /// The property path the reference writes a tag at.
 fn property_path(entry: &Entry) -> String {
-    if entry.8 & FLAT != 0
+    if (entry.8 & FLAT != 0 || is_struct(entry))
         && let Some(path) = catalog_path(entry.0, entry.1)
     {
         return path.to_owned();
@@ -335,6 +335,7 @@ fn property_path(entry: &Entry) -> String {
 fn uri_of(prefix: &str) -> Option<&'static str> {
     catalog::NAMESPACES
         .iter()
+        .chain(catalog::STRUCT_NAMESPACES)
         .find(|(known, _)| *known == prefix)
         .map(|(_, uri)| *uri)
 }
@@ -822,6 +823,10 @@ struct Change {
     only: Option<Vec<String>>,
     /// Shifts the existing value instead of writing `values`.
     shift: Option<Shift>,
+    /// `values` and `only` of a structure tag: each structure as its
+    /// properties relative to the structure's path.
+    structs: Option<Vec<Props>>,
+    struct_only: Option<Vec<Props>>,
     edits: Vec<usize>,
     /// Edit the tag only where it already exists, as the reference does for
     /// the same name in namespaces other than the preferred one.
@@ -842,6 +847,8 @@ fn change_at(changes: &mut Vec<Change>, target: Target, edit_only: bool) -> usiz
         values: None,
         only: None,
         shift: None,
+        structs: None,
+        struct_only: None,
         edits: Vec::new(),
         edit_only,
     });
@@ -966,6 +973,7 @@ fn shifted(
 fn related(target: &Target) -> Vec<Target> {
     catalog::TAGS
         .iter()
+        .chain(STRUCT_ENTRIES.iter())
         .filter(|entry| {
             !std::ptr::eq(*entry, target.entry)
                 && entry.2.eq_ignore_ascii_case(target.entry.2)
@@ -1046,10 +1054,44 @@ pub(crate) fn apply(
         // the reference creates every tag of the name when all are avoided,
         // and otherwise only edits the avoided copies that exist
         let all_avoided = primary.entry.8 & AVOID != 0;
-        let targets = std::iter::once((primary, first))
-            .chain(others.into_iter().map(|t| (t, first || !all_avoided)));
+        let targets = std::iter::once((primary, first)).chain(others.into_iter().map(|t| {
+            let avoided = t.entry.8 & AVOID != 0;
+            (t, first || (avoided && !all_avoided))
+        }));
+        // a structure only goes to structure tags, other values only to the rest
+        let structure = value.is_some_and(is_struct_value);
+        let mut taken = false;
         for (target, edit_only) in targets {
             let entry = target.entry;
+            if value.is_some() && is_struct(entry) != structure {
+                continue;
+            }
+            taken = true;
+            if is_struct(entry) {
+                let structs = match value.map(|value| struct_values(entry, value, warnings)) {
+                    None => None,
+                    Some(Ok(structs)) => Some(structs),
+                    Some(Err(_)) if edit_only => continue,
+                    Some(Err(reason)) => {
+                        return Err(Error::InvalidValue {
+                            tag: selector.clone(),
+                            reason,
+                        });
+                    }
+                };
+                let at = change_at(&mut changes, target, edit_only);
+                let change = &mut changes[at];
+                change.edits.push(index);
+                let structs = structs.unwrap_or_default();
+                fold(
+                    &mut change.structs,
+                    &mut change.struct_only,
+                    edit,
+                    structs.clone(),
+                    structs,
+                );
+                continue;
+            }
             // a single value takes `+=` as a shift and a date `-=` too
             let shifts = entry.4 == List::Single
                 && (matches!(edit, Edit::AddItems(..))
@@ -1104,23 +1146,28 @@ pub(crate) fn apply(
                 || -> Vec<String> { values.iter().flatten().map(|text| escape(text)).collect() };
             // like the reference's new-value hash: a later set replaces
             // earlier values unless items were added or removed
-            match edit {
-                Edit::Remove(_) => {
-                    change.values = None;
-                    change.only = None;
-                    change.shift = None;
-                }
-                Edit::Set(..) if change.only.is_none() => change.values = Some(escaped()),
-                Edit::Set(..) | Edit::AddItems(..) => {
-                    change.only.get_or_insert_default();
-                    change.values.get_or_insert_default().extend(escaped());
-                }
-                Edit::RemoveItems(..) => change
-                    .only
-                    .get_or_insert_default()
-                    .extend(values.into_iter().flatten()),
-                Edit::ClearExif => unreachable!("routed to EXIF"),
+            if matches!(edit, Edit::Remove(_)) {
+                change.shift = None;
             }
+            let new = escaped();
+            fold(
+                &mut change.values,
+                &mut change.only,
+                edit,
+                new,
+                values.into_iter().flatten().collect(),
+            );
+        }
+        if !taken {
+            let reason = if structure {
+                "a structure goes only to a structure tag"
+            } else {
+                "improperly formed structure"
+            };
+            return Err(Error::InvalidValue {
+                tag: selector.clone(),
+                reason,
+            });
         }
     }
     // plain tags by name, then lang-alt alternatives in edit order
@@ -1128,7 +1175,11 @@ pub(crate) fn apply(
     let (mut plain, langs): (Vec<_>, Vec<_>) = changes
         .into_iter()
         .partition(|change| change.target.lang.is_none());
-    plain.sort_by(|a, b| name(a).cmp(name(b)));
+    // structures first, so flattened fields can override parts of them
+    plain.sort_by(|a, b| {
+        let key = |change: &Change| (!is_struct(change.target.entry), name(change));
+        key(a).cmp(&key(b))
+    });
 
     // writes never keep the extended XMP marker; it is recreated when needed
     packet.capture.remove("xmpNote:HasExtendedXMP");
@@ -1136,7 +1187,11 @@ pub(crate) fn apply(
     let mut changed = false;
     let mut lang_state = LangState::default();
     for change in plain.into_iter().chain(langs) {
-        let done = apply_one(&mut packet, &change, &mut lang_state, warnings)?;
+        let done = if is_struct(change.target.entry) {
+            apply_struct(&mut packet, &change, warnings)?
+        } else {
+            apply_one(&mut packet, &change, &mut lang_state, warnings)?
+        };
         changed |= done;
         for index in &change.edits {
             applied[*index] |= done;
@@ -1382,6 +1437,8 @@ fn apply_one(
             values: Some(vec![new]),
             only: None,
             shift: None,
+            structs: None,
+            struct_only: None,
             edits: Vec::new(),
             edit_only: change.edit_only,
         };
@@ -1674,6 +1731,511 @@ fn apply_one(
     Ok(changed)
 }
 
+/// Properties by path, relative to a structure or absolute.
+type Props = Vec<(String, Captured)>;
+
+/// Structure tags as catalog entries, so they resolve like other tags.
+static STRUCT_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
+    catalog::STRUCTS
+        .iter()
+        .map(|&(group, id, name, list, avoided, _)| {
+            let list = if list { List::Bag } else { List::Single };
+            let flags = if avoided { AVOID } else { 0 };
+            (
+                group,
+                id,
+                name,
+                Kind::Str,
+                list,
+                0,
+                Convert::Plain,
+                Print::Same,
+                flags,
+            )
+        })
+        .collect()
+});
+
+fn is_struct(entry: &Entry) -> bool {
+    STRUCT_ENTRIES
+        .as_ptr_range()
+        .contains(&std::ptr::from_ref(entry))
+}
+
+fn is_struct_value(value: &Value) -> bool {
+    match value {
+        Value::Struct(_) => true,
+        Value::List(items) => {
+            !items.is_empty() && items.iter().all(|item| matches!(item, Value::Struct(_)))
+        }
+        _ => false,
+    }
+}
+
+/// The name the reference gives a structure in its warnings.
+fn struct_name(entry: &Entry) -> &'static str {
+    catalog::STRUCTS
+        .iter()
+        .find(|s| s.0 == entry.0 && s.1 == entry.1)
+        .map_or("XMP", |s| s.5)
+}
+
+/// Folds one edit into a tag's new values, like the reference's new-value
+/// hash: a later set replaces earlier values unless items were added or
+/// removed. `only` lists the values that go; empty, it only adds.
+fn fold<T>(
+    values: &mut Option<Vec<T>>,
+    only: &mut Option<Vec<T>>,
+    edit: &Edit,
+    new: Vec<T>,
+    gone: Vec<T>,
+) {
+    match edit {
+        Edit::Remove(_) => {
+            *values = None;
+            *only = None;
+        }
+        Edit::Set(..) if only.is_none() => *values = Some(new),
+        Edit::Set(..) | Edit::AddItems(..) => {
+            only.get_or_insert_default();
+            values.get_or_insert_default().extend(new);
+        }
+        Edit::RemoveItems(..) => only.get_or_insert_default().extend(gone),
+        Edit::ClearExif => unreachable!("routed to EXIF"),
+    }
+}
+
+/// The fields of the structure at catalog path `parent`: each with its
+/// property path relative to the structure.
+fn struct_fields(group: &str, parent: &str) -> Vec<(&'static str, &'static Entry)> {
+    static FIELD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[^/]+(/rdf:\w+/rdf:li 10)*$").expect("valid regex"));
+    catalog::PATHS
+        .iter()
+        .filter(|(g, ..)| *g == group)
+        .filter_map(|&(g, id, path)| {
+            let rel = path.strip_prefix(parent)?.strip_prefix('/')?;
+            if !FIELD.is_match(rel) {
+                return None;
+            }
+            let entry = catalog::TAGS
+                .iter()
+                .chain(STRUCT_ENTRIES.iter())
+                .find(|entry| entry.0 == g && entry.1 == id)?;
+            Some((rel, entry))
+        })
+        .collect()
+}
+
+/// The tag ID of a field's relative property path.
+fn field_id(rel: &str) -> &str {
+    let prop = rel.split('/').next().unwrap_or(rel);
+    prop.split_once(':').map_or(prop, |(_, id)| id)
+}
+
+/// Replaces the first list index of a relative path for item `i`.
+fn item_path(rel: &str, i: usize) -> String {
+    static INDEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" \d+").expect("valid regex"));
+    if i == 0 {
+        return rel.to_owned();
+    }
+    let index = format!(" {}{i}", i.to_string().len());
+    INDEX.replace(rel, regex::NoExpand(&index)).into_owned()
+}
+
+/// Each structure of a structure tag's value as properties relative to the
+/// tag's path: the reference's `CheckStruct` then `AddNewStruct`.
+fn struct_values(
+    entry: &Entry,
+    value: &Value,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<Props>, &'static str> {
+    let path = catalog_path(entry.0, entry.1).ok_or("unknown structure")?;
+    let items: Vec<&Value> = match value {
+        Value::List(items) if entry.4 != List::Single => items.iter().collect(),
+        Value::List(_) => return Err("not a list tag"),
+        other => vec![other],
+    };
+    let mut out = Vec::new();
+    for item in items {
+        let Value::Struct(fields) = item else {
+            return Err("improperly formed structure");
+        };
+        let mut warn = None;
+        let props = structure(entry.0, path, struct_name(entry), fields, &mut warn);
+        if props.is_empty() {
+            // shortcut: an empty structure is refused, where the reference
+            // writes a placeholder field; add one if anyone needs it
+            return Err(if warn.is_some() {
+                "no field of the structure can be written"
+            } else {
+                "empty structures are not written"
+            });
+        }
+        if let Some(warn) = warn
+            && !warnings.contains(&warn)
+        {
+            warnings.push(warn);
+        }
+        out.push(props);
+    }
+    Ok(out)
+}
+
+/// The properties of one structure value. Fields that cannot be written
+/// leave a warning in `warn` and are skipped, as in the reference.
+fn structure(
+    group: &str,
+    parent: &str,
+    name: &str,
+    fields: &[(String, Value)],
+    warn: &mut Option<String>,
+) -> Props {
+    // shortcut: a structure without a namespace (mwg-rs extensions) takes
+    // any XMP tag as a field in the reference; here it has none, which
+    // refuses its fields, until someone writes them
+    let table = struct_fields(group, parent);
+    let find = |key: &str| {
+        table
+            .iter()
+            .find(|(rel, _)| field_id(rel) == key)
+            // the reference fixes the case, taking the last in sorted order
+            .or_else(|| {
+                table
+                    .iter()
+                    .filter(|(rel, _)| field_id(rel).eq_ignore_ascii_case(key))
+                    .max_by_key(|(rel, _)| field_id(rel))
+            })
+            .copied()
+    };
+    let mut found = Vec::new();
+    for (key, value) in fields {
+        // a trailing '#' only disables print conversion, which is not applied
+        let key = key.strip_suffix('#').unwrap_or(key);
+        if let Some((rel, entry)) = find(key) {
+            found.push((field_id(rel).to_owned(), rel, entry, None, value));
+            continue;
+        }
+        // a lang-alt alternative is the field ID and a language code
+        let alternative = key.split_once('-').and_then(|(base, lang)| {
+            find(base)
+                .filter(|(_, entry)| entry.3 == Kind::LangAlt)
+                .map(|(rel, entry)| (rel, entry, super::standard_lang(&lang.replace('_', "-"))))
+        });
+        match alternative {
+            Some((rel, entry, lang)) => {
+                found.push((
+                    format!("{}-{lang}", field_id(rel)),
+                    rel,
+                    entry,
+                    Some(lang),
+                    value,
+                ));
+            }
+            None => *warn = Some(format!("'{key}' is not a field of {name}")),
+        }
+    }
+    // the reference adds fields in key order, which numbers the alternatives
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut lang_index: HashMap<String, usize> = HashMap::new();
+    let mut props = Props::new();
+    for (tag, rel, entry, lang, value) in found {
+        if is_struct(entry) {
+            match nested(group, parent, name, &tag, rel, entry, value, warn) {
+                Ok(nested) => props.extend(nested),
+                Err(message) => *warn = Some(message),
+            }
+            continue;
+        }
+        match field(name, &tag, rel, entry, value) {
+            Ok(items) => {
+                for (path, value) in items {
+                    props.push(new_tag(
+                        entry,
+                        path,
+                        value,
+                        lang.as_deref(),
+                        &mut lang_index,
+                    ));
+                }
+            }
+            Err(message) => *warn = Some(message),
+        }
+    }
+    props
+}
+
+/// The reference's `AddNewTag` for a structure field.
+fn new_tag(
+    entry: &Entry,
+    mut path: String,
+    value: String,
+    lang: Option<&str>,
+    lang_index: &mut HashMap<String, usize>,
+) -> (String, Captured) {
+    let mut attrs = BTreeMap::new();
+    if entry.3 == Kind::LangAlt {
+        let i = lang_index.entry(path.clone()).or_default();
+        if *i > 0
+            && let Some((_, start, end)) = last_index(&path, false)
+        {
+            path.replace_range(start..end, &format!("{}{i}", i.to_string().len()));
+        }
+        *i += 1;
+        attrs.insert(
+            "xml:lang".to_owned(),
+            lang.unwrap_or("x-default").to_owned(),
+        );
+    }
+    if entry.8 & RESOURCE != 0 {
+        attrs.insert("rdf:resource".to_owned(), value);
+        return (path, (String::new(), attrs));
+    }
+    (path, (value, attrs))
+}
+
+/// The properties of a structure field, relative to the outer structure,
+/// or the reason it is skipped.
+#[allow(clippy::too_many_arguments)]
+fn nested(
+    group: &str,
+    parent: &str,
+    name: &str,
+    tag: &str,
+    rel: &str,
+    entry: &Entry,
+    value: &Value,
+    warn: &mut Option<String>,
+) -> Result<Props, String> {
+    let inner = format!("{parent}/{rel}");
+    let mut one = |fields: &[(String, Value)], at: &str| -> Result<Props, String> {
+        let mut own = None;
+        let props = structure(group, &inner, struct_name(entry), fields, &mut own);
+        if props.is_empty() {
+            return Err(own.unwrap_or_else(|| "empty structures are not written".to_owned()));
+        }
+        if own.is_some() {
+            *warn = own;
+        }
+        Ok(props
+            .into_iter()
+            .map(|(path, value)| (format!("{at}/{path}"), value))
+            .collect())
+    };
+    match value {
+        Value::Struct(fields) => one(fields, rel),
+        Value::List(_) if entry.4 == List::Single => Err(format!("{tag} is not a list in {name}")),
+        Value::List(items) => {
+            if !items.iter().all(|item| matches!(item, Value::Struct(_))) {
+                return Err(format!("{tag} items are not valid structures"));
+            }
+            let mut props = Props::new();
+            for (i, item) in items.iter().enumerate() {
+                if let Value::Struct(fields) = item {
+                    props.extend(one(fields, &item_path(rel, i))?);
+                }
+            }
+            Ok(props)
+        }
+        _ => Err(format!("Improperly formed structure in {name} {tag}")),
+    }
+}
+
+/// One plain field's escaped values by relative path, or the reason it is
+/// skipped.
+fn field(
+    name: &str,
+    tag: &str,
+    rel: &str,
+    entry: &Entry,
+    value: &Value,
+) -> Result<Vec<(String, String)>, String> {
+    let is_list = entry.4 != List::Single;
+    let items: Vec<&Value> = match value {
+        Value::Struct(_) => return Err(format!("{tag} is not a structure in {name}")),
+        Value::List(_) if !is_list => return Err(format!("{tag} is not a list in {name}")),
+        Value::List(items) => items.iter().collect(),
+        other => vec![other],
+    };
+    let level = rel.matches(" 10").count();
+    let mut out = Vec::new();
+    for (i, item) in items.into_iter().enumerate() {
+        let text = check(entry.3, item).map_err(|reason| format!("{reason} in {name} {tag}"))?;
+        // an empty item is only kept in a top-level list
+        if !is_list || !text.is_empty() || level == 1 {
+            out.push((item_path(rel, i), escape(&text)));
+        }
+    }
+    Ok(out)
+}
+
+/// Writes a structure tag: the reference's `DeleteStruct` removes the old
+/// structures (all, or those matching every field of a `-=` value), then the
+/// new ones go where the first was deleted or after the last list item.
+fn apply_struct(
+    packet: &mut Packet,
+    change: &Change,
+    warnings: &mut Vec<String>,
+) -> Result<bool, Error> {
+    static INDEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" \d+").expect("valid regex"));
+    let any_index = |path: &str| {
+        INDEX
+            .replace_all(&regex::escape(path), regex::NoExpand(r" \d+"))
+            .into_owned()
+    };
+    let entry = change.target.entry;
+    let mut path = packet.conform(&property_path(entry));
+    let chain: Vec<(String, String)> = repair_chain(entry)
+        .into_iter()
+        .map(|(fix, tag)| (packet.conform(&fix), tag))
+        .collect();
+    let conform = |all: &Option<Vec<Props>>| -> Vec<Props> {
+        all.iter()
+            .flatten()
+            .map(|props| {
+                props
+                    .iter()
+                    .map(|(rel, value)| (packet.conform(rel), value.clone()))
+                    .collect()
+            })
+            .collect()
+    };
+    let (new, gone) = (conform(&change.structs), conform(&change.struct_only));
+    let capture = &mut packet.capture;
+    let wanted = path.clone();
+    let mut changed = repair_path(capture, &mut path, &chain, warnings);
+    // the repair finds a field of the structure; the reference keeps the
+    // structure's path and only notes that something is there
+    let had = capture.contains_key(&path);
+    if !same_but_indices(&wanted, &path) {
+        path = wanted;
+    }
+
+    let pattern = any_index(&path);
+    let root = Regex::new(&format!("^({pattern})")).expect("escaped path");
+    let within = Regex::new(&format!("^{pattern}(/|$)")).expect("escaped path");
+    let paths: Vec<String> = capture
+        .keys()
+        .filter(|key| within.is_match(key))
+        .cloned()
+        .collect();
+    let existed = !paths.is_empty();
+    let mut del_paths: Vec<String> = Vec::new();
+    let mut del_path: Option<String> = None;
+    if change.struct_only.is_some() {
+        for props in &gone {
+            let mut matched: HashMap<String, usize> = HashMap::new();
+            for (rel, (value, attrs)) in props {
+                let full = format!("{path}/{rel}");
+                let candidates: Vec<String> = if full.contains(' ') {
+                    let exact = Regex::new(&format!("^{}$", any_index(&full))).expect("path");
+                    paths
+                        .iter()
+                        .filter(|p| exact.is_match(p))
+                        .cloned()
+                        .collect()
+                } else {
+                    vec![full]
+                };
+                for candidate in candidates {
+                    let Some(found) = root.captures(&candidate) else {
+                        continue;
+                    };
+                    let Some((old, old_attrs)) = capture.get(&candidate) else {
+                        continue;
+                    };
+                    // a language must match too
+                    if let Some(lang) = attrs.get("xml:lang")
+                        && old_attrs.get("xml:lang") != Some(lang)
+                    {
+                        continue;
+                    }
+                    if old == value {
+                        *matched.entry(found[1].to_owned()).or_default() += 1;
+                    }
+                }
+            }
+            // a structure goes only when all the fields matched in it
+            for (at, count) in matched {
+                if count != props.len() {
+                    continue;
+                }
+                del_paths.extend(paths.iter().filter(|p| p.starts_with(&at)).cloned());
+                if del_path.as_ref().is_none_or(|first| *first > at) {
+                    del_path = Some(at);
+                }
+            }
+        }
+    } else if let Some(first) = paths.first() {
+        del_paths = paths.clone();
+        del_path = root.captures(first).map(|found| found[1].to_owned());
+    }
+    let mut deleted = false;
+    let mut added = false;
+    if let Some(first) = del_path.filter(|_| !del_paths.is_empty()) {
+        for gone in &del_paths {
+            capture.remove(gone);
+        }
+        deleted = true;
+        changed = true;
+        path = first;
+    } else if entry.4 != List::Single {
+        if let Some(last) = paths.last() {
+            let Some(at) = root.captures(last).map(|found| found[1].to_owned()) else {
+                return Ok(changed);
+            };
+            // a list item written as a plain property only goes when empty
+            if let Some((value, _)) = capture.remove(&at)
+                && !value.trim().is_empty()
+                && value != "0"
+            {
+                return Err(Error::UnsafeRewrite("improperly structured XMP"));
+            }
+            let Some((index, start, end)) = last_index(&at, false) else {
+                return Ok(changed);
+            };
+            path = at;
+            path.replace_range(start..end, &bump(&index));
+        }
+        added = true;
+    }
+    // an avoided copy is only edited where it exists
+    if !existed && change.edit_only {
+        added = false;
+    }
+    if !(deleted || added || (!had && !change.edit_only)) {
+        return Ok(changed);
+    }
+    let mut sub_index: Option<String> = None;
+    for (n, props) in new.iter().enumerate() {
+        if n > 0 {
+            let Some((index, start, end)) = last_index(&path, false) else {
+                break;
+            };
+            let replacement = match &sub_index {
+                Some(sub) => {
+                    let base = &index[..index.len() - sub.len()];
+                    let next = sub[1..].parse::<u64>().unwrap_or(0) + 1;
+                    let sub = format!("{}{next}", next.to_string().len());
+                    let replacement = format!("{base}{sub}");
+                    sub_index = Some(sub);
+                    replacement
+                }
+                None => {
+                    sub_index = Some("10".into());
+                    format!("{index}10")
+                }
+            };
+            path.replace_range(start..end, &replacement);
+        }
+        for (rel, value) in props {
+            capture.insert(format!("{path}/{rel}"), value.clone());
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1722,5 +2284,29 @@ mod tests {
         assert!(text.contains("<rdf:li>b&amp;c</rdf:li>"), "{text}");
         assert!(text.contains("<rdf:li xml:lang='x-default'>T</rdf:li>"));
         assert_eq!(applied, [true, true]);
+    }
+
+    #[test]
+    fn structure_fields_like_the_reference() {
+        let entry = STRUCT_ENTRIES
+            .iter()
+            .find(|e| e.0 == "iptcCore" && e.1 == "CreatorContactInfo")
+            .expect("structure");
+        let value = Value::Struct(vec![
+            ("foo".into(), "1".into()),
+            ("ciadrcity".into(), "Paris".into()),
+        ]);
+        let mut warnings = Vec::new();
+        let props = struct_values(entry, &value, &mut warnings).expect("one field");
+        assert_eq!(
+            props,
+            [vec![(
+                "Iptc4xmpCore:CiAdrCity".to_owned(),
+                ("Paris".to_owned(), BTreeMap::new())
+            )]]
+        );
+        assert_eq!(warnings, ["'foo' is not a field of ContactInfo"]);
+        let unknown = Value::Struct(vec![("foo".into(), "1".into())]);
+        assert!(struct_values(entry, &unknown, &mut warnings).is_err());
     }
 }

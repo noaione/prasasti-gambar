@@ -53,6 +53,20 @@ fn parse_value(input: &Json) -> Result<Value, Box<dyn Error>> {
             .map(|tag| tag.value().clone())
             .ok_or_else(|| format!("missing source tag {name}").into());
     }
+    // a structure keeps its field order, as in the observations
+    if let Some(fields) = input["fields"].as_array() {
+        let fields = fields
+            .iter()
+            .map(|pair| match pair.as_array().map(Vec::as_slice) {
+                Some([key, value]) => Ok((
+                    key.as_str().ok_or("expected a field name")?.to_owned(),
+                    parse_value(value)?,
+                )),
+                _ => Err("expected [field, value]".into()),
+            })
+            .collect::<Result<_, Box<dyn Error>>>()?;
+        return Ok(Value::Struct(fields));
+    }
     if let Some(text) = input.as_str() {
         return Ok(text.into());
     }

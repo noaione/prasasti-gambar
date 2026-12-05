@@ -114,6 +114,8 @@ def main() -> None:
             tag["id"],
             tag["name"],
             tag["list"] not in (None, "0"),
+            bool(tag["avoid"]),
+            tag["struct_name"],
         )
         for table in dump["tables"]
         for tag in table["tags"]
@@ -123,7 +125,10 @@ def main() -> None:
         (table["group1"].removeprefix("XMP-"), tag["id"], tag["path"])
         for table in dump["tables"]
         for tag in table["tags"]
-        if tag["struct"] or tag["flat"] is not None
+        # with the few fields a table defines itself, such as crs:LookName
+        if tag["struct"]
+        or tag["flat"] is not None
+        or "/" in (tag["path"] or "").split("/rdf:")[0]
     )
     prefixes = sorted(
         (table["group1"].removeprefix("XMP-"), table["namespace"])
@@ -166,6 +171,16 @@ def main() -> None:
         ),
         "];",
         "",
+        "/// (prefix, URI) of the namespaces structures register as they load,",
+        "/// which the writer needs and the reader does not know.",
+        "pub(super) const STRUCT_NAMESPACES: &[(&str, &str)] = &[",
+        *(
+            f"({rust(prefix)}, {rust(uri)}),"
+            for prefix, uri in sorted(dump["loaded_namespaces"].items())
+            if prefix not in dump["namespaces"]
+        ),
+        "];",
+        "",
         (
             "/// (namespace, tag ID, name, kind, list, print table index, value conversion,"
             " print conversion, flags)"
@@ -193,11 +208,13 @@ def main() -> None:
         *(f"({rust(group)}, {rust(id)}, {rust(path)})," for group, id, path in paths),
         "];",
         "",
-        "/// (namespace, tag ID, name, list) of the structure tags.",
-        "pub(super) const STRUCTS: &[(&str, &str, &str, bool)] = &[",
+        "/// (namespace, tag ID, name, list, avoided, structure name) of the structure",
+        "/// tags.",
+        "pub(super) const STRUCTS: &[(&str, &str, &str, bool, bool, &str)] = &[",
         *(
-            f"({rust(group)}, {rust(id)}, {rust(name)}, {'true' if is_list else 'false'}),"
-            for group, id, name, is_list in structs
+            f"({rust(group)}, {rust(id)}, {rust(name)}, {str(is_list).lower()}, "
+            f"{str(avoided).lower()}, {rust(struct_name)}),"
+            for group, id, name, is_list, avoided, struct_name in structs
         ),
         "];",
     ]

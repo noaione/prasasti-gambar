@@ -76,6 +76,8 @@ for my $name (@tables) {
             struct => $struct ? 1 : 0,
             struct_type => ref $struct eq 'HASH' ? $$struct{TYPE} : undef,
             struct_namespace => ref $struct eq 'HASH' ? $$struct{NAMESPACE} : undef,
+            struct_name => ref $struct eq 'HASH'
+                ? ($$struct{STRUCT_NAME} // 'XMP ' . ($$struct{NAMESPACE} // '')) : undef,
             root => $$info{RootTagInfo} ? "$$info{RootTagInfo}{TagID}" : undef,
         };
     }
@@ -91,4 +93,6 @@ for my $name (@tables) {
 print JSON::PP->new->canonical->pretty->encode({
     tables => \@out,
     namespaces => \%namespaces,
+    # structures register their own namespaces as they are loaded
+    loaded_namespaces => \%Image::ExifTool::XMP::nsURI,
 });

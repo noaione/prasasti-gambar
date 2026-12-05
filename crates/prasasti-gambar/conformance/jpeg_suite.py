@@ -762,6 +762,11 @@ def remove_items(name: str, value: Any, group: str | None = None) -> dict[str, A
     return {"edit": "delete", "name": name, "value": value, "group": group}
 
 
+def structure(fields: dict[str, Any]) -> dict[str, Any]:
+    """An XMP structure value, fields in order."""
+    return {"fields": [[key, value] for key, value in fields.items()]}
+
+
 EMBED_ICC = (
     [f"-ICC_Profile<={ICC_FILE}"],
     [set_tag("ICC_Profile", {"file": ICC_FILE})],
@@ -2497,6 +2502,82 @@ def scenarios() -> list[Scenario]:
                     "-XMP:HistoryAction=created",
                     "-XMP:HistoryWhen=2020:01:01 10:00:00",
                     "-XMP:HistoryAction+=saved",
+                ],
+            )
+            for name, filename in (("sidecar", "XMP.xmp"), ("jpeg", BARE))
+        ),
+        # whole structures: set, add to and delete from lists of structures,
+        # nested structures and lang-alt fields
+        *(
+            xmp_edit(
+                f"xmp-struct-values-{name}",
+                filename,
+                [
+                    "-XMP:CreatorContactInfo={CiAdrCity=Rome}",
+                    "-XMP:LocationShown-={City=Paris}",
+                    "-XMP:LocationShown+={City=Oslo,CountryName=Norway}",
+                    "-XMP:ArtworkOrObject=[{AOTitle=a,AOTitle-de=b},{AOCreator=[x,y]}]",
+                    (
+                        "-XMP:RegionInfo={AppliedToDimensions={W=10,H=5,Unit=pixel},"
+                        "RegionList=[{Area={X=0.5,Y=0.5,W=0.1,H=0.1,Unit=normalized},"
+                        "Name=Bob,Type=Face}]}"
+                    ),
+                    "-XMP:Look={Name=x,Amount=0.5}",
+                ],
+                [
+                    set_tag(
+                        "CreatorContactInfo",
+                        structure({"CiAdrCity": "Rome"}),
+                        "XMP",
+                    ),
+                    remove_items("LocationShown", structure({"City": "Paris"}), "XMP"),
+                    add_items(
+                        "LocationShown",
+                        structure({"City": "Oslo", "CountryName": "Norway"}),
+                        "XMP",
+                    ),
+                    set_tag(
+                        "ArtworkOrObject",
+                        [
+                            structure({"AOTitle": "a", "AOTitle-de": "b"}),
+                            structure({"AOCreator": ["x", "y"]}),
+                        ],
+                        "XMP",
+                    ),
+                    set_tag(
+                        "RegionInfo",
+                        structure(
+                            {
+                                "AppliedToDimensions": structure(
+                                    {"W": "10", "H": "5", "Unit": "pixel"}
+                                ),
+                                "RegionList": [
+                                    structure(
+                                        {
+                                            "Area": structure(
+                                                {
+                                                    "X": "0.5",
+                                                    "Y": "0.5",
+                                                    "W": "0.1",
+                                                    "H": "0.1",
+                                                    "Unit": "normalized",
+                                                }
+                                            ),
+                                            "Name": "Bob",
+                                            "Type": "Face",
+                                        }
+                                    )
+                                ],
+                            }
+                        ),
+                        "XMP",
+                    ),
+                    set_tag("Look", structure({"Name": "x", "Amount": "0.5"}), "XMP"),
+                ],
+                setup=[
+                    "-XMP:CreatorCity=Paris",
+                    "-XMP:LocationShown={City=Paris}",
+                    "-XMP:LocationShown+={City=Rome,CountryName=Italy}",
                 ],
             )
             for name, filename in (("sidecar", "XMP.xmp"), ("jpeg", BARE))

@@ -41,10 +41,10 @@ them first.
 Recorded separately from the milestone 2 gate.
 
 - **XMP**
-  - Whole-structure values are open: setting, adding and deleting a
-    structure or a list of structures as one value (`-XMP-xxx:Struct={...}`,
-    the reference's `AddNewStruct` and `DeleteStruct`). Flattened field
-    names write inside their structures.
+  - Empty structures are refused, where the reference writes a placeholder
+    field (`src/xmp/write.rs`, `struct_values`), and so are fields of
+    structures without a namespace (`mwg-rs` region extensions), which the
+    reference looks up among all XMP tags.
   - Perl-code value and print conversions without a port keep the raw value
     (`src/xmp/mod.rs:64`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and

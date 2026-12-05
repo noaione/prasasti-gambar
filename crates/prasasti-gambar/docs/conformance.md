@@ -62,7 +62,8 @@ case has `inputs` keyed by fixture path and an `observation` with these fields:
 | Write or create | `outcome`, stderr `diagnostics`, `outputs` mapping filenames to byte counts and SHA-256 digests, and a grouped numeric `readback` of the target where present. Outputs include backup files and sources remaining in the scratch directory. |
 
 Structured objects use `{"fields": [[key, value], ...]}` to preserve field
-order and occurrences. Lists use ordinary JSON arrays. `evidence` holds the
+order and occurrences. Write cases pass structure values to the adapter in
+the same form. Lists use ordinary JSON arrays. `evidence` holds the
 oracle's arguments, exit codes, and write summary for reproduction. A
 candidate needs the comparison fields and can omit oracle evidence and
 environment information. Each capture also lists advertised extensions
