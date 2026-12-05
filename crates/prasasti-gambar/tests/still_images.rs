@@ -103,13 +103,80 @@ fn image_chunks(mut bytes: &[u8]) -> Vec<&[u8]> {
     bytes = &bytes[8..];
     while !bytes.is_empty() {
         let size = u32::from_be_bytes(bytes[..4].try_into().unwrap()) as usize;
-        if matches!(&bytes[4..8], b"IDAT" | b"fdAT" | b"JDAT" | b"JDAA") {
+        if matches!(
+            &bytes[4..8],
+            b"IHDR" | b"PLTE" | b"tRNS" | b"acTL" | b"fcTL" | b"IDAT" | b"fdAT" | b"JDAT" | b"JDAA"
+        ) {
             payloads.push(&bytes[8..8 + size]);
         }
         bytes = &bytes[12 + size..];
     }
     assert!(!payloads.is_empty());
     payloads
+}
+
+#[test]
+fn edits_partial_apng_frames_with_and_without_a_separate_poster() {
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let create = EditPlan::from([
+        Edit::set(artist.clone(), "Frames"),
+        Edit::set(title.clone(), "Frames"),
+    ]);
+    let replace = EditPlan::from([
+        Edit::set(artist.clone(), "After"),
+        Edit::remove(title.clone()),
+    ]);
+    let no_op = EditPlan::from([Edit::remove(title.clone())]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    // Digests are whole ExifTool 13.64 output files with the same edits.
+    for (data, frames, plays, created, replaced) in [
+        (
+            include_bytes!("data/apng-partial.png").as_slice(),
+            3,
+            "3",
+            "707ddb6540156c2396324531fbb20eb3",
+            "e4623bf3ee42bcf4561abb15bfccbb0b",
+        ),
+        (
+            include_bytes!("data/apng-poster.png").as_slice(),
+            2,
+            "inf",
+            "950fc345ea5c24ab18ffbead4b75b89b",
+            "ada780c3a27e196d9d2b5f57f307b445",
+        ),
+    ] {
+        let info = read_bytes(data, &Default::default()).unwrap();
+        let tag = |name| info.get(&TagSelector::named(name)).unwrap();
+        assert_eq!(tag("FileType").display_value(), "APNG");
+        assert_eq!(tag("AnimationFrames").value().as_u64(), Some(frames));
+        assert_eq!(tag("AnimationPlays").display_value(), plays);
+        assert_eq!(
+            info.diagnostics()[0].message,
+            "[minor] Text/EXIF chunk(s) found after APNG IDAT (may be ignored by some readers)"
+        );
+
+        let mut input = data.to_vec();
+        let late = ["[minor] Text/EXIF chunk(s) found after PNG IDAT (fixed)"];
+        for (edits, expected, warnings, changed) in [
+            (&create, created, late.as_slice(), true),
+            (&replace, replaced, &[], true),
+            (&no_op, replaced, &[], false),
+        ] {
+            let mut output = Vec::new();
+            let report = rewrite(&mut Cursor::new(input), &mut output, edits, &options).unwrap();
+            assert_eq!(report.changed(), changed);
+            assert_eq!(report.warnings(), warnings);
+            let digest: String = Md5::digest(&output)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            assert_eq!(digest, expected);
+            assert_eq!(image_chunks(&output), image_chunks(data));
+            input = output;
+        }
+    }
 }
 
 #[test]
@@ -589,7 +656,7 @@ fn no_op_edits_match_the_reference_on_unsupported_families() {
     let report = unchanged(&late, Edit::remove(city));
     assert_eq!(
         report.warnings(),
-        ["[minor] Text/EXIF chunk(s) found after APNG IDAT (fixed)"]
+        ["[minor] Text/EXIF chunk(s) found after PNG IDAT (fixed)"]
     );
 }
 

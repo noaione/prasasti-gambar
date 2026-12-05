@@ -35,16 +35,17 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Start with APNG frame layouts. Add a case for a partial frame with its own
-offset, blend and disposal settings and compare metadata edits and frame
-payloads. Then work through the full table. Use the
+Continue with GIF animation layouts. APNG partial frames with offsets, blend
+and disposal settings now have fixtures for both default-image layouts.
+Metadata edits match ExifTool byte for byte and preserve the frame payloads.
+Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
 with distinct layouts and reference policies.
 
 | Carrier | Required coverage |
 | --- | --- |
-| PNG and APNG | More frame and chunk layouts, including partial frames and their blend and disposal settings. |
+| PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
 | GIF | More animation layouts and metadata placement across frames and extensions. |
 | WebP | Broader animation and ICC layouts. |
 | JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |

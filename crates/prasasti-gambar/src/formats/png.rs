@@ -1054,7 +1054,8 @@ pub(crate) fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let layout = scan(input)?;
-    let (kind, _, _) = layout.file();
+    // ExifTool identifies APNG as PNG while writing.
+    let (_, kind, _) = layout.file();
     let chunks = &layout.chunks;
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let keys = chunks
