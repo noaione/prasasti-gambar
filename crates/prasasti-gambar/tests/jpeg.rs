@@ -771,3 +771,41 @@ fn edits_each_modern_photoshop_record_and_preserves_legacy_app13() {
     assert_eq!(report.outcomes(), [EditOutcome::Absent]);
     assert_eq!(output, legacy);
 }
+
+#[test]
+fn reads_a_oneplus_trailer_and_copies_it_with_the_trailers_before_it() {
+    // an MIE trailer, then a OnePlus one: the reference reads both, and a
+    // write copies them unchanged, since it stops at the OnePlus trailer
+    let mie = include_bytes!("data/mie/no-meta.bin");
+    let one_plus = include_bytes!("data/oneplus-trailer.bin");
+    let image = [JPEG, mie, one_plus].concat();
+    let metadata = read_bytes(&image, &ReadOptions::default()).unwrap();
+    let printed = |name| {
+        metadata
+            .get(&TagSelector::qualified(Group::Trailer, name))
+            .map(|tag| tag.printed_value().to_string())
+    };
+    assert_eq!(
+        printed("Device").as_deref(),
+        Some("0x0102030405 OnePlus 9 Pro")
+    );
+    assert!(
+        printed("JSONInfo")
+            .unwrap()
+            .starts_with("[{\"name\": \"watermark.device\"")
+    );
+
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Ifd0, "Artist"),
+        "x",
+    )]);
+    let mut output = Vec::new();
+    rewrite(
+        &mut Cursor::new(&image),
+        &mut output,
+        &plan,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    assert!(output.ends_with(&[mie.as_slice(), one_plus].concat()));
+}

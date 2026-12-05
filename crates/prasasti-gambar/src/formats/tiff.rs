@@ -362,7 +362,7 @@ pub(crate) fn rewrite(
         && let Some(end) = tiff.image_end(tiff_end).filter(|&end| end <= len)
     {
         tiff_end = end;
-        trailer::scan(input, end, len)?
+        trailer::for_writing(trailer::scan(input, end, len)?)
     } else {
         Vec::new()
     };

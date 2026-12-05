@@ -413,7 +413,7 @@ pub(crate) fn rewrite(
     let trailers = if clear_trailer {
         Vec::new()
     } else {
-        trailer::scan(input, image_end, file_len)?
+        trailer::for_writing(trailer::scan(input, image_end, file_len)?)
     };
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();

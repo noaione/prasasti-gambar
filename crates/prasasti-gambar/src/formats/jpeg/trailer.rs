@@ -3,6 +3,9 @@
 
 use std::borrow::Cow;
 use std::io::{Read, Seek, SeekFrom};
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use crate::{Edit, Error, Group, Metadata, Tag, TagSelector, Value, iptc, number};
 
@@ -15,6 +18,9 @@ enum Kind {
     Vivo,
     Samsung,
     Mie,
+    /// Indexed by JSON at its end; the reference copies it, and the
+    /// trailers before it, without rewriting them.
+    OnePlus,
     Opaque,
 }
 
@@ -170,6 +176,19 @@ pub(in crate::formats) fn scan(
                 at -= size;
             }
             (at < end).then_some((Kind::FotoStation, at))
+        } else if tail[4..8] == *b"jxrs" && tail[11] == 0 {
+            let length = u64::from(u32::from_le_bytes(tail[8..12].try_into().expect("4 bytes")));
+            if length > 8 && length < end - first {
+                let json = read_at(input, end - length, (length - 8) as usize)?;
+                // the trailer runs from the farthest block to the end
+                one_plus_index(&json)
+                    .and_then(|index| index.iter().map(|(offset, ..)| *offset).max())
+                    .and_then(|farthest| farthest.checked_add(length))
+                    .filter(|size| *size <= end - first)
+                    .map(|size| (Kind::OnePlus, end - size))
+            } else {
+                None
+            }
         } else if tail.ends_with(b"cbipcbbl") {
             let size = u64::from(u32::from_be_bytes(tail[..4].try_into().expect("4 bytes")));
             (size < 0x8000_0000 && size + 12 <= end - first)
@@ -184,6 +203,100 @@ pub(in crate::formats) fn scan(
         end = start;
     }
     Ok(found)
+}
+
+/// The trailers a write may rewrite: the reference copies a OnePlus
+/// trailer together with everything before it.
+pub(in crate::formats) fn for_writing(mut found: Vec<Trailer>) -> Vec<Trailer> {
+    if let Some(at) = found
+        .iter()
+        .position(|trailer| trailer.kind == Kind::OnePlus)
+    {
+        found.truncate(at);
+    }
+    found
+}
+
+/// The (offset, name, length) entries of a OnePlus JSON index, offsets
+/// counted back from the start of the index. The index is an array of flat
+/// objects, so their members are matched rather than parsed.
+fn one_plus_index(json: &[u8]) -> Option<Vec<(u64, String, u64)>> {
+    static OBJECT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\{[^{}]*\}").expect("object pattern"));
+    static MEMBER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#""(\w+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|(\d+))"#).expect("member pattern")
+    });
+    let text = std::str::from_utf8(json).ok()?.trim_end_matches('\0');
+    if !text.trim_start().starts_with('[') {
+        return None;
+    }
+    Some(
+        OBJECT
+            .find_iter(text)
+            .map(|object| {
+                let (mut offset, mut name, mut length) = (0, String::new(), 0);
+                for member in MEMBER.captures_iter(object.as_str()) {
+                    let number = || member.get(3).and_then(|n| n.as_str().parse().ok());
+                    match &member[1] {
+                        "offset" => offset = number().unwrap_or(0),
+                        "length" => length = number().unwrap_or(0),
+                        "name" => name = member.get(2).map_or("", |n| n.as_str()).to_owned(),
+                        _ => {}
+                    }
+                }
+                (offset, name, length)
+            })
+            .collect(),
+    )
+}
+
+fn one_plus(data: &[u8], output: &mut Metadata, unknown_tags: bool) {
+    let mut tag = |name, value| {
+        let mut tag = Tag::new(Group::Trailer, name, value);
+        tag.location = Some("OnePlus".into());
+        output.tags.push(tag);
+    };
+    let Some(length) = data
+        .get(data.len().saturating_sub(4)..)
+        .map(|bytes| u32::from_le_bytes(bytes.try_into().expect("4 bytes")) as usize)
+    else {
+        return;
+    };
+    let Some(json_start) = data.len().checked_sub(length) else {
+        return;
+    };
+    let json = &data[json_start..data.len() - 8];
+    let text = String::from_utf8_lossy(json)
+        .trim_end_matches('\0')
+        .to_owned();
+    tag("JSONInfo", Value::Text(text));
+    for (offset, name, size) in one_plus_index(json).unwrap_or_default() {
+        let block = usize::try_from(offset)
+            .ok()
+            .and_then(|offset| json_start.checked_sub(offset))
+            .and_then(|at| data.get(at..at + usize::try_from(size).ok()?));
+        let Some(block) = block.filter(|_| offset > 0 && size > 0) else {
+            continue;
+        };
+        match name.as_str() {
+            "watermark.device" => {
+                // unpack("H10Z*"): five bytes in hex, then a C string
+                let (head, rest) = block.split_at(block.len().min(5));
+                let hex: String = head.iter().map(|b| format!("{b:02x}")).collect();
+                let end = rest.iter().position(|b| *b == 0).unwrap_or(rest.len());
+                let device = String::from_utf8_lossy(&rest[..end]);
+                tag("Device", Value::Text(format!("0x{hex} {device}")));
+            }
+            "private.emptyspace" if unknown_tags => {
+                let value = match <[u8; 4]>::try_from(block) {
+                    Ok(bytes) => Value::Unsigned(u64::from(u32::from_be_bytes(bytes))),
+                    Err(_) => Value::Bytes(block.to_vec()),
+                };
+                tag("OnePlusTrailerLen", value);
+            }
+            _ => {}
+        }
+    }
 }
 
 fn trailer_start(first: u64, end: u64, size: u64, minimum: u64) -> Option<(Kind, u64)> {
@@ -512,6 +625,7 @@ pub(in crate::formats) fn extract(
             }
             Kind::PhotoMechanic => photo_mechanic(&data[..data.len() - 12], output),
             Kind::Vivo => vivo(&data, output),
+            Kind::OnePlus => one_plus(&data, output, unknown_tags),
             Kind::Samsung => samsung_tags(&data, output),
             Kind::Mie => {
                 if let Some(value) = super::mie::iptc(&data, budget) {
