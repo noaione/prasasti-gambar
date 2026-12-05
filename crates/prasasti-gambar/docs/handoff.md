@@ -40,8 +40,10 @@ comparisons and applicable payload checks pass.
    and `trailer-boundary.jpg` cases verify soft edits, whole-group removal,
    shifted AFCP offsets, and the unknown-data scan boundary. Continue
    with the remaining non-camera trailer layouts.
-3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
-   along with the applicable TIFF trailer cases from stage 2.
+3. **TIFF precedence.** The two-page fixture `tiff-metadata-precedence.tif`
+   verifies default selection, all four IPTC copies and both XMP packets,
+   and seven byte-for-byte metadata edits that preserve both image strips.
+   Continue with the other TIFF directory and trailer combinations.
 
 Then finish the remaining non-camera gaps and the writable and creatable
 formats in [milestone 4](README.md#milestones). Run the full conformance
@@ -322,7 +324,8 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ### tiff and bigtiff
 
 - [The TIFF handler](../src/formats/tiff.rs) uses the EXIF IFD parser and
-  dispatches IFD0 embedded blocks to their metadata codecs.
+  dispatches embedded blocks to their metadata codecs. Classic TIFF IPTC,
+  XMP and Photoshop blocks are read and edited in later directories too.
 - Classic TIFF EXIF and XMP edits, IPTC creation, replacement and removal,
   and ICC embedding, replacement and deletion compare byte for byte. An
   independent check compares IFD0 strips and tiles. A two-page fixture

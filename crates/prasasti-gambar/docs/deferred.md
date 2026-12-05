@@ -97,6 +97,13 @@ layouts where a metadata edit shifts a later payload.
 
 ## 3. tiff precedence
 
+The two-page [TIFF fixture](../tests/data/tiff-metadata-precedence.tif)
+verifies both XMP packets and four IPTC copies in native TIFF tags and
+Photoshop resources. Default reads prefer main IPTC and the last matching
+XMP value. Seven replace, add and delete edits match ExifTool byte for byte
+and preserve both image strips. The XMP edit also covers an original
+packet that starts with an XML declaration.
+
 Match which IPTC and XMP tags ExifTool exposes and edits when the same
 metadata appears in multiple TIFF directories or carriers. Check default
 selection and explicit groups, duplicates, numeric and display values, and

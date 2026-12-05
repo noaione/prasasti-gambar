@@ -84,10 +84,56 @@ pub(crate) struct TiffFile {
 /// data, or `None` to remove it.
 pub(crate) type RawEntry = (u16, Kind, Option<Vec<u8>>);
 
+impl Exif<'_> {
+    /// Edit metadata blocks in the existing directories below IFD0.
+    pub(crate) fn edit_nested_tiff_blocks(
+        &mut self,
+        mut edit: impl FnMut(u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
+    ) -> Result<bool, Error> {
+        fn visit(
+            directory: &mut Directory<'_>,
+            root: bool,
+            changed: &mut bool,
+            edit: &mut impl FnMut(u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
+        ) -> Result<(), Error> {
+            for mut entry in std::mem::take(&mut directory.entries) {
+                if !root
+                    && matches!(entry.id, 0x02bc | 0x83bb | 0x8649)
+                    && let Some((kind, data)) = edit(entry.id, entry.kind, &entry.data)?
+                {
+                    *changed = true;
+                    if !data.is_empty() {
+                        directory.entries.push(Entry::owned(entry.id, kind, data));
+                    }
+                    continue;
+                }
+                if let Some(child) = &mut entry.child {
+                    visit(child, false, changed, edit)?;
+                }
+                for (_, child) in &mut entry.sub_ifds {
+                    visit(child, false, changed, edit)?;
+                }
+                directory.entries.push(entry);
+            }
+            if let Some(next) = &mut directory.next {
+                visit(next, false, changed, edit)?;
+            }
+            Ok(())
+        }
+
+        let mut changed = false;
+        if self.has_nested_tiff_blocks() {
+            visit(&mut self.root, true, &mut changed, &mut edit)?;
+        }
+        Ok(changed)
+    }
+}
+
 pub(crate) fn apply_file(
     tiff: Exif<'static>,
     edits: &[Edit],
     raw: &[RawEntry],
+    changed_blocks: bool,
     options: &WriteOptions,
 ) -> Result<(Option<TiffFile>, WriteReport), Error> {
     if (tiff.tiff_type != Some("TIFF")
@@ -101,7 +147,7 @@ pub(crate) fn apply_file(
     let rule = Mandatory::new(Some(&tiff), edits, None);
     let mut tiff = Some(tiff);
     let report = edit(&mut tiff, edits, options, None, false, true)?;
-    if !report.changed() && raw.is_empty() {
+    if !report.changed() && raw.is_empty() && !changed_blocks {
         return Ok((None, report));
     }
     let mut tiff = tiff.expect("TIFF stays parsed");

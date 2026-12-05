@@ -1,6 +1,7 @@
 //! TIFF files: the EXIF structure is the file, and IFD0 can hold XMP, IPTC,
 //! Photoshop resources and an ICC profile.
 
+use std::collections::HashSet;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
@@ -90,30 +91,56 @@ pub(crate) fn read(
     output.tags[1].display = Some(extension.to_ascii_lowercase());
     let embedded = tiff.tags(0, &mut output, options);
     let mut warnings = Vec::new();
-    // each block's tags go where its IFD0 entry is, as the reference reads
-    // them; the last block first, so earlier positions stay valid
-    for (id, at, block) in embedded.into_iter().rev() {
+    let mut iptc_count = 0;
+    let mut standard_seen = false;
+    let mut blocks = Vec::new();
+    for (id, directory, at, block) in embedded {
+        let standard_iptc = id == 0x83bb && directory == Group::Ifd0 && !standard_seen;
+        standard_seen |= standard_iptc;
         let mut found = Metadata::default();
         let messages = match id {
             0x02bc => xmp::extract(&block, &mut found),
             0x83bb => {
-                let current = photoshop::hex(&photoshop::md5(&block));
-                found
-                    .tags
-                    .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
+                if standard_iptc {
+                    let current = photoshop::hex(&photoshop::md5(&block));
+                    found
+                        .tags
+                        .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
+                }
                 iptc::extract(&block, &mut found, options.unknown_tags)
             }
-            0x8649 => {
-                let messages = photoshop::extract(&block, false, &mut found, options);
-                for tag in found.tags.iter_mut().filter(|tag| tag.group == Group::Iptc) {
-                    tag.location = Some("IPTC2".into());
-                }
-                messages
-            }
+            0x8649 => photoshop::extract(&block, false, &mut found, options),
             _ => icc::extract(&block, &mut found, options.unknown_tags),
         };
-        warnings.splice(0..0, messages);
-        output.tags.splice(at..at, found.tags);
+        if (id == 0x83bb && !standard_iptc)
+            || (id == 0x8649 && found.tags.iter().any(|tag| tag.group == Group::Iptc))
+        {
+            iptc_count += 1;
+            let location: Box<str> = format!("IPTC{}", iptc_count + 1).into();
+            for tag in found.tags.iter_mut().filter(|tag| tag.group == Group::Iptc) {
+                tag.location = Some(location.clone());
+            }
+        }
+        warnings.extend(messages);
+        blocks.push((at, found.tags));
+    }
+    // Insert each block at its IFD entry, starting with the last position.
+    for (at, tags) in blocks.into_iter().rev() {
+        output.tags.splice(at..at, tags);
+    }
+    // The last occurrence of a tag in the same XMP namespace is preferred.
+    if kind == "TIFF" {
+        let mut seen = HashSet::new();
+        for tag in output
+            .tags
+            .iter_mut()
+            .rev()
+            .filter(|tag| tag.group == Group::Xmp)
+        {
+            if !seen.insert((tag.location().to_owned(), tag.name().to_owned())) {
+                tag.priority = 0;
+            }
+        }
     }
     let digest = |group, name| output.get(&TagSelector::qualified(group, name));
     if let Some(current) = digest(Group::File, "CurrentIPTCDigest")
@@ -126,14 +153,6 @@ pub(crate) fn read(
         && let Some(end) = tiff.image_end(end).filter(|&end| end <= len)
     {
         let trailers = trailer::scan(input, end, len, false)?;
-        let mut iptc_count = output
-            .tags
-            .iter()
-            .filter(|tag| tag.group() == Group::Iptc)
-            .filter_map(|tag| tag.location().strip_prefix("IPTC")?.parse::<usize>().ok())
-            .max()
-            .unwrap_or(1)
-            .saturating_sub(1);
         warnings.extend(trailer::extract(
             input,
             &trailers,
@@ -183,7 +202,7 @@ pub(crate) fn rewrite(
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
     let mut budget = ReadOptions::default().max_metadata_bytes;
-    let (tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF", false)?;
+    let (mut tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF", false)?;
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
     // offset and a JpgFromRaw with full EXIF; port WriteJpgFromRaw and
     // PatchRawDataOffset to rewrite one
@@ -308,7 +327,11 @@ pub(crate) fn rewrite(
             &xmp_selected,
             &xmp_edit_only,
             &toolkit,
-            xmp::Carrier::Embedded,
+            if tiff.has_nested_tiff_blocks() {
+                xmp::Carrier::Tiff
+            } else {
+                xmp::Carrier::Embedded
+            },
             &mut warnings,
         )?;
         if let Some(packet) = packet {
@@ -319,13 +342,13 @@ pub(crate) fn rewrite(
     }
     let original_iptc = tiff.ifd0_entry(0x83bb);
     let original_irb = tiff.ifd0_entry(0x8649);
+    let iptc_selected: Vec<&Edit> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
     let mut new_iptc = None;
     let mut new_irb = None;
     if !iptc_edits.is_empty() {
-        let selected: Vec<&Edit> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
         let (block, mut applied) = iptc::apply(
             original_iptc,
-            &selected,
+            &iptc_selected,
             options.iptc_time_offset_minutes,
             &mut warnings,
         )?;
@@ -339,7 +362,7 @@ pub(crate) fn rewrite(
         {
             let (replacement, nested) = iptc::apply(
                 Some(block),
-                &selected,
+                &iptc_selected,
                 options.iptc_time_offset_minutes,
                 &mut warnings,
             )?;
@@ -413,7 +436,56 @@ pub(crate) fn rewrite(
         Vec::new()
     };
     let hd_photo = tiff.hdp_version.is_some();
-    let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, options)?;
+    let nested_changed = if xmp_selected.is_empty() && iptc_selected.is_empty() {
+        false
+    } else {
+        tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
+            0x02bc if !xmp_selected.is_empty() => {
+                let (packet, applied) = xmp::apply(
+                    Some(contents),
+                    &xmp_selected,
+                    &xmp_edit_only,
+                    &toolkit,
+                    xmp::Carrier::Tiff,
+                    &mut warnings,
+                )?;
+                save_outcomes(&mut outcomes, &xmp_edits, applied);
+                Ok(packet.map(|packet| (exif::Kind::Byte, packet.packet)))
+            }
+            0x83bb | 0x8649 if !iptc_selected.is_empty() => {
+                let block = if id == 0x8649 {
+                    photoshop::iptc_block(contents)?
+                } else {
+                    Some(contents)
+                };
+                let Some(block) = block else {
+                    return Ok(None);
+                };
+                let (replacement, applied) = iptc::apply(
+                    Some(block),
+                    &iptc_selected,
+                    options.iptc_time_offset_minutes,
+                    &mut warnings,
+                )?;
+                for ((index, _), applied) in iptc_edits.iter().zip(applied) {
+                    if applied {
+                        outcomes[*index] = EditOutcome::Applied;
+                    }
+                }
+                let Some(mut replacement) = replacement else {
+                    return Ok(None);
+                };
+                if id == 0x8649 {
+                    Ok(Some((kind, photoshop::with_iptc(contents, &replacement)?)))
+                } else {
+                    replacement.resize(replacement.len().next_multiple_of(kind.width()), 0);
+                    Ok(Some((kind, replacement)))
+                }
+            }
+            _ => Ok(None),
+        })?
+    };
+    let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, nested_changed, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
         if *outcome == EditOutcome::Applied {

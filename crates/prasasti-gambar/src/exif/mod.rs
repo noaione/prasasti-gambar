@@ -769,11 +769,11 @@ pub(crate) fn warn(exif: &Exif<'_>, offset: u64, output: &mut Metadata) {
     );
 }
 
-/// An IFD0 entry holding another metadata block (XMP, IPTC, Photoshop
-/// resources, ICC), the number of tags read before it, and its data.
-pub(crate) type Embedded = (u16, usize, Vec<u8>);
+/// The tag ID, directory group, insertion position and bytes of an IFD
+/// entry holding XMP, IPTC, Photoshop resources or ICC.
+pub(crate) type Embedded = (u16, Group, usize, Vec<u8>);
 
-/// Reads the EXIF tags. Returns the IFD0 entries that hold other metadata,
+/// Reads the EXIF tags. Returns the entries that hold other metadata,
 /// which a TIFF file reads in their place.
 pub(crate) fn extract(
     bytes: &[u8],
@@ -821,7 +821,7 @@ pub(crate) fn extract_psp(
         &parent(&exif.root, exif.order, None),
         output,
         options,
-        &mut Vec::new(),
+        (&mut Vec::new(), false),
     );
     Ok(())
 }
@@ -834,6 +834,13 @@ impl Exif<'_> {
 
     pub(crate) fn ifd0_kind(&self, id: u16) -> Option<Kind> {
         self.root.entry(id).map(|entry| entry.kind)
+    }
+
+    pub(crate) fn has_nested_tiff_blocks(&self) -> bool {
+        self.tiff_type == Some("TIFF")
+            && !self.big
+            && self.hdp_version.is_none()
+            && self.ifd0_entry(0xc612).is_none()
     }
 
     pub(crate) fn tags(
@@ -853,6 +860,7 @@ impl Exif<'_> {
             output.tags.push(order);
         }
         let mut embedded = Vec::new();
+        let nested = self.has_nested_tiff_blocks();
         let parent = parent(&self.root, self.order, self.block);
         collect_tags(
             &self.root,
@@ -861,7 +869,7 @@ impl Exif<'_> {
             &parent,
             output,
             options,
-            &mut embedded,
+            (&mut embedded, nested),
         );
         embedded
     }
@@ -966,25 +974,49 @@ fn collect_tags(
     parent: &Parent<'_>,
     output: &mut Metadata,
     options: &ReadOptions,
-    embedded: &mut Vec<Embedded>,
+    (embedded, nested): (&mut Vec<Embedded>, bool),
 ) {
     for entry in &directory.entries {
         if entry.id == 0x014a
             && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
         {
             for (_, child) in &entry.sub_ifds {
-                collect_tags(child, order, base, parent, output, options, embedded);
+                collect_tags(
+                    child,
+                    order,
+                    base,
+                    parent,
+                    output,
+                    options,
+                    (embedded, nested),
+                );
             }
             continue;
         }
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
-                collect_tags(child, order, base, parent, output, options, embedded);
+                collect_tags(
+                    child,
+                    order,
+                    base,
+                    parent,
+                    output,
+                    options,
+                    (embedded, nested),
+                );
             }
             continue;
         }
-        if directory.group == Group::Ifd0 && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773) {
-            embedded.push((entry.id, output.tags.len(), entry.data.to_vec()));
+        if (directory.group == Group::Ifd0 && entry.id == 0x8773)
+            || ((directory.group == Group::Ifd0 || nested)
+                && matches!(entry.id, 0x02bc | 0x83bb | 0x8649))
+        {
+            embedded.push((
+                entry.id,
+                directory.group,
+                output.tags.len(),
+                entry.data.to_vec(),
+            ));
             continue;
         }
         if matches!(entry.id, 0x87af..=0x87b1) {
@@ -1186,7 +1218,15 @@ fn collect_tags(
         ));
     }
     if let Some(next) = &directory.next {
-        collect_tags(next, order, base, parent, output, options, embedded);
+        collect_tags(
+            next,
+            order,
+            base,
+            parent,
+            output,
+            options,
+            (embedded, nested),
+        );
     }
 }
 

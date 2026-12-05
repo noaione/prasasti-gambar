@@ -107,6 +107,116 @@ fn shared_names_reach_existing_xmp_copies() {
 }
 
 #[test]
+fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
+    use md5::{Digest, Md5};
+    use metagambar::{Edit, Group};
+
+    // Both pages carry TIFF IPTC, Photoshop IPTC and a Dublin Core title.
+    let original = include_bytes!("data/tiff-metadata-precedence.tif").as_slice();
+    let xml = include_bytes!("data/tiff-metadata-precedence-xml.tif").as_slice();
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let image = read_bytes(original, &Default::default()).unwrap();
+    assert!(image.diagnostics().is_empty());
+    assert_eq!(
+        image
+            .select(&city)
+            .map(|tag| (tag.location(), tag.display_value()))
+            .collect::<Vec<_>>(),
+        [
+            ("IPTC", "Main IPTC".into()),
+            ("IPTC2", "Main IRB".into()),
+            ("IPTC3", "Page IPTC".into()),
+            ("IPTC4", "Page IRB".into()),
+        ]
+    );
+    assert_eq!(
+        image
+            .select(&title)
+            .map(|tag| tag.display_value())
+            .collect::<Vec<_>>(),
+        ["Page One", "Page Two"]
+    );
+    for (name, expected) in [("City", "Main IPTC"), ("Title", "Page Two")] {
+        let selector = TagSelector::named(name);
+        let tag = image.get(&selector).unwrap();
+        assert_eq!(tag.value(), &Value::from(expected));
+        assert_eq!(tag.display_value(), expected);
+    }
+
+    // ExifTool 13.64 updates all copies for each of these edits.
+    for (source, edit, digest) in [
+        (
+            original,
+            Edit::set(TagSelector::named("City"), "Updated"),
+            "6030c30a2846ea97490abe0e1261dd4e",
+        ),
+        (
+            original,
+            Edit::set(TagSelector::named("Title"), "Updated"),
+            "269db004410c463b66d7e14eb53d31fa",
+        ),
+        (
+            original,
+            Edit::remove(city),
+            "b1305c7eac9366d10658abe0c89a3437",
+        ),
+        (
+            original,
+            Edit::remove(title),
+            "06614d73c13cc1970087e6cf1d2563f8",
+        ),
+        (
+            original,
+            Edit::set(TagSelector::qualified(Group::Xmp, "Description"), "Added"),
+            "330d0ba05036546a1632d09a064af339",
+        ),
+        (
+            original,
+            Edit::set(TagSelector::qualified(Group::Iptc, "Headline"), "Added"),
+            "5411ea40540d5c6f749110feeefea2af",
+        ),
+        (
+            xml,
+            Edit::set(TagSelector::named("Title"), "Updated"),
+            "269db004410c463b66d7e14eb53d31fa",
+        ),
+    ] {
+        let mut out = Vec::new();
+        let mut options = metagambar::WriteOptions::default();
+        options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+        let report = metagambar::rewrite(
+            &mut std::io::Cursor::new(source),
+            &mut out,
+            &metagambar::EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        assert!(report.changed());
+        let actual: String = Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(actual, digest);
+        let strips = |bytes: &[u8]| {
+            let info = read_bytes(bytes, &Default::default()).unwrap();
+            [Group::Ifd0, Group::Ifd1].map(|group| {
+                let number = |name| {
+                    info.get(&TagSelector::qualified(group, name))
+                        .unwrap()
+                        .value()
+                        .as_u64()
+                        .unwrap() as usize
+                };
+                let at = number("StripOffsets");
+                bytes[at..at + number("StripByteCounts")].to_vec()
+            })
+        };
+        assert_eq!(strips(&out), strips(source));
+    }
+}
+
+#[test]
 fn edits_move_every_strip() {
     use metagambar::{Edit, EditPlan, rewrite};
     use std::io::Cursor;

@@ -81,7 +81,7 @@ impl Family {
         let messages = match self {
             Self::Exif => match exif::extract(data, at, output, options) {
                 Ok(embedded) => {
-                    for (id, position, block) in embedded.into_iter().rev() {
+                    for (id, _, position, block) in embedded.into_iter().rev() {
                         let mut found = Metadata::default();
                         match id {
                             0x02bc => Self::Xmp,

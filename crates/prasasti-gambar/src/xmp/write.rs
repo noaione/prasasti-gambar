@@ -1021,8 +1021,10 @@ pub(crate) enum Carrier {
     /// A size-limited segment such as JPEG APP1: large properties go last
     /// and may move to extended XMP.
     Segment(usize),
-    /// A block inside another file, such as a TIFF tag: padded, no limit.
+    /// A block inside another file: padded, no limit.
     Embedded,
+    /// A classic TIFF tag, written as an XMP packet.
+    Tiff,
     /// PNG packets are read-only and omit padding.
     ReadOnly,
     /// An XMP file: never padded, and kept when it is empty.
@@ -1043,7 +1045,7 @@ pub(crate) fn apply(
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let max_len = match carrier {
         Carrier::Segment(max) => Some(max),
-        Carrier::Embedded | Carrier::ReadOnly | Carrier::File => None,
+        Carrier::Embedded | Carrier::Tiff | Carrier::ReadOnly | Carrier::File => None,
     };
     let mut packet = match existing.filter(|data| !data.is_empty()) {
         Some(data) => capture(data)
@@ -1058,6 +1060,10 @@ pub(crate) fn apply(
             no_xmpmeta: false,
         },
     };
+    if matches!(carrier, Carrier::Tiff) {
+        packet.no_xpacket = false;
+        packet.xml = false;
+    }
 
     // the last edit of a tag wins; outcomes are shared by its edits
     let mut changes: Vec<Change> = Vec::new();
