@@ -590,6 +590,12 @@ fn stream_key(name: &str) -> &str {
         "Current User",
         "Preview",
         "Property",
+        "WordDocument",
+        "0Table",
+        "1Table",
+        "Contents",
+        "BasicFileInfo",
+        "IeImg",
     ];
     if let Some(known) = KNOWN.iter().find(|known| **known == name) {
         return known;
@@ -603,6 +609,12 @@ fn stream_key(name: &str) -> &str {
                     && hex
                         .bytes()
                         .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            })
+        })
+        .or_else(|| {
+            // embedded image instances, such as IeImg_0001
+            name.rsplit_once('_').filter(|(_, digits)| {
+                digits.len() == 4 && digits.bytes().all(|byte| byte.is_ascii_digit())
             })
         })
         .map(|(stem, _)| stem);
@@ -1021,7 +1033,8 @@ pub(super) fn read(
 
     let mut mini_stream: Option<Vec<u8>> = None;
     let mut state = State::default();
-    for entry in directory.as_chunks::<128>().0 {
+    let mut document = super::fpx_doc::Document::default();
+    for (index, entry) in directory.as_chunks::<128>().0.iter().enumerate() {
         let kind_byte = entry[0x42];
         if kind_byte == 0 {
             continue;
@@ -1059,10 +1072,13 @@ pub(super) fn read(
             };
             mini_stream = Some(stream);
         }
-        // shortcut: Word tables, FLA contents and embedded-document numbering
-        // are not read, port them with fixtures
+        document.entry(index, entry, order);
         let stream = stream_key(&name);
         if Table::of(stream).is_none()
+            && !matches!(
+                stream,
+                "WordDocument" | "0Table" | "1Table" | "Contents" | "BasicFileInfo" | "IeImg"
+            )
             && !matches!(
                 stream,
                 "\u{1}CompObj"
@@ -1099,55 +1115,41 @@ pub(super) fn read(
         if data.is_empty() {
             continue;
         }
+        let before = output.tags.len();
         match stream {
-            _ if Table::of(stream).is_some() => {
-                image_stream(stream, &data, &mut output, &mut state, options)
+            // subdirectories get the whole sector-padded stream
+            "WordDocument" | "Contents" => {
+                document.stream(index, &name, stream, &data, order, &mut output);
             }
-            _ if (stream_size as usize) > data.len() => warn(&mut output, 0, "Truncated object"),
-            "\u{1}CompObj" => {
-                if let Some(length) = data.get(0x1c..0x20).map(|bytes| order.u32(bytes)) {
-                    push(&mut output, "CompObjUserTypeLen", length.into(), None);
-                    if let Some(text) = data.get(0x20..0x20 + length as usize) {
-                        let text = string(text);
-                        state.user_type = Some(text.clone());
-                        push(&mut output, "CompObjUserType", text.into(), None);
-                    }
+            "0Table" | "1Table" | "BasicFileInfo" | "IeImg" => {
+                if (stream_size as usize) > data.len() {
+                    warn(&mut output, 0, "Truncated object");
+                } else {
+                    data.truncate(stream_size as usize);
+                    document.stream(index, &name, stream, &data, order, &mut output);
                 }
             }
-            "ICC Profile 0001" if data.len() > 0x1c => {
-                data.truncate(stream_size as usize);
-                Family::Icc.extract(&data[0x1c..], 0, &mut output, options);
-            }
-            "Current User" => {
-                data.truncate(stream_size as usize);
-                if data.len() >= 12 {
-                    let size = ByteOrder::Little.u32(&data[4..]) as usize;
-                    let at = ByteOrder::Little.u32(&data[8..]) as usize;
-                    if let Some(len) = size.checked_sub(at + 4)
-                        && data.len() >= size + 8
-                    {
-                        let user = &data[8 + at..8 + at + len];
-                        push(&mut output, "CurrentUser", string(user).into(), None);
-                    }
-                }
-            }
-            "\u{5}Screen Nail" | "Audio Stream" | "Property" | "Subimage 0000 Header" => {
-                data.truncate(stream_size as usize);
-                image_stream(stream, &data, &mut output, &mut state, options);
-            }
-            "Preview" => {
-                data.truncate(stream_size as usize);
-                if data.len() > 47 && data[47..].starts_with(b"\xff\xd8\xff") {
-                    push(
-                        &mut output,
-                        "PreviewImage",
-                        Value::Bytes(data[47..].to_vec()),
-                        None,
-                    );
-                }
-            }
-            _ => {}
+            _ => other_stream(
+                stream,
+                stream_size,
+                data,
+                order,
+                &mut output,
+                &mut state,
+                options,
+            ),
         }
+        document.found(index, before..output.tags.len());
+    }
+    let file_type = document.finish(order, &mut output);
+    if let Some(file_type) = file_type {
+        // the raw extension is the type name; it prints in lower case
+        return Ok(finish_as(
+            output,
+            &file_type.name,
+            &file_type.name,
+            &file_type.mime,
+        ));
     }
     let kind = if kind == "FPX" {
         // the reference names the file after the application that wrote it
@@ -1164,6 +1166,66 @@ pub(super) fn read(
     Ok(finish(output, kind))
 }
 
+fn other_stream(
+    stream: &str,
+    stream_size: u32,
+    mut data: Vec<u8>,
+    order: ByteOrder,
+    output: &mut Metadata,
+    state: &mut State,
+    options: &ReadOptions,
+) {
+    {
+        match stream {
+            _ if Table::of(stream).is_some() => image_stream(stream, &data, output, state, options),
+            _ if (stream_size as usize) > data.len() => warn(output, 0, "Truncated object"),
+            "\u{1}CompObj" => {
+                if let Some(length) = data.get(0x1c..0x20).map(|bytes| order.u32(bytes)) {
+                    push(output, "CompObjUserTypeLen", length.into(), None);
+                    if let Some(text) = data.get(0x20..0x20 + length as usize) {
+                        let text = string(text);
+                        state.user_type = Some(text.clone());
+                        push(output, "CompObjUserType", text.into(), None);
+                    }
+                }
+            }
+            "ICC Profile 0001" if data.len() > 0x1c => {
+                data.truncate(stream_size as usize);
+                Family::Icc.extract(&data[0x1c..], 0, output, options);
+            }
+            "Current User" => {
+                data.truncate(stream_size as usize);
+                if data.len() >= 12 {
+                    let size = ByteOrder::Little.u32(&data[4..]) as usize;
+                    let at = ByteOrder::Little.u32(&data[8..]) as usize;
+                    if let Some(len) = size.checked_sub(at + 4)
+                        && data.len() >= size + 8
+                    {
+                        let user = &data[8 + at..8 + at + len];
+                        push(output, "CurrentUser", string(user).into(), None);
+                    }
+                }
+            }
+            "\u{5}Screen Nail" | "Audio Stream" | "Property" | "Subimage 0000 Header" => {
+                data.truncate(stream_size as usize);
+                image_stream(stream, &data, output, state, options);
+            }
+            "Preview" => {
+                data.truncate(stream_size as usize);
+                if data.len() > 47 && data[47..].starts_with(b"\xff\xd8\xff") {
+                    push(
+                        output,
+                        "PreviewImage",
+                        Value::Bytes(data[47..].to_vec()),
+                        None,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn stream_name(stream: &str) -> &str {
     match stream {
         "\u{5}SummaryInformation" => "SummaryInfo",
@@ -1175,13 +1237,17 @@ fn stream_name(stream: &str) -> &str {
     }
 }
 
-fn finish(mut output: Metadata, kind: String) -> Metadata {
+fn finish(output: Metadata, kind: String) -> Metadata {
     let mime = TYPES
         .iter()
         .chain(OTHER_TYPES)
         .find_map(|(name, mime)| (*name == kind).then_some(*mime))
         .unwrap_or("image/vnd.fpx");
-    let mut file = blocks::file(&kind, &kind, mime);
+    finish_as(output, &kind, &kind, mime)
+}
+
+fn finish_as(mut output: Metadata, kind: &str, extension: &str, mime: &str) -> Metadata {
+    let mut file = blocks::file(kind, extension, mime);
     file.tags.append(&mut output.tags);
     file.diagnostics = output.diagnostics;
     file
@@ -1231,7 +1297,7 @@ fn utf16(bytes: &[u8], order: ByteOrder) -> String {
     String::from_utf16_lossy(&units)
 }
 
-fn time_span(seconds: f64) -> String {
+pub(super) fn time_span(seconds: f64) -> String {
     if seconds == 0.0 {
         return "0".into();
     }

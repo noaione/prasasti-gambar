@@ -104,9 +104,6 @@ match in standalone and stacked cases.
 
 ## 4. finish the remaining non-camera work
 
-- Finish the remaining compound-document coverage in
-  [the FPX reader](../src/formats/fpx.rs), including Word tables, FLA contents
-  and embedded-document numbering. FlashPix image property sets are covered.
 - Complete the non-camera writable and creatable formats in
   [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
   tracks and timed metadata, PDF, PostScript/EPS, PSD, InDesign, standalone
