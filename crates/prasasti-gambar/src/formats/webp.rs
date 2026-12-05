@@ -366,16 +366,25 @@ pub(crate) fn rewrite(
     }
     let mut exif_prefix = false;
     let mut initial_warnings = Vec::new();
-    let clears_exif = edits.iter().any(|edit| matches!(edit, Edit::ClearExif));
+    let clears_exif = edits
+        .iter()
+        .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all());
     let clears_icc = edits
         .iter()
         .rev()
         .find(|edit| Family::Icc.writes(edit))
-        .is_some_and(|edit| matches!(edit, Edit::Remove(_)));
-    let clear_jumbf = edits.iter().any(super::jumbf::removes_all);
+        .is_some_and(|edit| {
+            matches!(edit, Edit::Remove(_))
+                || (edit.is_clear_all() && !edit.keeps_block(crate::KeepBlock::Icc))
+        });
+    let clear_jumbf = edits.iter().any(|edit| {
+        super::jumbf::removes_all(edit)
+            || (edit.is_clear_all() && !edit.keeps_block(crate::KeepBlock::Jumbf))
+    });
     let remove_jumbf = clear_jumbf && chunks.iter().any(|chunk| &chunk.id == b"C2PA");
+    let has_pure_jumbf = edits.iter().any(super::jumbf::removes_all);
     let shared;
-    let family_edits = if clear_jumbf {
+    let family_edits = if has_pure_jumbf {
         shared = edits
             .iter()
             .filter(|edit| !super::jumbf::removes_all(edit))
@@ -430,6 +439,15 @@ pub(crate) fn rewrite(
         .map(|edit| {
             if super::jumbf::removes_all(edit) {
                 if remove_jumbf {
+                    crate::EditOutcome::Applied
+                } else {
+                    crate::EditOutcome::Absent
+                }
+            } else if edit.is_clear_all() {
+                let outcome = family_outcomes.next().expect("one outcome per family edit");
+                if (remove_jumbf && !edit.keeps_block(crate::KeepBlock::Jumbf))
+                    || outcome == crate::EditOutcome::Applied
+                {
                     crate::EditOutcome::Applied
                 } else {
                     crate::EditOutcome::Absent

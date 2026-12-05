@@ -255,10 +255,12 @@ pub(crate) fn rewrite(
         .filter(|(_, family)| *family == Family::Exif)
         .nth(1)
         .is_some();
-    let clears_exif = edits.iter().any(|edit| matches!(edit, Edit::ClearExif));
-    let edits_exif = edits
+    let clears_exif = edits
         .iter()
-        .any(|edit| !matches!(edit, Edit::ClearExif) && Family::Exif.writes(edit));
+        .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all());
+    let edits_exif = edits.iter().any(|edit| {
+        !matches!(edit, Edit::ClearExif) && !edit.is_clear_all() && Family::Exif.writes(edit)
+    });
     if multiple_exif && edits_exif && !clears_exif {
         return Err(Error::UnsafeRewrite(
             "IFD0 pointer references previous IFD0 directory",

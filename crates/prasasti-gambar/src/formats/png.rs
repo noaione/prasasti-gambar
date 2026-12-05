@@ -7,8 +7,8 @@ use std::ops::Range;
 
 use super::blocks::{self, Family, compress, decompress};
 use crate::{
-    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions,
-    WriteReport, exif, iptc, photoshop, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
+    WriteOptions, WriteReport, exif, iptc, photoshop, xmp,
 };
 
 const PNG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
@@ -754,8 +754,28 @@ fn rewrite_profiles(
         } else {
             continue;
         };
-        if family == Family::Exif && edits.iter().any(|edit| matches!(edit, Edit::ClearExif)) {
+        if family == Family::Exif
+            && edits
+                .iter()
+                .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all())
+        {
             // The reference removes legacy EXIF only if a write is published.
+            replacements.push((index, family, Vec::new()));
+            continue;
+        }
+        if edits.iter().any(|edit| {
+            edit.is_clear_all()
+                && !match family {
+                    Family::Iptc => {
+                        edit.keeps_block(crate::KeepBlock::Iptc)
+                            || edit.keeps_block(crate::KeepBlock::Photoshop)
+                    }
+                    Family::Icc => edit.keeps_block(crate::KeepBlock::Icc),
+                    Family::Xmp => edit.keeps_block(crate::KeepBlock::Xmp),
+                    Family::Irb => edit.keeps_block(crate::KeepBlock::Photoshop),
+                    Family::Exif => false,
+                }
+        }) {
             replacements.push((index, family, Vec::new()));
             continue;
         }
@@ -1053,6 +1073,14 @@ fn copy(
     Ok(())
 }
 
+pub(crate) fn writes_tag(selector: &TagSelector) -> bool {
+    selector.group.is_none_or(|group| group == Group::Png)
+        && (NativeField::find(selector).is_some()
+            || TEXT_KEYS
+                .iter()
+                .any(|(_, name)| selector.name.eq_ignore_ascii_case(name)))
+}
+
 pub(crate) fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,
@@ -1095,7 +1123,37 @@ pub(crate) fn rewrite(
     let mut shared_positions = Vec::new();
     let mut secondary = Vec::new();
     let mut remove_jumbf = false;
+    let clear_pos = edits.iter().rposition(Edit::is_clear_all);
+    let drop_text = clear_pos.is_some_and(|pos| !edits[pos].keeps_block(crate::KeepBlock::PngText));
+    let mut dropped_extra = false;
     for (index, edit) in edits.iter().enumerate() {
+        if edit.is_clear_all() {
+            if !edit.keeps_block(crate::KeepBlock::Jumbf)
+                && chunks.iter().any(|chunk| &chunk.id == b"caBX")
+            {
+                text_outcomes[index] = EditOutcome::Applied;
+                remove_jumbf = true;
+            }
+            if !edit.keeps_block(crate::KeepBlock::PngText) {
+                text.clear();
+                native.clear();
+                requested_icc_name = None;
+                for (chunk_idx, chunk) in chunks.iter().enumerate() {
+                    if &chunk.id == b"tIME"
+                        || (matches!(&chunk.id, b"tEXt" | b"zTXt" | b"iTXt")
+                            && kinds[chunk_idx].is_none())
+                    {
+                        dropped_extra = true;
+                        text_outcomes[index] = EditOutcome::Applied;
+                        break;
+                    }
+                }
+            }
+            shared.push(edit.clone());
+            shared_positions.push(index);
+            secondary.push(false);
+            continue;
+        }
         if super::jumbf::removes_all(edit) {
             if chunks.iter().any(|chunk| &chunk.id == b"caBX") {
                 text_outcomes[index] = EditOutcome::Applied;
@@ -1184,9 +1242,14 @@ pub(crate) fn rewrite(
     // The reference edits each chunk of a repeated family on its own, but
     // fails on repeated EXIF (its second IFD0 "references previous IFD0
     // directory") unless the EXIF edits only clear it.
-    let clears_exif = shared.iter().any(|edit| matches!(edit, Edit::ClearExif))
+    let clears_exif = shared
+        .iter()
+        .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all())
         && shared.iter().zip(&secondary).all(|(edit, secondary)| {
-            *secondary || matches!(edit, Edit::ClearExif) || !Family::Exif.writes(edit)
+            *secondary
+                || matches!(edit, Edit::ClearExif)
+                || edit.is_clear_all()
+                || !Family::Exif.writes(edit)
         });
     let found = |family| {
         kinds
@@ -1338,6 +1401,15 @@ pub(crate) fn rewrite(
 
     let mut added = vec![Vec::new(); chunks.len()];
     let mut replacements = vec![None; chunks.len()];
+    if drop_text && dropped_extra {
+        for (index, chunk) in chunks.iter().enumerate() {
+            if &chunk.id == b"tIME"
+                || (matches!(&chunk.id, b"tEXt" | b"zTXt" | b"iTXt") && kinds[index].is_none())
+            {
+                replacements[index] = Some(Vec::new());
+            }
+        }
+    }
     let raw_icc = raw.iter().any(|(_, family, _)| *family == Family::Icc);
     for (index, _, bytes) in raw {
         replacements[index] = Some(bytes);

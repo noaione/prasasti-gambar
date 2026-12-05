@@ -219,6 +219,8 @@ pub(crate) fn rewrite(
             "Panasonic RAW files are not rewritten yet",
         ));
     }
+    let clear_pos = edits.iter().rposition(Edit::is_clear_all);
+    let active_offset = clear_pos.map_or(0, |pos| pos + 1);
     let mut exif_edits = Vec::new();
     let mut xmp_edits = Vec::new();
     let mut xmp_edit_only = Vec::new();
@@ -227,8 +229,12 @@ pub(crate) fn rewrite(
     let mut icc_edits = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut exif_positions = Vec::new();
+    if let Some(pos) = clear_pos {
+        exif_positions.push(pos);
+        exif_edits.push(Edit::ClearExif);
+    }
     // MIE trailers take their own tags and the unqualified names of others
-    let mie_indices: Vec<usize> = (0..edits.len())
+    let mie_indices: Vec<usize> = (active_offset..edits.len())
         .filter(|index| mie::takes(&edits[*index]))
         .collect();
     let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &edits[*index]).collect();
@@ -247,7 +253,7 @@ pub(crate) fn rewrite(
         .collect();
     let mie_plan = mie::plan(&mie_edits, &mie_secondary)?;
     // FotoStation and PhotoMechanic trailers edit their soft-edit tags
-    let soft_indices: Vec<usize> = (0..edits.len())
+    let soft_indices: Vec<usize> = (active_offset..edits.len())
         .filter(|index| soft::takes(&edits[*index]))
         .collect();
     let soft_edits: Vec<&Edit> = soft_indices.iter().map(|index| &edits[*index]).collect();
@@ -267,71 +273,106 @@ pub(crate) fn rewrite(
         .collect();
     let soft_plan = soft::plan(&soft_edits, &soft_secondary)?;
     for (index, edit) in edits.iter().enumerate() {
-        if is_clear_trailer(edit)
+        if edit.is_clear_all()
+            || is_clear_trailer(edit)
             || edit.selector().is_some_and(|selector| {
                 selector.group == Some(Group::Mie) || selector.group.is_some() && soft::takes(edit)
             })
         {
             continue;
         }
+        let active = index >= active_offset;
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
             Edit::AddItems(selector, value) | Edit::RemoveItems(selector, value) => {
                 if exif::writes(selector) {
-                    exif_positions.push(index);
-                    exif_edits.push(edit.clone());
-                    if xmp::shadows(selector) {
+                    if active {
+                        exif_positions.push(index);
+                        exif_edits.push(edit.clone());
+                    }
+                    if xmp::shadows(selector) && active {
                         xmp_edits.push((index, (selector, Some(value))));
                         xmp_edit_only.push(!exif::avoided(selector));
                     }
                 } else if iptc::writes(selector) {
-                    iptc_edits.push((index, edit));
-                    if xmp::shadows(selector) {
+                    if active {
+                        iptc_edits.push((index, edit));
+                    }
+                    if xmp::shadows(selector) && active {
                         xmp_edits.push((index, (selector, Some(value))));
                         xmp_edit_only.push(!exif::avoided(selector));
                     }
                 } else if xmp::writes(selector) {
-                    xmp_edits.push((index, (selector, Some(value))));
-                    xmp_edit_only.push(exif::outranks_xmp(selector));
+                    if active {
+                        xmp_edits.push((index, (selector, Some(value))));
+                        xmp_edit_only.push(exif::outranks_xmp(selector));
+                    }
                 } else if !mie::writes(selector) && !soft::writes(selector) {
                     return Err(Error::UnsupportedTag(selector.clone()));
                 }
                 continue;
             }
             Edit::ClearExif => {
-                exif_positions.push(index);
-                exif_edits.push(edit.clone());
+                if active {
+                    exif_positions.push(index);
+                    exif_edits.push(edit.clone());
+                }
                 continue;
             }
+            Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("handled above"),
         };
         let shared = exif::writes(selector) || iptc::writes(selector);
-        if shared && xmp::shadows(selector) {
+        if shared && xmp::shadows(selector) && active {
             xmp_edits.push((index, (selector, value)));
             xmp_edit_only.push(!exif::avoided(selector));
         }
         if exif::writes(selector) {
-            exif_positions.push(index);
-            exif_edits.push(edit.clone());
+            if active {
+                exif_positions.push(index);
+                exif_edits.push(edit.clone());
+            }
         } else if iptc::writes(selector) {
-            iptc_edits.push((index, edit));
+            if active {
+                iptc_edits.push((index, edit));
+            }
         } else if photoshop::writes_digest(selector) {
-            digest_edits.push((index, (selector, value)));
+            if active {
+                digest_edits.push((index, (selector, value)));
+            }
         } else if icc::writes(selector) {
-            icc_edits.push((index, (selector, value)));
+            if active {
+                icc_edits.push((index, (selector, value)));
+            }
         } else if xmp::writes(selector) {
-            xmp_edits.push((index, (selector, value)));
-            xmp_edit_only.push(exif::outranks_xmp(selector));
+            if active {
+                xmp_edits.push((index, (selector, value)));
+                xmp_edit_only.push(exif::outranks_xmp(selector));
+            }
         } else if !mie::writes(selector) && !soft::writes(selector) {
             return Err(Error::UnsupportedTag(selector.clone()));
         }
     }
+    let keep_xmp = clear_pos.is_some_and(|pos| edits[pos].keeps_block(crate::KeepBlock::Xmp));
+    let keep_iptc = clear_pos.is_some_and(|pos| edits[pos].keeps_block(crate::KeepBlock::Iptc));
+    let keep_photoshop =
+        clear_pos.is_some_and(|pos| edits[pos].keeps_block(crate::KeepBlock::Photoshop));
+    let keep_icc = clear_pos.is_some_and(|pos| edits[pos].keeps_block(crate::KeepBlock::Icc));
     let mut raw = Vec::new();
     let mut warnings = Vec::new();
+    let mut cleared_blocks = false;
     let toolkit = xmp::toolkit(options);
     let xmp_selected: Vec<&Edit> = xmp_edits.iter().map(|(index, _)| &edits[*index]).collect();
     if !xmp_edits.is_empty() {
-        let existing = tiff.ifd0_entry(0x02bc);
+        let existing = if clear_pos.is_some() && !keep_xmp {
+            None
+        } else {
+            tiff.ifd0_entry(0x02bc)
+        };
+        if clear_pos.is_some() && !keep_xmp && tiff.ifd0_entry(0x02bc).is_some() {
+            cleared_blocks = true;
+            raw.push((0x02bc, exif::Kind::Byte, None));
+        }
         let (packet, applied) = xmp::apply(
             existing,
             &xmp_selected,
@@ -346,12 +387,26 @@ pub(crate) fn rewrite(
         )?;
         if let Some(packet) = packet {
             let packet = Some(packet.packet).filter(|packet| !packet.is_empty());
+            raw.retain(|(id, ..)| *id != 0x02bc);
             raw.push((0x02bc, exif::Kind::Byte, packet));
         }
         save_outcomes(&mut outcomes, &xmp_edits, applied);
+    } else if clear_pos.is_some() && !keep_xmp && tiff.ifd0_entry(0x02bc).is_some() {
+        cleared_blocks = true;
+        raw.push((0x02bc, exif::Kind::Byte, None));
     }
-    let original_iptc = tiff.ifd0_entry(0x83bb);
-    let original_irb = tiff.ifd0_entry(0x8649);
+    let raw_iptc = tiff.ifd0_entry(0x83bb);
+    let raw_irb = tiff.ifd0_entry(0x8649);
+    let original_iptc = if clear_pos.is_some() && !keep_iptc {
+        None
+    } else {
+        raw_iptc
+    };
+    let original_irb = if clear_pos.is_some() && !keep_photoshop {
+        None
+    } else {
+        raw_irb
+    };
     let iptc_selected: Vec<&Edit> = iptc_edits.iter().map(|(_, edit)| *edit).collect();
     let mut new_iptc = None;
     let mut new_irb = None;
@@ -403,6 +458,9 @@ pub(crate) fn rewrite(
             exif::Kind::Long,
             Some(block).filter(|bytes| !bytes.is_empty()),
         ));
+    } else if clear_pos.is_some() && !keep_iptc && raw_iptc.is_some() {
+        cleared_blocks = true;
+        raw.push((0x83bb, exif::Kind::Long, None));
     }
     if let Some(irb) = new_irb {
         raw.push((
@@ -410,11 +468,22 @@ pub(crate) fn rewrite(
             tiff.ifd0_kind(0x8649).unwrap_or(exif::Kind::Byte),
             Some(irb).filter(|bytes| !bytes.is_empty()),
         ));
+    } else if clear_pos.is_some() && !keep_photoshop && !keep_iptc && raw_irb.is_some() {
+        cleared_blocks = true;
+        raw.push((
+            0x8649,
+            tiff.ifd0_kind(0x8649).unwrap_or(exif::Kind::Byte),
+            None,
+        ));
     }
     let mut icc_meta = None;
     let mut icc_deleted_warned = false;
     if !icc_edits.is_empty() {
-        let present = tiff.ifd0_entry(0x8773).is_some();
+        let present = if clear_pos.is_some() && !keep_icc {
+            false
+        } else {
+            tiff.ifd0_entry(0x8773).is_some()
+        };
         let (replacement, applied) = icc::apply(present, values(&icc_edits))?;
         if applied.contains(&true)
             && let Some(replacement) = replacement
@@ -429,10 +498,27 @@ pub(crate) fn rewrite(
                 exif::Kind::Undefined,
                 replacement.map(<[u8]>::to_vec),
             ));
+        } else if clear_pos.is_some() && !keep_icc && tiff.ifd0_entry(0x8773).is_some() {
+            cleared_blocks = true;
+            icc_deleted_warned = true;
+            warnings.push(icc::DELETED_WARNING.to_owned());
+            raw.push((0x8773, exif::Kind::Undefined, None));
         }
         save_outcomes(&mut outcomes, &icc_edits, applied);
+    } else if clear_pos.is_some() && !keep_icc && tiff.ifd0_entry(0x8773).is_some() {
+        cleared_blocks = true;
+        icc_deleted_warned = true;
+        warnings.push(icc::DELETED_WARNING.to_owned());
+        raw.push((0x8773, exif::Kind::Undefined, None));
     }
-    let clear_trailer = edits.iter().any(is_clear_trailer);
+    if let Some(pos) = clear_pos
+        && cleared_blocks
+    {
+        outcomes[pos] = EditOutcome::Applied;
+    }
+    let clear_trailer = clear_pos
+        .is_some_and(|pos| !edits[pos].keeps_block(crate::KeepBlock::Trailer))
+        || edits.iter().any(is_clear_trailer);
     let mut has_image_end = false;
     let (trailers, blocked_oneplus) = if tiff.tiff_type == Some("TIFF")
         && !tiff.big
@@ -451,71 +537,137 @@ pub(crate) fn rewrite(
         (Vec::new(), false)
     };
     let hd_photo = tiff.hdp_version.is_some();
-    let nested_changed =
-        if xmp_selected.is_empty() && iptc_selected.is_empty() && icc_edits.is_empty() {
-            false
-        } else {
-            tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
-                0x02bc if !xmp_selected.is_empty() => {
-                    let (packet, applied) = xmp::apply(
-                        Some(contents),
-                        &xmp_selected,
-                        &xmp_edit_only,
-                        &toolkit,
-                        xmp::Carrier::Tiff,
-                        &mut warnings,
-                    )?;
-                    save_outcomes(&mut outcomes, &xmp_edits, applied);
-                    Ok(packet.map(|packet| (exif::Kind::Byte, packet.packet)))
+    let nested_clear =
+        clear_pos.is_some() && (!keep_xmp || !keep_iptc || !keep_photoshop || !keep_icc);
+    let mut nested_cleared = false;
+    let nested_changed = if !nested_clear
+        && xmp_selected.is_empty()
+        && iptc_selected.is_empty()
+        && icc_edits.is_empty()
+    {
+        false
+    } else {
+        tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
+            0x02bc if clear_pos.is_some() && !keep_xmp && xmp_selected.is_empty() => {
+                nested_cleared = true;
+                Ok(Some((kind, Vec::new())))
+            }
+            0x02bc if !xmp_selected.is_empty() => {
+                if clear_pos.is_some() && !keep_xmp {
+                    nested_cleared = true;
                 }
-                0x83bb if !iptc_selected.is_empty() => {
-                    let (replacement, applied) = iptc::apply(
-                        Some(contents),
-                        &iptc_selected,
-                        options.iptc_time_offset_minutes,
-                        &mut warnings,
-                    )?;
-                    save_outcomes(&mut outcomes, &iptc_edits, applied);
-                    let Some(mut replacement) = replacement else {
-                        return Ok(None);
-                    };
-                    replacement.resize(replacement.len().next_multiple_of(kind.width()), 0);
-                    Ok(Some((kind, replacement)))
+                let (packet, applied) = xmp::apply(
+                    if clear_pos.is_some() && !keep_xmp {
+                        None
+                    } else {
+                        Some(contents)
+                    },
+                    &xmp_selected,
+                    &xmp_edit_only,
+                    &toolkit,
+                    xmp::Carrier::Tiff,
+                    &mut warnings,
+                )?;
+                save_outcomes(&mut outcomes, &xmp_edits, applied);
+                Ok(packet
+                    .map(|packet| (exif::Kind::Byte, packet.packet))
+                    .or_else(|| (clear_pos.is_some() && !keep_xmp).then(|| (kind, Vec::new()))))
+            }
+            0x83bb if clear_pos.is_some() && !keep_iptc && iptc_selected.is_empty() => {
+                nested_cleared = true;
+                Ok(Some((kind, Vec::new())))
+            }
+            0x83bb if !iptc_selected.is_empty() => {
+                if clear_pos.is_some() && !keep_iptc {
+                    nested_cleared = true;
                 }
-                0x8649 if !iptc_selected.is_empty() || !xmp_selected.is_empty() => {
-                    let edited = photoshop::edit_tiff_resources(
-                        contents,
-                        &iptc_selected,
-                        options.iptc_time_offset_minutes,
-                        &xmp_selected,
-                        &xmp_edit_only,
-                        &toolkit,
-                        &mut warnings,
-                    )?;
-                    save_outcomes(&mut outcomes, &iptc_edits, edited.iptc);
-                    save_outcomes(&mut outcomes, &xmp_edits, edited.xmp);
-                    Ok(edited.bytes.map(|bytes| (kind, bytes)))
+                let (replacement, applied) = iptc::apply(
+                    if clear_pos.is_some() && !keep_iptc {
+                        None
+                    } else {
+                        Some(contents)
+                    },
+                    &iptc_selected,
+                    options.iptc_time_offset_minutes,
+                    &mut warnings,
+                )?;
+                save_outcomes(&mut outcomes, &iptc_edits, applied);
+                let Some(mut replacement) = replacement else {
+                    return Ok((clear_pos.is_some() && !keep_iptc).then(|| (kind, Vec::new())));
+                };
+                replacement.resize(replacement.len().next_multiple_of(kind.width()), 0);
+                Ok(Some((kind, replacement)))
+            }
+            0x8649
+                if clear_pos.is_some()
+                    && !keep_photoshop
+                    && !keep_iptc
+                    && iptc_selected.is_empty()
+                    && xmp_selected.is_empty() =>
+            {
+                nested_cleared = true;
+                Ok(Some((kind, Vec::new())))
+            }
+            0x8649 if !iptc_selected.is_empty() || !xmp_selected.is_empty() => {
+                if clear_pos.is_some() && !keep_photoshop && !keep_iptc {
+                    nested_cleared = true;
+                    return Ok(Some((kind, Vec::new())));
                 }
-                0x8773 if !icc_edits.is_empty() => {
-                    let (replacement, applied) = icc::apply(true, values(&icc_edits))?;
-                    let changed = applied.contains(&true);
-                    save_outcomes(&mut outcomes, &icc_edits, applied);
-                    if changed && let Some(replacement) = replacement {
-                        icc_meta = Some(replacement);
-                        if replacement.is_none() && !icc_deleted_warned {
-                            icc_deleted_warned = true;
-                            warnings.push(icc::DELETED_WARNING.to_owned());
-                        }
-                        return Ok(Some((
-                            kind,
-                            replacement.map(<[u8]>::to_vec).unwrap_or_default(),
-                        )));
+                let edited = photoshop::edit_tiff_resources(
+                    contents,
+                    &iptc_selected,
+                    options.iptc_time_offset_minutes,
+                    &xmp_selected,
+                    &xmp_edit_only,
+                    &toolkit,
+                    &mut warnings,
+                )?;
+                save_outcomes(&mut outcomes, &iptc_edits, edited.iptc);
+                save_outcomes(&mut outcomes, &xmp_edits, edited.xmp);
+                Ok(edited.bytes.map(|bytes| (kind, bytes)))
+            }
+            0x8773 if clear_pos.is_some() && !keep_icc && icc_edits.is_empty() => {
+                nested_cleared = true;
+                if !icc_deleted_warned {
+                    icc_deleted_warned = true;
+                    warnings.push(icc::DELETED_WARNING.to_owned());
+                }
+                Ok(Some((kind, Vec::new())))
+            }
+            0x8773 if !icc_edits.is_empty() => {
+                let (replacement, applied) =
+                    icc::apply(!(clear_pos.is_some() && !keep_icc), values(&icc_edits))?;
+                let changed = applied.contains(&true);
+                save_outcomes(&mut outcomes, &icc_edits, applied);
+                if changed && let Some(replacement) = replacement {
+                    icc_meta = Some(replacement);
+                    if replacement.is_none() && !icc_deleted_warned {
+                        icc_deleted_warned = true;
+                        warnings.push(icc::DELETED_WARNING.to_owned());
                     }
-                    Ok(None)
+                    return Ok(Some((
+                        kind,
+                        replacement.map(<[u8]>::to_vec).unwrap_or_default(),
+                    )));
                 }
-                _ => Ok(None),
-            })?
-        };
+                if clear_pos.is_some() && !keep_icc {
+                    nested_cleared = true;
+                    if !icc_deleted_warned {
+                        icc_deleted_warned = true;
+                        warnings.push(icc::DELETED_WARNING.to_owned());
+                    }
+                    return Ok(Some((kind, Vec::new())));
+                }
+                Ok(None)
+            }
+            _ => Ok(None),
+        })?
+    };
+    if let Some(pos) = clear_pos
+        && nested_cleared
+    {
+        outcomes[pos] = EditOutcome::Applied;
+    }
     let (file, exif_report) = exif::apply_file(tiff, &exif_edits, &raw, nested_changed, options)?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
@@ -539,8 +691,13 @@ pub(crate) fn rewrite(
         }
         if extra_start < len {
             deleting_trailer = true;
+            if let Some(pos) = clear_pos
+                && !edits[pos].keeps_block(crate::KeepBlock::Trailer)
+            {
+                report.outcomes[pos] = EditOutcome::Applied;
+            }
             for (index, edit) in edits.iter().enumerate() {
-                if is_clear_trailer(edit) {
+                if index >= active_offset && is_clear_trailer(edit) {
                     report.outcomes[index] = EditOutcome::Applied;
                 }
             }

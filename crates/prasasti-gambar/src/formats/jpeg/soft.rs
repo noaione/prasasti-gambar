@@ -314,7 +314,9 @@ pub(in crate::formats) fn plan(edits: &[&Edit], secondary: &[bool]) -> Result<Pl
                     }
                     _ => Err("the shift value is not a number"),
                 },
-                Edit::ClearExif => unreachable!("names no tag"),
+                Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => {
+                    unreachable!("names no tag")
+                }
             };
             let change = match change {
                 Err(_) if secondary[index] => continue,

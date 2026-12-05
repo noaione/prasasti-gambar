@@ -140,7 +140,9 @@ pub(crate) fn apply_file(
         || tiff.big
         || tiff.hdp_version.is_some()
         || tiff.root.entry(0xc612).is_some())
-        && edits.iter().any(|edit| matches!(edit, Edit::ClearExif))
+        && edits
+            .iter()
+            .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all())
     {
         return Err(Error::UnsafeRewrite("clearing EXIF in a TIFF file"));
     }
@@ -222,10 +224,10 @@ fn edit(
             continue;
         }
         applied[index] = match edit {
-            Edit::ClearExif if whole_file => tiff
+            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) if whole_file => tiff
                 .as_mut()
                 .is_some_and(|tiff| clear_exif_ifds(&mut tiff.root)),
-            Edit::ClearExif => tiff.take().is_some(),
+            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => tiff.take().is_some(),
             Edit::Set(selector, value) => set(
                 tiff,
                 selector,
@@ -407,7 +409,9 @@ fn fold(edits: &[Edit]) -> Result<Vec<Plan<'_>>, Error> {
                         plan.only.get_or_insert_default().push(value.to_string());
                     }
                 }
-                Edit::ClearExif => unreachable!("names no tag"),
+                Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => {
+                    unreachable!("names no tag")
+                }
             }
         }
         plans.push(plan);

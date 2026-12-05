@@ -1073,7 +1073,7 @@ pub(crate) fn apply(
             | Edit::AddItems(selector, value)
             | Edit::RemoveItems(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
-            Edit::ClearExif => unreachable!("routed to EXIF"),
+            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("routed to EXIF"),
         };
         let primary = resolve(selector).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
         let first = edit_only.get(index).copied().unwrap_or(false);
@@ -1828,7 +1828,7 @@ fn fold<T>(
             values.get_or_insert_default().extend(new);
         }
         Edit::RemoveItems(..) => only.get_or_insert_default().extend(gone),
-        Edit::ClearExif => unreachable!("routed to EXIF"),
+        Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("routed to EXIF"),
     }
 }
 

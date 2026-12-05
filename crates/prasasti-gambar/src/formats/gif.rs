@@ -412,8 +412,33 @@ pub(crate) fn rewrite(
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut comment = None;
     let mut remove_jumbf = false;
+    let mut remove_text = false;
+    let mut clear_comments = false;
     for (index, edit) in edits.iter().enumerate() {
-        if super::jumbf::removes_all(edit) {
+        if edit.is_clear_all() {
+            if !edit.keeps_block(crate::KeepBlock::Jumbf)
+                && gif.blocks.iter().any(|block| block.kind == Kind::Jumbf)
+            {
+                outcomes[index] = EditOutcome::Applied;
+                remove_jumbf = true;
+            }
+            if !edit.keeps_block(crate::KeepBlock::GifComment) {
+                comment = None;
+                clear_comments = true;
+                if gif
+                    .blocks
+                    .iter()
+                    .any(|block| matches!(block.kind, Kind::Comment | Kind::Text))
+                {
+                    outcomes[index] = EditOutcome::Applied;
+                    if gif.blocks.iter().any(|block| block.kind == Kind::Text) {
+                        remove_text = true;
+                    }
+                }
+            }
+            shared.push(edit.clone());
+            shared_positions.push(index);
+        } else if super::jumbf::removes_all(edit) {
             if gif.blocks.iter().any(|block| block.kind == Kind::Jumbf) {
                 outcomes[index] = EditOutcome::Applied;
                 remove_jumbf = true;
@@ -464,7 +489,9 @@ pub(crate) fn rewrite(
         |index, _| payload(input, &gif.blocks[index], &mut budget),
     )?;
     for (index, outcome) in shared_positions.into_iter().zip(report.outcomes) {
-        outcomes[index] = outcome;
+        if outcome == EditOutcome::Applied {
+            outcomes[index] = outcome;
+        }
     }
     report.outcomes = outcomes;
     if !repeated_icc {
@@ -490,6 +517,12 @@ pub(crate) fn rewrite(
             updates.extend(matches.map(|index| (index, Vec::new())));
         } else {
             added.extend(comment);
+        }
+    } else if clear_comments {
+        for (index, block) in gif.blocks.iter().enumerate() {
+            if block.kind == Kind::Comment {
+                updates.insert(index, Vec::new());
+            }
         }
     }
     for (family, index, data) in changes {
@@ -523,7 +556,8 @@ pub(crate) fn rewrite(
     }
     let mut inserted = false;
     for (index, block) in gif.blocks.into_iter().enumerate() {
-        if remove_jumbf && block.kind == Kind::Jumbf {
+        if (remove_jumbf && block.kind == Kind::Jumbf) || (remove_text && block.kind == Kind::Text)
+        {
             continue;
         }
         if !inserted && block.kind == Kind::Image {

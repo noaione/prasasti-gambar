@@ -132,6 +132,16 @@ impl Family {
     }
 
     pub(super) fn writes(self, edit: &Edit) -> bool {
+        if edit.is_clear_all() {
+            let block = match self {
+                Self::Iptc => crate::KeepBlock::Iptc,
+                Self::Icc => crate::KeepBlock::Icc,
+                Self::Xmp => crate::KeepBlock::Xmp,
+                Self::Irb => crate::KeepBlock::Photoshop,
+                Self::Exif => return true,
+            };
+            return !edit.keeps_block(block);
+        }
         let Some(selector) = edit.selector() else {
             return self == Self::Exif;
         };
@@ -224,13 +234,15 @@ pub(super) fn rewrite_available(
         .iter()
         .enumerate()
         .map(|(index, edit)| {
-            if let Some(family) = families.iter().find(|family| family.writes(edit)) {
+            if edit.is_clear_all() {
+                Ok(None)
+            } else if let Some(family) = families.iter().find(|family| family.writes(edit)) {
                 Ok(Some(*family))
             } else if secondary(index) {
                 Ok(None)
             } else {
                 match edit {
-                    Edit::ClearExif => Ok(None),
+                    Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => Ok(None),
                     // deleting a known tag this carrier cannot hold is a no-op in the reference
                     Edit::Remove(_) if ALL.iter().any(|family| family.writes(edit)) => Ok(None),
                     Edit::Set(selector, _)
@@ -258,19 +270,35 @@ pub(super) fn rewrite_available(
             }
             _ => None,
         };
+        let clears = |index: usize| edits[index].is_clear_all() && family.writes(&edits[index]);
         let mut selected: Vec<_> = (0..edits.len())
-            .filter(|&index| routes[index] == Some(family) || shadow(index).is_some())
+            .filter(|&index| {
+                clears(index) || routes[index] == Some(family) || shadow(index).is_some()
+            })
             .collect();
         if selected.is_empty() {
             continue;
         }
-        let before = match existing(family)? {
+        let mut before = match existing(family)? {
             Loaded::Read(before) => before,
             Loaded::Unavailable(warning) => {
                 report.warnings.push(warning);
                 continue;
             }
         };
+        let mut cleared_existing = false;
+        if let Some(pos) = selected.iter().rposition(|&index| clears(index)) {
+            let clear_index = selected[pos];
+            if before.is_some() {
+                cleared_existing = true;
+                report.outcomes[clear_index] = EditOutcome::Applied;
+                if family == Family::Icc {
+                    report.warnings.push(icc::DELETED_WARNING.to_owned());
+                }
+            }
+            before = None;
+            selected.drain(..=pos);
+        }
         // a secondary edit does not bring back EXIF that the edits clear
         let cleared = selected
             .iter()
@@ -278,6 +306,9 @@ pub(super) fn rewrite_available(
         if before.is_none() || cleared {
             selected.retain(|&index| !secondary(index) || matches!(edits[index], Edit::ClearExif));
             if selected.is_empty() {
+                if cleared_existing {
+                    changes.push((family, Vec::new()));
+                }
                 continue;
             }
         }
@@ -290,6 +321,7 @@ pub(super) fn rewrite_available(
             Edit::Remove(selector) => (selector, None),
             Edit::AddItems(..) | Edit::RemoveItems(..) => unreachable!("routed to IPTC"),
             Edit::ClearExif => unreachable!("routed to EXIF"),
+            Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("stripped above"),
         });
         let (replacement, applied) = match family {
             Family::Exif => {
@@ -344,6 +376,8 @@ pub(super) fn rewrite_available(
         };
         if applied.contains(&true) {
             changes.push((family, replacement));
+        } else if cleared_existing {
+            changes.push((family, Vec::new()));
         }
         for (index, applied) in selected.into_iter().zip(applied) {
             if applied {

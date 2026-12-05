@@ -220,6 +220,59 @@ pub enum Edit {
     /// Removes EXIF. In a standalone classic TIFF image, only ExifIFD directories
     /// are removed because the image itself is stored in the other IFDs.
     ClearExif,
+    /// Removes all writable metadata from the file (like `exiftool -all=`).
+    ClearAll,
+    /// Removes all writable metadata except the selected blocks or tags
+    /// (like `exiftool -all= -tagsfromfile @ -<TAG>`).
+    ClearExcept(Vec<TagSelector>),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum KeepBlock {
+    Iptc,
+    Icc,
+    Xmp,
+    Photoshop,
+    Jfif,
+    Mpf,
+    Jumbf,
+    Trailer,
+    Mie,
+    Soft,
+    PngText,
+    GifComment,
+    Jp2Xml,
+}
+
+pub(crate) fn keep_block_for(selector: &TagSelector) -> Option<KeepBlock> {
+    if icc::writes(selector)
+        || (selector.name.eq_ignore_ascii_case("All")
+            && selector
+                .group
+                .is_some_and(|group| group.family() == "ICC_Profile"))
+    {
+        return Some(KeepBlock::Icc);
+    }
+    if !selector.name.eq_ignore_ascii_case("All") {
+        return None;
+    }
+    match selector.group? {
+        Group::Xmp => Some(KeepBlock::Xmp),
+        Group::Iptc => Some(KeepBlock::Iptc),
+        Group::Photoshop => Some(KeepBlock::Photoshop),
+        Group::Jfif | Group::Jfxx => Some(KeepBlock::Jfif),
+        Group::Mpf => Some(KeepBlock::Mpf),
+        Group::Jumbf => Some(KeepBlock::Jumbf),
+        Group::Trailer => Some(KeepBlock::Trailer),
+        Group::Mie => Some(KeepBlock::Mie),
+        Group::Afcp | Group::FotoStation | Group::PhotoMechanic | Group::Vivo => {
+            Some(KeepBlock::Soft)
+        }
+        Group::Png => Some(KeepBlock::PngText),
+        Group::Gif => Some(KeepBlock::GifComment),
+        Group::Jpeg2000 => Some(KeepBlock::Jp2Xml),
+        _ => None,
+    }
 }
 
 impl Edit {
@@ -239,15 +292,56 @@ impl Edit {
         Self::RemoveItems(tag, value.into())
     }
 
-    /// The tag an edit names; `None` for `ClearExif`.
+    /// Removes EXIF metadata from the file.
+    pub fn clear_exif() -> Self {
+        Self::ClearExif
+    }
+
+    /// Removes all writable metadata from the file.
+    pub fn clear_all() -> Self {
+        Self::ClearAll
+    }
+
+    /// Removes all writable metadata except the selected blocks or tags.
+    pub fn clear_except(keep: impl IntoIterator<Item = TagSelector>) -> Self {
+        Self::ClearExcept(keep.into_iter().collect())
+    }
+
+    /// The tag an edit names; `None` for whole-block clears.
     pub(crate) fn selector(&self) -> Option<&TagSelector> {
         match self {
             Self::Set(selector, _)
             | Self::Remove(selector)
             | Self::AddItems(selector, _)
             | Self::RemoveItems(selector, _) => Some(selector),
-            Self::ClearExif => None,
+            Self::ClearExif | Self::ClearAll | Self::ClearExcept(_) => None,
         }
+    }
+
+    /// Whether the edit clears all writable metadata (with optional exceptions).
+    pub(crate) fn is_clear_all(&self) -> bool {
+        match self {
+            Self::ClearAll | Self::ClearExcept(_) => true,
+            Self::Remove(selector) => {
+                selector.group.is_none() && selector.name.eq_ignore_ascii_case("All")
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a clear-all edit preserves the given metadata block verbatim.
+    pub(crate) fn keeps_block(&self, block: KeepBlock) -> bool {
+        match self {
+            Self::ClearExcept(selectors) => selectors
+                .iter()
+                .any(|selector| keep_block_for(selector) == Some(block)),
+            _ => false,
+        }
+    }
+
+    /// Whether a clear-all edit preserves the existing ICC color profile.
+    pub(crate) fn keeps_icc(&self) -> bool {
+        self.keeps_block(KeepBlock::Icc)
     }
 
     /// Whether the edit adds or removes single list items.
@@ -336,33 +430,157 @@ pub fn rewrite(
     plan: &EditPlan,
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
+    let expanded;
+    let edits: &[Edit] = if has_tag_exceptions(&plan.0) {
+        let metadata = read(input, &ReadOptions::default())?;
+        input.rewind()?;
+        expanded = expand_clear_except(&plan.0, &metadata);
+        &expanded.edits
+    } else {
+        expanded = ExpandedPlan::default();
+        &plan.0
+    };
     let head = head(input)?;
-    if jpeg::detect(&head) {
-        jpeg::rewrite(input, output, &plan.0, options)
+    let report = if jpeg::detect(&head) {
+        jpeg::rewrite(input, output, edits, options)
     } else if sidecar::detect_exif(&head) {
-        sidecar::rewrite_exif(Some(input), output, &plan.0, options)
+        sidecar::rewrite_exif(Some(input), output, edits, options)
     } else if sidecar::detect_icc(&head) {
-        sidecar::rewrite_icc(Some(input), output, &plan.0)
+        sidecar::rewrite_icc(Some(input), output, edits)
     } else if tiff::detect(&head) {
-        tiff::rewrite(input, output, &plan.0, options)
+        tiff::rewrite(input, output, edits, options)
     } else if heif::detect(&head) {
-        heif::rewrite(input, output, &plan.0, options)
+        heif::rewrite(input, output, edits, options)
     } else if jpeg2000::detect(&head) {
-        jpeg2000::rewrite(input, output, &plan.0, options)
+        jpeg2000::rewrite(input, output, edits, options)
     } else if gif::detect(&head) {
-        gif::rewrite(input, output, &plan.0, options)
+        gif::rewrite(input, output, edits, options)
     } else if png::detect(&head) {
-        png::rewrite(input, output, &plan.0, options)
+        png::rewrite(input, output, edits, options)
     } else if webp::detect(&head) {
-        webp::rewrite(input, output, &plan.0, options)
+        webp::rewrite(input, output, edits, options)
     } else if netpbm::detect(&head) {
-        netpbm::rewrite(input, output, &plan.0)
+        netpbm::rewrite(input, output, edits)
     } else if flif::detect(&head) {
-        flif::rewrite(input, output, &plan.0, options)
+        flif::rewrite(input, output, edits, options)
     } else if raster::detect(input, &head)?.is_some() {
         Err(Error::UnsafeRewrite("read-only raster image"))
     } else {
-        sidecar::rewrite(Some(input), output, &plan.0, options)
+        sidecar::rewrite(Some(input), output, edits, options)
+    }?;
+    if expanded.map.is_empty() {
+        Ok(report)
+    } else {
+        Ok(collapse_expanded_report(report, &expanded))
+    }
+}
+
+#[derive(Default)]
+struct ExpandedPlan {
+    edits: Vec<Edit>,
+    /// Expanded edit indices for each input edit.
+    map: Vec<Vec<usize>>,
+}
+
+fn has_tag_exceptions(edits: &[Edit]) -> bool {
+    edits.iter().any(|edit| {
+        matches!(edit, Edit::ClearExcept(selectors) if selectors.iter().any(|sel| keep_block_for(sel).is_none()))
+    })
+}
+
+fn is_preserved_writable(tag: &Tag) -> bool {
+    if !tag.document_path().is_empty() {
+        return false;
+    }
+    let selector = TagSelector::qualified(tag.group, tag.name());
+    match tag.group {
+        Group::Ifd0
+        | Group::Ifd1
+        | Group::SubIfd
+        | Group::ExifIfd
+        | Group::Gps
+        | Group::InteropIfd => exif::writes(&selector),
+        Group::Iptc => iptc::writes(&selector),
+        Group::Xmp => xmp::writes(&selector),
+        Group::Png => png::writes_tag(&selector),
+        Group::Gif => selector.name.eq_ignore_ascii_case("Comment"),
+        _ => false,
+    }
+}
+
+fn expand_clear_except(edits: &[Edit], metadata: &Metadata) -> ExpandedPlan {
+    let mut plan = ExpandedPlan::default();
+    for edit in edits {
+        let Edit::ClearExcept(selectors) = edit else {
+            let idx = plan.edits.len();
+            plan.edits.push(edit.clone());
+            plan.map.push(vec![idx]);
+            continue;
+        };
+        let mut indices = Vec::new();
+        let block_selectors: Vec<TagSelector> = selectors
+            .iter()
+            .filter(|sel| keep_block_for(sel).is_some())
+            .cloned()
+            .collect();
+        let tag_selectors: Vec<&TagSelector> = selectors
+            .iter()
+            .filter(|sel| keep_block_for(sel).is_none())
+            .collect();
+        indices.push(plan.edits.len());
+        plan.edits.push(if block_selectors.is_empty() {
+            Edit::ClearAll
+        } else {
+            Edit::ClearExcept(block_selectors)
+        });
+        let mut seen = Vec::new();
+        for sel in tag_selectors {
+            for tag in &metadata.tags {
+                let matched = if sel.name.eq_ignore_ascii_case("All") {
+                    sel.group.is_some_and(|group| {
+                        group == tag.group || group.name() == tag.group.family()
+                    })
+                } else {
+                    sel.matches(tag)
+                };
+                if !matched || !is_preserved_writable(tag) {
+                    continue;
+                }
+                let key = (tag.group, tag.name().to_ascii_lowercase());
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
+                indices.push(plan.edits.len());
+                plan.edits
+                    .push(Edit::copy(tag, TagSelector::qualified(tag.group, tag.name())));
+            }
+        }
+        plan.map.push(indices);
+    }
+    plan
+}
+
+fn collapse_expanded_report(report: WriteReport, expanded: &ExpandedPlan) -> WriteReport {
+    let outcomes = expanded
+        .map
+        .iter()
+        .map(|indices| {
+            if indices.len() > 1 {
+                report.outcomes[indices[0]]
+            } else if indices
+                .iter()
+                .any(|&idx| report.outcomes[idx] == EditOutcome::Applied)
+            {
+                EditOutcome::Applied
+            } else {
+                EditOutcome::Absent
+            }
+        })
+        .collect();
+    WriteReport {
+        outcomes,
+        warnings: report.warnings,
     }
 }
 

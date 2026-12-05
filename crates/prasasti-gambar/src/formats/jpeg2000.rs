@@ -844,8 +844,17 @@ pub(crate) fn rewrite(
     let mut headers = Vec::new();
     let mut color = Vec::new();
     let mut exif_headers = vec![Vec::new(); list.len()];
+    let mut is_jumb = vec![false; list.len()];
     for (index, item) in list.iter().enumerate() {
         let mut kind = lookup(input, item, jxl)?;
+        if &item.id == b"jumb" {
+            is_jumb[index] = true;
+        } else if &item.id == b"brob" && item.data.end - item.data.start >= 4 {
+            let brob_kind = blocks::bytes(input, item.data.start..item.data.start + 4, &mut 4)?;
+            if brob_kind.eq_ignore_ascii_case(b"jumb") {
+                is_jumb[index] = true;
+            }
+        }
         if kind == Some((Family::Exif, 16)) {
             let prefix = blocks::bytes(input, item.data.start..item.data.start + 16, &mut 16)?;
             if prefix == UUID_GEO {
@@ -877,8 +886,39 @@ pub(crate) fn rewrite(
     let mut shared = Vec::new();
     let mut positions = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
-    let have_xml = list.iter().any(|item| &item.id == b"xml ");
+    let have_xml = !jxl && list.iter().any(|item| &item.id == b"xml ");
+    let have_jumb = is_jumb.iter().any(|&flag| flag);
+    let mut remove_jumb = false;
     for (index, edit) in edits.iter().enumerate() {
+        if edit.is_clear_all() {
+            if !jxl && !edit.keeps_block(crate::KeepBlock::Jp2Xml) {
+                if have_xml {
+                    outcomes[index] = EditOutcome::Applied;
+                }
+                xml = Some(&[][..]);
+            }
+            if !edit.keeps_block(crate::KeepBlock::Jumbf) && have_jumb {
+                remove_jumb = true;
+                outcomes[index] = EditOutcome::Applied;
+            }
+            // JP2 colr boxes are permanent in ExifTool; preserve ICC there so
+            // blocks::rewrite_repeated does not delete or report colr as cleared.
+            let forwarded = if !jxl {
+                let mut kept = match edit {
+                    Edit::ClearExcept(selectors) => selectors.clone(),
+                    _ => Vec::new(),
+                };
+                if !edit.keeps_icc() {
+                    kept.push(crate::TagSelector::named("ICC_Profile"));
+                }
+                Edit::ClearExcept(kept)
+            } else {
+                edit.clone()
+            };
+            shared.push(forwarded);
+            positions.push(index);
+            continue;
+        }
         // alignment: Jpeg2000.pm leaves jumb boxes untouched on JUMBF:All=.
         if jumbf::removes_all(edit) {
             continue;
@@ -944,7 +984,9 @@ pub(crate) fn rewrite(
     let exif_box =
         |kind: &Option<(Family, usize)>| kind.is_some_and(|(family, _)| family == Family::Exif);
     let repeated_exif = kinds.iter().filter(|kind| exif_box(kind)).nth(1).is_some();
-    let clears_exif = shared.iter().any(|edit| matches!(edit, Edit::ClearExif));
+    let clears_exif = shared
+        .iter()
+        .any(|edit| matches!(edit, Edit::ClearExif) || edit.is_clear_all());
     let chunks = kinds
         .iter()
         .enumerate()
@@ -995,7 +1037,9 @@ pub(crate) fn rewrite(
         }
     }
     for (index, outcome) in positions.into_iter().zip(report.outcomes) {
-        outcomes[index] = outcome;
+        if outcome == EditOutcome::Applied {
+            outcomes[index] = outcome;
+        }
     }
     report.outcomes = outcomes;
     // the reference never deletes a JP2 colour profile, so it never warns about one
@@ -1057,6 +1101,13 @@ pub(crate) fn rewrite(
             boxes::append(&mut first, b"xml ", xml)?;
             first.extend(additions);
             additions = first;
+        }
+    }
+    if remove_jumb {
+        for (index, replacement) in replacements.iter_mut().enumerate() {
+            if is_jumb[index] {
+                *replacement = Some(Vec::new());
+            }
         }
     }
     if let Some(data) = colr {

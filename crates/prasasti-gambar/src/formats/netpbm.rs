@@ -124,6 +124,12 @@ pub(crate) fn rewrite(
     let mut header = scan(input, ReadOptions::default().max_metadata_bytes)?;
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     for (edit, outcome) in edits.iter().zip(&mut outcomes) {
+        if edit.is_clear_all() {
+            if header.comment.take().is_some() {
+                *outcome = EditOutcome::Applied;
+            }
+            continue;
+        }
         let Some(selector) = edit.selector() else {
             continue;
         };

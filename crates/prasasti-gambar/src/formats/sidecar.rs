@@ -3,8 +3,8 @@
 use std::io::{Read, Seek, Write};
 
 use crate::{
-    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Value, WriteOptions,
-    WriteReport, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, TagSelector, Value,
+    WriteOptions, WriteReport, xmp,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -170,33 +170,61 @@ pub(crate) fn rewrite(
         None => None,
     };
     // an XMP file has no EXIF to clear
-    let selected: Vec<&Edit> = edits
+    let clear_pos = edits
         .iter()
-        .filter(|edit| !matches!(edit, Edit::ClearExif))
-        .collect();
+        .rposition(|edit| edit.is_clear_all() && !edit.keeps_block(crate::KeepBlock::Xmp));
     let mut warnings = Vec::new();
-    let (rewritten, applied) = xmp::apply(
-        existing.as_deref(),
-        &selected,
-        &[],
-        &xmp::toolkit(options),
-        xmp::Carrier::File,
-        &mut warnings,
-    )?;
-    let mut applied = applied.into_iter();
-    let outcomes = edits
-        .iter()
-        .map(|edit| match edit {
-            Edit::ClearExif => EditOutcome::Absent,
-            _ if applied.next() == Some(true) => EditOutcome::Applied,
-            _ => EditOutcome::Absent,
-        })
-        .collect();
+    let cleared_existing = clear_pos.is_some() && existing.is_some();
+    let (rewritten, outcomes) = if let Some(pos) = clear_pos {
+        let active = &edits[pos + 1..];
+        let (rewritten, applied) = xmp::apply(
+            None,
+            &active.iter().collect::<Vec<_>>(),
+            &[],
+            &xmp::toolkit(options),
+            xmp::Carrier::File,
+            &mut warnings,
+        )?;
+        let mut outcomes = vec![EditOutcome::Absent; edits.len()];
+        if existing.is_some() {
+            outcomes[pos] = EditOutcome::Applied;
+        }
+        for (slot, applied) in outcomes[pos + 1..].iter_mut().zip(applied) {
+            if applied {
+                *slot = EditOutcome::Applied;
+            }
+        }
+        (rewritten, outcomes)
+    } else {
+        let selected: Vec<&Edit> = edits
+            .iter()
+            .filter(|edit| !matches!(edit, Edit::ClearExif) && !edit.is_clear_all())
+            .collect();
+        let (rewritten, applied) = xmp::apply(
+            existing.as_deref(),
+            &selected,
+            &[],
+            &xmp::toolkit(options),
+            xmp::Carrier::File,
+            &mut warnings,
+        )?;
+        let mut applied = applied.into_iter();
+        let outcomes = edits
+            .iter()
+            .map(|edit| match edit {
+                Edit::ClearExif => EditOutcome::Absent,
+                edit if edit.is_clear_all() => EditOutcome::Absent,
+                _ if applied.next() == Some(true) => EditOutcome::Applied,
+                _ => EditOutcome::Absent,
+            })
+            .collect();
+        (rewritten, outcomes)
+    };
     match (rewritten, existing) {
         (Some(rewritten), _) => output.write_all(&rewritten.packet)?,
-        (None, Some(data)) => output.write_all(&data)?,
-        // nothing to create
-        (None, None) => {}
+        (None, Some(data)) if !cleared_existing => output.write_all(&data)?,
+        // nothing to create or cleared to empty
+        (None, _) => {}
     }
     Ok(WriteReport { outcomes, warnings })
 }
@@ -272,14 +300,22 @@ pub(crate) fn rewrite_icc(
         .transpose()?;
     let mut selected = Vec::new();
     let mut positions = Vec::new();
+    let icc_selector = TagSelector::named("ICC_Profile");
     for (index, edit) in edits.iter().enumerate() {
         let (selector, value) = match edit {
             Edit::Set(selector, value) => (selector, Some(value)),
-            Edit::Remove(selector) => (selector, None),
+            Edit::Remove(selector) if !edit.is_clear_all() => (selector, None),
             Edit::AddItems(selector, _) | Edit::RemoveItems(selector, _) => {
                 return Err(Error::UnsupportedTag(selector.clone()));
             }
             Edit::ClearExif => continue,
+            Edit::ClearAll | Edit::ClearExcept(_) | Edit::Remove(_) => {
+                if !edit.keeps_block(crate::KeepBlock::Icc) && existing.is_some() {
+                    positions.push(index);
+                    selected.push((&icc_selector, None));
+                }
+                continue;
+            }
         };
         if !crate::icc::writes(selector) {
             return Err(Error::UnsupportedTag(selector.clone()));

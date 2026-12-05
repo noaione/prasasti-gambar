@@ -224,7 +224,7 @@ impl TagSelector {
         }
     }
 
-    fn matches(&self, tag: &Tag) -> bool {
+    pub(crate) fn matches(&self, tag: &Tag) -> bool {
         // a group matches its own tags and those of the family it names
         self.group
             .is_none_or(|group| group == tag.group || group.name() == tag.group.family())

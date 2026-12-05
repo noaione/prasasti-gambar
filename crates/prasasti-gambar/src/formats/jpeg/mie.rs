@@ -343,7 +343,7 @@ fn convert(edit: &Edit, selector: &TagSelector, target: &Target) -> Result<Conve
                 return Err(invalid_value(selector, "the shift value is not a number"));
             }
         }
-        Edit::ClearExif => unreachable!("names no tag"),
+        Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("names no tag"),
     })
 }
 

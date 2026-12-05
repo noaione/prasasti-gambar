@@ -36,15 +36,19 @@ fn class(marker: u8, bytes: &[u8]) -> Option<Class> {
     }
 }
 
-/// Where the reference creates a missing segment: before the first marker
-/// that is not APP0 and that no segment of an earlier class follows.
-fn insertion(segments: &[Segment], classes: &[Option<Class>], new: Class) -> u64 {
+/// Where the reference creates a missing segment: before the first kept marker
+/// that is not APP0 and that no kept segment of an earlier class follows.
+fn insertion(segments: &[Segment], classes: &[Option<Class>], cleared: &[bool], new: Class) -> u64 {
     (0..segments.len())
         .find(|&index| {
-            segments[index].marker != 0xe0
+            !cleared[index]
+                && segments[index].marker != 0xe0
                 && classes[index..]
                     .iter()
-                    .all(|other| other.is_none_or(|other| other >= new))
+                    .enumerate()
+                    .all(|(offset, other)| {
+                        cleared[index + offset] || other.is_none_or(|other| other >= new)
+                    })
         })
         .map_or_else(
             || segments.last().expect("header ends at SOS or EOI").start,
@@ -119,6 +123,9 @@ enum Family {
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
 /// the ICC profile block, then XMP.
 fn route(edit: &Edit) -> Result<Family, Error> {
+    if edit.is_clear_all() {
+        return Ok(Family::Exif);
+    }
     let Some(selector) = edit.selector() else {
         return Ok(Family::Exif);
     };
@@ -200,13 +207,45 @@ pub(crate) fn rewrite(
     let mut icc_segments = Vec::new();
     let mut xmp_segments = Vec::new();
     let mut extended_xmp = Vec::new();
+    let clear_pos = edits.iter().rposition(Edit::is_clear_all);
+    let keep_block = |block| clear_pos.is_some_and(|pos| edits[pos].keeps_block(block));
+    let mut cleared = vec![false; segments.len()];
+    let mut initial_exif_segments = Vec::new();
     for (index, part) in segments.iter().enumerate() {
         let bytes = if matches!(part.marker, 0xe0..=0xef) {
             part.bytes(input)?
         } else {
             Vec::new()
         };
-        classes.push(class(part.marker, &bytes));
+        let seg_class = class(part.marker, &bytes);
+        if clear_pos.is_some() {
+            let kept = match part.marker {
+                0xe0 => keep_block(crate::KeepBlock::Jfif),
+                0xe1 if bytes.starts_with(XMP_ID) || bytes.starts_with(XMP_EXTENSION_ID) => {
+                    keep_block(crate::KeepBlock::Xmp)
+                }
+                0xe2 if bytes.starts_with(ICC_ID) => keep_block(crate::KeepBlock::Icc),
+                0xe2 if bytes.starts_with(b"MPF\0") => keep_block(crate::KeepBlock::Mpf),
+                0xeb => bytes.starts_with(b"HDR_RI ") || keep_block(crate::KeepBlock::Jumbf),
+                0xed if bytes.starts_with(PHOTOSHOP_ID)
+                    || bytes.starts_with(super::PHOTOSHOP_OLD_ID) =>
+                {
+                    keep_block(crate::KeepBlock::Photoshop) || keep_block(crate::KeepBlock::Iptc)
+                }
+                0xe1..=0xed | 0xef | 0xfe => false,
+                _ => true,
+            };
+            if !kept {
+                cleared[index] = true;
+            }
+        }
+        classes.push(seg_class);
+        if cleared[index] {
+            if part.marker == 0xe1 && bytes.starts_with(EXIF_ID) {
+                initial_exif_segments.push((index, bytes));
+            }
+            continue;
+        }
         match part.marker {
             0xe0 => {
                 if let [b'J', b'F', b'I', b'F', 0, _, _, unit, x1, x2, y1, y2, ..] =
@@ -249,31 +288,34 @@ pub(crate) fn rewrite(
         }
     }
 
-    let routes = edits.iter().map(route).collect::<Result<Vec<_>, _>>()?;
+    let all_routes = edits.iter().map(route).collect::<Result<Vec<_>, _>>()?;
+    let active_offset = clear_pos.map_or(0, |pos| pos + 1);
+    let active_edits = &edits[active_offset..];
+    let routes = &all_routes[active_offset..];
     let select = |family| {
-        edits
+        active_edits
             .iter()
-            .zip(&routes)
+            .zip(routes)
             .filter(move |(_, route)| **route == family)
             .map(|(edit, _)| edit)
     };
-    let mut outcomes = Vec::with_capacity(edits.len());
+    let mut outcomes = Vec::with_capacity(active_edits.len());
     let mut warnings = Vec::new();
     // MIE trailers take their own tags and the unqualified names of others
-    let mie_indices: Vec<usize> = (0..edits.len())
-        .filter(|index| super::mie::takes(&edits[*index]))
+    let mie_indices: Vec<usize> = (0..active_edits.len())
+        .filter(|index| super::mie::takes(&active_edits[*index]))
         .collect();
-    let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &edits[*index]).collect();
+    let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &active_edits[*index]).collect();
     let mie_secondary: Vec<bool> = mie_indices
         .iter()
         .map(|index| routes[*index] != Family::Mie)
         .collect();
     let mie_plan = super::mie::plan(&mie_edits, &mie_secondary)?;
     // FotoStation and PhotoMechanic trailers edit their soft-edit tags
-    let soft_indices: Vec<usize> = (0..edits.len())
-        .filter(|index| super::soft::takes(&edits[*index]))
+    let soft_indices: Vec<usize> = (0..active_edits.len())
+        .filter(|index| super::soft::takes(&active_edits[*index]))
         .collect();
-    let soft_edits: Vec<&Edit> = soft_indices.iter().map(|index| &edits[*index]).collect();
+    let soft_edits: Vec<&Edit> = soft_indices.iter().map(|index| &active_edits[*index]).collect();
     let soft_secondary: Vec<bool> = soft_indices
         .iter()
         .map(|index| routes[*index] != Family::Soft)
@@ -383,11 +425,11 @@ pub(crate) fn rewrite(
     let mut xmp_indices: Vec<(usize, bool)> = (routes.iter().enumerate())
         .filter(|(_, route)| **route == Family::Xmp)
         .map(|(index, _)| {
-            let selector = edits[index].selector();
+            let selector = active_edits[index].selector();
             (index, selector.is_some_and(exif::outranks_xmp))
         })
         .chain((routes.iter().enumerate()).filter_map(|(index, route)| {
-            let selector = edits[index].selector()?;
+            let selector = active_edits[index].selector()?;
             (matches!(route, Family::Exif | Family::Iptc) && xmp::shadows(selector))
                 .then(|| (index, !exif::avoided(selector)))
         }))
@@ -396,7 +438,7 @@ pub(crate) fn rewrite(
     xmp_indices.sort_by_key(|(index, _)| *index);
     let xmp_edits: Vec<&Edit> = xmp_indices
         .iter()
-        .map(|(index, _)| &edits[*index])
+        .map(|(index, _)| &active_edits[*index])
         .collect();
     let edit_only: Vec<bool> = xmp_indices.iter().map(|(_, only)| *only).collect();
     let mut new_xmp = None;
@@ -425,7 +467,7 @@ pub(crate) fn rewrite(
         digest_applied.into_iter(),
         icc_applied.iter().copied(),
     );
-    let mut applied_xmp = vec![false; edits.len()];
+    let mut applied_xmp = vec![false; active_edits.len()];
     for ((index, _), applied) in xmp_indices.iter().zip(&xmp_applied) {
         applied_xmp[*index] |= applied;
     }
@@ -446,12 +488,23 @@ pub(crate) fn rewrite(
             EditOutcome::Absent
         });
     }
-    let mut report = WriteReport { outcomes, warnings };
+    let mut full_outcomes = vec![EditOutcome::Absent; active_offset];
+    if let Some(pos) = clear_pos
+        && cleared.iter().any(|&removed| removed)
+    {
+        full_outcomes[pos] = EditOutcome::Applied;
+    }
+    full_outcomes.extend(outcomes);
+    let mut report = WriteReport {
+        outcomes: full_outcomes,
+        warnings,
+    };
     let clear_mpf = !mpf_segments.is_empty() && routes.contains(&Family::Mpf);
     if clear_mpf && let Some(index) = routes.iter().position(|family| *family == Family::Mpf) {
-        report.outcomes[index] = EditOutcome::Applied;
+        report.outcomes[active_offset + index] = EditOutcome::Applied;
     }
-    let clear_trailer = routes.contains(&Family::Trailer);
+    let clear_trailer = (clear_pos.is_some() && !keep_block(crate::KeepBlock::Trailer))
+        || routes.contains(&Family::Trailer);
     if !report.changed()
         && iptc_edits.is_empty()
         && !clear_trailer
@@ -469,9 +522,12 @@ pub(crate) fn rewrite(
     )?;
     let trailer = image_end < file_len;
     if trailer && clear_trailer {
-        for (route, outcome) in routes.iter().zip(&mut report.outcomes) {
+        if let Some(pos) = clear_pos {
+            report.outcomes[pos] = EditOutcome::Applied;
+        }
+        for (index, route) in routes.iter().enumerate() {
             if *route == Family::Trailer {
-                *outcome = EditOutcome::Applied;
+                report.outcomes[active_offset + index] = EditOutcome::Applied;
             }
         }
     }
@@ -482,6 +538,12 @@ pub(crate) fn rewrite(
     };
     // (start, end, bytes) replacements; equal starts keep the creation order
     let mut splices: Vec<(u64, u64, Vec<u8>)> = Vec::new();
+    for (index, &removed) in cleared.iter().enumerate() {
+        if removed {
+            let part = &segments[index];
+            splices.push((part.start, part.data.end, Vec::new()));
+        }
+    }
     for (range, replacement) in exif_changes {
         let bytes = replacement.map_or_else(Vec::new, |tiff| {
             let (bytes, count) = exif_segments_for(&tiff);
@@ -499,7 +561,7 @@ pub(crate) fn rewrite(
         });
         let (start, end) = range.map_or_else(
             || {
-                let at = insertion(&segments, &classes, Class::Exif);
+                let at = insertion(&segments, &classes, &cleared, Class::Exif);
                 (at, at)
             },
             |(first, last)| (segments[first].start, segments[last].data.end),
@@ -510,7 +572,7 @@ pub(crate) fn rewrite(
         let (start, end) = if let Some((first, last)) = range {
             (segments[first].start, segments[last].data.end)
         } else {
-            let at = insertion(&segments, &classes, Class::Photoshop);
+            let at = insertion(&segments, &classes, &cleared, Class::Photoshop);
             (at, at)
         };
         splices.push((start, end, bytes));
@@ -550,7 +612,7 @@ pub(crate) fn rewrite(
                 }
             }
             None => {
-                let at = insertion(&segments, &classes, Class::Xmp);
+                let at = insertion(&segments, &classes, &cleared, Class::Xmp);
                 splices.push((at, at, bytes));
             }
         }
@@ -570,7 +632,7 @@ pub(crate) fn rewrite(
                 ));
             }
         } else {
-            let at = insertion(&segments, &classes, Class::Icc);
+            let at = insertion(&segments, &classes, &cleared, Class::Icc);
             splices.push((at, at, bytes));
         }
     }
@@ -580,16 +642,23 @@ pub(crate) fn rewrite(
             splices.push((part.start, part.data.end, Vec::new()));
         }
     }
-    splices.sort_by_key(|(start, _, _)| *start);
+    splices.sort_by_key(|(start, end, _)| (*start, *end));
     // maker notes can point at a preview image in the trailer, which the
     // reference moves with them; this writer does not relocate them
     // shortcut: refused while EXIF has a maker note, until maker notes are written
     if trailer
+        && !(clear_pos.is_some() && clear_trailer)
         && let Some((first, ..)) = exif_segments
             .iter()
-            .find(|(_, _, bytes)| exif::has_maker_note(&bytes[EXIF_ID.len()..]))
+            .map(|(first, _, bytes)| (*first, bytes))
+            .chain(
+                initial_exif_segments
+                    .iter()
+                    .map(|(first, bytes)| (*first, bytes)),
+            )
+            .find(|(_, bytes)| exif::has_maker_note(&bytes[EXIF_ID.len()..]))
         && splices.iter().any(|(start, end, bytes)| {
-            *start > segments[*first].start && end - start != bytes.len() as u64
+            *start > segments[first].start && end - start != bytes.len() as u64
         })
     {
         return Err(Error::UnsafeRewrite(
@@ -645,7 +714,7 @@ pub(crate) fn rewrite(
     }
     for ((_, outcome), applied) in routes
         .iter()
-        .zip(&mut report.outcomes)
+        .zip(&mut report.outcomes[active_offset..])
         .filter(|(family, _)| **family == Family::Iptc)
         .zip(trailer_applied)
     {
@@ -659,7 +728,7 @@ pub(crate) fn rewrite(
         .chain(soft_indices.iter().zip(soft_plan.applied()))
     {
         if applied {
-            report.outcomes[*index] = EditOutcome::Applied;
+            report.outcomes[active_offset + *index] = EditOutcome::Applied;
         }
     }
     if !report.changed() {
@@ -858,7 +927,7 @@ fn selector_and_value(edit: &Edit) -> (&TagSelector, Option<&Value>) {
         Edit::Set(selector, value) => (selector, Some(value)),
         Edit::Remove(selector) => (selector, None),
         Edit::AddItems(..) | Edit::RemoveItems(..) => unreachable!("routed to IPTC"),
-        Edit::ClearExif => unreachable!("routed to EXIF"),
+        Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("routed to EXIF"),
     }
 }
 
@@ -884,9 +953,13 @@ mod tests {
             part(0xdb, 32),
         ];
         let classes = [None, Some(Class::Exif), Some(Class::Photoshop), None];
-        assert_eq!(insertion(&segments, &classes, Class::Exif), 12);
-        assert_eq!(insertion(&segments, &classes, Class::Photoshop), 22);
-        assert_eq!(insertion(&segments, &classes, Class::Icc), 32);
+        let cleared = [false; 4];
+        assert_eq!(insertion(&segments, &classes, &cleared, Class::Exif), 12);
+        assert_eq!(
+            insertion(&segments, &classes, &cleared, Class::Photoshop),
+            22
+        );
+        assert_eq!(insertion(&segments, &classes, &cleared, Class::Icc), 32);
     }
 
     #[test]
