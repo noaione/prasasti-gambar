@@ -963,3 +963,40 @@ fn reads_damaged_exif_and_its_values_like_the_reference() {
     );
     assert!(metadata.get(&TagSelector::named("Make")).is_some());
 }
+
+#[test]
+fn builds_the_optics_and_gps_composites_in_reference_order() {
+    // the reference's composites for this file, in its order
+    let metadata = read_bytes(
+        include_bytes!("data/exif-optics.jpg"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let composites: Vec<_> = metadata
+        .tags()
+        .iter()
+        .filter(|tag| tag.group() == Group::Composite)
+        .map(|tag| format!("{}: {}", tag.name(), tag.display_value()))
+        .collect();
+    assert_eq!(
+        composites,
+        [
+            "Aperture: 2.8",
+            "ImageSize: 16x8",
+            "Megapixels: 0.000128",
+            "ScaleFactor35efl: 1.5",
+            "ShutterSpeed: 1/125",
+            "GPSAltitude: 123.9 m Below Sea Level",
+            "GPSDateTime: 2024:05:06 10:20:30.5Z",
+            "GPSLatitude: 33 deg 51' 30.00\" S",
+            "GPSLongitude: 151 deg 12' 45.00\" E",
+            "CircleOfConfusion: 0.020 mm",
+            "DOF: 0.28 m (2.37 - 2.65 m)",
+            "FOV: 27.0 deg",
+            "FocalLength35efl: 50.0 mm (35 mm equivalent: 75.0 mm)",
+            "GPSPosition: 33 deg 51' 30.00\" S, 151 deg 12' 45.00\" E",
+            "HyperfocalDistance: 44.57 m",
+            "LightValue: 8.9",
+        ]
+    );
+}

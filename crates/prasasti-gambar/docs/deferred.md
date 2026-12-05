@@ -48,8 +48,10 @@ Recorded separately from the milestone 2 gate.
   - Base64 numbers too short for their type keep the raw value, where the
     reference drops the tag (`src/xmp/mod.rs`, `convert`).
 - **Composites**: of the maker-note composites only Nikon's AutoFocus and
-  LensSpec exist; LensID, Canon's and the derived optics composites
-  (FOV, CircleOfConfusion, DOF and others) are excluded by the RAW cases.
+  LensSpec exist; LensID and Canon's are camera work. The derived optics
+  composites are built, but take their inputs only from EXIF and XMP, so
+  values the reference reads from maker notes, APP12 or CIFF (an ISO,
+  FocusDistance or ExposureTime only there) still differ.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
   AFInfo2 sizes and positions, the creative filters, CanonCustom2
   functions, ImageUniqueID, BatteryType trimming, PictureStyle and TimeZone

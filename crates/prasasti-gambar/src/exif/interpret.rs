@@ -870,25 +870,31 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ShutterSpeedValue"));
-    let coord = |name, reference, negative| {
+    // the reference's ToDMS takes the letter from the sign of the result
+    let coord = |name, reference, [positive, negative]: [&str; 2]| {
         let value = as_number(Group::Gps, name)?;
-        let text = get(Group::Gps, reference)?;
-        let Value::Text(hemisphere) = text.value() else {
-            return None;
-        };
-        let signed = if hemisphere == negative {
+        let text = get(Group::Gps, reference)?.value().to_string();
+        let signed = if text.to_ascii_uppercase().starts_with(negative) {
             -value
         } else {
             value
         };
-        Some((signed, format!("{} {hemisphere}", dms(value))))
+        let letter = if signed < 0.0 { negative } else { positive };
+        Some((signed, format!("{} {letter}", dms(signed.abs()))))
     };
-    let latitude = coord("GPSLatitude", "GPSLatitudeRef", "S");
-    let longitude = coord("GPSLongitude", "GPSLongitudeRef", "W");
-    let altitude =
-        as_number(Group::Gps, "GPSAltitude").zip(as_number(Group::Gps, "GPSAltitudeRef"));
-    let mut tags = Vec::new();
+    let latitude = coord("GPSLatitude", "GPSLatitudeRef", ["N", "S"]);
+    let longitude = coord("GPSLongitude", "GPSLongitudeRef", ["E", "W"]);
+    let destination = (
+        coord("GPSDestLatitude", "GPSDestLatitudeRef", ["N", "S"]),
+        coord("GPSDestLongitude", "GPSDestLongitudeRef", ["E", "W"]),
+    );
+    // each composite with the reference's pass and table key: it builds them
+    // sorted by "Module-Name", and a later pass holds those that need a
+    // composite sorted after them
+    let mut tags: Vec<(u8, &str, Tag)> = Vec::new();
     let group = Group::Composite;
+    let shutter_value = shutter.and_then(|tag| to_float(&tag.value().to_string()));
+    let aperture_value = aperture.and_then(|tag| to_float(&tag.value().to_string()));
     if let Some(aperture) = aperture {
         let mut tag = Tag::new(group, "Aperture", aperture.value().clone());
         tag.display = Some(
@@ -900,7 +906,7 @@ pub(crate) fn composites(output: &mut Metadata) {
                 aperture.display_value()
             },
         );
-        tags.push(tag);
+        tags.push((1, "Exif-Aperture", tag));
     }
     let sized = dimensions.map(|(w, h)| {
         let mut size = Tag::new(group, "ImageSize", format!("{w} {h}").into());
@@ -915,14 +921,32 @@ pub(crate) fn composites(output: &mut Metadata) {
         [size, megapixels]
     });
     if panasonic.is_none()
-        && let Some(sized) = &sized
+        && let Some([size, megapixels]) = &sized
     {
-        tags.extend(sized.clone());
+        tags.push((1, "Exif-ImageSize", size.clone()));
+        tags.push((1, "Exif-Megapixels", megapixels.clone()));
+    }
+    if let (Some(width), Some(height)) = (
+        output.get(&TagSelector::named("PreviewImageWidth")),
+        output.get(&TagSelector::named("PreviewImageHeight")),
+    ) {
+        let size = format!("{}x{}", width.value(), height.value());
+        tags.push((
+            1,
+            "Exif-PreviewImageSize",
+            Tag::new(group, "PreviewImageSize", size.into()),
+        ));
+    }
+    let scale = scale_factor(output);
+    if let Some(scale) = scale {
+        let mut tag = Tag::new(group, "ScaleFactor35efl", Value::Float(scale));
+        tag.display = Some(format!("{scale:.1}"));
+        tags.push((1, "Exif-ScaleFactor35efl", tag));
     }
     if let Some(shutter) = shutter {
         let mut tag = Tag::new(group, "ShutterSpeed", shutter.value().clone());
         tag.display = Some(shutter.display_value());
-        tags.push(tag);
+        tags.push((1, "Exif-ShutterSpeed", tag));
     }
     // the reference's SubSec composites, in its alphabetical order: the date with its sub-seconds and
     // time zone, when it has either
@@ -932,47 +956,65 @@ pub(crate) fn composites(output: &mut Metadata) {
             .find_map(|group| get(group, name))
             .map(|tag| tag.value().to_string())
     };
-    for (name, date, sub_sec, offset) in [
+    for (key, name, date, sub_sec, offset) in [
         (
+            "Exif-SubSecCreateDate",
             "SubSecCreateDate",
             "CreateDate",
             "SubSecTimeDigitized",
             "OffsetTimeDigitized",
         ),
         (
+            "Exif-SubSecDateTimeOriginal",
             "SubSecDateTimeOriginal",
             "DateTimeOriginal",
             "SubSecTimeOriginal",
             "OffsetTimeOriginal",
         ),
-        ("SubSecModifyDate", "ModifyDate", "SubSecTime", "OffsetTime"),
+        (
+            "Exif-SubSecModifyDate",
+            "SubSecModifyDate",
+            "ModifyDate",
+            "SubSecTime",
+            "OffsetTime",
+        ),
     ] {
         if let Some(value) =
             exif(date).and_then(|date| sub_sec_date(&date, exif(sub_sec), exif(offset)))
         {
-            tags.push(Tag::new(group, name, value.into()));
+            tags.push((1, key, Tag::new(group, name, value.into())));
         }
     }
-    tags.extend(thumbnails);
-    for (name, coordinate) in [("GPSLatitude", &latitude), ("GPSLongitude", &longitude)] {
+    tags.extend(
+        thumbnails
+            .into_iter()
+            .map(|tag| (1, "Exif-ThumbnailImage", tag)),
+    );
+    for (key, name, coordinate) in [
+        ("GPS-GPSLatitude", "GPSLatitude", &latitude),
+        ("GPS-GPSLongitude", "GPSLongitude", &longitude),
+        ("GPS-GPSDestLatitude", "GPSDestLatitude", &destination.0),
+        ("GPS-GPSDestLongitude", "GPSDestLongitude", &destination.1),
+    ] {
         if let Some((value, display)) = coordinate {
             let mut tag = Tag::new(group, name, Value::Float(*value));
             tag.display = Some(display.clone());
-            tags.push(tag);
+            tags.push((1, key, tag));
         }
     }
-    if let Some((value, reference)) = altitude {
-        let below = reference == 1.0;
-        let mut tag = Tag::new(
-            group,
-            "GPSAltitude",
-            Value::Float(if below { -value } else { value }),
-        );
-        tag.display = Some(format!(
-            "{value:.1} m {} Sea Level",
-            if below { "Below" } else { "Above" }
+    if let Some(tag) = gps_altitude(output) {
+        tags.push((1, "GPS-GPSAltitude", tag));
+    }
+    if let (Some(date), Some(time)) = (
+        get(Group::Gps, "GPSDateStamp"),
+        get(Group::Gps, "GPSTimeStamp"),
+    ) {
+        let value = format!("{} {}Z", date.value(), time.value());
+        tags.push((
+            1,
+            "GPS-GPSDateTime",
+            Tag::new(group, "GPSDateTime", value.into()),
         ));
-        tags.push(tag);
     }
     if let (Some((lat, lat_display)), Some((lon, lon_display))) = (latitude, longitude) {
         let mut tag = Tag::new(
@@ -981,10 +1023,25 @@ pub(crate) fn composites(output: &mut Metadata) {
             Value::List(vec![Value::Float(lat), Value::Float(lon)]),
         );
         tag.display = Some(format!("{lat_display}, {lon_display}"));
-        tags.push(tag);
+        tags.push((2, "Exif-GPSPosition", tag));
     }
-    output.tags.extend(tags);
-    crate::makernotes::composites(output);
+    tags.extend(
+        optics(output, scale, aperture_value, shutter_value)
+            .into_iter()
+            .map(|(key, tag)| (2, key, tag)),
+    );
+    tags.extend(
+        crate::makernotes::composites(output)
+            .into_iter()
+            .map(|(key, tag)| (1, key, tag)),
+    );
+    tags.extend(
+        xmp_composites(output)
+            .into_iter()
+            .map(|(key, tag)| (1, key, tag)),
+    );
+    tags.sort_by_key(|(pass, key, _)| (*pass, *key));
+    output.tags.extend(tags.into_iter().map(|(_, _, tag)| tag));
     if let (Some((w, h)), Some(sized)) = (panasonic, sized) {
         output.tags.extend([
             Tag::new(group, "ImageHeight", Value::Unsigned(h)),
@@ -992,6 +1049,414 @@ pub(crate) fn composites(output: &mut Metadata) {
         ]);
         output.tags.extend(sized);
     }
+}
+
+/// The reference's XMP composites: the GPS reference letters of XMP-exif
+/// coordinates, and the EXIF Flash value from the XMP flash fields.
+fn xmp_composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
+    let get = |name: &str| {
+        output.tags.iter().find(|tag| {
+            tag.group == Group::Xmp
+                && tag.location.as_deref() == Some("XMP-exif")
+                && tag.name() == name
+        })
+    };
+    let mut tags = Vec::new();
+    for (key, name, source, [positive, negative], [north, south]) in [
+        (
+            "XMP-GPSDestLatitudeRef",
+            "GPSDestLatitudeRef",
+            "GPSDestLatitude",
+            ['N', 'S'],
+            ["North", "South"],
+        ),
+        (
+            "XMP-GPSDestLongitudeRef",
+            "GPSDestLongitudeRef",
+            "GPSDestLongitude",
+            ['E', 'W'],
+            ["East", "West"],
+        ),
+        (
+            "XMP-GPSLatitudeRef",
+            "GPSLatitudeRef",
+            "GPSLatitude",
+            ['N', 'S'],
+            ["North", "South"],
+        ),
+        (
+            "XMP-GPSLongitudeRef",
+            "GPSLongitudeRef",
+            "GPSLongitude",
+            ['E', 'W'],
+            ["East", "West"],
+        ),
+    ] {
+        let Some(coordinate) = get(source) else {
+            continue;
+        };
+        // a number by its sign, otherwise the last letter in the text
+        let letter = match coordinate.value() {
+            Value::Float(value) => Some(if *value < 0.0 { negative } else { positive }),
+            value => value
+                .to_string()
+                .chars()
+                .rev()
+                .find(|char| [positive, negative].contains(char)),
+        };
+        if let Some(letter) = letter {
+            let mut tag = Tag::new(Group::Composite, name, Value::Text(letter.to_string()));
+            tag.display = Some(if letter == positive { north } else { south }.into());
+            tags.push((key, tag));
+        }
+    }
+    // Fired, Return, Mode, Function and RedEyeMode, flat or as the Flash structure
+    let fields = ["Fired", "Return", "Mode", "Function", "RedEyeMode"];
+    let structure = output.tags.iter().find_map(|tag| match tag.value() {
+        Value::Struct(fields) if tag.group == Group::Xmp && tag.name() == "Flash" => Some(fields),
+        _ => None,
+    });
+    let values: Vec<Option<String>> = fields
+        .iter()
+        .map(|field| match structure {
+            Some(structure) => structure
+                .iter()
+                .find(|(name, _)| name == field)
+                .map(|(_, value)| value.to_string()),
+            None => get(&format!("Flash{field}")).map(|tag| tag.value().to_string()),
+        })
+        .collect();
+    if structure.is_some() || values.iter().any(Option::is_some) {
+        let truth = |value: &Option<String>| {
+            value
+                .as_deref()
+                .is_some_and(|text| text.eq_ignore_ascii_case("true"))
+        };
+        let number = |value: &Option<String>| {
+            value
+                .as_deref()
+                .and_then(to_float)
+                .map_or(0, |value| value as u64)
+        };
+        let flash = u64::from(truth(&values[0]))
+            | number(&values[1]) << 1
+            | number(&values[2]) << 3
+            | u64::from(truth(&values[3])) << 5
+            | u64::from(truth(&values[4])) << 6;
+        let mut tag = Tag::new(Group::Composite, "Flash", Value::Unsigned(flash));
+        tag.display = super::print::display(
+            false,
+            0x9209,
+            "Flash",
+            &Value::Unsigned(flash),
+            crate::ByteOrder::Big,
+        );
+        tags.push(("XMP-Flash", tag));
+    }
+    tags
+}
+
+/// The first number in a value, as the reference's ToFloat finds it.
+fn to_float(text: &str) -> Option<f64> {
+    let start = text.find(|char: char| char.is_ascii_digit() || matches!(char, '+' | '-' | '.'))?;
+    let rest = &text[start..];
+    // a sign or point must lead to a digit
+    let mut candidate = rest;
+    while !candidate.is_empty() {
+        if let Ok(number) = candidate.parse::<f64>()
+            && candidate.bytes().any(|byte| byte.is_ascii_digit())
+            && !candidate.contains(['i', 'n', 'I', 'N'])
+        {
+            return Some(number);
+        }
+        candidate = &candidate[..candidate.len() - 1];
+    }
+    to_float(&rest[1..])
+}
+
+/// The highest-priority value of a tag in any group, as a number.
+fn number_of(output: &Metadata, name: &str) -> Option<f64> {
+    output
+        .get(&TagSelector::named(name))
+        .and_then(|tag| to_float(&tag.value().to_string()))
+}
+
+/// The reference's CalcScaleFactor35efl: the 35 mm focal length ratio, or
+/// the sensor diagonal from its size or the focal plane resolution.
+fn scale_factor(output: &Metadata) -> Option<f64> {
+    const NAMES: [&str; 15] = [
+        "FocalLength",
+        "FocalLengthIn35mmFormat",
+        "FocalPlaneDiagonal",
+        "SensorSize",
+        "FocalPlaneXSize",
+        "FocalPlaneYSize",
+        "FocalPlaneResolutionUnit",
+        "FocalPlaneXResolution",
+        "FocalPlaneYResolution",
+        "ExifImageWidth",
+        "ExifImageHeight",
+        "CanonImageWidth",
+        "CanonImageHeight",
+        "ImageWidth",
+        "ImageHeight",
+    ];
+    // built when any of its inputs exists
+    if NAMES
+        .iter()
+        .all(|name| output.get(&TagSelector::named(*name)).is_none())
+    {
+        return None;
+    }
+    let value = |name| number_of(output, name).filter(|value| *value != 0.0);
+    if let (Some(focal), Some(film)) = (value("FocalLength"), value("FocalLengthIn35mmFormat")) {
+        return Some(film / focal);
+    }
+    let mut diagonal = value("FocalPlaneDiagonal");
+    if output
+        .get(&TagSelector::named("Make"))
+        .is_some_and(|make| make.value().to_string() == "Canon")
+        && let Some(canon) = canon_sensor_diagonal(output)
+    {
+        diagonal = Some(canon);
+    }
+    if diagonal.is_none() {
+        let sensor = output
+            .get(&TagSelector::named("SensorSize"))
+            .map(|tag| tag.value().to_string());
+        let second = sensor.as_deref().and_then(|text| {
+            let last = text.rsplit(' ').next()?;
+            text.contains(' ').then(|| to_float(last)).flatten()
+        });
+        if let (Some(width), Some(height)) = (value("SensorSize"), second) {
+            diagonal = Some(width.hypot(height));
+        } else if let (Some(x), Some(y)) = (value("FocalPlaneXSize"), value("FocalPlaneYSize")) {
+            // the sizes are unreliable, so only a usual aspect ratio counts
+            let ratio = x / y;
+            if (ratio - 1.3333).abs() < 0.1 || (ratio - 1.5).abs() < 0.1 {
+                diagonal = Some(x.hypot(y));
+            }
+        }
+    }
+    let diagonal = match diagonal {
+        Some(diagonal) => diagonal,
+        None => {
+            let units = match value("FocalPlaneResolutionUnit").map(|unit| unit as i64) {
+                Some(3) => 10.0,
+                Some(4) => 1.0,
+                Some(5) => 0.001,
+                _ => 25.4,
+            };
+            let x = value("FocalPlaneXResolution")?;
+            let y = value("FocalPlaneYResolution").unwrap_or(x);
+            let (width, height) = [
+                ("ExifImageWidth", "ExifImageHeight"),
+                ("CanonImageWidth", "CanonImageHeight"),
+                ("ImageWidth", "ImageHeight"),
+            ]
+            .into_iter()
+            .filter_map(|(w, h)| Some((value(w)?, value(h)?)))
+            .find(|(w, h)| (0.5..2.0).contains(&(w / h)) && w / h != 0.5)?;
+            let diagonal = (width * units / x).hypot(height * units / y);
+            if !(diagonal > 1.0 && diagonal < 100.0) {
+                return None;
+            }
+            diagonal
+        }
+    };
+    Some(36f64.hypot(24.0) / diagonal)
+}
+
+/// The reference's Canon CalcSensorDiag: most Canon cameras store the
+/// sensor size in inches * 1000 in the focal plane resolution denominators.
+fn canon_sensor_diagonal(output: &Metadata) -> Option<f64> {
+    let rational = |name| match output.get(&TagSelector::named(name))?.raw_value() {
+        Value::Rational(value) => Some((value.numerator, value.denominator)),
+        _ => None,
+    };
+    let (x, x_size) = rational("FocalPlaneXResolution")?;
+    let (y, y_size) = rational("FocalPlaneYResolution")?;
+    (x % 1000 == 0
+        && y % 1000 == 0
+        && x >= 640_000
+        && y >= 480_000
+        && x < 10_000_000
+        && y < 10_000_000
+        && (61..1500).contains(&x_size)
+        && (61..1000).contains(&y_size)
+        && x_size != y_size)
+        .then(|| (x_size as f64).hypot(y_size as f64) * 0.0254)
+}
+
+/// The reference's GPSAltitude composite, from GPS or else XMP, with the
+/// height cut (not rounded) to tenths.
+fn gps_altitude(output: &Metadata) -> Option<Tag> {
+    let pair = |group| {
+        let get = |name| output.get(&TagSelector::qualified(group, name));
+        (get("GPSAltitude"), get("GPSAltitudeRef"))
+    };
+    let (gps, xmp) = (pair(Group::Gps), pair(Group::Xmp));
+    // built only with a reference, from the first source with a number
+    if gps.1.is_none() && xmp.1.is_none() {
+        return None;
+    }
+    let (altitude, reference) = [gps, xmp].into_iter().find_map(|(altitude, reference)| {
+        let altitude = altitude.and_then(|tag| tag.value().as_f64())?;
+        Some((altitude, reference?))
+    })?;
+    let below = reference.value().as_f64().is_some_and(|value| value != 0.0);
+    let value = if below { -altitude.abs() } else { altitude };
+    let cut = |value: f64| crate::number::perl((value * 10.0).trunc() / 10.0);
+    let printed = reference.display_value();
+    let display = if printed.contains("Sea") {
+        format!("{} m {printed}", cut(altitude))
+    } else {
+        let shown = cut(value);
+        match shown.strip_prefix('-') {
+            Some(shown) => format!("{shown} m Below Sea Level"),
+            None => format!("{shown} m Above Sea Level"),
+        }
+    };
+    let mut tag = Tag::new(Group::Composite, "GPSAltitude", Value::Float(value));
+    tag.display = Some(display);
+    Some(tag)
+}
+
+/// The reference's derived optics composites, which all wait for
+/// ScaleFactor35efl or ShutterSpeed, in its key order.
+fn optics(
+    output: &Metadata,
+    scale: Option<f64>,
+    aperture: Option<f64>,
+    shutter: Option<f64>,
+) -> Vec<(&'static str, Tag)> {
+    let group = Group::Composite;
+    let exists = |name| output.get(&TagSelector::named(name)).is_some();
+    let value = |name| number_of(output, name);
+    let focal = value("FocalLength");
+    let mut tags = Vec::new();
+    let circle = scale.map(|scale| 36f64.hypot(24.0) / (scale * 1440.0));
+    if let Some(circle) = circle {
+        let mut tag = Tag::new(group, "CircleOfConfusion", Value::Float(circle));
+        tag.display = Some(format!("{circle:.3} mm"));
+        tags.push(("Exif-CircleOfConfusion", tag));
+    }
+    let truthy = |value: Option<f64>| value.filter(|value| *value != 0.0);
+    if exists("FocalLength")
+        && aperture.is_some()
+        && let Some(circle) = circle
+    {
+        let focus = value("FocusDistance");
+        let distance = match focus {
+            Some(distance) => Some(if distance == 0.0 { 1e10 } else { distance }),
+            None => truthy(value("SubjectDistance"))
+                .or_else(|| truthy(value("ObjectDistance")))
+                .or_else(|| value("ApproximateFocusDistance"))
+                .or_else(|| {
+                    Some((value("FocusDistanceLower")? + value("FocusDistanceUpper")?) / 2.0)
+                }),
+        };
+        if let Some(distance) = distance {
+            let near_far = match truthy(focal) {
+                Some(focal) if circle != 0.0 => {
+                    let t = aperture.unwrap_or_default() * circle * (distance * 1000.0 - focal)
+                        / (focal * focal);
+                    let far = distance / (1.0 - t);
+                    vec![distance / (1.0 + t), if far < 0.0 { 0.0 } else { far }]
+                }
+                _ => vec![0.0],
+            };
+            let display = match near_far.as_slice() {
+                [near, far] if *far != 0.0 => {
+                    let depth = far - near;
+                    let precision = if depth > 0.0 && depth < 0.02 { 3 } else { 2 };
+                    format!("{depth:.precision$} m ({near:.precision$} - {far:.precision$} m)")
+                }
+                [near, ..] => format!("inf ({near:.2} m - inf)"),
+                [] => unreachable!(),
+            };
+            let joined = near_far
+                .iter()
+                .map(|v| crate::number::perl(*v))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut tag = Tag::new(group, "DOF", Value::Text(joined));
+            tag.display = Some(display);
+            tags.push(("Exif-DOF", tag));
+        }
+    }
+    if let (Some(focal), Some(scale)) = (truthy(focal), scale.filter(|scale| *scale != 0.0)) {
+        let focus = truthy(value("FocusDistance"));
+        let mut correction = 1.0;
+        if let Some(focus) = focus {
+            let distance = 1000.0 * focus - focal;
+            if distance > 0.0 {
+                correction += focal / distance;
+            }
+        }
+        let half = 36f64.atan2(2.0 * focal * scale * correction);
+        // the reference divides by 3.14159, not by pi
+        let mut fov = vec![half * 360.0 / (314_159.0 / 100_000.0)];
+        if let Some(focus) = focus.filter(|focus| *focus > 0.0 && *focus < 10000.0) {
+            fov.push(2.0 * focus * half.sin() / half.cos());
+        }
+        let mut display = format!("{:.1} deg", fov[0]);
+        if let Some(width) = fov.get(1).filter(|width| **width != 0.0) {
+            display.push_str(&format!(" ({width:.2} m)"));
+        }
+        let joined = fov
+            .iter()
+            .map(|v| crate::number::perl(*v))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut tag = Tag::new(group, "FOV", Value::Text(joined));
+        tag.display = Some(display);
+        tags.push(("Exif-FOV", tag));
+    }
+    if exists("FocalLength") {
+        let focal = focal.unwrap_or_default();
+        let equivalent = focal * truthy(scale).unwrap_or(1.0);
+        let mut tag = Tag::new(group, "FocalLength35efl", Value::Float(equivalent));
+        tag.display = Some(if truthy(scale).is_some() {
+            format!("{focal:.1} mm (35 mm equivalent: {equivalent:.1} mm)")
+        } else {
+            format!("{equivalent:.1} mm")
+        });
+        tags.push(("Exif-FocalLength35efl", tag));
+    }
+    if exists("FocalLength")
+        && aperture.is_some()
+        && let Some(circle) = circle
+    {
+        let distance = match (truthy(aperture), truthy(Some(circle))) {
+            (Some(aperture), Some(circle)) => {
+                let focal = focal.unwrap_or_default();
+                Value::Float(focal * focal / (aperture * circle * 1000.0))
+            }
+            _ => Value::Text("inf".into()),
+        };
+        let mut tag = Tag::new(group, "HyperfocalDistance", distance.clone());
+        tag.display = Some(match distance {
+            Value::Float(metres) => format!("{metres:.2} m"),
+            _ => "inf m".into(),
+        });
+        tags.push(("Exif-HyperfocalDistance", tag));
+    }
+    // LightValue = log2(N^2 * 100 / (t * ISO)), each a positive number
+    let iso = output
+        .get(&TagSelector::named("ISO"))
+        .and_then(|tag| to_float(&tag.display_value()));
+    if let (Some(aperture), Some(shutter), Some(iso)) = (aperture, shutter, iso)
+        && aperture > 0.0
+        && shutter > 0.0
+        && iso > 0.0
+    {
+        let light = (aperture * aperture * 100.0 / (shutter * iso)).log2();
+        let mut tag = Tag::new(group, "LightValue", Value::Float(light));
+        tag.display = Some(format!("{light:.1}"));
+        tags.push(("Exif-LightValue", tag));
+    }
+    tags
 }
 
 #[cfg(test)]

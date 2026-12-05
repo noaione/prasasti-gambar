@@ -165,8 +165,8 @@ pub(crate) fn minolta_raw(
     );
 }
 
-/// The maker-note composites the reference builds after EXIF's.
-pub(crate) fn composites(output: &mut Metadata) {
+/// The maker-note composites, with the reference's composite table keys.
+pub(crate) fn composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
     let find = |group: &str, name: &str| {
         output.tags.iter().find(|tag| {
             tag.group == Group::MakerNotes
@@ -187,7 +187,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             Value::Unsigned(u64::from(!manual)),
         );
         tag.display = Some(if manual { "Off" } else { "On" }.into());
-        tags.push(tag);
+        tags.push(("Nikon-AutoFocus", tag));
     }
     if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
         let mut tag = Tag::new(
@@ -196,9 +196,9 @@ pub(crate) fn composites(output: &mut Metadata) {
             format!("{} {}", lens.value(), kind.value()).into(),
         );
         tag.display = Some(format!("{} {}", lens.display_value(), kind.display_value()));
-        tags.push(tag);
+        tags.push(("Nikon-LensSpec", tag));
     }
-    output.tags.extend(tags);
+    tags
 }
 
 /// The reference's Composite PreviewImage from a maker note's start and
