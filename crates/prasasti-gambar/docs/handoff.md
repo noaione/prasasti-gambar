@@ -22,7 +22,10 @@ comparisons and applicable payload checks pass.
    end-of-file JPEG XL codestream boxes now have coverage. AVIF now
    exposes secondary EXIF/XMP items alongside the primary metadata.
    HEIF/AVIF extent and auxiliary image properties now follow their
-   associated subdocuments. JNG with alpha, mixed PNG/JNG frames in
+   associated subdocuments. The 10-bit HDR fixture `hdr-cropped.avif`
+   covers pixel aspect ratio and signed clean aperture offsets. Its EXIF
+   and XMP rewrite matches ExifTool byte for byte and preserves the coded
+   image and alpha. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
    The ExifTool `-X -l -t` fixture `tests/data/exiftool-export.xml` verifies

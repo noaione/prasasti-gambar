@@ -66,7 +66,7 @@ with distinct layouts and reference policies.
 | WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
 | JPEG 2000 | Additional JP2-family layouts and aliases, including further JPM page and reference layouts. Contiguous JPF/JPH edits and single-page JPM edits preserve the codestream. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
 | JPEG XL | Further boxed layouts and metadata placement beyond the verified contiguous, split, extended-size and end-of-file codestream layouts. |
-| HEIF and AVIF | Further primary-item relationships, HEIC files with multiple EXIF items, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. |
+| HEIF and AVIF | Further primary-item relationships, HEIC files with multiple EXIF items, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. A 10-bit PQ AVIF now verifies pixel aspect ratio, signed clean aperture offsets, and preservation of the coded image and alpha. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
 | Sidecars | More copy cases and exported XML layouts and rewrites. ExifTool's detailed XML export preserves EXIF, IPTC, XMP, and XML-specific groups on read. SVG exposes the raw manifest and nested JUMBF tags. |

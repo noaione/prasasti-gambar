@@ -776,6 +776,7 @@ fn edits_avif_grid_metadata_and_preserves_every_tile() {
     check_avif_media(
         include_bytes!("data/grid.avif"),
         "d3a6bb15ea6480877f084640586e8e6c",
+        [128, 128],
     );
 }
 
@@ -791,7 +792,35 @@ fn reads_content_light_and_preserves_hdr_avif_media() {
         let tag = TagSelector::qualified(Group::QuickTime, name);
         assert_eq!(image.get(&tag).unwrap().display_value(), value);
     }
-    check_avif_media(input, "9c245d2353119841c19f1235e1a171c0");
+    check_avif_media(input, "9c245d2353119841c19f1235e1a171c0", [128, 128]);
+}
+
+#[test]
+fn reads_hdr_avif_crop_and_pixel_aspect_ratio() {
+    // avifenc --depth 10 --cicp 9/16/9 -r limited --clli 1000,250
+    // --pasp 4,3 --crop 0,0,20,10 on a generated 24x16 RGBA image.
+    let input = include_bytes!("data/hdr-cropped.avif");
+    let image = read_bytes(input, &Default::default()).unwrap();
+    assert!(image.diagnostics().is_empty());
+    for (name, value, display) in [
+        ("PixelAspectRatio", "4 3", "4 3"),
+        ("CleanAperture", "20 10 -2 -3", "20 10 -2 -3"),
+        ("MaxContentLightLevel", "1000", "1000"),
+        ("MaxPicAverageLightLevel", "250", "250"),
+        (
+            "TransferCharacteristics",
+            "16",
+            "SMPTE ST 2084, ITU BT.2100 PQ",
+        ),
+    ] {
+        let tag = image
+            .get(&TagSelector::qualified(Group::QuickTime, name))
+            .unwrap();
+        assert_eq!(tag.document_number(), None);
+        assert_eq!(tag.display_value(), display);
+        assert_eq!(tag.value().to_string(), value);
+    }
+    check_avif_media(input, "8fded4d305ed3e5452b6c2bbcf286877", [24, 16]);
 }
 
 #[test]
@@ -915,12 +944,15 @@ fn reads_heic_thumbnail_and_alpha_associations() {
     );
 }
 
-fn check_avif_media(source: &[u8], expected: &str) {
+fn check_avif_media(source: &[u8], expected: &str, dimensions: [u64; 2]) {
     let before = read_bytes(source, &Default::default()).unwrap();
     let width = TagSelector::named("ImageWidth");
     let height = TagSelector::named("ImageHeight");
-    for selector in [&width, &height] {
-        assert_eq!(before.get(selector).unwrap().display_value(), "128");
+    for (selector, dimension) in [&width, &height].into_iter().zip(dimensions) {
+        assert_eq!(
+            before.get(selector).unwrap().value().as_u64(),
+            Some(dimension)
+        );
     }
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let title = TagSelector::qualified(Group::Xmp, "Title");

@@ -10,6 +10,7 @@ use crate::formats::{
     boxes::{self, BoxHeader, u32be},
     jpeg2000::exif_start,
 };
+use crate::number::general;
 use crate::{
     Edit, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport, icc, xmp,
 };
@@ -310,7 +311,7 @@ impl Meta {
         if id == primary {
             return true;
         }
-        if matches!(property, b"ispe" | b"pixi" | b"irot" | b"imir") {
+        if matches!(property, b"ispe" | b"pixi" | b"irot" | b"imir" | b"pasp") {
             return false;
         }
         self.references
@@ -458,6 +459,8 @@ impl Meta {
                             | b"irot"
                             | b"imir"
                             | b"pixi"
+                            | b"pasp"
+                            | b"clap"
                             | b"clli"
                             | b"auxC"
                     ) {
@@ -629,6 +632,29 @@ impl Meta {
                     {
                         let depths = body.iter().map(u8::to_string).collect::<Vec<_>>().join(" ");
                         quicktime(output, None, "ImagePixelDepth", depths, None);
+                    }
+                    (b"pasp", bytes) if bytes.len() >= 8 => quicktime(
+                        output,
+                        None,
+                        "PixelAspectRatio",
+                        format!("{} {}", u32be(bytes), u32be(&bytes[4..])),
+                        None,
+                    ),
+                    (b"clap", bytes) if bytes.len() >= 8 => {
+                        let aperture = bytes
+                            .as_chunks::<8>()
+                            .0
+                            .iter()
+                            .map(
+                                |pair| match (u32be(pair) as i32, u32be(&pair[4..]) as i32) {
+                                    (0, 0) => "undef".to_owned(),
+                                    (_, 0) => "inf".to_owned(),
+                                    (n, d) => general(f64::from(n) / f64::from(d), 10),
+                                },
+                            )
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        quicktime(output, None, "CleanAperture", aperture, None);
                     }
                     (b"clli", [max_high, max_low, average_high, average_low]) => {
                         for (name, bytes) in [
