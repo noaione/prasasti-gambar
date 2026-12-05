@@ -92,7 +92,7 @@ are further layouts, each needing a fixture.
 
 | Format | Open | Where |
 | --- | --- | --- |
-| FPX and compound documents | FlashPix image property sets, Word tables, FLA contents, embedded-document numbering | `src/formats/fpx.rs:356` |
+| FPX and compound documents | Word tables, FLA contents, embedded-document numbering | `src/formats/fpx.rs:1062` |
 | PMP | The whole file is buffered within the metadata budget | `src/formats/pmp.rs:33` |
 | BPG | Some photographic composites | `src/formats/raster.rs` |
 | WPG, PSP, BMP, ICO | Fixtures for WPG version 2, more PSP versions and aliases, more BMP profiles and multi-icon files | |

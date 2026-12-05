@@ -1000,3 +1000,48 @@ fn builds_the_optics_and_gps_composites_in_reference_order() {
         ]
     );
 }
+
+#[test]
+fn reads_flashpix_streams_from_fpxr_segments() {
+    // the reference's tags and warnings for these segments
+    let metadata = read_bytes(include_bytes!("data/fpxr.jpg"), &ReadOptions::default()).unwrap();
+    let warnings: Vec<_> = metadata
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "Extra data in FPXR segment (truncated)",
+            "Unlisted FPXR segment (index 7)",
+        ]
+    );
+    let flashpix: Vec<_> = metadata
+        .tags()
+        .iter()
+        .filter(|tag| tag.group() == Group::FlashPix)
+        .map(|tag| match tag.value() {
+            Value::Bytes(bytes) => format!("{}: {bytes:?}", tag.name()),
+            _ => format!("{}: {}", tag.name(), tag.display_value()),
+        })
+        .collect();
+    assert_eq!(
+        flashpix,
+        [
+            "CodePage: Unicode UTF-16, little endian",
+            "UsedExtensionNumbers: 1",
+            "ExtensionName: Screen Nail",
+            "ExtensionClassID: 30020010-C06F-D011-BD01-00609719A180",
+            "ExtensionPersistence: Invalidated By Modification",
+            "ExtensionCreateDate: 2003:03:29 17:47:50",
+            "ExtensionModifyDate: 2003:03:29 17:47:50",
+            "CreatingApplication: Picoss",
+            "ExtensionDescription: Presized image for LCD display",
+            "Storage-StreamPathname: /\u{5}Screen Nail_bd0100609719a180",
+            &format!("ScreenNail: {:?}", b"junk\xff\xd8\xff\xdbnail"),
+            "PreviewImageWidth: 320",
+            &format!("PreviewImage: {:?}", b"\xff\xd8\xff\xdbnail"),
+        ]
+    );
+}

@@ -925,6 +925,12 @@ fn print_im(
     }
 }
 
+/// The reference's print conversion of an EXIF tag, for the tables of
+/// other formats that borrow it.
+pub(crate) fn print_as(id: u16, name: &str, value: &Value) -> Option<String> {
+    print::display(false, id, name, value, ByteOrder::Big)
+}
+
 pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
     Exif::parse(bytes, Group::Ifd0).is_ok_and(|exif| {
         exif.root

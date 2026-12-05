@@ -1040,6 +1040,20 @@ pub(crate) fn composites(output: &mut Metadata) {
             .into_iter()
             .map(|(key, tag)| (1, key, tag)),
     );
+    // FlashPix's PreviewImage: the JPEG inside ScreenNail, in its group
+    if let Some(nail) = output.get(&TagSelector::named("ScreenNail"))
+        && let Value::Bytes(bytes) = nail.value()
+        && let Some(at) = bytes
+            .windows(3)
+            .position(|window| window == b"\xff\xd8\xff")
+    {
+        let image = Tag::new(
+            nail.group,
+            "PreviewImage",
+            Value::Bytes(bytes[at..].to_vec()),
+        );
+        tags.push((1, "FlashPix-PreviewImage", image));
+    }
     tags.sort_by_key(|(pass, key, _)| (*pass, *key));
     output.tags.extend(tags.into_iter().map(|(_, _, tag)| tag));
     if let (Some((w, h)), Some(sized)) = (panasonic, sized) {

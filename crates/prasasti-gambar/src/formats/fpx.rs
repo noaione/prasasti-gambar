@@ -131,6 +131,710 @@ const DOCUMENT: &[(u32, &str)] = &[
     (0x1d, "DocVersion"),
 ];
 
+const IMAGE_INFO: &[(u32, &str)] = &[
+    (0x2100_0000, "FileSource"),
+    (0x2100_0001, "SceneType"),
+    (0x2100_0002, "CreationPathVector"),
+    (0x2100_0003, "SoftwareRelease"),
+    (0x2100_0004, "UserDefinedID"),
+    (0x2100_0005, "SharpnessApproximation"),
+    (0x2200_0000, "Copyright"),
+    (0x2200_0001, "OriginalImageBroker"),
+    (0x2200_0002, "DigitalImageBroker"),
+    (0x2200_0003, "Authorship"),
+    (0x2200_0004, "IntellectualPropertyNotes"),
+    (0x2300_0000, "TestTarget"),
+    (0x2300_0002, "GroupCaption"),
+    (0x2300_0003, "CaptionText"),
+    (0x2300_0004, "People"),
+    (0x2300_0007, "Things"),
+    (0x2300_000a, "DateTimeOriginal"),
+    (0x2300_000b, "Events"),
+    (0x2300_000c, "Places"),
+    (0x2300_000f, "ContentDescriptionNotes"),
+    (0x2400_0000, "Make"),
+    (0x2400_0001, "Model"),
+    (0x2400_0002, "SerialNumber"),
+    (0x2500_0000, "CreateDate"),
+    (0x2500_0001, "ExposureTime"),
+    (0x2500_0002, "FNumber"),
+    (0x2500_0003, "ExposureProgram"),
+    (0x2500_0004, "BrightnessValue"),
+    (0x2500_0005, "ExposureCompensation"),
+    (0x2500_0006, "SubjectDistance"),
+    (0x2500_0007, "MeteringMode"),
+    (0x2500_0008, "LightSource"),
+    (0x2500_0009, "FocalLength"),
+    (0x2500_000a, "MaxApertureValue"),
+    (0x2500_000b, "Flash"),
+    (0x2500_000c, "FlashEnergy"),
+    (0x2500_000d, "FlashReturn"),
+    (0x2500_000e, "Backlight"),
+    (0x2500_000f, "SubjectLocation"),
+    (0x2500_0010, "ExposureIndex"),
+    (0x2500_0011, "SpecialEffectsOpticalFilter"),
+    (0x2500_0012, "PerPictureNotes"),
+    (0x2600_0000, "SensingMethod"),
+    (0x2600_0001, "FocalPlaneXResolution"),
+    (0x2600_0002, "FocalPlaneYResolution"),
+    (0x2600_0003, "FocalPlaneResolutionUnit"),
+    (0x2600_0004, "SpatialFrequencyResponse"),
+    (0x2600_0005, "CFAPattern"),
+    (0x2600_0007, "ISO"),
+    (0x2600_0008, "Opto-ElectricConvFactor"),
+    (0x2700_0000, "FilmBrand"),
+    // the reference defines FilmCategory twice; the plain one wins
+    (0x2700_0001, "FilmCategory"),
+    (0x2700_0002, "FilmSize"),
+    (0x2700_0003, "FilmRollNumber"),
+    (0x2700_0004, "FilmFrameNumber"),
+    (0x2800_0000, "ScannerMake"),
+    (0x2800_0001, "ScannerModel"),
+    (0x2800_0002, "ScannerSerialNumber"),
+    (0x2800_0003, "ScanSoftware"),
+    (0x2800_0004, "ScanSoftwareRevisionDate"),
+    (0x2800_0005, "ServiceOrganizationName"),
+    (0x2800_0006, "ScanOperatorID"),
+    (0x2800_0008, "ScanDate"),
+    (0x2800_0009, "ModifyDate"),
+    (0x2800_000a, "ScannerPixelSize"),
+    (0x2900_0000, "OriginalScannedImageSize"),
+    (0x2900_0001, "OriginalDocumentSize"),
+    (0x2900_0002, "OriginalMedium"),
+    (0x2900_0003, "TypeOfOriginal"),
+];
+
+const IMAGE_CONTENTS: &[(u32, &str)] = &[
+    (0x0100_0000, "NumberOfResolutions"),
+    (0x0100_0002, "ImageWidth"),
+    (0x0100_0003, "ImageHeight"),
+    (0x0100_0004, "DefaultDisplayHeight"),
+    (0x0100_0005, "DefaultDisplayWidth"),
+    (0x0100_0006, "DisplayUnits"),
+    (0x0200_0000, "SubimageWidth"),
+    (0x0200_0001, "SubimageHeight"),
+    (0x0200_0002, "SubimageColor"),
+    (0x0200_0003, "SubimageNumericalFormat"),
+    (0x0200_0004, "DecimationMethod"),
+    (0x0200_0005, "DecimationPrefilterWidth"),
+    (0x0200_0007, "SubimageICC_Profile"),
+    (0x0300_0001, "JPEGTables"),
+    (0x0300_0002, "MaxJPEGTableIndex"),
+];
+
+const EXTENSIONS: &[(u32, &str)] = &[
+    (0x0001, "ExtensionName"),
+    (0x0002, "ExtensionClassID"),
+    (0x0003, "ExtensionPersistence"),
+    (0x0004, "ExtensionCreateDate"),
+    (0x0005, "ExtensionModifyDate"),
+    (0x0006, "CreatingApplication"),
+    (0x0007, "ExtensionDescription"),
+    (0x1000, "Storage-StreamPathname"),
+    (0x2000, "FlashPixStreamPathname"),
+    (0x2001, "FlashPixStreamFieldOffset"),
+    (0x3000, "PropertySetPathname"),
+    (0x3001, "PropertySetIDCodes"),
+    (0x3002, "PropertyVectorElements"),
+    (0x4000, "SubimageResolutions"),
+    (0x1000_0000, "UsedExtensionNumbers"),
+];
+
+const DATA_OBJECT: &[(u32, &str)] = &[
+    (0x0001_0000, "DataObjectID"),
+    (0x0001_0002, "LockedPropertyList"),
+    (0x0001_0003, "DataObjectTitle"),
+    (0x0001_0004, "LastModifier"),
+    (0x0001_0005, "RevisionNumber"),
+    (0x0001_0006, "DataCreateDate"),
+    (0x0001_0007, "DataModifyDate"),
+    (0x0001_0008, "CreatingApplication"),
+    (0x0001_0100, "DataObjectStatus"),
+    (0x0001_0101, "CreatingTransform"),
+    (0x0001_0102, "UsingTransforms"),
+    (0x1000_0000, "CachedImageHeight"),
+    (0x1000_0001, "CachedImageWidth"),
+];
+
+const TRANSFORM: &[(u32, &str)] = &[
+    (0x0001_0000, "TransformNodeID"),
+    (0x0001_0001, "OperationClassID"),
+    (0x0001_0002, "LockedPropertyList"),
+    (0x0001_0003, "TransformTitle"),
+    (0x0001_0004, "LastModifier"),
+    (0x0001_0005, "RevisionNumber"),
+    (0x0001_0006, "TransformCreateDate"),
+    (0x0001_0007, "TransformModifyDate"),
+    (0x0001_0008, "CreatingApplication"),
+    (0x0001_0100, "InputDataObjectList"),
+    (0x0001_0101, "OutputDataObjectList"),
+    (0x0001_0102, "OperationNumber"),
+    (0x1000_0000, "ResultAspectRatio"),
+    (0x1000_0001, "RectangleOfInterest"),
+    (0x1000_0002, "Filtering"),
+    (0x1000_0003, "SpatialOrientation"),
+    (0x1000_0004, "ColorTwistMatrix"),
+    (0x1000_0005, "ContrastAdjustment"),
+];
+
+const OPERATION: &[(u32, &str)] = &[(0x0001_0000, "OperationID")];
+
+const GLOBAL_INFO: &[(u32, &str)] = &[
+    (0x0001_0002, "LockedPropertyList"),
+    (0x0001_0003, "TransformedImageTitle"),
+    (0x0001_0004, "LastModifier"),
+    (0x0001_0100, "VisibleOutputs"),
+    (0x0001_0101, "MaximumImageIndex"),
+    (0x0001_0102, "MaximumTransformIndex"),
+    (0x0001_0103, "MaximumOperationIndex"),
+];
+
+/// A VARS mask and the masked IDs it names.
+type Masked = (u32, &'static [u32]);
+
+/// The property-set tables of FlashPix streams.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Table {
+    Summary,
+    Document,
+    ImageInfo,
+    ImageContents,
+    Extensions,
+    DataObject,
+    Transform,
+    Operation,
+    GlobalInfo,
+}
+
+impl Table {
+    /// The table of a property-set stream, by its name without the
+    /// instance number or class ID the reference strips.
+    fn of(stream: &str) -> Option<Self> {
+        Some(match stream {
+            "\u{5}SummaryInformation" => Self::Summary,
+            "\u{5}DocumentSummaryInformation" => Self::Document,
+            "\u{5}Image Info" => Self::ImageInfo,
+            "\u{5}Image Contents" => Self::ImageContents,
+            "\u{5}Extension List" => Self::Extensions,
+            "\u{5}Data Object" => Self::DataObject,
+            "\u{5}Transform" => Self::Transform,
+            "\u{5}Operation" => Self::Operation,
+            "\u{5}Global Info" => Self::GlobalInfo,
+            _ => return None,
+        })
+    }
+
+    /// The tag name of a property ID: its own entry, or one of the masked
+    /// families the reference's VARS list.
+    fn name(self, id: u32, custom: bool) -> Option<&'static str> {
+        let (list, masks): (&[(u32, &str)], &[Masked]) = match self {
+            Self::Summary => (SUMMARY, &[]),
+            Self::Document => (DOCUMENT, &[]),
+            Self::ImageInfo => (IMAGE_INFO, &[]),
+            Self::ImageContents => (
+                IMAGE_CONTENTS,
+                &[(
+                    0xff00_ffff,
+                    &[
+                        0x0200_0000,
+                        0x0200_0001,
+                        0x0200_0002,
+                        0x0200_0003,
+                        0x0200_0004,
+                        0x0200_0005,
+                        0x0200_0006,
+                        0x0200_0007,
+                        0x0300_0001,
+                    ],
+                )],
+            ),
+            Self::Extensions => (
+                EXTENSIONS,
+                &[
+                    (
+                        0x0000_ffff,
+                        &[
+                            0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x1000, 0x2000,
+                            0x2001, 0x3000, 0x4000,
+                        ],
+                    ),
+                    (0x0000_f00f, &[0x3001, 0x3002]),
+                ],
+            ),
+            Self::DataObject => (DATA_OBJECT, &[]),
+            Self::Transform => (TRANSFORM, &[]),
+            Self::Operation => (OPERATION, &[]),
+            Self::GlobalInfo => (GLOBAL_INFO, &[]),
+        };
+        let find = |id: u32| {
+            list.iter()
+                .find_map(|(key, name)| (*key == id).then_some(*name))
+        };
+        find(id).or_else(|| {
+            if custom {
+                return None;
+            }
+            masks
+                .iter()
+                .find(|(mask, ids)| ids.contains(&(id & mask)))
+                .and_then(|(mask, _)| find(id & mask))
+        })
+    }
+
+    fn summary(self) -> bool {
+        matches!(self, Self::Summary | Self::Document)
+    }
+}
+
+/// The value and print conversions of the FlashPix image tables.
+fn image_value(name: &str, value: Value) -> (Value, Option<String>) {
+    let lookup = |labels: &[(i64, &str)], value: &Value| {
+        let number = value.as_f64()? as i64;
+        Some(
+            labels
+                .iter()
+                .find_map(|(key, label)| (*key == number).then(|| (*label).to_owned()))
+                .unwrap_or_else(|| format!("Unknown ({value})")),
+        )
+    };
+    let number = value.as_f64();
+    let display = match name {
+        "FileSource" => lookup(
+            &[
+                (1, "Film Scanner"),
+                (2, "Reflection Print Scanner"),
+                (3, "Digital Camera"),
+                (4, "Video Capture"),
+                (5, "Computer Graphics"),
+            ],
+            &value,
+        ),
+        "SceneType" => lookup(
+            &[
+                (1, "Original Scene"),
+                (2, "Second Generation Scene"),
+                (3, "Digital Scene Generation"),
+            ],
+            &value,
+        ),
+        "TestTarget" => lookup(
+            &[
+                (1, "Color Chart"),
+                (2, "Gray Card"),
+                (3, "Grayscale"),
+                (4, "Resolution Chart"),
+                (5, "Inch Scale"),
+                (6, "Centimeter Scale"),
+                (7, "Millimeter Scale"),
+                (8, "Micrometer Scale"),
+            ],
+            &value,
+        ),
+        "Flash" => lookup(&[(1, "No Flash"), (2, "Flash Fired")], &value),
+        "FlashReturn" => lookup(
+            &[
+                (1, "Subject Outside Flash Range"),
+                (2, "Subject Inside Flash Range"),
+            ],
+            &value,
+        ),
+        "Backlight" => lookup(
+            &[(1, "Front Lit"), (2, "Back Lit 1"), (3, "Back Lit 2")],
+            &value,
+        ),
+        "SpecialEffectsOpticalFilter" => lookup(
+            &[
+                (1, "None"),
+                (2, "Colored"),
+                (3, "Diffusion"),
+                (4, "Multi-image"),
+                (5, "Polarizing"),
+                (6, "Split-field"),
+                (7, "Star"),
+            ],
+            &value,
+        ),
+        "OriginalMedium" => lookup(
+            &[
+                (1, "Continuous Tone Image"),
+                (2, "Halftone Image"),
+                (3, "Line Art"),
+            ],
+            &value,
+        ),
+        "TypeOfOriginal" => lookup(
+            &[
+                (1, "B&W Print"),
+                (2, "Color Print"),
+                (3, "B&W Document"),
+                (4, "Color Document"),
+            ],
+            &value,
+        ),
+        "DisplayUnits" => lookup(
+            &[(0, "inches"), (1, "meters"), (2, "cm"), (3, "mm")],
+            &value,
+        ),
+        "SubimageNumericalFormat" => lookup(
+            &[
+                (17, "8-bit, Unsigned"),
+                (18, "16-bit, Unsigned"),
+                (19, "32-bit, Unsigned"),
+            ],
+            &value,
+        ),
+        "DecimationMethod" => lookup(
+            &[(0, "None (Full-sized Image)"), (8, "8-point Prefilter")],
+            &value,
+        ),
+        "ExtensionPersistence" => lookup(
+            &[
+                (0, "Always Valid"),
+                (1, "Invalidated By Modification"),
+                (2, "Potentially Invalidated By Modification"),
+            ],
+            &value,
+        ),
+        "ExposureTime" => crate::exif::print_as(0x829a, name, &value),
+        "ExposureProgram" => crate::exif::print_as(0x8822, name, &value),
+        "MeteringMode" => crate::exif::print_as(0x9207, name, &value),
+        "LightSource" => crate::exif::print_as(0x9208, name, &value),
+        "SensingMethod" => crate::exif::print_as(0x9217, name, &value),
+        "FocalPlaneResolutionUnit" => crate::exif::print_as(0xa210, name, &value),
+        "FNumber" => number.map(|number| format!("{number:.1}")),
+        "SubjectDistance" => number.map(|number| format!("{number:.3} m")),
+        "FocalLength" => number.map(|number| format!("{number:.1} mm")),
+        "MaxApertureValue" => {
+            let Some(number) = number else {
+                return (value, None);
+            };
+            let aperture = 2f64.powf(number / 2.0);
+            return (Value::Float(aperture), Some(format!("{aperture:.1}")));
+        }
+        "SubimageColor" => {
+            let Value::Bytes(bytes) = &value else {
+                return (value, None);
+            };
+            let Some(field) = bytes.get(4..6).zip(bytes.get(10..12)) else {
+                return (value, None);
+            };
+            let code = format!(
+                "{:02x} {:04x}",
+                u16::from_le_bytes([field.0[0], field.0[1]]),
+                u16::from_le_bytes([field.1[0], field.1[1]])
+            );
+            let label = match code.as_str() {
+                "01 0000" => "Opacity Only",
+                "01 8000" => "Opacity Only (uncalibrated)",
+                "01 0001" => "Monochrome",
+                "01 8001" => "Monochrome (uncalibrated)",
+                "03 0002" => "YCbCr",
+                "03 8002" => "YCbCr (uncalibrated)",
+                "03 0003" => "RGB",
+                "03 8003" => "RGB (uncalibrated)",
+                "04 0002" => "YCbCr with Opacity",
+                "04 8002" => "YCbCr with Opacity (uncalibrated)",
+                "04 0003" => "RGB with Opacity",
+                "04 8003" => "RGB with Opacity (uncalibrated)",
+                _ => "",
+            };
+            let display = if label.is_empty() {
+                format!("Unknown ({code})")
+            } else {
+                label.to_owned()
+            };
+            return (Value::Text(code), Some(display));
+        }
+        "DataObjectStatus" => number.map(|bits| {
+            let bits = bits as u64;
+            format!(
+                "{}, {}Purgeable",
+                if bits & 0xffff != 0 {
+                    "Exists"
+                } else {
+                    "Does Not Exist"
+                },
+                if bits & 0xffff_0000 != 0 { "Not " } else { "" }
+            )
+        }),
+        "CreatingTransform" => Some(if number.is_some_and(|number| number != 0.0) {
+            value.to_string()
+        } else {
+            "Source Image".into()
+        }),
+        _ => None,
+    };
+    (value, display)
+}
+
+/// A stream name as the reference looks it up: without its path, and
+/// without an instance number (" 000000") or class ID ("_bd01...") suffix
+/// when only the stem is known.
+fn stream_key(name: &str) -> &str {
+    let name = name.rsplit('/').next().unwrap_or(name);
+    const KNOWN: &[&str] = &[
+        "\u{5}SummaryInformation",
+        "\u{5}DocumentSummaryInformation",
+        "\u{1}CompObj",
+        "\u{5}Image Info",
+        "\u{5}Image Contents",
+        "ICC Profile 0001",
+        "\u{5}Extension List",
+        "Subimage 0000 Header",
+        "\u{5}Data Object",
+        "\u{5}Transform",
+        "\u{5}Operation",
+        "\u{5}Global Info",
+        "\u{5}Screen Nail",
+        "Audio Stream",
+        "Current User",
+        "Preview",
+        "Property",
+    ];
+    if let Some(known) = KNOWN.iter().find(|known| **known == name) {
+        return known;
+    }
+    let stem = name
+        .rsplit_once(' ')
+        .filter(|(_, digits)| digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_digit()))
+        .or_else(|| {
+            name.rsplit_once('_').filter(|(_, hex)| {
+                hex.len() == 16
+                    && hex
+                        .bytes()
+                        .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+            })
+        })
+        .map(|(stem, _)| stem);
+    stem.and_then(|stem| KNOWN.iter().find(|known| **known == stem).copied())
+        .unwrap_or(name)
+}
+
+/// The image streams both an FPX file and a JPEG's FPXR segments hold; the
+/// FPX reader handles the document streams itself.
+fn image_stream(
+    key: &str,
+    data: &[u8],
+    output: &mut Metadata,
+    state: &mut State,
+    options: &ReadOptions,
+) {
+    if let Some(table) = Table::of(key) {
+        properties(data, table, output, state);
+        return;
+    }
+    match key {
+        "\u{5}Screen Nail" | "Audio Stream" => {
+            let name = if key == "Audio Stream" {
+                "AudioStream"
+            } else {
+                "ScreenNail"
+            };
+            let body = if data.len() > 0x1c {
+                &data[0x1c..]
+            } else {
+                data
+            };
+            push(output, name, Value::Bytes(body.to_vec()), None);
+        }
+        "Property" => {
+            // Fuji's preview size, big-endian
+            for (at, name) in [(0x0d, "PreviewImageWidth"), (0x17, "PreviewImageHeight")] {
+                if let Some(bytes) = data.get(at..at + 2) {
+                    let value = u16::from_be_bytes([bytes[0], bytes[1]]);
+                    push(output, name, Value::Unsigned(value.into()), None);
+                }
+            }
+        }
+        "Subimage 0000 Header" => {
+            for (index, name) in [
+                "SubimageWidth",
+                "SubimageHeight",
+                "SubimageTileCount",
+                "SubimageTileWidth",
+                "SubimageTileHeight",
+                "NumChannels",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let at = 0x1c + 4 * (index + 1);
+                if let Some(bytes) = data.get(at..at + 4) {
+                    let value = ByteOrder::Little.u32(bytes);
+                    push(output, name, Value::Unsigned(value.into()), None);
+                }
+            }
+        }
+        "Preview" if data.len() > 47 && data[47..].starts_with(b"\xff\xd8\xff") => {
+            push(
+                output,
+                "PreviewImage",
+                Value::Bytes(data[47..].to_vec()),
+                None,
+            );
+        }
+        "ICC Profile 0001" if data.len() > 0x1c => {
+            Family::Icc.extract(&data[0x1c..], 0, output, options);
+        }
+        _ => {}
+    }
+}
+
+/// One entry of an FPXR contents list.
+struct FpxrEntry {
+    name: String,
+    size: u32,
+    stream: Option<Vec<u8>>,
+}
+
+/// The FlashPix streams a JPEG splits over APP2 (or APP4) FPXR segments:
+/// a contents list, then stream data by index, as the reference's
+/// ProcessFPXR joins them.
+#[derive(Default)]
+pub(crate) struct Fpxr {
+    contents: Option<Vec<FpxrEntry>>,
+    fuji_preview: Option<Vec<u8>>,
+    state: State,
+}
+
+impl Fpxr {
+    /// Reads one segment, which starts with `FPXR\0`; `last` when no FPXR
+    /// segment of the same marker follows it.
+    pub(crate) fn segment(
+        &mut self,
+        data: &[u8],
+        last: bool,
+        offset: u64,
+        output: &mut Metadata,
+        options: &ReadOptions,
+    ) {
+        self.read(data, offset, output, options);
+        if last {
+            for entry in self.contents.take().unwrap_or_default() {
+                if let Some(stream) = entry.stream.filter(|stream| !stream.is_empty()) {
+                    let key = stream_key(&entry.name).to_owned();
+                    image_stream(&key, &stream, output, &mut self.state, options);
+                }
+            }
+            if let Some(preview) = self
+                .fuji_preview
+                .take()
+                .filter(|preview| !preview.is_empty())
+            {
+                push(output, "PreviewImage", Value::Bytes(preview), None);
+            }
+        }
+    }
+
+    fn read(&mut self, data: &[u8], offset: u64, output: &mut Metadata, options: &ReadOptions) {
+        let warn = |output: &mut Metadata, message: String| {
+            output.diagnostics.push(Diagnostic { offset, message });
+        };
+        if data.len() < 13 {
+            return warn(output, "FPXR segment too small".into());
+        }
+        let (version, kind) = (data[5], data[6]);
+        match kind {
+            1 => {
+                if version != 0 {
+                    warn(output, format!("Untested FPXR version {version}"));
+                }
+                if self.contents.take().is_some() {
+                    warn(output, "Multiple FPXR contents lists".into());
+                }
+                let count = u16::from_be_bytes([data[7], data[8]]);
+                let mut contents = Vec::new();
+                let mut pos = 9;
+                for _ in 0..count {
+                    if pos + 4 > data.len() {
+                        return warn(output, "Truncated FPXR contents".into());
+                    }
+                    let size = u32::from_be_bytes(data[pos..pos + 4].try_into().expect("4 bytes"));
+                    // a UTF-16LE name from "/", ended by a NUL pair on a unit boundary
+                    let start = pos + 5;
+                    let units = data
+                        .get(start..)
+                        .filter(|rest| rest.starts_with(b"/\0"))
+                        .and_then(|rest| {
+                            let pairs = rest.as_chunks::<2>().0;
+                            let end = pairs.iter().position(|pair| *pair == [0, 0])?;
+                            Some(&pairs[..end])
+                        });
+                    let Some(units) = units else {
+                        return warn(output, "Invalid FPXR stream name".into());
+                    };
+                    let name = String::from_utf16_lossy(
+                        &units
+                            .iter()
+                            .map(|pair| u16::from_le_bytes(*pair))
+                            .collect::<Vec<_>>(),
+                    );
+                    pos = start + units.len() * 2 + 2;
+                    if size == 0xffff_ffff {
+                        // a storage, followed by its class ID
+                        if pos + 16 > data.len() {
+                            return warn(output, "Truncated FPXR storage class ID".into());
+                        }
+                        pos += 16;
+                    }
+                    contents.push(FpxrEntry {
+                        name,
+                        size,
+                        stream: None,
+                    });
+                }
+                self.contents = Some(contents);
+            }
+            2 => {
+                let index = usize::from(u16::from_be_bytes([data[7], data[8]]));
+                let at = u32::from_be_bytes(data[9..13].try_into().expect("4 bytes")) as usize;
+                let body = &data[13..];
+                if let Some(entry) = self.contents.as_mut().and_then(|list| list.get_mut(index)) {
+                    match &mut entry.stream {
+                        None => entry.stream = Some(body.to_vec()),
+                        Some(stream) => {
+                            let overlap = stream.len() as i64 - at as i64;
+                            let skip = if overlap < 0 || data.len() as i64 - overlap < 13 {
+                                warn(output, format!("[minor] Bad FPXR stream {index} offset"));
+                                0
+                            } else {
+                                overlap as usize
+                            };
+                            stream.extend_from_slice(&body[skip.min(body.len())..]);
+                        }
+                    }
+                    let size = entry.size as usize;
+                    if entry
+                        .stream
+                        .as_ref()
+                        .is_some_and(|stream| stream.len() >= size)
+                    {
+                        let mut stream = entry.stream.take().expect("checked above");
+                        if stream.len() > size {
+                            warn(output, "Extra data in FPXR segment (truncated)".into());
+                            stream.truncate(size);
+                        }
+                        let key = stream_key(&entry.name).to_owned();
+                        image_stream(&key, &stream, output, &mut self.state, options);
+                    }
+                } else if index == 512
+                    && data.len() > 60
+                    && (self.fuji_preview.is_some()
+                        || (data.len() > 64 && data[60..64] == *b"\xff\xd8\xff\xdb"))
+                {
+                    self.fuji_preview
+                        .get_or_insert_with(Vec::new)
+                        .extend_from_slice(&data[60..]);
+                } else if index != 255 {
+                    warn(output, format!("Unlisted FPXR segment (index {index})"));
+                }
+            }
+            3 => {}
+            _ => warn(output, format!("Unknown FPXR segment (type {kind})")),
+        }
+    }
+}
+
 pub(super) fn detect(head: &[u8]) -> bool {
     head.starts_with(SIGNATURE)
 }
@@ -355,17 +1059,24 @@ pub(super) fn read(
             };
             mini_stream = Some(stream);
         }
-        // shortcut: FlashPix image property sets, Word tables, FLA contents and
-        // embedded-document numbering are not read, port them with fixtures
-        let stream = match name.as_str() {
-            "\u{5}SummaryInformation"
-            | "\u{5}DocumentSummaryInformation"
-            | "\u{1}CompObj"
-            | "ICC Profile 0001"
-            | "Current User"
-            | "Preview" => name.as_str(),
-            _ => continue,
-        };
+        // shortcut: Word tables, FLA contents and embedded-document numbering
+        // are not read, port them with fixtures
+        let stream = stream_key(&name);
+        if Table::of(stream).is_none()
+            && !matches!(
+                stream,
+                "\u{1}CompObj"
+                    | "ICC Profile 0001"
+                    | "Current User"
+                    | "Preview"
+                    | "\u{5}Screen Nail"
+                    | "Audio Stream"
+                    | "Property"
+                    | "Subimage 0000 Header"
+            )
+        {
+            continue;
+        }
         if kind_byte != 2 {
             continue;
         }
@@ -389,8 +1100,9 @@ pub(super) fn read(
             continue;
         }
         match stream {
-            "\u{5}SummaryInformation" => properties(&data, false, &mut output, &mut state),
-            "\u{5}DocumentSummaryInformation" => properties(&data, true, &mut output, &mut state),
+            _ if Table::of(stream).is_some() => {
+                image_stream(stream, &data, &mut output, &mut state, options)
+            }
             _ if (stream_size as usize) > data.len() => warn(&mut output, 0, "Truncated object"),
             "\u{1}CompObj" => {
                 if let Some(length) = data.get(0x1c..0x20).map(|bytes| order.u32(bytes)) {
@@ -418,6 +1130,10 @@ pub(super) fn read(
                         push(&mut output, "CurrentUser", string(user).into(), None);
                     }
                 }
+            }
+            "\u{5}Screen Nail" | "Audio Stream" | "Property" | "Subimage 0000 Header" => {
+                data.truncate(stream_size as usize);
+                image_stream(stream, &data, &mut output, &mut state, options);
             }
             "Preview" => {
                 data.truncate(stream_size as usize);
@@ -782,7 +1498,7 @@ fn join(items: Vec<Value>) -> Option<Value> {
 
 /// Parses a property set stream, as the reference's `ProcessProperties`.
 /// `multi` also reads the second, user-defined section.
-fn properties(data: &[u8], multi: bool, output: &mut Metadata, state: &mut State) {
+fn properties(data: &[u8], table: Table, output: &mut Metadata, state: &mut State) {
     if data.len() < 48 {
         warn(output, 0, "Truncated FPX properties");
         return;
@@ -802,7 +1518,6 @@ fn properties(data: &[u8], multi: bool, output: &mut Metadata, state: &mut State
         return;
     }
     let end = data.len();
-    let table = if multi { DOCUMENT } else { SUMMARY };
     for _ in 0..2 {
         if pos + 8 > end {
             break;
@@ -878,20 +1593,26 @@ fn properties(data: &[u8], multi: bool, output: &mut Metadata, state: &mut State
             let name = match &custom {
                 Some(name) if name == "_PID_LINKBASE" || name == "_PID_HLINKS" => name.clone(),
                 Some(name) => tag_name(name),
-                None => match table.iter().find(|(key, _)| *key == id) {
-                    Some((_, name)) => (*name).to_owned(),
+                None => match table.name(id, false) {
+                    Some(name) => name.to_owned(),
                     None => continue,
                 },
             };
             if name.is_empty() {
                 continue;
             }
-            emit(output, state, &name, values, custom.is_some(), order);
+            if table.summary() || custom.is_some() || values.len() > 1 {
+                emit(output, state, &name, values, custom.is_some(), order);
+            } else {
+                let value = values.into_iter().next().expect("one value");
+                let (value, display) = image_value(&name, value);
+                push(output, &name, value, display);
+            }
         }
         if index < entries {
             warn(output, pos as u64, "Truncated property data");
         }
-        if !multi {
+        if table != Table::Document {
             break;
         }
         pos += size;

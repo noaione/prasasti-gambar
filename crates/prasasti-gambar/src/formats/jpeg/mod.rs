@@ -344,6 +344,7 @@ pub(crate) fn read(
     let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
     let mut extended: Extended = BTreeMap::new();
     let mut mpf_images = Vec::new();
+    let mut fpxr = crate::formats::fpx::Fpxr::default();
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
     };
@@ -353,7 +354,7 @@ pub(crate) fn read(
         if joined > index {
             continue;
         }
-        if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xed | 0xfe) {
+        if matches!(part.marker, 0xe0 | 0xe1 | 0xe2 | 0xe4 | 0xed | 0xfe) {
             budget = budget
                 .checked_sub(part.data.end - part.data.start)
                 .ok_or(Error::LimitExceeded("JPEG metadata bytes"))?;
@@ -451,12 +452,22 @@ pub(crate) fn read(
                 let bytes = part.bytes(input)?;
                 if let Some([sequence, count, rest @ ..]) = bytes.strip_prefix(ICC_ID) {
                     icc_chunks.push((*sequence, *count, part.start, rest.to_vec()));
+                } else if bytes.starts_with(b"FPXR\0") {
+                    let last = !next_is_fpxr(input, &segments, index)?;
+                    fpxr.segment(&bytes, last, part.start, &mut output, options);
                 } else if let Some(rest) = bytes.strip_prefix(b"MPF\0") {
                     // the image offsets count from the MPF TIFF header
                     match mpf::extract(rest, part.data.start + 4, &mut output) {
                         Ok(found) => mpf_images.extend(found),
                         Err(message) => warn(&mut output, part.start, message),
                     }
+                }
+            }
+            0xe4 => {
+                let bytes = part.bytes(input)?;
+                if bytes.starts_with(b"FPXR\0") {
+                    let last = !next_is_fpxr(input, &segments, index)?;
+                    fpxr.segment(&bytes, last, part.start, &mut output, options);
                 }
             }
             0xed => {
@@ -533,6 +544,22 @@ pub(crate) fn read(
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
+}
+
+/// Whether the segment after `index` is an FPXR segment of the same marker,
+/// which the reference reads before it finishes the FlashPix streams.
+fn next_is_fpxr(
+    input: &mut (impl Read + Seek),
+    segments: &[Segment],
+    index: usize,
+) -> Result<bool, Error> {
+    let Some(next) = segments
+        .get(index + 1)
+        .filter(|next| next.marker == segments[index].marker)
+    else {
+        return Ok(false);
+    };
+    Ok(next.bytes(input)?.starts_with(b"FPXR\0"))
 }
 
 /// Extended XMP by GUID: the total size and the chunks by offset.
