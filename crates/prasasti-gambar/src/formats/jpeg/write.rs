@@ -43,12 +43,9 @@ fn insertion(segments: &[Segment], classes: &[Option<Class>], cleared: &[bool], 
         .find(|&index| {
             !cleared[index]
                 && segments[index].marker != 0xe0
-                && classes[index..]
-                    .iter()
-                    .enumerate()
-                    .all(|(offset, other)| {
-                        cleared[index + offset] || other.is_none_or(|other| other >= new)
-                    })
+                && classes[index..].iter().enumerate().all(|(offset, other)| {
+                    cleared[index + offset] || other.is_none_or(|other| other >= new)
+                })
         })
         .map_or_else(
             || segments.last().expect("header ends at SOS or EOI").start,
@@ -305,7 +302,10 @@ pub(crate) fn rewrite(
     let mie_indices: Vec<usize> = (0..active_edits.len())
         .filter(|index| super::mie::takes(&active_edits[*index]))
         .collect();
-    let mie_edits: Vec<&Edit> = mie_indices.iter().map(|index| &active_edits[*index]).collect();
+    let mie_edits: Vec<&Edit> = mie_indices
+        .iter()
+        .map(|index| &active_edits[*index])
+        .collect();
     let mie_secondary: Vec<bool> = mie_indices
         .iter()
         .map(|index| routes[*index] != Family::Mie)
@@ -315,7 +315,10 @@ pub(crate) fn rewrite(
     let soft_indices: Vec<usize> = (0..active_edits.len())
         .filter(|index| super::soft::takes(&active_edits[*index]))
         .collect();
-    let soft_edits: Vec<&Edit> = soft_indices.iter().map(|index| &active_edits[*index]).collect();
+    let soft_edits: Vec<&Edit> = soft_indices
+        .iter()
+        .map(|index| &active_edits[*index])
+        .collect();
     let soft_secondary: Vec<bool> = soft_indices
         .iter()
         .map(|index| routes[*index] != Family::Soft)

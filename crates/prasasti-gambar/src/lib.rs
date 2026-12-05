@@ -552,8 +552,10 @@ fn expand_clear_except(edits: &[Edit], metadata: &Metadata) -> ExpandedPlan {
                 }
                 seen.push(key);
                 indices.push(plan.edits.len());
-                plan.edits
-                    .push(Edit::copy(tag, TagSelector::qualified(tag.group, tag.name())));
+                plan.edits.push(Edit::copy(
+                    tag,
+                    TagSelector::qualified(tag.group, tag.name()),
+                ));
             }
         }
         plan.map.push(indices);

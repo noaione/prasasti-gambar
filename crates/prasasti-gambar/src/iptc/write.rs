@@ -498,7 +498,9 @@ pub(crate) fn apply(
             | Edit::AddItems(selector, value)
             | Edit::RemoveItems(selector, value) => (selector, Some(value)),
             Edit::Remove(selector) => (selector, None),
-            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("routed to EXIF"),
+            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => {
+                unreachable!("routed to EXIF")
+            }
         };
         let entry =
             by_name(&selector.name).ok_or_else(|| Error::UnsupportedTag(selector.clone()))?;
@@ -581,7 +583,9 @@ pub(crate) fn apply(
                 change.only.get_or_insert_default().extend(values);
                 change.no_create |= !list;
             }
-            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => unreachable!("routed to EXIF"),
+            Edit::ClearExif | Edit::ClearAll | Edit::ClearExcept(_) => {
+                unreachable!("routed to EXIF")
+            }
         }
     }
     let mut queue: Vec<(u8, u8)> = changes.keys().copied().collect();
