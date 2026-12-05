@@ -37,9 +37,9 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `EPS2` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
 | `EPS3` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
 | `EPSF` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Alias of EPS. |
-| `IND` | `RW-` | `IND` | Adobe InDesign | page-layout document | `applicable` |  |
-| `INDD` | `RW-` | `IND` | Adobe InDesign Document | page-layout document | `applicable` |  |
-| `INDT` | `RW-` | `IND` | Adobe InDesign Template | page-layout document | `applicable` |  |
+| `IND` | `RW-` | `IND` | Adobe InDesign | page-layout document | `applicable` | Done. |
+| `INDD` | `RW-` | `IND` | Adobe InDesign Document | page-layout document | `applicable` | Done. |
+| `INDT` | `RW-` | `IND` | Adobe InDesign Template | page-layout document | `applicable` | Done. The reference reads a template as `INDD`. |
 | `MIE` | `RWC` | `MIE` | Meta Information Encapsulation format | image metadata container | `applicable` | Done: standalone MIE read, write and create; JPEG/TIFF MIE trailers done in M2, ID3 block deferred to M5 audio. |
 | `MSF3` | `RW-` | `MOV` | Multi-Sequence Format v3 | image burst sequence (BMFF) | `applicable` | ISO BMFF multi-sequence image container (`msf3`); still `MIF3` done in M2. |
 | `NKSC` | `RWC` | `XMP` | Nikon Sidecar | photo edit XMP sidecar | `applicable` | Done. Nikon Capture NX-D / NX Studio XMP sidecar. |

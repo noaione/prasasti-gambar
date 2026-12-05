@@ -309,6 +309,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "flif": ("FLIF", "FLIF"),
         "psd": ("PSD", "PSD"),
         "mie": ("MIE", "MIE"),
+        "indd": ("INDD", "INDD"),
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
@@ -1911,6 +1912,22 @@ def scenarios() -> list[Scenario]:
         *[
             scenario_read(f"mie-{mode}", "MIE.mie", f"jpeg-grouped-{mode}", metadata="MIE")
             for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(f"indd-{mode}", "InDesign.indd", f"jpeg-grouped-{mode}", metadata="InDesign")
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(f"indd-{action}", "InDesign.indd", args, edits, metadata="InDesign", expected=expected)
+            for action, args, edits, expected in (
+                ("xmp-title", ["-XMP:Title=T"], [set_tag("Title", "T", "XMP")], "updated"),
+                ("artist", ["-Artist=Me"], [set_tag("Artist", "Me")], "updated"),
+                ("ifd0-artist", ["-IFD0:Artist=Me"], [set_tag("Artist", "Me", "IFD0")], "unchanged"),
+                ("delete-tool", ["-CreatorTool="], [remove_tag("CreatorTool")], "updated"),
+                ("delete-xmp", ["-XMP:All="], [remove_tag("All", "XMP")], "updated"),
+                ("clear-all", ["-all="], [{"edit": "clear_all"}], "updated"),
+                ("clear-exif", ["-EXIF:all="], [{"edit": "clear"}], "unchanged"),
+            )
         ],
         *[
             scenario_edit(f"mie-{action}", "MIE.mie", args, edits, metadata="MIE", expected=expected)

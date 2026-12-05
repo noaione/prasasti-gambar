@@ -112,7 +112,7 @@ Complete. Verified against ExifTool 13.64 in
 
 - Complete the non-camera writable and creatable formats in
   [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
-  tracks and timed metadata, PDF, PostScript/EPS, InDesign, Meta Image
+  tracks and timed metadata, PDF, PostScript/EPS, Meta Image
   Format, other legacy formats and applicable sidecars.
   ID3 blocks in an MIE `Meta` group wait for the ID3 reader that audio
   formats need; MIE trailers keep them as they are.
