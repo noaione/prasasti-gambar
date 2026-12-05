@@ -5,7 +5,7 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyIterator, PyString, PyTuple};
 
-use super::types::{PyTag, PyTagSelector, parse_selector, py_to_value};
+use super::types::{PyTag, PyTagSelector, parse_keep_selector, parse_selector, py_to_value};
 
 /// A single metadata edit operation.
 #[pyclass(frozen, from_py_object, module = "jixelli._jixelli", name = "Edit")]
@@ -71,6 +71,20 @@ impl PyEdit {
     }
 
     #[staticmethod]
+    fn clear_all() -> Self {
+        Self {
+            inner: Edit::clear_all(),
+        }
+    }
+
+    #[staticmethod]
+    fn clear_except(keep: &Bound<'_, PyAny>) -> PyResult<Self> {
+        Ok(Self {
+            inner: Edit::clear_except(parse_keep_selectors(keep)?),
+        })
+    }
+
+    #[staticmethod]
     fn copy(tag: &PyTag, target: &Bound<'_, PyAny>) -> PyResult<Self> {
         let selector = parse_selector(target)?;
         Ok(Self {
@@ -87,6 +101,11 @@ impl PyEdit {
                 format!("Edit.remove_items({selector:?}, {value:?})")
             }
             Edit::ClearExif => "Edit.clear_exif()".to_owned(),
+            Edit::ClearAll => "Edit.clear_all()".to_owned(),
+            Edit::ClearExcept(selectors) => {
+                let names: Vec<String> = selectors.iter().map(ToString::to_string).collect();
+                format!("Edit.clear_except({names:?})")
+            }
             _ => "Edit(...)".to_owned(),
         }
     }
@@ -211,4 +230,33 @@ fn parse_edit_vec(object: &Bound<'_, PyAny>) -> PyResult<Vec<Edit>> {
 /// Converts Python edits into a `metagambar::EditPlan`.
 pub(crate) fn parse_edits(object: &Bound<'_, PyAny>) -> PyResult<EditPlan> {
     Ok(EditPlan::from_iter(parse_edit_vec(object)?))
+}
+
+/// Parses either a single keep selector/group or an iterable of them.
+pub(crate) fn parse_keep_selectors(
+    object: &Bound<'_, PyAny>,
+) -> PyResult<Vec<metagambar::TagSelector>> {
+    if object.is_none() {
+        return Ok(Vec::new());
+    }
+    if object.is_instance_of::<PyString>() || object.cast::<PyTagSelector>().is_ok() {
+        return Ok(vec![parse_keep_selector(object)?]);
+    }
+    if object.cast::<pyo3::types::PyBytes>().is_ok()
+        || object.cast::<pyo3::types::PyByteArray>().is_ok()
+    {
+        return Err(PyTypeError::new_err(
+            "keep selectors must be strings, MetadataGroup, TagSelector, or an iterable of them",
+        ));
+    }
+    let iter = PyIterator::from_object(object).map_err(|_| {
+        PyTypeError::new_err(
+            "keep selectors must be strings, MetadataGroup, TagSelector, or an iterable of them",
+        )
+    })?;
+    let mut out = Vec::new();
+    for item in iter {
+        out.push(parse_keep_selector(&item?)?);
+    }
+    Ok(out)
 }

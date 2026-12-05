@@ -20,6 +20,12 @@ from jixelli._jixelli import (
     create_sidecar as _create_sidecar,
 )
 from jixelli._jixelli import (
+    has_foreign_icc as _has_foreign_icc,
+)
+from jixelli._jixelli import (
+    has_foreign_icc_path as _has_foreign_icc_path,
+)
+from jixelli._jixelli import (
     read_metadata as _read_metadata,
 )
 from jixelli._jixelli import (
@@ -31,11 +37,23 @@ from jixelli._jixelli import (
 from jixelli._jixelli import (
     rewrite_metadata_path as _rewrite_metadata_path,
 )
+from jixelli._jixelli import (
+    strip_metadata as _strip_metadata,
+)
+from jixelli._jixelli import (
+    strip_metadata_path as _strip_metadata_path,
+)
 from jixelli._util import native, resolve
-from jixelli.enums import EditOutcome, MetadataByteOrder, MetadataGroup, SidecarFormat
+from jixelli.enums import (
+    EditOutcome,
+    KeepIcc,
+    MetadataByteOrder,
+    MetadataGroup,
+    SidecarFormat,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
     from os import PathLike
     from typing import BinaryIO
 
@@ -43,12 +61,15 @@ if TYPE_CHECKING:
     PathInput = str | PathLike[str]
     EditItem = Edit | tuple[TagSelector | str, Any]
     EditInput = EditPlan | Edit | Mapping[TagSelector | str, Any] | Sequence[EditItem]
+    KeepSelector = TagSelector | MetadataGroup | str
+    KeepInput = KeepSelector | Iterable[KeepSelector] | None
 
 __all__ = [
     "Diagnostic",
     "Edit",
     "EditOutcome",
     "EditPlan",
+    "KeepIcc",
     "Metadata",
     "MetadataByteOrder",
     "MetadataGroup",
@@ -61,10 +82,14 @@ __all__ = [
     "WriteReport",
     "WriteResult",
     "create_sidecar",
+    "has_foreign_icc",
+    "has_foreign_icc_path",
     "read",
     "read_path",
     "rewrite",
     "rewrite_path",
+    "strip",
+    "strip_path",
 ]
 
 
@@ -126,9 +151,46 @@ class WriteOptions:
         source: PathInput,
         destination: PathInput,
         edits: EditInput,
+        *,
+        preserve_timestamps: bool = False,
     ) -> WriteReport:
         """Rewrites metadata from ``source`` to ``destination`` on disk."""
-        return _rewrite_metadata_path(source, destination, edits, self.to_native())
+        return _rewrite_metadata_path(
+            source,
+            destination,
+            edits,
+            self.to_native(),
+            preserve_timestamps=preserve_timestamps,
+        )
+
+    def strip(
+        self,
+        source: MetadataSource,
+        *,
+        keep_icc: bool | KeepIcc | str = False,
+        keep: KeepInput = None,
+    ) -> WriteResult:
+        """Strips writable metadata from bytes-like data or a seekable binary stream."""
+        return _strip_metadata(source, keep_icc=keep_icc, keep=keep, options=self.to_native())
+
+    def strip_path(
+        self,
+        source: PathInput,
+        destination: PathInput | None = None,
+        *,
+        keep_icc: bool | KeepIcc | str = False,
+        keep: KeepInput = None,
+        preserve_timestamps: bool = False,
+    ) -> WriteReport:
+        """Strips writable metadata from ``source`` on disk."""
+        return _strip_metadata_path(
+            source,
+            destination,
+            keep_icc=keep_icc,
+            keep=keep,
+            preserve_timestamps=preserve_timestamps,
+            options=self.to_native(),
+        )
 
     def create_sidecar(
         self,
@@ -179,16 +241,100 @@ def rewrite_path(
     destination: PathInput,
     edits: EditInput,
     options: WriteOptions | None = None,
+    *,
+    preserve_timestamps: bool = False,
     **overrides: Any,
 ) -> WriteReport:
     """Applies metadata edits from ``source`` to ``destination`` on disk.
 
     Rewrites through a sibling temporary file and atomically replaces
     ``destination`` when done, so ``source`` and ``destination`` may be the
-    same path.
+    same path. Pass ``preserve_timestamps=True`` to copy access and modified
+    timestamps from ``source`` (mirroring ExifTool ``-P``).
     """
     resolved = resolve(options, overrides, WriteOptions, "options")
-    return _rewrite_metadata_path(source, destination, edits, resolved.to_native())
+    return _rewrite_metadata_path(
+        source,
+        destination,
+        edits,
+        resolved.to_native(),
+        preserve_timestamps=preserve_timestamps,
+    )
+
+
+def has_foreign_icc(
+    source: Metadata | MetadataSource,
+    options: ReadOptions | None = None,
+    **overrides: Any,
+) -> bool:
+    """Returns whether ``source`` embeds a non-sRGB ICC color profile.
+
+    Treats standard sRGB descriptions and libjxl's ``Gra_D65_*_SRG`` gray sRGB
+    profiles as native sRGB; images without an embedded ICC profile return ``False``.
+    """
+    if isinstance(source, Metadata):
+        if options is not None or overrides:
+            resolve(options, overrides, ReadOptions, "options")
+        return _has_foreign_icc(source)
+    resolved = resolve(options, overrides, ReadOptions, "options")
+    return _has_foreign_icc(source, resolved.to_native())
+
+
+def has_foreign_icc_path(
+    path: PathInput,
+    options: ReadOptions | None = None,
+    **overrides: Any,
+) -> bool:
+    """Returns whether the image file at ``path`` embeds a non-sRGB ICC profile."""
+    resolved = resolve(options, overrides, ReadOptions, "options")
+    return _has_foreign_icc_path(path, resolved.to_native())
+
+
+def strip(
+    source: MetadataSource,
+    *,
+    keep_icc: bool | KeepIcc | str = False,
+    keep: KeepInput = None,
+    options: WriteOptions | None = None,
+    **overrides: Any,
+) -> WriteResult:
+    """Strips writable metadata from bytes-like data or a seekable binary stream.
+
+    ``keep_icc`` may be ``False``/``"none"`` (drop ICC), ``True``/``"all"``
+    (preserve ICC), or ``"foreign"`` (preserve ICC only when
+    :func:`has_foreign_icc` is true). Pass ``keep`` to retain additional blocks
+    or tags.
+    """
+    resolved = resolve(options, overrides, WriteOptions, "options")
+    return _strip_metadata(source, keep_icc=keep_icc, keep=keep, options=resolved.to_native())
+
+
+def strip_path(
+    source: PathInput,
+    destination: PathInput | None = None,
+    *,
+    keep_icc: bool | KeepIcc | str = False,
+    keep: KeepInput = None,
+    preserve_timestamps: bool = False,
+    options: WriteOptions | None = None,
+    **overrides: Any,
+) -> WriteReport:
+    """Strips writable metadata from a file on disk.
+
+    When ``destination`` is ``None``, updates ``source`` atomically in place
+    (mirroring ExifTool ``-overwrite_original``). Pass ``keep_icc="foreign"``
+    to retain non-sRGB profiles and ``preserve_timestamps=True`` to preserve file
+    timestamps.
+    """
+    resolved = resolve(options, overrides, WriteOptions, "options")
+    return _strip_metadata_path(
+        source,
+        destination,
+        keep_icc=keep_icc,
+        keep=keep,
+        preserve_timestamps=preserve_timestamps,
+        options=resolved.to_native(),
+    )
 
 
 def create_sidecar(

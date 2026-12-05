@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import struct
 import subprocess
 import sys
@@ -44,6 +45,30 @@ def sample_jpeg() -> bytes:
 def sample_jxl_codestream() -> bytes:
     pixels = bytes([128] * (4 * 4 * 3))
     return jixelli.encode_jxl(pixels, 4, 4, lossless=True)
+
+
+def make_icc_profile(description: str | None) -> bytes:
+    """Builds a minimal valid ICC profile with a ``desc`` (or fallback ``cprt``) tag."""
+    header = bytearray(128)
+    header[12:16] = b"mntr"
+    header[16:20] = b"RGB "
+    header[20:24] = b"XYZ "
+    header[36:40] = b"acsp"
+    if description is None:
+        raw = b"None\x00"
+        tag_id = b"cprt"
+        tag = bytearray(b"text" + b"\x00\x00\x00\x00" + raw)
+    else:
+        raw = description.encode("ascii") + b"\x00"
+        tag_id = b"desc"
+        tag = bytearray(b"desc" + b"\x00\x00\x00\x00" + struct.pack(">I", len(raw)) + raw)
+    while len(tag) % 4 != 0:
+        tag.append(0)
+    offset = 128 + 4 + 12
+    total = offset + len(tag)
+    header[0:4] = struct.pack(">I", total)
+    table = struct.pack(">I", 1) + tag_id + struct.pack(">II", offset, len(tag))
+    return bytes(header) + table + bytes(tag)
 
 
 def test_metadata_does_not_import_pillow_or_numpy() -> None:
@@ -245,3 +270,168 @@ def test_error_mapping_and_validation(tmp_path: Path) -> None:
         )
     with pytest.raises(jixelli.UnsafeRewriteError):
         metadata.rewrite(make_bmp_bytes(), {"Artist": "Ada"})
+
+
+def test_clear_all_and_clear_except(tmp_path: Path) -> None:
+    srgb = make_icc_profile("sRGB IEC61966-2.1")
+    seeded = metadata.rewrite(
+        sample_jpeg(),
+        {
+            "IFD0:Artist": "Ada Lovelace",
+            "IFD0:Copyright": "1843",
+            "XMP:Title": "Sketch Engine",
+            "IPTC:City": "London",
+            "ICC_Profile": srgb,
+        },
+    ).data
+
+    # Clear all strips EXIF, XMP, IPTC, ICC, and JFIF.
+    cleared = metadata.rewrite(seeded, [metadata.Edit.clear_all()])
+    assert cleared.changed is True
+    assert cleared.outcomes == [metadata.EditOutcome.APPLIED]
+    after_clear = metadata.read(cleared.data)
+    assert after_clear.get("Artist") is None
+    assert after_clear.get("Title") is None
+    assert after_clear.get("City") is None
+    assert after_clear.get("ProfileDescription") is None
+
+    # Idempotent on already-clean JPEG.
+    cleared_again = metadata.rewrite(cleared.data, [metadata.Edit.clear_all()])
+    assert cleared_again.changed is False
+    assert cleared_again.outcomes == [metadata.EditOutcome.ABSENT]
+    assert cleared_again.data == cleared.data
+
+    # ClearExcept(["ICC_Profile"]) keeps ICC while removing everything else.
+    kept_icc = metadata.rewrite(seeded, [metadata.Edit.clear_except("ICC_Profile")])
+    assert kept_icc.changed is True
+    after_icc = metadata.read(kept_icc.data)
+    assert after_icc.get("Artist") is None
+    assert after_icc.get("Title") is None
+    assert after_icc["ProfileDescription"].value == "sRGB IEC61966-2.1"
+
+    # ClearExcept with MetadataGroup.XMP and specific tag keeps both.
+    kept_mix = metadata.rewrite(
+        seeded,
+        [metadata.Edit.clear_except([metadata.MetadataGroup.XMP, "Artist"])],
+    )
+    after_mix = metadata.read(kept_mix.data)
+    assert after_mix["Artist"].value == "Ada Lovelace"
+    assert after_mix["Title"].value == "Sketch Engine"
+    assert after_mix.get("Copyright") is None
+    assert after_mix.get("ProfileDescription") is None
+
+    # {"All": None} shorthand clears everything as well.
+    shorthand = metadata.rewrite(seeded, {"All": None})
+    assert shorthand.changed is True
+    assert metadata.read(shorthand.data).get("Artist") is None
+
+    assert "clear_all" in repr(metadata.Edit.clear_all())
+    assert "clear_except" in repr(metadata.Edit.clear_except(["ICC_Profile"]))
+
+    # Invalid clear_except types raise TypeError.
+    with pytest.raises(TypeError):
+        metadata.Edit.clear_except(123)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        metadata.Edit.clear_except(b"ICC_Profile")  # type: ignore[arg-type]
+
+
+def test_has_foreign_icc_rules(tmp_path: Path) -> None:
+    plain = sample_jpeg()
+    assert metadata.has_foreign_icc(plain) is False
+    assert jixelli.has_foreign_icc(metadata.read(plain)) is False
+
+    for desc, expected in [
+        ("sRGB IEC61966-2.1", False),
+        ("srgb-v4", False),
+        ("Gra_D65_Rel_SRG", False),
+        ("Gra_D65_Abs_SRG", False),
+        ("Gra_D65_Rel_Lin", True),
+        ("Gra_0.3456_Rel_SRG", True),
+        ("Display P3", True),
+        ("Dot Gain 15%", True),
+        (None, True),
+    ]:
+        jpg = metadata.rewrite(plain, {"ICC_Profile": make_icc_profile(desc)}).data
+        assert metadata.has_foreign_icc(jpg) is expected
+        assert metadata.has_foreign_icc(metadata.read(jpg)) is expected
+        assert metadata.has_foreign_icc(io.BytesIO(jpg)) is expected
+
+        p = tmp_path / "img.jpg"
+        p.write_bytes(jpg)
+        assert jixelli.has_foreign_icc_path(p) is expected
+
+    # Foreign ICC detection works cleanly on Metadata with options rejection check.
+    with pytest.raises(TypeError):
+        metadata.has_foreign_icc(metadata.read(plain), unknown_option=True)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        metadata.has_foreign_icc(metadata.read(plain), options=metadata.ReadOptions(), unknown_tags=True)
+
+
+def test_strip_and_strip_path(tmp_path: Path) -> None:
+    srgb_jpg = metadata.rewrite(
+        sample_jpeg(),
+        {"IFD0:Artist": "Ada", "ICC_Profile": make_icc_profile("sRGB IEC61966-2.1")},
+    ).data
+    p3_jpg = metadata.rewrite(
+        sample_jpeg(),
+        {"IFD0:Artist": "Ada", "ICC_Profile": make_icc_profile("Display P3")},
+    ).data
+
+    # In-memory strip with keep_icc="foreign".
+    res_srgb = metadata.strip(srgb_jpg, keep_icc=metadata.KeepIcc.FOREIGN)
+    assert res_srgb.changed is True
+    assert metadata.read(res_srgb.data).get("Artist") is None
+    assert metadata.read(res_srgb.data).get("ProfileDescription") is None
+
+    res_p3 = metadata.strip(io.BytesIO(p3_jpg), keep_icc="foreign")
+    assert res_p3.changed is True
+    assert metadata.read(res_p3.data).get("Artist") is None
+    assert metadata.read(res_p3.data)["ProfileDescription"].value == "Display P3"
+
+    # keep_icc=True keeps sRGB too; keep=["Artist"] retains extra tags.
+    kept_both = metadata.strip(srgb_jpg, keep_icc=True, keep="Artist")
+    meta_both = metadata.read(kept_both.data)
+    assert meta_both["Artist"].value == "Ada"
+    assert meta_both["ProfileDescription"].value == "sRGB IEC61966-2.1"
+
+    # On-disk in-place strip with preserve_timestamps=True.
+    srgb_path = tmp_path / "srgb.jpg"
+    p3_path = tmp_path / "p3.jpg"
+    srgb_path.write_bytes(srgb_jpg)
+    p3_path.write_bytes(p3_jpg)
+    old_ts = (1_600_000_000.0, 1_600_000_123.0)
+    os.utime(srgb_path, old_ts)
+    os.utime(p3_path, old_ts)
+
+    report_srgb = jixelli.strip_metadata_path(
+        srgb_path,
+        keep_icc="foreign",
+        preserve_timestamps=True,
+    )
+    report_p3 = metadata.strip_path(
+        p3_path,
+        keep_icc=metadata.KeepIcc.FOREIGN,
+        preserve_timestamps=True,
+    )
+    assert report_srgb.changed is True
+    assert report_p3.changed is True
+    assert metadata.read_path(srgb_path).get("ProfileDescription") is None
+    assert metadata.read_path(p3_path)["ProfileDescription"].value == "Display P3"
+    assert srgb_path.stat().st_mtime == pytest.approx(old_ts[1], abs=1.0)
+    assert p3_path.stat().st_mtime == pytest.approx(old_ts[1], abs=1.0)
+
+    # rewrite_path(..., preserve_timestamps=True) also preserves mtime.
+    out_path = tmp_path / "out.jpg"
+    metadata.rewrite_path(
+        p3_path,
+        out_path,
+        {"IFD0:Artist": "Babbage"},
+        preserve_timestamps=True,
+    )
+    assert out_path.stat().st_mtime == pytest.approx(old_ts[1], abs=1.0)
+    assert metadata.read_path(out_path)["Artist"].value == "Babbage"
+
+    with pytest.raises(ValueError):
+        metadata.strip(srgb_jpg, keep_icc="bogus")
+    with pytest.raises(TypeError):
+        metadata.strip(srgb_jpg, keep_icc=123)  # type: ignore[arg-type]

@@ -4,19 +4,20 @@ mod edits;
 mod options;
 mod types;
 
-use std::fs::{File, OpenOptions};
+use std::fs::{File, FileTimes, OpenOptions};
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use metagambar::{Edit, EditPlan, Group, Metadata, ReadOptions, TagSelector, Value};
 use pyo3::buffer::PyBuffer;
-use pyo3::exceptions::PyTypeError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBytes, PyDict, PyString};
+use pyo3::types::{PyAny, PyBool, PyBytes, PyDict, PyString};
 
 use crate::{buffer, errors};
-use edits::{PyEdit, PyEditPlan, parse_edits};
+use edits::{PyEdit, PyEditPlan, parse_edits, parse_keep_selectors};
 use options::{parse_read_options, parse_sidecar_format, parse_write_options};
 use types::{
     PyDiagnostic, PyMetadata, PyRational, PyTag, PyTagSelector, PyWriteReport, PyWriteResult,
@@ -254,38 +255,301 @@ fn open_temp_sibling(destination: &Path) -> io::Result<(PathBuf, File)> {
 
 /// Applies metadata edits from `source` to `destination` safely via a sibling temporary file.
 #[pyfunction]
-#[pyo3(signature = (source, destination, edits, options=None))]
+#[pyo3(signature = (source, destination, edits, options=None, *, preserve_timestamps=false))]
 fn rewrite_metadata_path(
     py: Python<'_>,
     source: PathBuf,
     destination: PathBuf,
     edits: &Bound<'_, PyAny>,
     options: Option<&Bound<'_, PyDict>>,
+    preserve_timestamps: bool,
 ) -> PyResult<PyWriteReport> {
     let plan = parse_edits(edits)?;
     let parsed_options = write_opt_dict(options)?;
 
     let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
         let mut input = File::open(&source)?;
-        let (temp_path, mut temp_file) = open_temp_sibling(&destination)?;
-        let result = metagambar::rewrite(&mut input, &mut temp_file, &plan, &parsed_options);
-        drop(input);
-        match result {
-            Ok(report) => {
-                temp_file.sync_data().ok();
-                drop(temp_file);
-                if let Err(error) = std::fs::rename(&temp_path, &destination) {
-                    let _ = std::fs::remove_file(&temp_path);
-                    return Err(error.into());
-                }
-                Ok(report)
+        let saved_times = if preserve_timestamps {
+            Some(file_times(&input.metadata()?))
+        } else {
+            None
+        };
+        write_atomic(&destination, saved_times, |temp_file| {
+            metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
+        })
+    });
+
+    match outcome {
+        Ok(report) => Ok(PyWriteReport { inner: report }),
+        Err(error) => Err(errors::metadata(py, error)),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeepIcc {
+    None,
+    All,
+    Foreign,
+}
+
+fn parse_keep_icc(value: &Bound<'_, PyAny>) -> PyResult<KeepIcc> {
+    if let Ok(flag) = value.cast::<PyBool>() {
+        return Ok(if flag.is_true() {
+            KeepIcc::All
+        } else {
+            KeepIcc::None
+        });
+    }
+    if let Ok(text) = value.extract::<String>() {
+        return match text.trim().to_ascii_lowercase().as_str() {
+            "none" => Ok(KeepIcc::None),
+            "all" => Ok(KeepIcc::All),
+            "foreign" => Ok(KeepIcc::Foreign),
+            _ => Err(PyValueError::new_err(format!(
+                "invalid keep_icc mode {text:?}; expected False/'none', True/'all', or 'foreign'"
+            ))),
+        };
+    }
+    Err(PyTypeError::new_err(
+        "keep_icc must be a bool or one of 'none', 'all', 'foreign'",
+    ))
+}
+
+fn is_libjxl_srgb(description: &str) -> bool {
+    let mut parts = description.split('_');
+    matches!(
+        (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        ),
+        (Some("Gra"), Some("D65"), Some(_), Some("SRG"), None)
+    )
+}
+
+fn metadata_has_foreign_icc(metadata: &Metadata) -> bool {
+    let mut has_icc = false;
+    let mut exact = None;
+    let mut fallback = None;
+    for tag in metadata.tags() {
+        if tag.group().family() != "ICC_Profile" {
+            continue;
+        }
+        has_icc = true;
+        if tag.group() == Group::IccProfile
+            && let Value::Text(text) = tag.raw_value()
+        {
+            let clean = text.trim_end_matches('\0');
+            if tag.name() == "ProfileDescription" {
+                exact = Some(clean);
+                break;
             }
-            Err(error) => {
-                drop(temp_file);
-                let _ = std::fs::remove_file(&temp_path);
-                Err(error)
+            if fallback.is_none() && tag.name().starts_with("ProfileDescription") {
+                fallback = Some(clean);
             }
         }
+    }
+    if !has_icc {
+        return false;
+    }
+    let description = exact.or(fallback).unwrap_or("");
+    !description.to_lowercase().contains("srgb") && !is_libjxl_srgb(description)
+}
+
+fn file_times(meta: &std::fs::Metadata) -> FileTimes {
+    let mut times = FileTimes::new();
+    if let Ok(accessed) = meta.accessed() {
+        times = times.set_accessed(accessed);
+    }
+    if let Ok(modified) = meta.modified() {
+        times = times.set_modified(modified);
+    }
+    times
+}
+
+fn write_atomic<T>(
+    destination: &Path,
+    times: Option<FileTimes>,
+    write: impl FnOnce(&mut File) -> Result<T, metagambar::Error>,
+) -> Result<T, metagambar::Error> {
+    let (temp_path, mut temp_file) = open_temp_sibling(destination)?;
+    let result = write(&mut temp_file);
+    match result {
+        Ok(report) => {
+            temp_file.sync_data().ok();
+            if let Some(times) = times
+                && let Err(error) = temp_file.set_times(times)
+            {
+                drop(temp_file);
+                let _ = std::fs::remove_file(&temp_path);
+                return Err(error.into());
+            }
+            drop(temp_file);
+            if let Err(error) = std::fs::rename(&temp_path, destination) {
+                let _ = std::fs::remove_file(&temp_path);
+                return Err(error.into());
+            }
+            Ok(report)
+        }
+        Err(error) => {
+            drop(temp_file);
+            let _ = std::fs::remove_file(&temp_path);
+            Err(error)
+        }
+    }
+}
+
+fn strip_plan(mut keep: Vec<TagSelector>, keep_icc: bool) -> EditPlan {
+    if keep_icc {
+        keep.push(TagSelector::named("ICC_Profile"));
+    }
+    if keep.is_empty() {
+        EditPlan::from([Edit::clear_all()])
+    } else {
+        EditPlan::from([Edit::clear_except(keep)])
+    }
+}
+
+/// Checks whether a Metadata object, buffer, or seekable binary stream embeds a
+/// non-sRGB ICC color profile.
+#[pyfunction]
+#[pyo3(signature = (source, options=None))]
+fn has_foreign_icc(
+    py: Python<'_>,
+    source: &Bound<'_, PyAny>,
+    options: Option<&Bound<'_, PyDict>>,
+) -> PyResult<bool> {
+    if let Ok(metadata) = source.cast::<PyMetadata>() {
+        return Ok(metadata_has_foreign_icc(&metadata.borrow().inner));
+    }
+    let metadata = read_metadata(py, source, options)?;
+    Ok(metadata_has_foreign_icc(&metadata.inner))
+}
+
+/// Checks whether a file on disk embeds a non-sRGB ICC color profile.
+#[pyfunction]
+#[pyo3(signature = (path, options=None))]
+fn has_foreign_icc_path(
+    py: Python<'_>,
+    path: PathBuf,
+    options: Option<&Bound<'_, PyDict>>,
+) -> PyResult<bool> {
+    let parsed_options = read_opt_dict(options)?;
+    let result = py.detach(|| {
+        metagambar::read_path(&path, &parsed_options).map(|meta| metadata_has_foreign_icc(&meta))
+    });
+    result.map_err(|error| errors::metadata(py, error))
+}
+
+/// Strips writable metadata from bytes-like data or a seekable binary stream.
+#[pyfunction]
+#[pyo3(signature = (source, *, keep_icc=None, keep=None, options=None))]
+fn strip_metadata(
+    py: Python<'_>,
+    source: &Bound<'_, PyAny>,
+    keep_icc: Option<&Bound<'_, PyAny>>,
+    keep: Option<&Bound<'_, PyAny>>,
+    options: Option<&Bound<'_, PyDict>>,
+) -> PyResult<PyWriteResult> {
+    let keep_mode = match keep_icc {
+        Some(value) => parse_keep_icc(value)?,
+        None => KeepIcc::None,
+    };
+    let extra_keep = match keep {
+        Some(value) => parse_keep_selectors(value)?,
+        None => Vec::new(),
+    };
+    let parsed_options = write_opt_dict(options)?;
+
+    if is_buffer(source) {
+        let outcome = buffer::with_bytes(py, source, "source", |bytes| {
+            let keep_profile = match keep_mode {
+                KeepIcc::None => false,
+                KeepIcc::All => true,
+                KeepIcc::Foreign => metadata_has_foreign_icc(&metagambar::read_bytes(
+                    bytes,
+                    &ReadOptions::default(),
+                )?),
+            };
+            let plan = strip_plan(extra_keep.clone(), keep_profile);
+            let mut cursor = Cursor::new(bytes);
+            let mut output = Vec::new();
+            metagambar::rewrite(&mut cursor, &mut output, &plan, &parsed_options)
+                .map(|report| (output, report))
+        })?;
+        return match outcome {
+            Ok((data, report)) => Ok(PyWriteResult { data, report }),
+            Err(error) => Err(errors::metadata(py, error)),
+        };
+    }
+
+    let mut reader = PySeekRead::open(source)?;
+    let outcome = py.detach(|| {
+        let keep_profile = match keep_mode {
+            KeepIcc::None => false,
+            KeepIcc::All => true,
+            KeepIcc::Foreign => {
+                let meta = metagambar::read(&mut reader, &ReadOptions::default())?;
+                reader.rewind()?;
+                metadata_has_foreign_icc(&meta)
+            }
+        };
+        let plan = strip_plan(extra_keep, keep_profile);
+        let mut output = Vec::new();
+        metagambar::rewrite(&mut reader, &mut output, &plan, &parsed_options)
+            .map(|report| (output, report))
+    });
+    match outcome {
+        Ok((data, report)) => Ok(PyWriteResult { data, report }),
+        Err(error) => Err(meta_err(py, error, reader.saved_error)),
+    }
+}
+
+/// Strips writable metadata from a file on disk, in-place when `destination` is `None`.
+#[pyfunction]
+#[pyo3(signature = (source, destination=None, *, keep_icc=None, keep=None, preserve_timestamps=false, options=None))]
+fn strip_metadata_path(
+    py: Python<'_>,
+    source: PathBuf,
+    destination: Option<PathBuf>,
+    keep_icc: Option<&Bound<'_, PyAny>>,
+    keep: Option<&Bound<'_, PyAny>>,
+    preserve_timestamps: bool,
+    options: Option<&Bound<'_, PyDict>>,
+) -> PyResult<PyWriteReport> {
+    let keep_mode = match keep_icc {
+        Some(value) => parse_keep_icc(value)?,
+        None => KeepIcc::None,
+    };
+    let extra_keep = match keep {
+        Some(value) => parse_keep_selectors(value)?,
+        None => Vec::new(),
+    };
+    let parsed_options = write_opt_dict(options)?;
+    let destination = destination.unwrap_or_else(|| source.clone());
+
+    let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
+        let mut input = File::open(&source)?;
+        let saved_times = if preserve_timestamps {
+            Some(file_times(&input.metadata()?))
+        } else {
+            None
+        };
+        let keep_profile = match keep_mode {
+            KeepIcc::None => false,
+            KeepIcc::All => true,
+            KeepIcc::Foreign => {
+                let meta = metagambar::read(&mut input, &ReadOptions::default())?;
+                input.rewind()?;
+                metadata_has_foreign_icc(&meta)
+            }
+        };
+        let plan = strip_plan(extra_keep, keep_profile);
+        write_atomic(&destination, saved_times, |temp_file| {
+            metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
+        })
     });
 
     match outcome {
@@ -334,6 +598,10 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(read_metadata_path, module)?)?;
     module.add_function(wrap_pyfunction!(rewrite_metadata, module)?)?;
     module.add_function(wrap_pyfunction!(rewrite_metadata_path, module)?)?;
+    module.add_function(wrap_pyfunction!(has_foreign_icc, module)?)?;
+    module.add_function(wrap_pyfunction!(has_foreign_icc_path, module)?)?;
+    module.add_function(wrap_pyfunction!(strip_metadata, module)?)?;
+    module.add_function(wrap_pyfunction!(strip_metadata_path, module)?)?;
     module.add_function(wrap_pyfunction!(create_sidecar, module)?)?;
     Ok(())
 }

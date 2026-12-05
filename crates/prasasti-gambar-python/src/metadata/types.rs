@@ -205,6 +205,22 @@ pub(crate) fn parse_selector(object: &Bound<'_, PyAny>) -> PyResult<TagSelector>
     ))
 }
 
+pub(crate) fn parse_keep_selector(object: &Bound<'_, PyAny>) -> PyResult<TagSelector> {
+    if let Ok(selector) = object.cast::<PyTagSelector>() {
+        return Ok(selector.get().inner.clone());
+    }
+    if object
+        .get_type()
+        .name()
+        .is_ok_and(|name| name == "MetadataGroup")
+        && let Ok(text) = object.extract::<String>()
+    {
+        let group = group_from_str(&text)?;
+        return Ok(TagSelector::qualified(group, "All"));
+    }
+    parse_selector(object)
+}
+
 pub(crate) fn selector_from_str(text: &str) -> PyResult<TagSelector> {
     if text.is_empty() {
         return Err(PyValueError::new_err("tag name must not be empty"));
