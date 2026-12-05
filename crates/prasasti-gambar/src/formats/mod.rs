@@ -27,6 +27,7 @@ mod photocd;
 mod pict;
 mod pmp;
 pub(crate) mod png;
+pub(crate) mod psd;
 mod psp;
 mod qtif;
 mod raf;

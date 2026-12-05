@@ -48,9 +48,9 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `PS` | `RW-` | `PS` | PostScript | page-description document | `applicable` |  |
 | `PS2` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Alias of PS. |
 | `PS3` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Alias of PS. |
-| `PSB` | `RW-` | `PSD` | Photoshop Large Document | layered raster image | `applicable` |  |
-| `PSD` | `RW-` | `PSD` | Photoshop Document | layered raster image | `applicable` |  |
-| `PSDT` | `RW-` | `PSD` | Photoshop Document Template | layered raster image | `applicable` |  |
+| `PSB` | `RW-` | `PSD` | Photoshop Large Document | layered raster image | `applicable` | Done. |
+| `PSD` | `RW-` | `PSD` | Photoshop Document | layered raster image | `applicable` | Done. |
+| `PSDT` | `RW-` | `PSD` | Photoshop Document Template | layered raster image | `applicable` | Done. |
 
 ### milestone 4 — not applicable (23)
 

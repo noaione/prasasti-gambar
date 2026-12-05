@@ -25,6 +25,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("ExifIFD") => Group::ExifIfd,
         Some("GPS") => Group::Gps,
         Some("JFXX") => Group::Jfxx,
+        Some("JFIF") => Group::Jfif,
         Some("MakerNotes") => Group::MakerNotes,
         Some("SigmaRaw") => Group::SigmaRaw,
         Some("IPTC") => Group::Iptc,
@@ -34,6 +35,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("QuickTime") => Group::QuickTime,
         Some("Mini") => Group::Mini,
         Some("Trailer") => Group::Trailer,
+        Some("PhotoMechanic") => Group::PhotoMechanic,
         Some("XMP") => Group::Xmp,
         Some(other) => return Err(format!("unsupported group {other}").into()),
     };
@@ -102,6 +104,7 @@ fn parse_edit(input: &Json) -> Result<Edit, Box<dyn Error>> {
             parse_value(&input["value"])?,
         )),
         "clear" => Ok(Edit::ClearExif),
+        "clear_all" => Ok(Edit::ClearAll),
         "copy" => {
             let path = text(input, "source")?;
             let image = read_path(path, &Default::default())?;

@@ -399,8 +399,11 @@ candidate handler can still reject their signatures or miss their variant rules.
 | FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. Strings honor the reference's 21 Windows, DOS and Mac single-byte code pages as well as UTF-8 and UTF-16. FlashPix image property sets and JPEG FPXR streams are covered. Word FIB headers and document tables (DOP, comment authors, save history), FLA and Scene7 VNT contents with embedded images, Revit file types and nested embedded-document numbers match in both read modes on the `tests/fpx_documents.rs` fixtures. |
 
 Camera RAW and camera-specific metadata remain paused in milestone 3.
-PSD-family project files and standalone MIE are in the non-camera
-milestone 4 queue.
+PSD, PSB and PSDT are done: resources, layers and trailers read and write
+like the reference, with the writable Photoshop tags (`CopyrightFlag`,
+`URL`, `GlobalAngle`, `GlobalAltitude`, `IPTCDigest`, thumbnails, resolution
+and `PhotoshopQuality`) and JFIF density shared with JPEG and TIFF. Standalone
+MIE and the other non-camera formats are in the milestone 4 queue.
 DICOM and FITS remain with medical and scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.
 

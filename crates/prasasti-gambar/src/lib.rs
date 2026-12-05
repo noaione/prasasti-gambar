@@ -11,7 +11,7 @@ mod photoshop;
 mod shift;
 mod xmp;
 
-use formats::{flif, gif, heif, jpeg, jpeg2000, netpbm, png, raster, sidecar, tiff, webp};
+use formats::{flif, gif, heif, jpeg, jpeg2000, netpbm, png, psd, raster, sidecar, tiff, webp};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
@@ -180,6 +180,8 @@ fn read_format(
         netpbm::read(input, options)
     } else if flif::detect(&head) {
         flif::read(input, options)
+    } else if psd::detect(&head) {
+        psd::read(input, options)
     } else if let Some(format) = raster::detect(input, &head)? {
         raster::read(format, input, options, extension)
     } else {
@@ -198,6 +200,7 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
     if let Some(extension) = extension {
         tiff::photo_alias(&mut metadata, extension);
         jpeg::photo_alias(&mut metadata, extension);
+        psd::template_alias(&mut metadata, extension);
     }
     Ok(metadata)
 }
@@ -463,6 +466,8 @@ pub fn rewrite(
         netpbm::rewrite(input, output, edits)
     } else if flif::detect(&head) {
         flif::rewrite(input, output, edits, options)
+    } else if psd::detect(&head) {
+        psd::rewrite(input, output, edits, options)
     } else if raster::detect(input, &head)?.is_some() {
         Err(Error::UnsafeRewrite("read-only raster image"))
     } else {

@@ -15,7 +15,7 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 
 | Format | Identifiers / Extensions | Read | Write | Metadata & Notes |
 | --- | --- | --- | --- | --- |
-| JPEG | `JPG`, `JPEG`, `MPO`, `JPS` | Yes | Yes | `EXIF`, `IPTC`, `Photoshop` IRB, `XMP` / `ExtendedXMP`, `ICC_Profile`, `JFIF`/`JFXX`, `MPF`, `JUMBF`/`C2PA`, `FPXR` (read), `APP0`–`APP15`, `COM`, trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`, `Vivo`, `OnePlus`, `Google`, `Samsung`). Keeps `APP14:Adobe` and ISO 21496-1 `HDR_RI` gain maps on `ClearAll` |
+| JPEG | `JPG`, `JPEG`, `MPO`, `JPS` | Yes | Yes | `EXIF`, `IPTC`, `Photoshop` IRB, `XMP` / `ExtendedXMP`, `ICC_Profile`, `JFIF`/`JFXX` (writable density, created unless `APP14:Adobe` is present), `MPF`, `JUMBF`/`C2PA`, `FPXR` (read), `APP0`–`APP15`, `COM`, trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`, `Vivo`, `OnePlus`, `Google`, `Samsung`). Keeps `APP14:Adobe` and ISO 21496-1 `HDR_RI` gain maps on `ClearAll` |
 | Classic TIFF | `TIF`, `TIFF` (`II*\0`, `MM\0*`) | Yes | Yes | `IFD0`–`IFD1`–`SubIFD` `EXIF`, `GPS`, `Interop`, `XMP` (`0x02bc`), `IPTC` (`0x83bb`), `Photoshop` (`0x8649`), `ICC_Profile` (`0x8773`), `GeoTIFF`, trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`, `Vivo`). Preserves image strips/tiles and structural IFD0 entries |
 | Adobe DNG | `DNG` | Yes | Partial | Rewrites `EXIF`, `XMP`, `IPTC`, and `ICC_Profile` when DNG private data is self-contained; refuses `ClearExif`, `ClearAll`, and `ClearExcept` |
 | HD Photo / JPEG XR | `HDP`, `JXR`, `WDP` | Yes | Partial | Reads and writes metadata across `EXIF`, `XMP`, `IPTC`, `Photoshop`, and `ICC`; refuses `ClearExif`, `ClearAll`, and `ClearExcept` |
@@ -27,6 +27,7 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 | JPEG XL | `JXL` (ISOBMFF container & bare codestream) | Yes | Yes | Container: `Exif`, `xml ` (XMP), `brob`-compressed boxes, `jumb`, and codestream `ICC_Profile`. Bare codestreams (`FF 0A`) rewrite when `WriteOptions::wrap_jxl_codestream` is enabled |
 | HEIF / HEIC / AVIF | `HEIC`, `HEIF`, `HIF`, `AVIF`, `MIF3` (`items` & `Mini`) | Yes | Yes | Primary and secondary item `Exif` and `XMP` (uncompressed and zlib-compressed); `SlimHEIF` `mini` header orientation, `Exif`, `XMP`, and `Icc` chunks; item properties, pixel aspect ratio, clean aperture, grid/tile layout preserved |
 | FLIF | `FLIF` | Yes | Yes | `eXif`, `eXmp`, and `iCCP` chunks (`flate2` deflate-compressed) |
+| Photoshop | `PSD`, `PSB`, `PSDT` | Yes | Yes | Image resources (`EXIF` `0x0422`, `IPTC` `0x0404`, `XMP` `0x0424`, `ICC_Profile` `0x040f`, writable `Photoshop` tags), header and layer tags (names, blend modes, opacities, colours, sections, IDs, modify dates), trailers (`MIE`, `AFCP`, `FotoStation`, `PhotoMechanic`). Layers and image data are copied verbatim |
 | Netpbm | `PBM`, `PGM`, `PPM` | Yes | Yes | Reads dimensions, `MaxVal`, and `#` comments; writes and clears header `Comment` |
 
 ### trailers and sidecars

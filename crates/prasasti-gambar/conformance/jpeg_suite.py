@@ -307,6 +307,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "gif": ("GIF", "GIF"),
         "ppm": ("PPM", "PPM"),
         "flif": ("FLIF", "FLIF"),
+        "psd": ("PSD", "PSD"),
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
@@ -566,6 +567,17 @@ RASTER_FIXTURES = (
     "FlashPix.ppt",
 )
 FLIF_READ = ("File:", "EXIF:", "XMP:", "ICC_Profile:", "Composite:", "ExifTool:Warning")
+PSD_READ = (
+    "File:",
+    "Photoshop:",
+    "EXIF:",
+    "XMP:",
+    "IPTC:",
+    "ICC_Profile:",
+    "PhotoMechanic:",
+    "Composite:",
+    "ExifTool:Warning",
+)
 
 
 JP2_READ = (
@@ -815,6 +827,15 @@ CARRIERS: tuple[
         ("exif", "xmp", "icc"),
     ),
     (
+        "psd",
+        "Photoshop.psd",
+        "PSD",
+        PSD_READ,
+        DEFERRED,
+        ("exif", "xmp", "iptc", "icc"),
+        ("exif", "xmp", "iptc", "icc"),
+    ),
+    (
         "dng",
         "DNG.dng",
         "DNG",
@@ -878,8 +899,13 @@ HELD_XMP = {
     "GIF.gif": "Title",
     "Mini.avif": "Subject",
     "FLIF.flif": "Creator",
+    "Photoshop.psd": "Title",
     "DNG.dng": "Firmware",
 }
+
+
+# the IPTC dataset each fixture already holds, for deletes without setup
+HELD_IPTC = {"Photoshop.psd": "ObjectName"}
 
 
 def carrier_matrix() -> list[Scenario]:
@@ -896,6 +922,9 @@ def carrier_matrix() -> list[Scenario]:
             if held and family == "xmp":
                 tag = HELD_XMP[fixture]
                 delete = ([f"-XMP:{tag}="], [remove_tag(tag, "XMP")])
+            if held and family == "iptc":
+                tag = HELD_IPTC[fixture]
+                delete = ([f"-IPTC:{tag}="], [remove_tag(tag, "IPTC")])
             for operation, setup, (args, edits) in (
                 ("create", strip if held else [], change),
                 ("replace", [] if held else add, change),
@@ -1739,6 +1768,205 @@ def scenarios() -> list[Scenario]:
                 metadata="FLIF",
             )
             for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(
+                f"jfif-{name}",
+                fixture,
+                args,
+                edits,
+                setup=setup,
+                expected=expected,
+                include=("File:", "JFIF:") if "shadow" in name else ("File:", "EXIF:", "JFIF:"),
+            )
+            for name, fixture, setup, args, edits, expected in (
+                (
+                    "xresolution",
+                    "ExifTool.jpg",
+                    (),
+                    ["-JFIF:XResolution=200"],
+                    [set_tag("XResolution", 200, "JFIF")],
+                    "updated",
+                ),
+                (
+                    "unit-none",
+                    "ExifTool.jpg",
+                    (),
+                    ["-JFIF:ResolutionUnit=None"],
+                    [set_tag("ResolutionUnit", "None", "JFIF")],
+                    "updated",
+                ),
+                ("unit-shadow", "ExifTool.jpg", (), ["-ResolutionUnit#=3"], [set_tag("ResolutionUnit", 3)], "updated"),
+                (
+                    "xresolution-shadow",
+                    "ExifTool.jpg",
+                    (),
+                    ["-XResolution=300"],
+                    [set_tag("XResolution", 300)],
+                    "updated",
+                ),
+                (
+                    "create",
+                    "Writer.jpg",
+                    (),
+                    ["-JFIF:XResolution=200"],
+                    [set_tag("XResolution", 200, "JFIF")],
+                    "updated",
+                ),
+                ("shadow-absent", "Writer.jpg", (), ["-XResolution=300"], [set_tag("XResolution", 300)], "updated"),
+            )
+        ],
+        *[
+            iptc_edit(
+                f"photoshop-{name}",
+                fixture,
+                args,
+                edits,
+                setup=setup,
+                expected=expected,
+                # the EXIF copy the writers add to the MIE trailer repeats the
+                # IFD0 resolutions; the adapter cannot tell which of the equal
+                # duplicates the reference's JSON keeps, so the output digest checks EXIF
+                **({"include": ("File:", "Photoshop:", "JFIF:")} if name == "jpeg-xresolution" else {}),
+            )
+            for name, fixture, setup, args, edits, expected in (
+                (
+                    "jpeg-copyright-flag",
+                    "ExifTool.jpg",
+                    (),
+                    ["-CopyrightFlag=True"],
+                    [set_tag("CopyrightFlag", "True")],
+                    "updated",
+                ),
+                (
+                    "jpeg-url",
+                    "ExifTool.jpg",
+                    (),
+                    ["-URL=https://example.com/"],
+                    [set_tag("URL", "https://example.com/")],
+                    "updated",
+                ),
+                ("jpeg-url-delete", "ExifTool.jpg", (), ["-URL="], [remove_tag("URL")], "updated"),
+                ("jpeg-angle", "ExifTool.jpg", (), ["-GlobalAngle=45"], [set_tag("GlobalAngle", 45)], "updated"),
+                (
+                    "jpeg-xresolution",
+                    "ExifTool.jpg",
+                    (),
+                    ["-XResolution=150"],
+                    [set_tag("XResolution", 150)],
+                    "updated",
+                ),
+                (
+                    "jpeg-units",
+                    "ExifTool.jpg",
+                    (),
+                    ["-Photoshop:DisplayedUnitsX=cm", "-Photoshop:YResolution=96"],
+                    [set_tag("DisplayedUnitsX", "cm", "Photoshop"), set_tag("YResolution", 96, "Photoshop")],
+                    "updated",
+                ),
+                (
+                    "jpeg-quality",
+                    "ExifTool.jpg",
+                    (),
+                    ["-PhotoshopQuality=10"],
+                    [set_tag("PhotoshopQuality", 10)],
+                    "updated",
+                ),
+                (
+                    "jpeg-create",
+                    "ExifTool.jpg",
+                    ["-all="],
+                    ["-URL=https://example.com/", "-CopyrightFlag=True"],
+                    [set_tag("URL", "https://example.com/"), set_tag("CopyrightFlag", "True")],
+                    "updated",
+                ),
+                (
+                    "jpeg-resolution-absent",
+                    "ExifTool.jpg",
+                    ["-all="],
+                    ["-Photoshop:XResolution=150"],
+                    [set_tag("XResolution", 150, "Photoshop")],
+                    "unchanged",
+                ),
+                ("tiff-create", "ExifTool.tif", (), ["-GlobalAngle=12"], [set_tag("GlobalAngle", 12)], "updated"),
+                (
+                    "tiff-url",
+                    "ExifTool.tif",
+                    ["-URL=https://setup.example/"],
+                    ["-URL=https://example.com/"],
+                    [set_tag("URL", "https://example.com/")],
+                    "updated",
+                ),
+                (
+                    "tiff-url-delete",
+                    "ExifTool.tif",
+                    ["-URL=https://setup.example/"],
+                    ["-URL="],
+                    [remove_tag("URL")],
+                    "updated",
+                ),
+            )
+        ],
+        *[
+            scenario_read(
+                f"psd-{mode}",
+                "Photoshop.psd",
+                f"jpeg-grouped-{mode}",
+                include=PSD_READ,
+                metadata="PSD",
+            )
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(
+                f"psd-{action}",
+                "Photoshop.psd",
+                args,
+                edits,
+                include=PSD_READ,
+                metadata="PSD",
+                expected=expected,
+            )
+            for action, args, edits, expected in (
+                ("copyright-flag", ["-CopyrightFlag=True"], [set_tag("CopyrightFlag", "True")], "updated"),
+                ("copyright-flag-delete", ["-CopyrightFlag="], [remove_tag("CopyrightFlag")], "updated"),
+                ("url", ["-URL=https://example.com/"], [set_tag("URL", "https://example.com/")], "updated"),
+                ("url-delete", ["-Photoshop:URL="], [remove_tag("URL", "Photoshop")], "updated"),
+                (
+                    "angles",
+                    ["-GlobalAngle=45", "-GlobalAltitude=7"],
+                    [set_tag("GlobalAngle", 45), set_tag("GlobalAltitude", 7)],
+                    "updated",
+                ),
+                ("xresolution", ["-XResolution=150"], [set_tag("XResolution", 150)], "updated"),
+                (
+                    "photoshop-resolution",
+                    ["-Photoshop:XResolution=300", "-Photoshop:DisplayedUnitsY=cm"],
+                    [set_tag("XResolution", 300, "Photoshop"), set_tag("DisplayedUnitsY", "cm", "Photoshop")],
+                    "updated",
+                ),
+                ("quality-absent", ["-PhotoshopQuality=10"], [set_tag("PhotoshopQuality", 10)], "unchanged"),
+                (
+                    "digest-new",
+                    ["-IPTC:City=Digest", "-IPTCDigest=new"],
+                    [set_tag("City", "Digest", "IPTC"), set_tag("IPTCDigest", "new")],
+                    "updated",
+                ),
+                ("clear-all", ["-all="], [{"edit": "clear_all"}], "updated"),
+                ("trailer-clear", ["-Trailer:All="], [remove_tag("All", "Trailer")], "updated"),
+                (
+                    "photomechanic",
+                    ["-PhotoMechanic:ColorClass=2"],
+                    [set_tag("ColorClass", 2, "PhotoMechanic")],
+                    "updated",
+                ),
+                (
+                    "artist-and-title",
+                    ["-Artist=Both", "-Title=Both"],
+                    [set_tag("Artist", "Both"), set_tag("Title", "Both")],
+                    "updated",
+                ),
+            )
         ],
         *[
             scenario_edit(
@@ -2756,7 +2984,7 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
             observation["tags"].sort(key=lambda entry: entry[0])
 
 
-def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:
+def without_exif(data: bytes, *, trailer_changes: bool = False, jfif: bool = False) -> bytes:
     # Compare every marker except the rewritten EXIF APP1, Photoshop APP13,
     # ICC APP2 and XMP APP1, and all bytes from the first scan onwards.
     if not data.startswith(b"\xff\xd8"):
@@ -2782,7 +3010,8 @@ def without_exif(data: bytes, *, trailer_changes: bool = False) -> bytes:
                 b"http://ns.adobe.com/xmp/extension/\0",
             )
         )
-        if not (exif or irb or icc or xmp):
+        density = jfif and marker == 0xE0 and data.startswith(b"JFIF\0", position + 4)
+        if not (exif or irb or icc or xmp or density):
             output.extend(data[position:end])
         position = end
     end = len(data)
@@ -2942,6 +3171,17 @@ def boxed_codestream(data: bytes) -> tuple[bytes, ...]:
     return tuple(body for kind, body in bmff_boxes(data) if kind in (b"jp2c", b"jxlc", b"jxlp", b"jbrd"))
 
 
+def psd_payload(data: bytes) -> tuple[bytes, bytes, bytes]:
+    """The header, colour mode data, and the layers and image data after the
+    image resources, without a PhotoMechanic trailer."""
+    color = 30 + int.from_bytes(data[26:30], "big")
+    resources = color + 4 + int.from_bytes(data[color : color + 4], "big")
+    rest = data[resources:]
+    if rest.endswith(b"cbipcbbl"):
+        rest = rest[: -12 - int.from_bytes(rest[-12:-8], "big")]
+    return data[:26], data[30:color], rest
+
+
 def flif_payload(data: bytes) -> bytes:
     def integer(at: int) -> tuple[int, int]:
         value = 0
@@ -3086,14 +3326,22 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         }
     original = target.read_bytes()
     result = staged.read_bytes()
-    trailer_changes = case["id"] in (
-        "trailer-afcp-iptc",
-        "trailer-fotostation-iptc",
-        "trailer-delete",
-        "jpeg-mpf-exiftool-iptc",
-        "jpeg-mie-meta-blocks",
+    trailer_changes = (
+        case["id"]
+        in (
+            "trailer-afcp-iptc",
+            "trailer-fotostation-iptc",
+            "trailer-delete",
+            "jpeg-mpf-exiftool-iptc",
+            "jpeg-mie-meta-blocks",
+        )
+        or case["id"].startswith("photoshop-jpeg-")
+        or case["id"] in ("jfif-unit-shadow", "jfif-xresolution-shadow")
     )
-    if without_exif(original, trailer_changes=trailer_changes) != without_exif(result, trailer_changes=trailer_changes):
+    jfif = case["id"].startswith("jfif-") or case["id"] == "photoshop-jpeg-xresolution"
+    if without_exif(original, trailer_changes=trailer_changes, jfif=jfif) != without_exif(
+        result, trailer_changes=trailer_changes, jfif=jfif
+    ):
         raise ValueError("native writer changed an unrelated segment or scan bytes")
     if case["format"] in ("TIFF", "DNG") and tiff_payload(original) != tiff_payload(result):
         raise ValueError("native writer changed a TIFF image strip or tile")
@@ -3105,6 +3353,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed a GIF image or control block")
     if case["extension"] == "PPM" and original[-192:] != result[-192:]:
         raise ValueError("native writer changed the upstream PPM fixture's raster")
+    if case["extension"] == "PSD" and psd_payload(original) != psd_payload(result):
+        raise ValueError("native writer changed the Photoshop layers or image data")
     if case["extension"] == "FLIF" and flif_payload(original) != flif_payload(result):
         raise ValueError("native writer changed the FLIF image stream")
     if case["extension"] in ("JP2", "JXL") and boxed_codestream(original) != boxed_codestream(result):

@@ -31,6 +31,14 @@ pub(crate) fn apply_embedded(
     apply_block(existing, edits, options, None, false, webp)
 }
 
+/// Writes an embedded EXIF block again without edits, as the reference
+/// does to a PSD's EXIF whenever its IPTC or XMP changes.
+pub(crate) fn reserialize(existing: &[u8]) -> Result<Vec<u8>, Error> {
+    let tiff = Exif::parse(existing, Group::Ifd0)?;
+    let mut layout = Layout::segment(tiff.order);
+    serialize(tiff, &mut layout)
+}
+
 fn apply_block(
     existing: Option<&[u8]>,
     edits: &[Edit],
