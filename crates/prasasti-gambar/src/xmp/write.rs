@@ -713,6 +713,16 @@ fn serialize(packet: &Packet, toolkit: &str, reorder: bool) -> Result<Serialized
             starts.push(out.len());
             ns_current = ns_new;
             out.push_str(&format!("\n <{DESCRIPTION} rdf:about='{}'", packet.about));
+            if packet.no_xmpmeta
+                && ns_current
+                    .first_key_value()
+                    .is_some_and(|(_, uri)| super::exported_namespace(uri).is_some())
+            {
+                out.push_str(&format!(
+                    "\n  xmlns:et='http://ns.exiftool.org/1.0/' et:toolkit='{}'",
+                    escape(toolkit)
+                ));
+            }
             for (prefix, uri) in &ns_current {
                 out.push_str(&format!("\n  xmlns:{prefix}='{uri}'"));
             }

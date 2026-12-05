@@ -841,6 +841,7 @@ fn text_value(value: &str) -> String {
 
 struct Builder<'a> {
     output: &'a mut Metadata,
+    namespaces: &'a HashMap<String, String>,
     /// Open lists: (namespace, tag ID, name) to the tag that collects them.
     lists: HashMap<(String, String, String), usize>,
     /// Structures by group and name, to the tag that holds them.
@@ -850,15 +851,62 @@ struct Builder<'a> {
     warnings: Vec<String>,
 }
 
-fn new_tag(location: &str, name: String, raw: Value) -> Tag {
-    let mut tag = Tag::new(Group::Xmp, name, raw);
-    tag.location = Some(location.into());
-    tag
+fn exported_namespace(uri: &str) -> Option<&str> {
+    uri.strip_prefix("http://ns.exiftool.org/")
+        .or_else(|| uri.strip_prefix("http://ns.exiftool.ca/"))
+}
+
+/// ExifTool's RDF export uses namespace URIs to identify the original groups.
+fn exported_groups(uri: &str) -> Option<(&str, &str)> {
+    let path = exported_namespace(uri)?;
+    let (family, rest) = path.split_once('/')?;
+    let (location, _) = rest.split_once('/')?;
+    Some((family, location))
 }
 
 impl Builder<'_> {
+    fn new_tag(&self, location: &str, name: String, raw: Value) -> Tag {
+        let groups = location
+            .strip_prefix("XMP-")
+            .and_then(|prefix| self.namespaces.get(prefix))
+            .and_then(|uri| exported_groups(uri));
+        let Some((family, original)) = groups else {
+            let mut tag = Tag::new(Group::Xmp, name, raw);
+            tag.location = Some(location.into());
+            return tag;
+        };
+        if original == "System" || original.starts_with(|c: char| c.is_ascii_digit()) {
+            let mut tag = Tag::new(Group::Xml, name, raw);
+            let source = if original == "System" {
+                original
+            } else {
+                family
+            };
+            tag.location = Some(format!("XML-{source}").into());
+            return tag;
+        }
+        let group = match (family, original) {
+            ("EXIF", "IFD0") => Group::Ifd0,
+            ("EXIF", "IFD1") => Group::Ifd1,
+            ("EXIF", "ExifIFD") => Group::ExifIfd,
+            ("EXIF", "GPS") => Group::Gps,
+            ("EXIF", "InteropIFD") => Group::InteropIfd,
+            ("EXIF", location) if location.starts_with("SubIFD") => Group::SubIfd,
+            ("XMP", _) => Group::Xmp,
+            ("IPTC", _) => Group::Iptc,
+            ("QuickTime", _) => Group::QuickTime,
+            _ => Group::Xml,
+        };
+        let mut tag = Tag::new(group, name, raw);
+        tag.location = Some(original.into());
+        if family != group.family() {
+            tag.family = Some(family.into());
+        }
+        tag
+    }
+
     fn simple(&mut self, location: String, name: String, raw: Value, display: Option<String>) {
-        let mut tag = new_tag(&location, name, raw);
+        let mut tag = self.new_tag(&location, name, raw);
         tag.display = display;
         self.output.tags.push(tag);
     }
@@ -892,7 +940,7 @@ impl Builder<'_> {
         let (mut raws, mut prints) = (Vec::new(), Vec::new());
         place(&mut raws, raw);
         place(&mut prints, printed);
-        let mut tag = new_tag(location, key.2, Value::List(raws));
+        let mut tag = self.new_tag(location, key.2, Value::List(raws));
         tag.list = true;
         tag.printed = Some(Value::List(prints));
         self.output.tags.push(tag);
@@ -933,7 +981,7 @@ impl Builder<'_> {
                 } else {
                     Value::List(Vec::new())
                 };
-                let mut tag = new_tag(&location, top.clone(), empty.clone());
+                let mut tag = self.new_tag(&location, top.clone(), empty.clone());
                 tag.list = !levels[0].1.is_empty();
                 tag.printed = Some(empty);
                 self.structs
@@ -1495,6 +1543,7 @@ fn extract_document(data: &[u8], output: &mut Metadata, svg: bool) -> Vec<String
     let found = parser.element(0, data.len(), &mut Vec::new());
     let mut builder = Builder {
         output,
+        namespaces: &parser.cur_uri,
         lists: HashMap::new(),
         structs: HashMap::new(),
         joins: Vec::new(),

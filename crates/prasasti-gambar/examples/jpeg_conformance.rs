@@ -219,10 +219,10 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
             continue;
         }
         let key = if grouped {
-            if tag.group().family() == tag.location() {
+            if tag.family() == tag.location() {
                 format!("{}:{}", tag.location(), tag.name())
             } else {
-                format!("{}:{}:{}", tag.group().family(), tag.location(), tag.name())
+                format!("{}:{}:{}", tag.family(), tag.location(), tag.name())
             }
         } else {
             tag.name().to_owned()

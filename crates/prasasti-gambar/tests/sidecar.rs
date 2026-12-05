@@ -60,6 +60,47 @@ fn reads_and_rewrites_a_sidecar() {
 }
 
 #[test]
+fn restores_group_names_and_printed_values_from_exiftool_xml() {
+    // ExifTool 13.64 -X -l -t on a JPEG with EXIF, IPTC and XMP.
+    let info = read_bytes(
+        include_bytes!("data/exiftool-export.xml"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert!(info.diagnostics().is_empty());
+    for (family, location, name, value) in [
+        ("File", "File", "FileType", "XMP"),
+        ("XML", "XML-File", "FileType", "JPEG"),
+        ("XML", "XML-ExifTool", "ExifToolVersion", "13.64"),
+        ("XML", "XML-System", "FileName", "metadata.jpg"),
+        ("EXIF", "IFD0", "Artist", "Tess & Pat"),
+        ("EXIF", "IFD0", "Orientation", "Rotate 90 CW"),
+        ("IPTC", "IPTC", "Keywords", "example"),
+    ] {
+        let tags: Vec<_> = info
+            .tags()
+            .iter()
+            .filter(|tag| (tag.family(), tag.location(), tag.name()) == (family, location, name))
+            .collect();
+        assert_eq!(tags.len(), 1, "{family}:{location}:{name}");
+        assert_eq!(tags[0].value(), &Value::from(value));
+        assert_eq!(tags[0].display_value(), value);
+    }
+    let artist = info
+        .get(&TagSelector::qualified(Group::Ifd0, "Artist"))
+        .unwrap();
+    assert_eq!(artist.value(), &Value::from("Tess & Pat"));
+    let subject = info
+        .get(&TagSelector::qualified(Group::Xmp, "Subject"))
+        .unwrap();
+    assert_eq!(subject.location(), "XMP-dc");
+    assert_eq!(
+        subject.value(),
+        &Value::List(vec![Value::from("alpha"), Value::from("beta")])
+    );
+}
+
+#[test]
 fn rejects_other_files() {
     let result = read_bytes(b"plain text", &ReadOptions::default());
     assert!(matches!(result, Err(Error::UnsupportedFormat)));
@@ -684,4 +725,28 @@ fn prints_unlisted_values_of_pass_through_lookups_as_themselves() {
         ])
     );
     assert_eq!(shown("GPSAltitudeRef"), "Unknown (7)");
+}
+
+#[test]
+fn rewrites_an_exiftool_xml_export_like_the_reference() {
+    // the reference's `-XMP-dc:Description="New caption"` on its own
+    // numeric `-X -n` export
+    let export = include_bytes!("data/exiftool-numeric.xml");
+    let expected = include_bytes!("data/exiftool-numeric-updated.xml");
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Xmp, "Description"),
+        "New caption",
+    )]);
+    let mut out = Vec::new();
+    let report = rewrite(&mut Cursor::new(&export[..]), &mut out, &plan, &options()).unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied]);
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        String::from_utf8_lossy(expected)
+    );
+    let info = read_bytes(&out, &ReadOptions::default()).unwrap();
+    let orientation = info
+        .get(&TagSelector::qualified(Group::Ifd0, "Orientation"))
+        .unwrap();
+    assert_eq!(orientation.family(), "EXIF");
 }

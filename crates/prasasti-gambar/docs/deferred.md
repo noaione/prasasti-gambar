@@ -36,8 +36,8 @@ verified result in the handoff before closing a row.
 ## 1. format variants
 
 Continue with the unresolved carrier variants and sidecar cases.
-Metadata edits on APNG partial
-frames, interlaced GIF87a with a local palette, and GIF animation with
+Metadata edits on APNG partial frames, interlaced GIF87a with a local
+palette, and GIF animation with
 interleaved text and MIDI extensions match ExifTool byte for byte. GIF
 JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
 are also covered. WebP now has a mixed lossy/lossless animation fixture
@@ -69,7 +69,7 @@ with distinct layouts and reference policies.
 | HEIF and AVIF | Further primary-item relationships, HEIC files with multiple EXIF items, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
-| Sidecars | More copy cases and ExifTool-exported XML tag mappings. SVG exposes the raw manifest and nested JUMBF tags. |
+| Sidecars | More copy cases and exported XML layouts and rewrites. ExifTool's detailed XML export preserves EXIF, IPTC, XMP, and XML-specific groups on read. SVG exposes the raw manifest and nested JUMBF tags. |
 | FLIF, JNG/MNG, JXR | Further animation and metadata layouts and remaining JPEG XR bit depths and multi-image layouts. |
 | WPG, PSP, BMP, ICO | Further record, profile and image layouts beyond the verified WPG v2, legacy PSP aliases, BMP V5 profiles and multi-size ICO fixtures. |
 | BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |

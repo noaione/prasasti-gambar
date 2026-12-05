@@ -389,6 +389,8 @@ pub struct Tag {
     pub(crate) display: Option<String>,
     pub(crate) list: bool,
     pub(crate) priority: i16,
+    /// The original family 0 for an exported XML tag without a native group.
+    pub(crate) family: Option<Box<str>>,
     /// The family 1 group when it is not fixed by `group`, such as `XMP-dc`.
     pub(crate) location: Option<Box<str>>,
     pub(crate) document: Option<Box<[usize]>>,
@@ -408,6 +410,7 @@ impl Tag {
             display: None,
             list: false,
             priority: 1,
+            family: None,
             location: None,
             document: None,
             printed: None,
@@ -419,6 +422,11 @@ impl Tag {
     }
     pub fn group(&self) -> Group {
         self.group
+    }
+
+    /// The family 0 group name, including original groups in ExifTool XML.
+    pub fn family(&self) -> &str {
+        self.family.as_deref().unwrap_or(self.group.family())
     }
 
     /// Relative precedence among occurrences in the same group.

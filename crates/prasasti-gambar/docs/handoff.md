@@ -25,6 +25,8 @@ comparisons and applicable payload checks pass.
    associated subdocuments. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
+   The ExifTool `-X -l -t` fixture `tests/data/exiftool-export.xml` verifies
+   original tag groups and printed values in exported XML.
    Continue with unresolved carrier variants and sidecar cases before
    starting the trailer work.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
@@ -37,9 +39,9 @@ formats in [milestone 4](README.md#milestones). Run the full conformance
 suite, crate tests and payload checks, and update this handoff and the
 deferred list as each stage closes.
 
-At the multi-image AVIF checkpoint, ExifTool 13.64 matched all 510 conformance
-cases, including the Brotli cases. The additional local variant fixtures,
-crate tests, harness unit tests and workspace Clippy passed.
+At the still-image variant checkpoint, ExifTool 13.64 matched all 510
+conformance cases, including the Brotli cases. The additional local variant
+fixtures, crate tests, harness unit tests and workspace Clippy passed.
 
 ## milestone 0 complete
 
@@ -334,7 +336,7 @@ milestone 2 gate. The active ones are required for closeout and tracked in
 | JPEG 2000 | Boxed JP2 EXIF, IPTC, ICC, XMP and XML edits. XML tag reads and binary extraction, native color specification edits, and capture and display resolution reads. Repeated EXIF and XMP boxes are edited independently. Repeated JP2 headers receive color edits in each header. Bare J2C reads and write refusal. | Fragmented JPX remains read-only. GeoJP2 keys are readable, and more JP2-family variants remain open. |
 | JPEG XL | Bare and boxed codestream headers, Brotli EXIF and XMP decoding, and EXIF/XMP edits on split codestreams and when wrapping a bare codestream by opt-in. Repeated XMP boxes are edited independently. Clearing repeated EXIF allows one replacement. | ExifTool also refuses other rewrites with repeated EXIF boxes. More boxed layouts remain open. |
 | HEIF and AVIF | HEIF item creation and relocation. Conventional, derived-grid and 10-bit HDR AVIF creation. Coded media and tile preservation. Multipart XMP reads and write refusal, with exact output for an independent EXIF edit. SlimHEIF EXIF, XMP and ICC edits with coded-image and configuration checks. | Multiple primary relationships and more compressed and HDR variants. |
-| Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. SVG and INX reads and write refusal. Standalone RDF/XML reads and rewrites. | Broader sidecar copy cases, ExifTool-exported XML tag mappings, and SVG JUMBF subdirectories. |
+| Sidecars | XMP reads, edits and creation, with wide Unicode packet variants. EXIF, EXV and ICC creation and readback. SVG and INX reads and write refusal. Standalone RDF/XML reads and rewrites. Original tag groups in ExifTool RDF/XML exports. SVG JUMBF reads. | Broader sidecar copy cases and additional exported XML layouts and rewrites. |
 
 ### additional still-image formats from the reference inventory
 

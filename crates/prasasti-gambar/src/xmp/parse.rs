@@ -49,7 +49,8 @@ pub(super) struct Parser<'a> {
     known_prefix: &'a dyn Fn(&str) -> bool,
     xlat: HashMap<String, String>,
     cur_ns: HashMap<String, String>,
-    cur_uri: HashMap<String, String>,
+    /// Canonical prefixes for URIs outside the known XMP namespaces.
+    pub cur_uri: HashMap<String, String>,
     pub events: Vec<Event>,
     pub warnings: Vec<String>,
     /// Capture properties for rewriting instead of reading them.
