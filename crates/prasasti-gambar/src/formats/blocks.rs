@@ -36,6 +36,23 @@ pub(super) fn bytes(
     Ok(bytes)
 }
 
+/// A BITMASK print: the named bits, others as `[bit]`, or the zero label.
+pub(super) fn bits(labels: &[(u32, &str)], zero: &str, value: u32) -> String {
+    if value == 0 {
+        return zero.to_owned();
+    }
+    (0..32)
+        .filter(|bit| value & (1 << bit) != 0)
+        .map(|bit| {
+            labels
+                .iter()
+                .find_map(|(key, name)| (*key == bit).then(|| (*name).to_owned()))
+                .unwrap_or_else(|| format!("[{bit}]"))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 const ALL: [Family; 5] = [
     Family::Exif,
     Family::Iptc,

@@ -35,9 +35,10 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with GIF C2PA application extensions. Metadata edits on APNG partial
+Continue with PNG and WebP JUMBF chunks. Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
-interleaved text and MIDI extensions now match ExifTool byte for byte.
+interleaved text and MIDI extensions now match ExifTool byte for byte. GIF
+JUMBF reads and removal and SVG nested JUMBF reads have coverage.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -45,15 +46,15 @@ with distinct layouts and reference policies.
 
 | Carrier | Required coverage |
 | --- | --- |
-| PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
-| GIF | C2PA application extensions, more animation layouts and additional metadata placement across frames and extensions. |
-| WebP | Broader animation and ICC layouts. |
+| PNG and APNG | JUMBF chunks and further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
+| GIF | More animation layouts and additional metadata placement across frames and extensions. |
+| WebP | JUMBF chunks and broader animation and ICC layouts. |
 | JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |
 | JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |
 | HEIF and AVIF | Multiple primary relationships, compressed and HDR variants, and SlimHEIF rewrite behavior within the metadata budget. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
-| Sidecars | More copy cases, ExifTool-exported XML tag mappings, and nested SVG JUMBF reads. SVG already exposes the raw manifest and JPEG APP11 JUMBF is covered. |
+| Sidecars | More copy cases and ExifTool-exported XML tag mappings. SVG exposes the raw manifest and nested JUMBF tags. |
 | FLIF, JNG/MNG, JXR | More animation and metadata layouts, plus JXR bit depths and multi-image layouts. |
 | WPG, PSP, BMP, ICO | WPG version 2, more PSP versions and aliases, additional BMP profiles, and multi-icon ICOs. |
 | BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |

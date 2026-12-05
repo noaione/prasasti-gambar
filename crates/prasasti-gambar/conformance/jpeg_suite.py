@@ -1172,6 +1172,7 @@ def scenarios() -> list[Scenario]:
                         "SVG:",
                         "XMP:",
                         "JUMBF:SVG-c2pa:JUMBF",
+                        "JUMBF:JSON:",
                         "ExifTool:Warning",
                     ),
                 ),

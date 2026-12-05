@@ -3,6 +3,7 @@
 //! Scalado, NITF, EPPIM, SPIFF, the PhotoStudio comment, AROT, JPEG-HDR,
 //! Ducky, Adobe_CM, Adobe and GraphicConverter.
 
+use crate::formats::blocks::bits;
 use crate::{ByteOrder, Diagnostic, Group, Metadata, ReadOptions, Tag, Value};
 
 /// Data that spans segments: a preview image and the Scalado and JPEG-HDR
@@ -71,23 +72,6 @@ fn label(labels: &[(u32, &str)], value: u32) -> String {
         .iter()
         .find_map(|(key, name)| (*key == value).then(|| (*name).to_owned()))
         .unwrap_or_else(|| format!("Unknown ({value})"))
-}
-
-/// A BITMASK print: the named bits, others as `[bit]`, or the zero label.
-pub(super) fn bits(labels: &[(u32, &str)], zero: &str, value: u32) -> String {
-    if value == 0 {
-        return zero.to_owned();
-    }
-    (0..32)
-        .filter(|bit| value & (1 << bit) != 0)
-        .map(|bit| {
-            labels
-                .iter()
-                .find_map(|(key, name)| (*key == bit).then(|| (*name).to_owned()))
-                .unwrap_or_else(|| format!("[{bit}]"))
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// A one-byte field with a lookup print, when the data reaches it.

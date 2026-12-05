@@ -3,7 +3,8 @@
 use std::io::{Read, Seek, Write};
 
 use crate::{
-    Diagnostic, Edit, EditOutcome, Error, Metadata, ReadOptions, WriteOptions, WriteReport, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Value, WriteOptions,
+    WriteReport, xmp,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -124,6 +125,19 @@ pub(crate) fn read(
             .into_iter()
             .map(|message| Diagnostic { offset: 0, message }),
     );
+    if document == Document::Svg {
+        let mut manifest = Metadata::default();
+        let mut documents = 0;
+        for tag in &output.tags {
+            if tag.group() == Group::Jumbf
+                && let Value::Bytes(data) = tag.value()
+            {
+                super::jumbf::extract(data, 0, &mut documents, &mut manifest, options);
+            }
+        }
+        output.tags.extend(manifest.tags);
+        output.diagnostics.extend(manifest.diagnostics);
+    }
     Ok(output)
 }
 

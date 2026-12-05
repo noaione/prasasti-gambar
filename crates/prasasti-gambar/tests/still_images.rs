@@ -321,6 +321,59 @@ fn reads_and_preserves_interleaved_gif_application_extensions() {
 }
 
 #[test]
+fn reads_the_same_jumbf_manifest_in_jpeg_gif_and_svg() {
+    let mut options = metagambar::ReadOptions::default();
+    options.extract_jumbf_blocks = true;
+    let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
+    let jpeg = read_bytes(include_bytes!("data/app11-jumbf.jpg"), &options).unwrap();
+    let expected = jpeg.get(&raw).unwrap().binary_value().unwrap();
+    let gif = include_bytes!("data/gif-jumbf.gif");
+    for input in [gif.as_slice(), include_bytes!("data/svg-jumbf.svg")] {
+        let metadata = read_bytes(input, &options).unwrap();
+        assert!(metadata.diagnostics().is_empty());
+        assert_eq!(
+            metadata.get(&raw).unwrap().binary_value().unwrap(),
+            expected
+        );
+        for (name, path, value) in [
+            ("Title", &[1, 1][..], "demo"),
+            ("AuthorName", &[1, 2][..], "Ada"),
+            ("ExampleDataType", &[1, 3][..], "text/plain, note.txt"),
+        ] {
+            let tag = metadata
+                .get(&TagSelector::qualified(Group::Jumbf, name))
+                .unwrap();
+            assert_eq!(tag.document_path(), path);
+            assert_eq!(tag.display_value(), value);
+        }
+    }
+
+    let remove = EditPlan::from([Edit::remove(TagSelector::qualified(Group::Jumbf, "All"))]);
+    let mut output = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(gif),
+        &mut output,
+        &remove,
+        &Default::default(),
+    )
+    .unwrap();
+    assert!(report.changed());
+    let digest: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    // ExifTool 13.64 with -JUMBF:all=, including preservation of the other extensions.
+    assert_eq!(digest, "6230e61d5ead69d6b7b47919cb555f88");
+    let metadata = read_bytes(&output, &options).unwrap();
+    assert!(
+        !metadata
+            .tags()
+            .iter()
+            .any(|tag| tag.group() == Group::Jumbf)
+    );
+}
+
+#[test]
 fn rewrites_legacy_png_raw_profiles() {
     use metagambar::Value;
 

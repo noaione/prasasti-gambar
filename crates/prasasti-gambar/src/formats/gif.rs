@@ -23,6 +23,7 @@ enum Kind {
     Xmp,
     MidiControl,
     MidiSong,
+    Jumbf,
     Other,
 }
 
@@ -114,6 +115,8 @@ fn scan(input: &mut (impl Read + Seek)) -> Result<Gif, Error> {
                             Kind::MidiControl
                         } else if &id == b"MIDISONGDm7" {
                             Kind::MidiSong
+                        } else if &id == b"C2PA_GIF\x01\0\0" {
+                            Kind::Jumbf
                         } else {
                             Kind::Other
                         };
@@ -243,6 +246,7 @@ pub(crate) fn read(
     let mut budget = options.max_metadata_bytes;
     let mut frames = 0;
     let mut duration = 0u64;
+    let mut documents = 0;
     for block in &gif.blocks {
         match block.kind {
             Kind::Image => frames += 1,
@@ -320,6 +324,24 @@ pub(crate) fn read(
                         (Kind::MidiSong, _) => {
                             add_tag(&mut output, group, "MIDISong", Value::Bytes(data), None);
                         }
+                        (Kind::Jumbf, _) => {
+                            super::jumbf::extract(
+                                &data,
+                                block.data.start,
+                                &mut documents,
+                                &mut output,
+                                options,
+                            );
+                            if options.extract_jumbf_blocks {
+                                add_tag(
+                                    &mut output,
+                                    Group::Jumbf,
+                                    "JUMBF",
+                                    Value::Bytes(data),
+                                    None,
+                                );
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -395,8 +417,17 @@ pub(crate) fn rewrite(
     let mut shared_positions = Vec::new();
     let mut outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut comment = None;
+    let mut remove_jumbf = false;
     for (index, edit) in edits.iter().enumerate() {
-        if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
+        if let Edit::Remove(selector) = edit
+            && selector.group == Some(Group::Jumbf)
+            && selector.name.eq_ignore_ascii_case("All")
+        {
+            if gif.blocks.iter().any(|block| block.kind == Kind::Jumbf) {
+                outcomes[index] = EditOutcome::Applied;
+                remove_jumbf = true;
+            }
+        } else if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && selector
                 .group
                 .is_none_or(|group| matches!(group, Group::File | Group::Gif))
@@ -501,6 +532,9 @@ pub(crate) fn rewrite(
     }
     let mut inserted = false;
     for (index, block) in gif.blocks.into_iter().enumerate() {
+        if remove_jumbf && block.kind == Kind::Jumbf {
+            continue;
+        }
         if !inserted && block.kind == Kind::Image {
             output.write_all(&added)?;
             inserted = true;
