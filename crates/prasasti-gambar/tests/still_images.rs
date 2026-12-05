@@ -321,14 +321,21 @@ fn reads_and_preserves_interleaved_gif_application_extensions() {
 }
 
 #[test]
-fn reads_the_same_jumbf_manifest_in_jpeg_gif_and_svg() {
+fn reads_and_removes_jumbf_in_still_image_variants() {
     let mut options = metagambar::ReadOptions::default();
     options.extract_jumbf_blocks = true;
     let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
     let jpeg = read_bytes(include_bytes!("data/app11-jumbf.jpg"), &options).unwrap();
     let expected = jpeg.get(&raw).unwrap().binary_value().unwrap();
     let gif = include_bytes!("data/gif-jumbf.gif");
-    for input in [gif.as_slice(), include_bytes!("data/svg-jumbf.svg")] {
+    let png = include_bytes!("data/png-jumbf.png");
+    let webp = include_bytes!("data/webp-jumbf.webp");
+    for input in [
+        gif.as_slice(),
+        include_bytes!("data/svg-jumbf.svg"),
+        png,
+        webp,
+    ] {
         let metadata = read_bytes(input, &options).unwrap();
         assert!(metadata.diagnostics().is_empty());
         assert_eq!(
@@ -371,6 +378,27 @@ fn reads_the_same_jumbf_manifest_in_jpeg_gif_and_svg() {
             .iter()
             .any(|tag| tag.group() == Group::Jumbf)
     );
+    for (input, reference) in [
+        (
+            png.as_slice(),
+            include_bytes!("data/animated.png").as_slice(),
+        ),
+        (
+            webp.as_slice(),
+            include_bytes!("data/animated.webp").as_slice(),
+        ),
+    ] {
+        output.clear();
+        let report = rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &remove,
+            &Default::default(),
+        )
+        .unwrap();
+        assert!(report.changed());
+        assert_eq!(output, reference);
+    }
 }
 
 #[test]

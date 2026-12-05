@@ -233,6 +233,7 @@ pub(crate) fn read(
     let chunks = &layout.chunks;
     let mut output = blocks::file(kind, extension, mime);
     let mut budget = options.max_metadata_bytes;
+    let mut documents = 0;
     let mut image = None;
     let mut late_text = chunks
         .iter()
@@ -293,6 +294,10 @@ pub(crate) fn read(
             continue;
         }
         match &chunk.id {
+            b"caBX" => {
+                let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+                super::jumbf::extract_block(data, at, &mut documents, &mut output, options);
+            }
             b"MHDR" | b"JHDR" | b"TERM" if &layout.signature != PNG => {
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 network_header(&chunk.id, &data, &mut output)?;
@@ -1088,7 +1093,15 @@ pub(crate) fn rewrite(
     let mut text_outcomes = vec![EditOutcome::Absent; edits.len()];
     let mut shared_positions = Vec::new();
     let mut secondary = Vec::new();
+    let mut remove_jumbf = false;
     for (index, edit) in edits.iter().enumerate() {
+        if super::jumbf::removes_all(edit) {
+            if chunks.iter().any(|chunk| &chunk.id == b"caBX") {
+                text_outcomes[index] = EditOutcome::Applied;
+                remove_jumbf = true;
+            }
+            continue;
+        }
         if let Edit::Set(selector, _) | Edit::Remove(selector) = edit
             && let Some(field) = NativeField::find(selector)
         {
@@ -1433,7 +1446,9 @@ pub(crate) fn rewrite(
         }
     }
     let write_chunk = |index: usize, input: &mut _, output: &mut _| -> Result<(), Error> {
-        if let Some(bytes) = &replacements[index] {
+        if remove_jumbf && &chunks[index].id == b"caBX" {
+            Ok(())
+        } else if let Some(bytes) = &replacements[index] {
             io::copy(&mut bytes.as_slice(), output)
                 .map(|_| ())
                 .map_err(Error::from)

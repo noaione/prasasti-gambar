@@ -325,22 +325,13 @@ pub(crate) fn read(
                             add_tag(&mut output, group, "MIDISong", Value::Bytes(data), None);
                         }
                         (Kind::Jumbf, _) => {
-                            super::jumbf::extract(
-                                &data,
+                            super::jumbf::extract_block(
+                                data,
                                 block.data.start,
                                 &mut documents,
                                 &mut output,
                                 options,
                             );
-                            if options.extract_jumbf_blocks {
-                                add_tag(
-                                    &mut output,
-                                    Group::Jumbf,
-                                    "JUMBF",
-                                    Value::Bytes(data),
-                                    None,
-                                );
-                            }
                         }
                         _ => {}
                     }
@@ -419,10 +410,7 @@ pub(crate) fn rewrite(
     let mut comment = None;
     let mut remove_jumbf = false;
     for (index, edit) in edits.iter().enumerate() {
-        if let Edit::Remove(selector) = edit
-            && selector.group == Some(Group::Jumbf)
-            && selector.name.eq_ignore_ascii_case("All")
-        {
+        if super::jumbf::removes_all(edit) {
             if gif.blocks.iter().any(|block| block.kind == Kind::Jumbf) {
                 outcomes[index] = EditOutcome::Applied;
                 remove_jumbf = true;

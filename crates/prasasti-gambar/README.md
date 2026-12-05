@@ -47,10 +47,12 @@ and `WriteOptions::xmp_toolkit` sets the toolkit written into the packet.
 EXV or ICC sidecars. Set `WriteOptions::wrap_jxl_codestream` to allow JPEG XL
 metadata edits to wrap a bare codestream in a container.
 
-JPEG APP11 reads expose C2PA fields in `Group::Jumbf`. Use
-`Tag::document_path()` to identify the containing box and set
-`ReadOptions::extract_jumbf_blocks` to extract the entire box as the
-`JUMBF` binary tag.
+JPEG, GIF, PNG, WebP and SVG expose C2PA fields in `Group::Jumbf`.
+Use `Tag::document_path()` to identify the containing box and
+`ReadOptions::extract_jumbf_blocks` to include its raw bytes as the
+`JUMBF` tag. SVG includes the raw manifest by default. Remove
+`TagSelector::qualified(Group::Jumbf, "All")` to delete JUMBF from GIF,
+PNG or WebP.
 
 In JPEG files, AFCP and FotoStation IPTC are edited along with APP13. Remove
 `TagSelector::qualified(Group::Trailer, "All")` to delete data after the

@@ -35,10 +35,11 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with PNG and WebP JUMBF chunks. Metadata edits on APNG partial
+Continue with WebP animation and ICC layouts. Metadata edits on APNG partial
 frames, interlaced GIF87a with a local palette, and GIF animation with
 interleaved text and MIDI extensions now match ExifTool byte for byte. GIF
-JUMBF reads and removal and SVG nested JUMBF reads have coverage.
+JUMBF reads and removal now cover GIF, PNG and WebP. SVG nested JUMBF reads
+are also covered.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -46,9 +47,9 @@ with distinct layouts and reference policies.
 
 | Carrier | Required coverage |
 | --- | --- |
-| PNG and APNG | JUMBF chunks and further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
+| PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
 | GIF | More animation layouts and additional metadata placement across frames and extensions. |
-| WebP | JUMBF chunks and broader animation and ICC layouts. |
+| WebP | Broader animation and ICC layouts. |
 | JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |
 | JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |
 | HEIF and AVIF | Multiple primary relationships, compressed and HDR variants, and SlimHEIF rewrite behavior within the metadata budget. |

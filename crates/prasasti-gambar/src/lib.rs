@@ -79,7 +79,7 @@ pub struct ReadOptions {
     pub unknown_tags: bool,
     /// Return complete XML boxes in JPEG 2000 metadata.
     pub extract_xml_blocks: bool,
-    /// Include the raw JUMBF box from JPEG APP11 and GIF application extensions.
+    /// Include the raw JUMBF box from JPEG, GIF, PNG and WebP.
     pub extract_jumbf_blocks: bool,
     /// Include the original GeoTIFF directory and parameter blocks.
     pub extract_geo_tiff_blocks: bool,

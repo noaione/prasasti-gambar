@@ -121,7 +121,19 @@ pub(crate) fn read(
     let mut output = blocks::file(kind, "WEBP", "image/webp");
     let mut budget = options.max_metadata_bytes;
     let mut animation = None;
+    let mut documents = 0;
     for chunk in &chunks {
+        if &chunk.id == b"C2PA" {
+            let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+            super::jumbf::extract_block(
+                data,
+                chunk.data.start,
+                &mut documents,
+                &mut output,
+                options,
+            );
+            continue;
+        }
         if let Some(family) = chunk.family() {
             let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
             let mut at = chunk.data.start;
@@ -347,8 +359,21 @@ pub(crate) fn rewrite(
         .rev()
         .find(|edit| Family::Icc.writes(edit))
         .is_some_and(|edit| matches!(edit, Edit::Remove(_)));
+    let clear_jumbf = edits.iter().any(super::jumbf::removes_all);
+    let remove_jumbf = clear_jumbf && chunks.iter().any(|chunk| &chunk.id == b"C2PA");
+    let shared;
+    let family_edits = if clear_jumbf {
+        shared = edits
+            .iter()
+            .filter(|edit| !super::jumbf::removes_all(edit))
+            .cloned()
+            .collect::<Vec<_>>();
+        &shared
+    } else {
+        edits
+    };
     let (mut changes, mut report) = blocks::rewrite_repeated(
-        edits,
+        family_edits,
         &families,
         options,
         true,
@@ -386,11 +411,26 @@ pub(crate) fn rewrite(
     report.warnings.splice(..0, initial_warnings);
     // ExifTool's second pass uses the last edited block for all its occurrences.
     changes.retain(|(family, index, _)| *index == last[slot(*family)]);
-    for (edit, outcome) in edits.iter().zip(&mut report.outcomes) {
-        if !changes.iter().any(|(family, ..)| family.writes(edit)) {
-            *outcome = crate::EditOutcome::Absent;
-        }
-    }
+    let mut family_outcomes = std::mem::take(&mut report.outcomes).into_iter();
+    report.outcomes = edits
+        .iter()
+        .map(|edit| {
+            if super::jumbf::removes_all(edit) {
+                if remove_jumbf {
+                    crate::EditOutcome::Applied
+                } else {
+                    crate::EditOutcome::Absent
+                }
+            } else {
+                let outcome = family_outcomes.next().expect("one outcome per family edit");
+                if changes.iter().any(|(family, ..)| family.writes(edit)) {
+                    outcome
+                } else {
+                    crate::EditOutcome::Absent
+                }
+            }
+        })
+        .collect();
     if !report.changed() {
         Piece::Copy(0..len).write(input, output)?;
         return Ok(report);
@@ -460,6 +500,7 @@ pub(crate) fn rewrite(
     for chunk in &chunks {
         match &chunk.id {
             b"VP8X" => continue,
+            b"C2PA" if remove_jumbf => continue,
             b"ICCP" if new_icc.is_some() => continue,
             b"EXIF" if new_exif.is_some() => {
                 add(&mut pieces, *b"EXIF", new_exif.as_deref());

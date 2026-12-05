@@ -7,11 +7,31 @@ use ciborium::Value as Cbor;
 use serde_json::Value as Json;
 
 use crate::photoshop::hex;
-use crate::{Diagnostic, Group, Metadata, ReadOptions, Tag, Value};
+use crate::{Diagnostic, Edit, Group, Metadata, ReadOptions, Tag, Value};
 
 use super::boxes;
 
 const MAX_DEPTH: usize = 32;
+
+pub(super) fn removes_all(edit: &Edit) -> bool {
+    matches!(edit, Edit::Remove(selector)
+        if selector.group == Some(Group::Jumbf) && selector.name.eq_ignore_ascii_case("All"))
+}
+
+pub(super) fn extract_block(
+    data: Vec<u8>,
+    offset: u64,
+    documents: &mut usize,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    extract(&data, offset, documents, output, options);
+    if options.extract_jumbf_blocks {
+        output
+            .tags
+            .push(Tag::new(Group::Jumbf, "JUMBF", Value::Bytes(data)));
+    }
+}
 
 pub(crate) fn extract(
     data: &[u8],

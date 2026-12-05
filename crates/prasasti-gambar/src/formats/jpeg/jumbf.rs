@@ -1,8 +1,9 @@
 //! JUMBF boxes carried by JPEG APP11 packets.
 
-use crate::formats::{boxes, jumbf};
-use crate::{Diagnostic, Group, Metadata, ReadOptions, Tag, Value};
 use std::collections::BTreeMap;
+
+use crate::formats::{boxes, jumbf};
+use crate::{Diagnostic, Metadata, ReadOptions};
 
 #[derive(Default)]
 pub(super) struct App11 {
@@ -105,12 +106,7 @@ impl App11 {
         for chunk in packets.chunks.into_values() {
             bytes.extend(chunk);
         }
-        jumbf::extract(&bytes, offset, &mut self.documents, output, options);
-        if options.extract_jumbf_blocks {
-            output
-                .tags
-                .push(Tag::new(Group::Jumbf, "JUMBF", Value::Bytes(bytes)));
-        }
+        jumbf::extract_block(bytes, offset, &mut self.documents, output, options);
     }
 
     pub(super) fn finish(self, offset: u64, output: &mut Metadata) {
