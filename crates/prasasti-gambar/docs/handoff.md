@@ -5,7 +5,7 @@
 The active work is to finish the non-camera milestone 2 backlog and then
 complete non-camera milestone 4. Milestone 3 camera work is paused, with its
 checkpoint recorded below. Start at stage 1 in the
-[deferred work list](deferred.md#1-format-variants).
+[required closeout list](deferred.md#1-format-variants).
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to
@@ -47,6 +47,8 @@ comparisons and applicable payload checks pass.
    and seven byte-for-byte metadata edits that preserve both image strips.
    The multiple-resource TIFF fixture verifies independent numbering and
    edits of the two Photoshop IPTC resources in IFD0.
+   The combined directory and trailer case verifies six IPTC copies,
+   both XMP packets, and AFCP offset repair in one byte-for-byte rewrite.
    Continue with the other TIFF directory and trailer combinations.
 
 Then finish the remaining non-camera gaps and the writable and creatable

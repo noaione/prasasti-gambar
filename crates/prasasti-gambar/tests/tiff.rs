@@ -622,3 +622,57 @@ fn rewrites_tiff_afcp_and_fotostation_trailers() {
     assert!(info.get(&city).is_none());
     assert_eq!(edited(&within_strip, [Edit::remove(city)]), within_strip);
 }
+
+#[test]
+fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
+    use md5::{Digest, Md5};
+    use metagambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
+    use std::io::Cursor;
+
+    let mut source = include_bytes!("data/tiff-metadata-precedence.tif").to_vec();
+    let trailer_fixture = include_bytes!("data/tiff-trailers.tif");
+    let afcp = trailer_fixture
+        .windows(4)
+        .position(|bytes| bytes == b"AXS!")
+        .unwrap();
+    source.extend_from_slice(&trailer_fixture[afcp..]);
+    let city = TagSelector::named("City");
+    let title = TagSelector::named("Title");
+    let edits = EditPlan::from([
+        Edit::set(city.clone(), "Updated"),
+        Edit::set(title.clone(), "Updated"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut output = Vec::new();
+    let report = rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+    assert_eq!(report.warnings(), ["[minor] Adjusted AFCP offsets by 1041"]);
+    let digest: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(digest, "ba55f6bac89beeb1ed29050fb355b75f");
+
+    let info = read_bytes(&output, &ReadOptions::default()).unwrap();
+    assert!(info.diagnostics().is_empty());
+    assert_eq!(info.get(&city).unwrap().location(), "IPTC");
+    assert_eq!(
+        info.select(&city)
+            .map(|tag| tag.display_value())
+            .collect::<Vec<_>>(),
+        ["Updated"; 6]
+    );
+    assert_eq!(
+        info.select(&title)
+            .map(|tag| tag.display_value())
+            .collect::<Vec<_>>(),
+        ["Updated"; 2]
+    );
+    let caption = TagSelector::qualified(Group::Iptc, "Caption-Abstract");
+    assert_eq!(
+        info.select(&caption)
+            .map(|tag| tag.location())
+            .collect::<Vec<_>>(),
+        ["IPTC5", "IPTC6"]
+    );
+}

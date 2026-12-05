@@ -108,6 +108,10 @@ verifies that two Photoshop IPTC resources in one IFD keep separate group
 numbers and both receive edits. Add, replace, copy and delete match byte
 for byte.
 Deleting an absent tag leaves the file unchanged.
+Stacking shifted AFCP and FotoStation trailers after the two-page TIFF
+verifies that one edit reaches all six IPTC copies and both XMP packets.
+The shifted offsets are repaired and the rewritten TIFF matches byte
+for byte.
 
 Match which IPTC and XMP tags ExifTool exposes and edits when the same
 metadata appears in multiple TIFF directories or carriers. Check default
