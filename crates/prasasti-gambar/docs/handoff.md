@@ -33,7 +33,9 @@ comparisons and applicable payload checks pass.
    streams an AV1 item above the metadata budget and preserves its
    configuration, coded bytes and decoded pixels. SlimHEIF orientation
    edits match scoped and unqualified ExifTool writes, including header
-   edits that preserve compressed EXIF and XMP. JNG with alpha, mixed
+   edits that preserve compressed EXIF and XMP. Corrupt compressed XMP
+   warns and stays byte-identical while EXIF and header edits still apply.
+   JNG with alpha, mixed
    PNG/JNG frames in MNG, animated FLIF, and additional JPEG XR bit depths
    have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.

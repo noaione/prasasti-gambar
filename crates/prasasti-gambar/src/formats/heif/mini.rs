@@ -5,12 +5,12 @@ use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
 use crate::formats::{
-    blocks::{self, Family, compress, decompress},
+    blocks::{self, Family, Loaded, compress, decompress},
     boxes::{self, BoxHeader},
 };
 use crate::{
-    Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
-    iptc, xmp,
+    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions,
+    WriteReport, iptc, xmp,
 };
 
 const CHUNKS: [(Family, usize); 3] = [(Family::Icc, 3), (Family::Exif, 9), (Family::Xmp, 10)];
@@ -266,7 +266,7 @@ impl Mini {
         input: &mut (impl Read + Seek),
         family: Family,
         budget: &mut u64,
-    ) -> Result<Option<Vec<u8>>, Error> {
+    ) -> Result<Loaded, Error> {
         let index = CHUNKS
             .iter()
             .find(|(kind, _)| *kind == family)
@@ -274,13 +274,24 @@ impl Mini {
             .1;
         let span = self.ranges[index].clone();
         if span.is_empty() {
-            return Ok(None);
+            return Ok(Loaded::Read(None));
         }
         let data = blocks::bytes(input, span, budget)?;
         if self.compressed && family != Family::Icc {
-            Ok(Some(decompress(&data, budget)?))
+            match decompress(&data, budget) {
+                Ok(data) => Ok(Loaded::Read(Some(data))),
+                Err(Error::InvalidContainer("invalid zlib metadata")) => {
+                    let name = if family == Family::Exif {
+                        "EXIF"
+                    } else {
+                        "XMP"
+                    };
+                    Ok(Loaded::Unavailable(format!("Error inflating {name}")))
+                }
+                Err(error) => Err(error),
+            }
         } else {
-            Ok(Some(data))
+            Ok(Loaded::Read(Some(data)))
         }
     }
 
@@ -356,8 +367,15 @@ pub(super) fn read(
         output.tags.push(tag);
     }
     for (family, index) in CHUNKS {
-        if let Some(data) = mini.payload(input, family, budget)? {
-            family.extract(&data, mini.ranges[index].start, output, options);
+        let offset = mini.ranges[index].start;
+        match mini.payload(input, family, budget)? {
+            Loaded::Read(Some(data)) => family.extract(&data, offset, output, options),
+            Loaded::Unavailable(message) => output.diagnostics.push(Diagnostic {
+                offset,
+                message,
+                location: None,
+            }),
+            Loaded::Read(None) => {}
         }
     }
     Ok(())
@@ -461,7 +479,7 @@ pub(super) fn rewrite(
         orientation_outcome = Some(index);
     }
     let mut original = [None, None, None];
-    let (changes, mut report) = blocks::rewrite_secondary(
+    let (changes, mut report) = blocks::rewrite_available(
         &normalized,
         &header_only,
         &[Family::Exif, Family::Icc, Family::Xmp],
@@ -473,9 +491,11 @@ pub(super) fn rewrite(
                 .iter()
                 .position(|(known, _)| *known == family)
                 .expect("mini family");
-            let data = mini.payload(input, family, budget)?;
-            original[index] = data.clone();
-            Ok(data)
+            let loaded = mini.payload(input, family, budget)?;
+            if let Loaded::Read(data) = &loaded {
+                original[index] = data.clone();
+            }
+            Ok(loaded)
         },
     )?;
     let mut replacements = std::array::from_fn(|_| None);
@@ -533,6 +553,68 @@ mod tests {
     use crate::{EditPlan, Group, TagSelector, read_bytes};
 
     use super::*;
+
+    #[test]
+    fn warns_on_corrupt_compressed_xmp_and_preserves_it_during_other_edits() {
+        let mut source = include_bytes!("../../../tests/data/slim-compressed.avif").to_vec();
+        let mut input = Cursor::new(&source);
+        let entries = boxes::scan(&mut input, 0..source.len() as u64).unwrap();
+        let mini = Mini::load(&mut input, &entries[1]).unwrap();
+        let compressed = mini.ranges[10].clone();
+        assert_eq!(source[compressed.start as usize], 0x78);
+        source[compressed.start as usize] = 0;
+
+        let title = TagSelector::qualified(Group::Xmp, "Title");
+        let artist = TagSelector::named("Artist");
+        let orientation = TagSelector::qualified(Group::Mini, "Orientation");
+        let check = |bytes: &[u8], expected_artist: &str, expected_orientation| {
+            let info = read_bytes(bytes, &Default::default()).unwrap();
+            assert_eq!(info.diagnostics()[0].message, "Error inflating XMP");
+            assert!(info.get(&title).is_none());
+            assert_eq!(info.get(&artist).unwrap().display_value(), expected_artist);
+            assert_eq!(
+                info.get(&orientation).unwrap().value().as_u64(),
+                Some(expected_orientation)
+            );
+        };
+        check(&source, "Base", 1);
+        for (edits, expected_artist, expected_orientation, digest) in [
+            (
+                EditPlan::from([Edit::set(title.clone(), "New")]),
+                "Base",
+                1,
+                "f03f1a09b59ade38ba3bdf001ebf1042",
+            ),
+            (
+                EditPlan::from([Edit::set(artist.clone(), "New")]),
+                "New",
+                1,
+                "8cb36ce54eaee5a80054cc657cb064e5",
+            ),
+            (
+                EditPlan::from([
+                    Edit::set(title.clone(), "New"),
+                    Edit::set(orientation.clone(), 6u32),
+                ]),
+                "Base",
+                6,
+                "9149cb75edea5d214119a430a5d6b734",
+            ),
+        ] {
+            let mut output = Vec::new();
+            let options = WriteOptions::default();
+            let report =
+                crate::rewrite(&mut Cursor::new(&source), &mut output, &edits, &options).unwrap();
+            assert_eq!(report.warnings(), ["Error inflating XMP"]);
+            assert_eq!(report.changed(), source != output);
+            let actual: String = Md5::digest(&output)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            assert_eq!(actual, digest);
+            check(&output, expected_artist, expected_orientation);
+        }
+    }
 
     #[test]
     fn edits_mini_orientation_and_routes_the_exif_copy() {

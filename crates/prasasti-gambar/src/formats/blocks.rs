@@ -189,6 +189,32 @@ pub(super) fn rewrite_secondary(
     xmp_carrier: xmp::Carrier,
     mut existing: impl FnMut(Family) -> Result<Option<Vec<u8>>, Error>,
 ) -> Result<(Changes, WriteReport), Error> {
+    rewrite_available(
+        edits,
+        secondary,
+        families,
+        options,
+        webp_exif,
+        xmp_carrier,
+        |family| existing(family).map(Loaded::Read),
+    )
+}
+
+pub(super) enum Loaded {
+    Read(Option<Vec<u8>>),
+    Unavailable(String),
+}
+
+/// Lets a carrier preserve an unreadable block while editing other blocks.
+pub(super) fn rewrite_available(
+    edits: &[Edit],
+    secondary: &[bool],
+    families: &[Family],
+    options: &WriteOptions,
+    webp_exif: bool,
+    xmp_carrier: xmp::Carrier,
+    mut existing: impl FnMut(Family) -> Result<Loaded, Error>,
+) -> Result<(Changes, WriteReport), Error> {
     let secondary = |index: usize| secondary.get(index).copied().unwrap_or(false);
     let mut report = WriteReport {
         outcomes: vec![EditOutcome::Absent; edits.len()],
@@ -238,7 +264,13 @@ pub(super) fn rewrite_secondary(
         if selected.is_empty() {
             continue;
         }
-        let before = existing(family)?;
+        let before = match existing(family)? {
+            Loaded::Read(before) => before,
+            Loaded::Unavailable(warning) => {
+                report.warnings.push(warning);
+                continue;
+            }
+        };
         // a secondary edit does not bring back EXIF that the edits clear
         let cleared = selected
             .iter()
