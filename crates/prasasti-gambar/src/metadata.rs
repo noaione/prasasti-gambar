@@ -57,6 +57,8 @@ pub enum Group {
     Gif,
     Jpeg2000,
     QuickTime,
+    /// The SlimHEIF mini header, in the QuickTime family.
+    Mini,
     /// JPEG trailers.
     Trailer,
     Afcp,
@@ -135,6 +137,7 @@ impl Group {
             Self::Gif => "GIF",
             Self::Jpeg2000 => "Jpeg2000",
             Self::QuickTime => "QuickTime",
+            Self::Mini => "Mini",
             Self::Trailer => "Trailer",
             Self::Afcp => "AFCP",
             Self::PrintIm => "PrintIM",
@@ -183,6 +186,7 @@ impl Group {
             | Self::IccMeta => "ICC_Profile",
             Self::Samsung | Self::Sony => "MakerNotes",
             Self::Vivo => "Trailer",
+            Self::Mini => "QuickTime",
             Self::Avi1 | Self::Ocad => "APP0",
             Self::App2 => "JPEG",
             Self::Jps => "APP3",
@@ -560,7 +564,8 @@ impl Metadata {
                         | Group::Sony
                         | Group::FlashPix
                         | Group::ExifTool
-                        | Group::QuickTime => 0,
+                        | Group::QuickTime
+                        | Group::Mini => 0,
                         // IPTC outside APP13 has the reference's low priority
                         Group::Iptc if tag.location.is_some() => 3,
                         Group::Ifd0

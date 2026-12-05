@@ -31,7 +31,9 @@ comparisons and applicable payload checks pass.
    directory warning and visible tags, and the byte-for-byte rewrite
    restores the secondary Artist when the items move. A SlimHEIF XMP edit
    streams an AV1 item above the metadata budget and preserves its
-   configuration, coded bytes and decoded pixels. JNG with alpha, mixed
+   configuration, coded bytes and decoded pixels. SlimHEIF orientation
+   edits match scoped and unqualified ExifTool writes, including header
+   edits that preserve compressed EXIF and XMP. JNG with alpha, mixed
    PNG/JNG frames in MNG, animated FLIF, and additional JPEG XR bit depths
    have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.

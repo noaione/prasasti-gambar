@@ -1,17 +1,30 @@
 //! SlimHEIF (mif3) keeps its metadata and coded images in one bit-framed box.
 
+use std::borrow::Cow;
 use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
-use super::quicktime;
 use crate::formats::{
     blocks::{self, Family, compress, decompress},
     boxes::{self, BoxHeader},
 };
-use crate::{Edit, EditOutcome, Error, Metadata, ReadOptions, WriteOptions, WriteReport, xmp};
+use crate::{
+    Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, Value, WriteOptions, WriteReport,
+    iptc, xmp,
+};
 
 const CHUNKS: [(Family, usize); 3] = [(Family::Icc, 3), (Family::Exif, 9), (Family::Xmp, 10)];
 const BAD: Error = Error::InvalidContainer("invalid SlimHEIF mini header");
+const ORIENTATIONS: [&str; 8] = [
+    "Horizontal (normal)",
+    "Mirror horizontal",
+    "Rotate 180",
+    "Mirror vertical",
+    "Mirror horizontal and rotate 270 CW",
+    "Rotate 90 CW",
+    "Mirror horizontal and rotate 90 CW",
+    "Rotate 270 CW",
+];
 
 struct Bits<'a> {
     bytes: &'a [u8],
@@ -271,7 +284,7 @@ impl Mini {
         }
     }
 
-    fn encode_header(&self, sizes: [u32; 3]) -> Result<Vec<u8>, Error> {
+    fn encode_header(&self, sizes: [u32; 3], orientation: u32) -> Result<Vec<u8>, Error> {
         let [icc, exif, xmp] = sizes;
         let mut bits = Writer::default();
         bits.copy(&self.header, 0..8)?;
@@ -279,7 +292,10 @@ impl Mini {
             bits.put(u32::from(size != 0), 1);
         }
         debug_assert_eq!(self.flags_end, 11);
-        bits.copy(&self.header, self.size_flags.clone())?;
+        let at = self.size_flags.start + 2;
+        bits.copy(&self.header, self.size_flags.start..at)?;
+        bits.put(orientation - 1, 3);
+        bits.copy(&self.header, at + 3..self.size_flags.end)?;
         let wide = self.metadata_width == 20 || sizes.iter().any(|size| *size > 1024);
         let width = if wide { 20 } else { 10 };
         if sizes.iter().any(|size| *size > 1 << width) {
@@ -321,34 +337,24 @@ pub(super) fn read(
     budget: &mut u64,
 ) -> Result<(), Error> {
     let mini = Mini::load(input, item)?;
-    let group = Some("Mini");
-    quicktime(
-        output,
-        group,
-        "ChromaSubsampling",
-        mini.chroma,
-        Some(["4:0:0", "4:2:0", "4:2:2", "4:4:4"][mini.chroma as usize]),
-    );
-    quicktime(
-        output,
-        group,
-        "Orientation",
-        mini.orientation,
-        Some(
-            [
-                "Horizontal (normal)",
-                "Mirror horizontal",
-                "Rotate 180",
-                "Mirror vertical",
-                "Mirror horizontal and rotate 270 CW",
-                "Rotate 90 CW",
-                "Mirror horizontal and rotate 90 CW",
-                "Rotate 270 CW",
-            ][mini.orientation as usize - 1],
+    for (name, value, display) in [
+        (
+            "ChromaSubsampling",
+            mini.chroma,
+            Some(["4:0:0", "4:2:0", "4:2:2", "4:4:4"][mini.chroma as usize]),
         ),
-    );
-    quicktime(output, group, "ImageWidth", mini.dimensions.0, None);
-    quicktime(output, group, "ImageHeight", mini.dimensions.1, None);
+        (
+            "Orientation",
+            mini.orientation,
+            Some(ORIENTATIONS[mini.orientation as usize - 1]),
+        ),
+        ("ImageWidth", mini.dimensions.0, None),
+        ("ImageHeight", mini.dimensions.1, None),
+    ] {
+        let mut tag = Tag::new(Group::Mini, name, value.into());
+        tag.display = display.map(str::to_owned);
+        output.tags.push(tag);
+    }
     for (family, index) in CHUNKS {
         if let Some(data) = mini.payload(input, family, budget)? {
             family.extract(&data, mini.ranges[index].start, output, options);
@@ -381,6 +387,30 @@ impl Rewrite {
     }
 }
 
+fn is_orientation(edit: &Edit) -> bool {
+    edit.selector().is_some_and(|selector| {
+        matches!(selector.group, None | Some(Group::Mini | Group::QuickTime))
+            && selector.name.eq_ignore_ascii_case("Orientation")
+    })
+}
+
+fn orientation_number(value: &Value) -> Option<f64> {
+    value
+        .to_string()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+}
+
+fn orientation_set(value: &Value) -> Option<f64> {
+    orientation_number(value).or_else(|| match value {
+        Value::Text(text) => {
+            iptc::label_index(ORIENTATIONS.into_iter(), text).map(|index| (index + 1) as f64)
+        }
+        _ => None,
+    })
+}
+
 pub(super) fn rewrite(
     input: &mut (impl Read + Seek),
     item: &BoxHeader,
@@ -389,9 +419,51 @@ pub(super) fn rewrite(
     budget: &mut u64,
 ) -> Result<(Option<Rewrite>, WriteReport), Error> {
     let mini = Mini::load(input, item)?;
+    let mut orientation = mini.orientation;
+    let mut orientation_outcome = None;
+    let mut normalized = Cow::Borrowed(edits);
+    let mut header_only = vec![false; edits.len()];
+    for (index, edit) in edits
+        .iter()
+        .enumerate()
+        .filter(|(_, edit)| is_orientation(edit))
+    {
+        let selector = edit.selector().expect("orientation selector");
+        header_only[index] = selector.group.is_some();
+        let old = f64::from(mini.orientation - 1);
+        let raw = match edit {
+            Edit::Set(_, value) => {
+                let number = orientation_set(value).ok_or_else(|| Error::InvalidValue {
+                    tag: selector.clone(),
+                    reason: "expected an orientation number or label",
+                })?;
+                if !header_only[index] && value.as_u64().is_none() {
+                    normalized.to_mut()[index] =
+                        Edit::set(selector.clone(), Value::Signed(number.trunc() as i64));
+                }
+                number - 1.0
+            }
+            Edit::AddItems(_, value) | Edit::RemoveItems(_, value) => {
+                let amount = orientation_number(value).ok_or_else(|| Error::InvalidValue {
+                    tag: selector.clone(),
+                    reason: "expected a numeric orientation shift",
+                })?;
+                let next = if matches!(edit, Edit::AddItems(..)) {
+                    old + amount
+                } else {
+                    old - amount
+                };
+                if next >= 0.0 { next } else { old }
+            }
+            _ => old,
+        };
+        orientation = raw.trunc().rem_euclid(8.0) as u32 + 1;
+        orientation_outcome = Some(index);
+    }
     let mut original = [None, None, None];
-    let (changes, mut report) = blocks::rewrite(
-        edits,
+    let (changes, mut report) = blocks::rewrite_secondary(
+        &normalized,
+        &header_only,
         &[Family::Exif, Family::Icc, Family::Xmp],
         options,
         false,
@@ -422,7 +494,12 @@ pub(super) fn rewrite(
             );
         }
     }
-    if replacements.iter().all(Option::is_none) {
+    if let Some(index) = orientation_outcome
+        && orientation != mini.orientation
+    {
+        report.outcomes[index] = EditOutcome::Applied;
+    }
+    if orientation == mini.orientation && replacements.iter().all(Option::is_none) {
         report.outcomes.fill(EditOutcome::Absent);
         return Ok((None, report));
     }
@@ -433,7 +510,7 @@ pub(super) fn rewrite(
             .map_or(range.end - range.start, |data| data.len() as u64)
     });
     let metadata_sizes = CHUNKS.map(|(_, index)| u32::try_from(sizes[index]).unwrap_or(u32::MAX));
-    let mini_header = mini.encode_header(metadata_sizes)?;
+    let mini_header = mini.encode_header(metadata_sizes, orientation)?;
     let mut header = boxes::header(
         b"mini",
         mini_header.len() as u64 + sizes.iter().sum::<u64>(),
@@ -451,9 +528,94 @@ pub(super) fn rewrite(
 mod tests {
     use std::io::Cursor;
 
+    use md5::{Digest, Md5};
+
     use crate::{EditPlan, Group, TagSelector, read_bytes};
 
     use super::*;
+
+    #[test]
+    fn edits_mini_orientation_and_routes_the_exif_copy() {
+        let basic = include_bytes!("../../../tests/data/slim.avif").as_slice();
+        let compressed = include_bytes!("../../../tests/data/slim-compressed.avif").as_slice();
+        let named = TagSelector::named("Orientation");
+        let mini = TagSelector::qualified(Group::Mini, "Orientation");
+        let exif = TagSelector::qualified(Group::Ifd0, "Orientation");
+        for (source, edit, header, ifd0, digest) in [
+            (
+                basic,
+                Edit::set(named.clone(), "Rotate 90 CW"),
+                6,
+                Some(6),
+                "85c60664648e71309867ce918e61c64d",
+            ),
+            (
+                basic,
+                Edit::set(exif.clone(), 6u32),
+                1,
+                Some(6),
+                "59ae36a5cc2795d21eecf4d1bdafcc3e",
+            ),
+            (
+                compressed,
+                Edit::set(mini.clone(), 6u32),
+                6,
+                None,
+                "6eb687265198c4c55cc38385b5244d84",
+            ),
+            (
+                compressed,
+                Edit::add_items(
+                    TagSelector::qualified(Group::QuickTime, "Orientation"),
+                    2u32,
+                ),
+                3,
+                None,
+                "7e8841e591dd0f47cb9114bc36ec6d50",
+            ),
+            (
+                basic,
+                Edit::remove(mini.clone()),
+                1,
+                None,
+                "890855475af24e8c2130b97e4d44c2fd",
+            ),
+        ] {
+            let mut output = Vec::new();
+            let report = crate::rewrite(
+                &mut Cursor::new(source),
+                &mut output,
+                &EditPlan::from([edit]),
+                &WriteOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(report.changed(), source != output);
+            let actual: String = Md5::digest(&output)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            assert_eq!(actual, digest);
+            let saved = read_bytes(&output, &ReadOptions::default()).unwrap();
+            assert_eq!(saved.get(&mini).unwrap().value().as_u64(), Some(header));
+            assert_eq!(saved.get(&exif).and_then(|tag| tag.value().as_u64()), ifd0);
+            if source == compressed {
+                assert_eq!(
+                    saved
+                        .get(&TagSelector::named("Artist"))
+                        .unwrap()
+                        .display_value(),
+                    "Base"
+                );
+                assert_eq!(
+                    saved
+                        .get(&TagSelector::named("Title"))
+                        .unwrap()
+                        .display_value(),
+                    "Base"
+                );
+            }
+        }
+    }
 
     #[test]
     fn streams_a_mini_image_larger_than_the_metadata_budget() {
