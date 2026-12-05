@@ -734,6 +734,10 @@ pub(crate) fn rewrite(
     }
     let jxl = signature == JXL;
     let list = boxes::scan(input, 12..len)?;
+    // ExifTool refuses even no-op edits on files with absolute fragment offsets.
+    if !edits.is_empty() && list.iter().any(|item| &item.id == b"ftbl") {
+        return Err(Error::UnsafeRewrite("fragmented JPX files are read-only"));
+    }
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let mut kinds = Vec::new();
     let mut headers = Vec::new();
@@ -902,13 +906,8 @@ pub(crate) fn rewrite(
             "IFD0 pointer references previous IFD0 directory",
         ));
     }
-    if list
-        .iter()
-        .any(|item| matches!(&item.id, b"ftbl" | b"chck"))
-    {
-        return Err(Error::UnsafeRewrite(
-            "JPEG 2000 fragmented codestream or digital signature",
-        ));
+    if list.iter().any(|item| &item.id == b"chck") {
+        return Err(Error::UnsafeRewrite("JPEG 2000 digital signature"));
     }
     let mut additions = Vec::new();
     let mut replacements = vec![None; list.len()];

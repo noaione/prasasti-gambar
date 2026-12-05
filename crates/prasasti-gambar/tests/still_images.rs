@@ -1123,6 +1123,92 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
 }
 
 #[test]
+fn reads_fragmented_jpx_and_refuses_even_no_op_edits() {
+    let source = include_bytes!("data/fragmented.jpx");
+    let metadata = read_bytes(source, &Default::default()).unwrap();
+    let tag = |name| metadata.get(&TagSelector::named(name)).unwrap();
+    assert_eq!(tag("FileType").display_value(), "JPX");
+    assert_eq!(
+        tag("MajorBrand").display_value(),
+        "JPEG 2000 with extensions (.JPX)"
+    );
+    assert_eq!(tag("CompatibleBrands").display_value(), "jpxb");
+    assert_eq!(tag("ImageWidth").value().as_u64(), Some(16));
+    assert_eq!(tag("ImageHeight").value().as_u64(), Some(16));
+    assert!(metadata.diagnostics().is_empty());
+
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    for edit in [Edit::set(artist.clone(), "Variant"), Edit::remove(artist)] {
+        let mut output = Vec::new();
+        let result = rewrite(
+            &mut Cursor::new(source),
+            &mut output,
+            &EditPlan::from([edit]),
+            &Default::default(),
+        );
+        assert!(matches!(
+            result,
+            Err(metagambar::Error::UnsafeRewrite(
+                "fragmented JPX files are read-only"
+            ))
+        ));
+        assert!(output.is_empty());
+    }
+}
+
+#[test]
+fn edits_contiguous_jpf_and_high_throughput_jph() {
+    fn codestream(mut boxes: &[u8]) -> &[u8] {
+        while !boxes.is_empty() {
+            let length = u32::from_be_bytes(boxes[..4].try_into().unwrap()) as usize;
+            let (item, rest) = boxes.split_at(length);
+            if &item[4..8] == b"jp2c" {
+                return &item[8..];
+            }
+            boxes = rest;
+        }
+        panic!("missing JPEG 2000 codestream");
+    }
+
+    let edits = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Variant"),
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Variant"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    // ExifTool 13.64 whole-file digests for -EXIF:Artist=Variant -XMP:Title=Variant.
+    for (source, file_type, expected) in [
+        (
+            include_bytes!("data/contiguous.jpf").as_slice(),
+            "JPX",
+            "97c0ec60027be769a14d70d019947262",
+        ),
+        (
+            include_bytes!("data/high-throughput.jph").as_slice(),
+            "JPH",
+            "4d3d2ce94bc274840b7a05e2b261e9fe",
+        ),
+    ] {
+        let info = read_bytes(source, &Default::default()).unwrap();
+        assert_eq!(
+            info.get(&TagSelector::named("FileType"))
+                .unwrap()
+                .display_value(),
+            file_type
+        );
+        let mut output = Vec::new();
+        let report = rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+        assert!(report.changed());
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+        assert_eq!(codestream(&output), codestream(source));
+    }
+}
+
+#[test]
 fn reads_quicktime_sample_description_child_atoms() {
     let data = include_bytes!("data/sample-description.qtif");
     let info = read_bytes(data, &Default::default()).unwrap();
