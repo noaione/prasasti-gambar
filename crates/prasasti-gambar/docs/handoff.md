@@ -31,6 +31,8 @@ comparisons and applicable payload checks pass.
    active in the deferred list. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
+   JPEG APP13 reads and edits distinct IPTC resources in the same
+   Photoshop block, with the standard resource supplying the digest.
    The ExifTool `-X -l -t` fixture `tests/data/exiftool-export.xml` verifies
    original tag groups and printed values in exported XML.
    Continue with unresolved carrier variants and sidecar cases before

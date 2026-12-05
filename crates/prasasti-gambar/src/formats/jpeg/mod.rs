@@ -343,6 +343,8 @@ pub(crate) fn read(
     };
     let mut budget = options.max_metadata_bytes;
     let mut irb: Option<(u64, Vec<u8>)> = None;
+    let mut standard_iptc = true;
+    let mut iptc_count = 0;
     // ICC chunks by sequence number, with the declared chunk count
     let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
     let mut extended: Extended = BTreeMap::new();
@@ -543,7 +545,13 @@ pub(crate) fn read(
                     _ => false,
                 };
                 if !continues && let Some((start, data)) = irb.take() {
-                    for message in photoshop::extract(&data, true, &mut output, options) {
+                    for message in photoshop::extract_jpeg(
+                        &data,
+                        &mut standard_iptc,
+                        &mut iptc_count,
+                        &mut output,
+                        options,
+                    ) {
                         output.diagnostics.push(Diagnostic {
                             location: None,
                             offset: start,
@@ -587,7 +595,6 @@ pub(crate) fn read(
         && let Ok(image_end) = verify_scan(input, last, file_len)
     {
         let trailers = trailer::scan(input, image_end, file_len, true)?;
-        let mut iptc_count = 0;
         for message in trailer::extract(
             input,
             &trailers,

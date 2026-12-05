@@ -21,6 +21,18 @@ pub(crate) fn iptc_block(irb: &[u8]) -> Result<Option<&[u8]>, Error> {
     Ok(first)
 }
 
+/// The standard IPTC resource of a JPEG Photoshop block.
+pub(crate) fn first_iptc_block(irb: &[u8]) -> Result<Option<&[u8]>, Error> {
+    let (items, warning) = resources(irb);
+    if warning.is_some() {
+        return Err(Error::UnsafeRewrite("bad Photoshop IRB resource"));
+    }
+    Ok(items
+        .into_iter()
+        .find(|item| item.kind == b"8BIM" && item.id == IPTC_RESOURCE)
+        .map(|item| item.data))
+}
+
 fn push(out: &mut Vec<u8>, kind: &[u8], id: u16, name: &[u8], data: &[u8]) -> Result<(), Error> {
     let size = u32::try_from(data.len()).map_err(|_| Error::LimitExceeded("IRB resource size"))?;
     out.extend(kind);

@@ -334,26 +334,34 @@ pub(crate) fn rewrite(
         for index in 0..irbs.len().max(1) {
             let irb = irbs.get(index);
             let original = irb.map_or(&[][..], |(_, _, data)| data.as_slice());
-            let block = photoshop::iptc_block(original)?;
-            let (new_iptc, applied) = iptc::apply(
-                block,
-                &iptc_edits,
-                options.iptc_time_offset_minutes,
-                &mut warnings,
-            )?;
+            let block = photoshop::first_iptc_block(original)?;
+            let (new_irb, applied) = if block.is_some() {
+                photoshop::edit_iptc_resources(
+                    original,
+                    &iptc_edits,
+                    options.iptc_time_offset_minutes,
+                    &mut warnings,
+                )?
+            } else {
+                let (new_iptc, applied) = iptc::apply(
+                    None,
+                    &iptc_edits,
+                    options.iptc_time_offset_minutes,
+                    &mut warnings,
+                )?;
+                let new_irb = new_iptc
+                    .as_deref()
+                    .map(|block| photoshop::with_iptc(original, block))
+                    .transpose()?;
+                (new_irb, applied)
+            };
             for (combined, applied) in iptc_applied.iter_mut().zip(applied) {
                 *combined |= applied;
             }
-            let new_irb = new_iptc
-                .as_deref()
-                .map(|block| photoshop::with_iptc(original, block))
-                .transpose()?;
-            let (digested, applied) = photoshop::apply_digest(
-                new_irb.as_deref().unwrap_or(original),
-                &digest_edits,
-                block,
-                new_iptc.as_deref().or(block),
-            )?;
+            let rewritten = new_irb.as_deref().unwrap_or(original);
+            let after = photoshop::first_iptc_block(rewritten)?;
+            let (digested, applied) =
+                photoshop::apply_digest(rewritten, &digest_edits, block, after)?;
             for (combined, applied) in digest_applied.iter_mut().zip(applied) {
                 *combined |= applied;
             }

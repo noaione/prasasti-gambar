@@ -9,7 +9,9 @@ use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 
 use self::resource::{Out, resource};
 
-pub(crate) use write::{apply_digest, edit_iptc_resources, iptc_block, with_iptc, writes_digest};
+pub(crate) use write::{
+    apply_digest, edit_iptc_resources, first_iptc_block, iptc_block, with_iptc, writes_digest,
+};
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
 pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
@@ -90,11 +92,13 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 /// `CurrentIPTCDigest`, such as JPEG APP13.
 pub(crate) fn extract(
     bytes: &[u8],
-    standard: bool,
+    mut standard: bool,
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
-    extract_resources(bytes, standard, None, output, options)
+    let mut count = 0;
+    let numbered = standard.then_some(&mut count);
+    extract_resources(bytes, &mut standard, numbered, output, options)
 }
 
 /// TIFF stores Photoshop IPTC alongside its standard IFD0 IPTC.
@@ -104,12 +108,22 @@ pub(crate) fn extract_tiff(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
-    extract_resources(bytes, false, Some(iptc_count), output, options)
+    extract_resources(bytes, &mut false, Some(iptc_count), output, options)
+}
+
+pub(crate) fn extract_jpeg(
+    bytes: &[u8],
+    standard: &mut bool,
+    iptc_count: &mut usize,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Vec<String> {
+    extract_resources(bytes, standard, Some(iptc_count), output, options)
 }
 
 fn extract_resources(
     bytes: &[u8],
-    standard: bool,
+    standard: &mut bool,
     mut iptc_count: Option<&mut usize>,
     output: &mut Metadata,
     options: &ReadOptions,
@@ -119,7 +133,8 @@ fn extract_resources(
     let mut digests = (None, None);
     for item in resources.iter().filter(|item| item.kind == b"8BIM") {
         if item.id == IPTC_RESOURCE {
-            if standard && digests.1.is_none() {
+            if *standard {
+                *standard = false;
                 let current = hex(&md5(item.data));
                 output.tags.push(Tag::new(
                     Group::File,
@@ -127,6 +142,8 @@ fn extract_resources(
                     Value::Text(current.clone()),
                 ));
                 digests.1 = Some(current);
+                warnings.extend(iptc::extract(item.data, output, options.unknown_tags));
+                continue;
             }
             warnings.extend(match iptc_count.as_deref_mut() {
                 Some(count) => {

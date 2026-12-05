@@ -383,6 +383,93 @@ fn trailers_are_copied() {
     assert!(edited.ends_with(b"\xff\xd9unknown trailer"));
 }
 
+#[test]
+fn reads_and_edits_duplicate_iptc_resources_in_jpeg_app13() {
+    use md5::{Digest, Md5};
+
+    let combined = include_bytes!("data/jpeg-multiple-iptc-resources.jpg").as_slice();
+    let separate = include_bytes!("data/jpeg-separate-iptc-resources.jpg").as_slice();
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let digest = TagSelector::named("CurrentIPTCDigest");
+    for source in [combined, separate] {
+        let info = read_bytes(source, &Default::default()).unwrap();
+        let copies = info
+            .select(&city)
+            .map(|tag| (tag.location(), tag.display_value()));
+        assert_eq!(
+            copies.collect::<Vec<_>>(),
+            [
+                ("IPTC", "First Place".into()),
+                ("IPTC2", "Second Place".into())
+            ]
+        );
+        assert_eq!(info.get(&city).unwrap().display_value(), "First Place");
+        assert_eq!(
+            info.get(&digest).unwrap().display_value(),
+            "6a7dcf552e458ef9b0aabae4a937c5ff"
+        );
+    }
+
+    for (source, edits, digest, warnings) in [
+        (
+            combined,
+            EditPlan::from([
+                Edit::set(TagSelector::named("City"), "Changed"),
+                Edit::set(
+                    TagSelector::qualified(Group::Photoshop, "IPTCDigest"),
+                    "new",
+                ),
+            ]),
+            "f3d6650c84063eab955bfda28639f0e9",
+            &[][..],
+        ),
+        (
+            combined,
+            EditPlan::from([Edit::set(
+                TagSelector::qualified(Group::Iptc, "Headline"),
+                "Added",
+            )]),
+            "10352d63b72bc2461825beaa58d4c665",
+            &[],
+        ),
+        (
+            combined,
+            EditPlan::from([Edit::remove(city)]),
+            "51c2b74d699b80ac8c2d8f6e3570aff1",
+            &[],
+        ),
+        (
+            separate,
+            EditPlan::from([Edit::set(TagSelector::named("City"), "Changed")]),
+            "a580621c0319cc0618b15e6f4eb108a8",
+            &["Multiple Photoshop records"],
+        ),
+    ] {
+        let mut out = Vec::new();
+        let report = rewrite(
+            &mut Cursor::new(source),
+            &mut out,
+            &edits,
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(report.warnings(), warnings);
+        let actual: String = Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(actual, digest);
+        // The fixture has no metadata after APP13.
+        let scan = |bytes: &[u8]| {
+            bytes
+                .windows(2)
+                .position(|pair| pair == b"\xff\xc0")
+                .unwrap()
+        };
+        assert_eq!(out[scan(&out)..], source[scan(source)..]);
+    }
+}
+
 /// `data/mpf.jpg` with an XMP segment after its MPF index, whose second
 /// image the index points at: the original one after the JPEG, or a fake
 /// one inside the XMP. Returns the file and that image's offset.
