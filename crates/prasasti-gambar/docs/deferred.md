@@ -35,9 +35,9 @@ verified result in the handoff before closing a row.
 
 ## 1. format variants
 
-Continue with GIF animation layouts. APNG partial frames with offsets, blend
-and disposal settings now have fixtures for both default-image layouts.
-Metadata edits match ExifTool byte for byte and preserve the frame payloads.
+Continue with GIF C2PA application extensions. Metadata edits on APNG partial
+frames, interlaced GIF87a with a local palette, and GIF animation with
+interleaved text and MIDI extensions now match ExifTool byte for byte.
 Work through the full table. Use the
 [ExifTool 13.64 format inventory](exiftool-13.64-formats.tsv) and the
 [carrier handoff](handoff.md#still-image-carrier-coverage) to find aliases
@@ -46,7 +46,7 @@ with distinct layouts and reference policies.
 | Carrier | Required coverage |
 | --- | --- |
 | PNG and APNG | Further frame and chunk layouts beyond the verified partial frames with split frame data and late text. |
-| GIF | More animation layouts and metadata placement across frames and extensions. |
+| GIF | C2PA application extensions, more animation layouts and additional metadata placement across frames and extensions. |
 | WebP | Broader animation and ICC layouts. |
 | JPEG 2000 | Distinct JP2-family layouts and aliases, including fragmented JPX write parity. Confirm the reference's read and write policy per layout. |
 | JPEG XL | More boxed layouts and metadata placement, including split codestreams and boxed variants. |

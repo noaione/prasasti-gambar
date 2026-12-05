@@ -14,9 +14,10 @@ them. Record any external blocker and keep the affected item open while
 continuing other work in that stage. An item closes when its reference
 comparisons and applicable payload checks pass.
 
-1. **Format variants.** APNG partial-frame layouts with and without a separate
-   poster now match ExifTool. Continue with GIF animation layouts and finish
-   every non-camera carrier and sidecar variant in the backlog.
+1. **Format variants.** APNG partial frames, GIF87a local palettes and
+   interleaved GIF text and MIDI extensions now have coverage. Continue with
+   GIF C2PA and finish every non-camera carrier and sidecar variant in the
+   backlog.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,

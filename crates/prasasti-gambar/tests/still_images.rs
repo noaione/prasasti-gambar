@@ -239,6 +239,88 @@ fn adds_comment_xmp_and_icc_to_an_animated_gif() {
 }
 
 #[test]
+fn upgrades_gif87a_with_a_local_palette_when_adding_a_comment() {
+    let input = include_bytes!("data/gif87a-local.gif");
+    let comment = TagSelector::qualified(Group::File, "Comment");
+    let mut output = Vec::new();
+    rewrite(
+        &mut Cursor::new(input),
+        &mut output,
+        &EditPlan::from([Edit::set(comment.clone(), "Updated")]),
+        &Default::default(),
+    )
+    .unwrap();
+    let digest: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(digest, "a44f4589ec6f0fdb3586318ce41e71f1");
+    // The complete interlaced frame, including its local palette, follows the comment.
+    assert!(output.ends_with(&input[13..]));
+    let metadata = read_bytes(&output, &Default::default()).unwrap();
+    assert_eq!(
+        metadata
+            .get(&TagSelector::named("GIFVersion"))
+            .unwrap()
+            .display_value(),
+        "89a"
+    );
+    assert_eq!(metadata.get(&comment).unwrap().display_value(), "Updated");
+}
+
+#[test]
+fn reads_and_preserves_interleaved_gif_application_extensions() {
+    let input = include_bytes!("data/gif-interleaved-extensions.gif");
+    let info = read_bytes(input, &Default::default()).unwrap();
+    let tag = |name| info.get(&TagSelector::qualified(Group::Gif, name)).unwrap();
+    for (name, expected) in [
+        ("Text", "Hello GIF"),
+        ("MIDIControlVersion", "1"),
+        ("SequenceNumber", "2"),
+        ("MelodicPolyphony", "4"),
+        ("PercussivePolyphony", "8"),
+        ("ChannelUsage", "0x1234"),
+        ("DelayTime", "0.25 s"),
+        ("FrameCount", "2"),
+        ("Duration", "0.35 s"),
+    ] {
+        assert_eq!(tag(name).display_value(), expected, "{name}");
+    }
+    assert_eq!(tag("ChannelUsage").value().as_u64(), Some(0x1234));
+    let song = tag("MIDISong").binary_value().unwrap().unwrap();
+    assert_eq!(
+        song,
+        b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x04\0\xff\x2f\0"
+    );
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (edit, expected) in [
+        (
+            Edit::set(TagSelector::qualified(Group::File, "Comment"), "Updated"),
+            "7c9c8fe6a914c0d87d54de768b0e5379",
+        ),
+        (
+            Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Layers"),
+            "3a3e417075580060e273e750b10b70c8",
+        ),
+    ] {
+        let mut output = Vec::new();
+        rewrite(
+            &mut Cursor::new(input),
+            &mut output,
+            &EditPlan::from([edit]),
+            &options,
+        )
+        .unwrap();
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+    }
+}
+
+#[test]
 fn rewrites_legacy_png_raw_profiles() {
     use metagambar::Value;
 

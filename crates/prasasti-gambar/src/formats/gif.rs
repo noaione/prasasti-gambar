@@ -21,6 +21,8 @@ enum Kind {
     Animation,
     Icc,
     Xmp,
+    MidiControl,
+    MidiSong,
     Other,
 }
 
@@ -108,6 +110,10 @@ fn scan(input: &mut (impl Read + Seek)) -> Result<Gif, Error> {
                             Kind::Icc
                         } else if &id == b"NETSCAPE2.0" {
                             Kind::Animation
+                        } else if &id == b"MIDICTRLJon" {
+                            Kind::MidiControl
+                        } else if &id == b"MIDISONGDm7" {
+                            Kind::MidiSong
                         } else {
                             Kind::Other
                         };
@@ -278,6 +284,42 @@ pub(crate) fn read(
                                 (count == 0).then(|| "Infinite".into()),
                             );
                         }
+                        (Kind::MidiControl, data) => {
+                            for (name, &value) in [
+                                "MIDIControlVersion",
+                                "SequenceNumber",
+                                "MelodicPolyphony",
+                                "PercussivePolyphony",
+                            ]
+                            .into_iter()
+                            .zip(data)
+                            {
+                                add_tag(&mut output, group, name, u32::from(value), None);
+                            }
+                            if let Some(bytes) = data.get(4..6) {
+                                let channels = u32::from(le16(bytes));
+                                add_tag(
+                                    &mut output,
+                                    group,
+                                    "ChannelUsage",
+                                    channels,
+                                    Some(format!("0x{channels:04x}")),
+                                );
+                            }
+                            if let Some(bytes) = data.get(6..8) {
+                                let delay = f64::from(le16(bytes)) / 100.0;
+                                add_tag(
+                                    &mut output,
+                                    group,
+                                    "DelayTime",
+                                    delay,
+                                    Some(format!("{} s", crate::number::perl(delay))),
+                                );
+                            }
+                        }
+                        (Kind::MidiSong, _) => {
+                            add_tag(&mut output, group, "MIDISong", Value::Bytes(data), None);
+                        }
                         _ => {}
                     }
                 }
@@ -441,7 +483,22 @@ pub(crate) fn rewrite(
             added.extend(bytes);
         }
     }
-    copy(input, output, 0..gif.first)?;
+    // ExifTool repacks existing comments into 255-byte sub-blocks on edits.
+    for (index, block) in gif.blocks.iter().enumerate() {
+        if block.kind == Kind::Comment
+            && !block.data.is_empty()
+            && let std::collections::btree_map::Entry::Vacant(entry) = updates.entry(index)
+        {
+            let bytes = payload(input, block, &mut budget)?;
+            entry.insert(extension(Kind::Comment, &bytes)?);
+        }
+    }
+    if !added.is_empty() && gif.screen.starts_with(b"GIF87a") {
+        output.write_all(b"GIF89a")?;
+        copy(input, output, 6..gif.first)?;
+    } else {
+        copy(input, output, 0..gif.first)?;
+    }
     let mut inserted = false;
     for (index, block) in gif.blocks.into_iter().enumerate() {
         if !inserted && block.kind == Kind::Image {
