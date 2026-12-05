@@ -2,7 +2,7 @@
 
 This document lists all ExifTool 13.64 extensions assigned to [milestone 4](README.md#milestones) (remaining writable and creatable non-camera formats) and [milestone 5](README.md#milestones) (remaining readable formats), drawn from the pinned [extension baseline](exiftool-13.64-formats.tsv) (`334` extensions total).
 
-Non-image, non-document, and ZIP-dependent formats remain in the tables below so no baseline format is silently dropped; each row carries an explicit `applicable` or `not applicable` status.
+Non-image, text-only/markup document, and ZIP-dependent formats remain in the tables below so no baseline format is silently dropped; each row carries an explicit `applicable` or `not applicable` status.
 
 ## summary
 
@@ -11,21 +11,21 @@ Non-image, non-document, and ZIP-dependent formats remain in the tables below so
 | Milestones 1–2 (implemented) | 83 | 83 | 0 | Core still images, JXR, JP2/JXL, still HEIF/AVIF/`MIF3`, read-only rasters, FPX/OLE compound documents (`DOC`/`PPT`/`XLS`/`FLA`/`VSD`/`MAX`), and XMP/EXIF/EXV/ICC/JUMBF/C2PA sidecars. (`SVG`/`INX` XMP `CanCreate` and `VNT` VCard mode remain open edges.) |
 | [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 45 | 1 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; `EIP` requires ZIP so it is `not applicable`). |
 | Milestone 4 (writable / creatable) | 43 | 20 | 23 | Non-camera write/create formats: Adobe PDF/PS/EPS/PSD/InDesign, standalone MIE, vendor XMP sidecars (`NKSC`, `NXD`), and ISO BMFF / QuickTime tracks (`MSF3` + video/audio variants). |
-| Milestone 5 (readable only) | 162 | 30 | 132 | Medical/scientific imaging, DjVu/ITC/PFM2, e-books, markup/text, photo-editor sidecars; ZIP-packaged documents (`36`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
-| **Total ExifTool 13.64 baseline** | **334** | **178** | **156** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`50` applicable and `155` not applicable inside milestones 4–5). |
+| Milestone 5 (readable only) | 162 | 18 | 144 | Medical/scientific imaging, DjVu/ITC/PFM2, and photo-editor sidecars; ZIP packages (`36`), non-image text/markup/PalmDB docs (`12`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
+| **Total ExifTool 13.64 baseline** | **334** | **166** | **168** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`38` applicable and `167` not applicable inside milestones 4–5). |
 
 > [!NOTE]
 > A handful of read-only inputs exercised by ExifTool's test fixtures are recognized by content rather than a dedicated entry in `exiftool-13.64-formats.tsv`: generic `XML` is already read by `src/formats/sidecar.rs` (milestone 2), while non-image telemetry/executables (`GPX`, `KML`, `IGC`, `LOG`, `ELF`, `Mach-O`) fall under milestone 5 (`not applicable`).
 
 ## applicability rules
 
-- **`applicable`** covers still and layered raster images, vector graphics, image sequence containers (`MSF3`), medical and scientific imaging formats, photo-editor adjustment sidecars, image metadata containers (`MIE`), and non-ZIP documents (PDF, PostScript, InDesign, legacy OLE Office already handled in milestone 2, e-books/MOBI/PDB, HTML/RTF/CHM/plain text).
-- **`not applicable`** covers anything requiring a ZIP container (`ZIP`, `DOCX`..`XLTX`, OpenDocument `ODB`..`ODT`, iWork `KEY`/`NUMBERS`/`PAGES`/templates, `EPUB`, `IDML`, `VSDX`, `SKETCH`, plus `EIP` in milestone 3), audio files, video and broadcast streams, multimedia containers (including `MOV`/`MP4` QuickTime video/audio variants even though full ExifTool parity builds BMFF track machinery in milestone 4), font/typeface binaries and font metrics, archives and disk images, compiled executables and libraries, packet captures, sports/camcorder telemetry, OS shortcuts/resource forks, PIM calendar/contact/email records, and standalone `JSON`/`PLIST` data files.
+- **`applicable`** covers still and layered raster images, vector graphics, image sequence containers (`MSF3`), medical and scientific imaging formats, image-bearing print/layout documents (`PDF`, `PS*`, `EPS*`, `AI*`, `IND*`), photo-editor adjustment sidecars, and image metadata containers (`MIE`).
+- **`not applicable`** covers anything requiring a ZIP container (`ZIP`, `DOCX`..`XLTX`, OpenDocument `ODB`..`ODT`, iWork `KEY`/`NUMBERS`/`PAGES`/templates, `EPUB`, `IDML`, `VSDX`, `SKETCH`, plus `EIP` in milestone 3), documents without image payloads or handled only as text/markup (`HTM`, `HTML`, `XHTML`, `CHM`, `RTF`, `TXT`, `CSV`, and PalmDB `PDB`/`PRC`/`MOBI`/`AZW`/`AZW3`), audio files, video and broadcast streams, multimedia containers (including `MOV`/`MP4` QuickTime video/audio variants even though full ExifTool parity builds BMFF track machinery in milestone 4), font/typeface binaries and font metrics, archives and disk images, compiled executables and libraries, packet captures, sports/camcorder telemetry, OS shortcuts/resource forks, PIM calendar/contact/email records, and standalone `JSON`/`PLIST` data files.
 - Borderline shared formats: encrypted OLE-wrapped OOXML falls back to `fpx.rs` (already supported without ZIP), whereas normal OOXML requires ZIP (`not applicable`). `JSON`/`PLIST` (`not applicable` as standalone config files) supply low-level decoders needed by photo sidecars (`ONP`, `AAE`). `PFM` collides between Portable FloatMap HDR images (`applicable`) and Printer Font Metrics; `VNT` already supports FPX Scene7 Vignette images in milestone 2, leaving only the `VCard` V-Note mode (`not applicable`) in milestone 5.
 
 ## milestone 4
 
-Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensions (43 total: 20 `applicable`, 23 `not applicable`). Full [deferred work](deferred.md#4-finish-the-remaining-non-camera-work) still notes generic QuickTime/MP4 track infrastructure for full ExifTool parity; under an image-and-document filter, only `MSF3` (image burst sequences) and the non-video document/image/sidecar formats are `applicable`.
+Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensions (43 total: 20 `applicable`, 23 `not applicable`). Full [deferred work](deferred.md#4-finish-the-remaining-non-camera-work) still notes generic QuickTime/MP4 track infrastructure for full ExifTool parity; under an image-and-visual-document filter, only `MSF3` (image burst sequences) and the non-video document/image/sidecar formats are `applicable`.
 
 ### milestone 4 — applicable (20)
 
@@ -82,19 +82,15 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 
 ## milestone 5
 
-Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable`, 132 `not applicable`), ordered alphabetically inside each applicability section.
+Milestone 5 covers all remaining read-only extensions (162 total: 18 `applicable`, 144 `not applicable`), ordered alphabetically inside each applicability section.
 
-### milestone 5 — applicable (30)
+### milestone 5 — applicable (18)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Apple Photos edit PLIST. |
 | `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | ACR-NEMA predecessor to DICOM. |
-| `AZW` | `R--` | `PDB` | Mobipocket electronic book | e-book / Palm document | `applicable` | Kindle / Mobipocket e-book. |
-| `AZW3` | `R--` | `PDB` | Mobipocket electronic book | e-book / Palm document | `applicable` | Kindle / Mobipocket e-book. |
-| `CHM` | `R--` | `CHM` | Microsoft Compiled HTML format | compiled help document | `applicable` | Parsed via `EXE.pm` `ProcessCHM`. |
 | `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Capture One XML settings. |
-| `CSV` | `R--` | `TXT` | Comma-Separated Values | text / tabular document | `applicable` |  |
 | `CZI` | `R--` | `CZI` | Zeiss Integrated Software RAW | microscopy / cryo-EM imaging | `applicable` |  |
 | `DC3` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Alias of DICM. |
 | `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Alias of DICM. |
@@ -103,23 +99,15 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
 | `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Astronomical / scientific FITS image & header. |
-| `HTM` | `R--` | `HTML` | HyperText Markup Language | web document | `applicable` | Alias of HTML. |
-| `HTML` | `R--` | `HTML` | HyperText Markup Language | web document | `applicable` | `<meta>` and Dublin Core document tags. |
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | iTunes Cover Flow wrapper embedding JPEG/PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` |  |
-| `MOBI` | `R--` | `PDB` | Mobipocket electronic book | e-book / Palm document | `applicable` |  |
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` |  |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Alias of COS. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Nikon NX Studio adjustment sidecar. |
 | `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | ON1 JSON preset sidecar. |
-| `PDB` | `R--` | `PDB` | Palm Database | e-book / Palm document | `applicable` | PalmDOC / eReader / Palm database. |
 | `PFM` | `R--` | `Font,PFM2` | Portable FloatMap HDR image / Printer Font Metrics | HDR raster image (PFM2) / font metric | `applicable` | Applicable for Portable FloatMap HDR raster (`PFM2`); font-metric mode is `not applicable`. |
-| `PRC` | `R--` | `PDB` | Palm Database | e-book / Palm document | `applicable` | PalmDOC / eReader / Palm database. |
-| `RTF` | `R--` | `RTF` | Rich Text Format | rich text document | `applicable` |  |
-| `TXT` | `R--` | `TXT` | Text file | text / tabular document | `applicable` |  |
-| `XHTML` | `R--` | `HTML` | Extensible HyperText Markup Language | web document | `applicable` | `<meta>` and Dublin Core document tags. |
 
-### milestone 5 — not applicable (132)
+### milestone 5 — not applicable (144)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -136,7 +124,11 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `APE` | `R--` | `APE` | Monkey's Audio format | audio | `not applicable` |  |
 | `ASF` | `R--` | `ASF` | Microsoft Advanced Systems Format | video / broadcast stream | `not applicable` |  |
 | `AVI` | `R--` | `RIFF` | Audio Video Interleaved | video / broadcast stream | `not applicable` |  |
+| `AZW` | `R--` | `PDB` | Mobipocket electronic book | PalmDB e-book | `not applicable` | PDB-based Kindle/Mobipocket container (`Palm.pm`). |
+| `AZW3` | `R--` | `PDB` | Mobipocket electronic book | PalmDB e-book | `not applicable` | PDB-based Kindle/Mobipocket container (`Palm.pm`). |
 | `CAP` | `R--` | `PCAP` | Packet Capture | packet capture | `not applicable` |  |
+| `CHM` | `R--` | `CHM` | Microsoft Compiled HTML format | compiled HTML help | `not applicable` | Compiled HTML (`EXE.pm` `ProcessCHM`). |
+| `CSV` | `R--` | `TXT` | Comma-Separated Values | plain text / CSV | `not applicable` | Text-only format without images. |
 | `DFONT` | `R--` | `Font` | Macintosh Data fork Font | font | `not applicable` |  |
 | `DIVX` | `R--` | `ASF` | DivX media format | video / broadcast stream | `not applicable` |  |
 | `DLL` | `R--` | `EXE` | Windows Dynamic Link Library | executable / object / library | `not applicable` |  |
@@ -157,6 +149,8 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `FLV` | `R--` | `FLV` | Flash Video | video / broadcast stream | `not applicable` |  |
 | `GZ` | `R--` | `GZIP` | GNU ZIP compressed archive | archive / disk image | `not applicable` |  |
 | `GZIP` | `R--` | `GZIP` | GNU ZIP compressed archive | archive / disk image | `not applicable` |  |
+| `HTM` | `R--` | `HTML` | HyperText Markup Language | web markup document | `not applicable` | Alias of HTML; text markup without image carrier. |
+| `HTML` | `R--` | `HTML` | HyperText Markup Language | web markup document | `not applicable` | Web markup (`<meta>` tags); no image carrier. |
 | `ICAL` | `R--` | `VCard` | iCalendar Schedule | PIM calendar / contact card | `not applicable` |  |
 | `ICS` | `R--` | `VCard` | iCalendar Schedule | PIM calendar / contact card | `not applicable` |  |
 | `IDML` | `R--` | `ZIP` | Adobe InDesign Markup Language | ZIP package (InDesign Markup) | `not applicable` | Requires ZIP. |
@@ -174,6 +168,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `MKA` | `R--` | `MKV` | Matroska Audio | audio | `not applicable` |  |
 | `MKS` | `R--` | `MKV` | Matroska Subtitle | subtitle track | `not applicable` | Matroska subtitle stream. |
 | `MKV` | `R--` | `MKV` | Matroska Video | video / broadcast stream | `not applicable` |  |
+| `MOBI` | `R--` | `PDB` | Mobipocket electronic book | PalmDB e-book | `not applicable` | PDB-based Mobipocket container (`Palm.pm`). |
 | `MODD` | `R--` | `PLIST` | Sony Picture Motion metadata | camcorder video sidecar | `not applicable` | Companion metadata for AVCHD/MOD video clips. |
 | `MOI` | `R--` | `MOI` | MOD Information file | camcorder video sidecar | `not applicable` | Companion metadata for AVCHD/MOD video clips. |
 | `MP3` | `R--` | `MP3` | MPEG-1 Layer 3 audio | audio | `not applicable` |  |
@@ -202,6 +197,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `PAGES` | `R--` | `ZIP` | Apple Pages document | ZIP package (Apple iWork) | `not applicable` | Requires ZIP. |
 | `PCAP` | `R--` | `PCAP` | Packet Capture | packet capture | `not applicable` |  |
 | `PCAPNG` | `R--` | `PCAP` | Packet Capture Next Generation | packet capture | `not applicable` |  |
+| `PDB` | `R--` | `PDB` | Palm Database | PalmDB database / e-book | `not applicable` | Palm Database container (`Palm.pm`). |
 | `PFA` | `R--` | `Font` | PostScript Font ASCII | font | `not applicable` |  |
 | `PFB` | `R--` | `Font` | PostScript Font Binary | font | `not applicable` |  |
 | `PLIST` | `R--` | `PLIST` | Apple Property List | config serialization | `not applicable` | Standalone Apple PLIST (`not applicable`); parser shared with `AAE`/`MODD`. |
@@ -213,6 +209,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `PPSX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint slideshow | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `PPTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled presentation | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `PPTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint presentation | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
+| `PRC` | `R--` | `PDB` | Palm Database | PalmDB database / e-book | `not applicable` | Palm Database container (`Palm.pm`). |
 | `R3D` | `R--` | `R3D` | Redcode RAW Video | video / broadcast stream | `not applicable` |  |
 | `RA` | `R--` | `Real` | Real Audio | audio | `not applicable` |  |
 | `RAM` | `R--` | `Real` | Real Audio Metafile | audio | `not applicable` |  |
@@ -223,6 +220,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `RMVB` | `R--` | `Real` | Real Media Variable Bitrate | video / broadcast stream | `not applicable` |  |
 | `RPM` | `R--` | `Real` | Real Media Plug-in Metafile | multimedia metafile | `not applicable` | Real Media plug-in metafile. |
 | `RSRC` | `R--` | `RSRC` | Mac OS Resource | OS filesystem / resource fork | `not applicable` |  |
+| `RTF` | `R--` | `RTF` | Rich Text Format | rich text document | `not applicable` | Text document properties only (`RTF.pm` extracts no images). |
 | `RV` | `R--` | `Real` | Real Video | video / broadcast stream | `not applicable` |  |
 | `SKETCH` | `R--` | `ZIP` | Sketch design file | ZIP package (Sketch) | `not applicable` | Requires ZIP. |
 | `SO` | `R--` | `EXE` | Shared Object file | executable / object / library | `not applicable` |  |
@@ -233,6 +231,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `TS` | `R--` | `M2TS` | MPEG-2 Transport Stream | video / broadcast stream | `not applicable` |  |
 | `TTC` | `R--` | `Font` | True Type Font Collection | font | `not applicable` |  |
 | `TTF` | `R--` | `Font` | True Type Font | font | `not applicable` |  |
+| `TXT` | `R--` | `TXT` | Text file | plain text / CSV | `not applicable` | Text-only format without images. |
 | `URL` | `R--` | `LNK` | Windows shortcut URL | OS shortcut | `not applicable` |  |
 | `VCARD` | `R--` | `VCard` | Virtual Card | PIM calendar / contact card | `not applicable` |  |
 | `VCF` | `R--` | `VCard` | Virtual Card | PIM calendar / contact card | `not applicable` |  |
@@ -248,6 +247,7 @@ Milestone 5 covers all remaining read-only extensions (162 total: 30 `applicable
 | `WTV` | `R--` | `WTV` | Windows recorded TV show | video / broadcast stream | `not applicable` |  |
 | `WV` | `R--` | `WV` | WavPack Audio | audio | `not applicable` |  |
 | `WVP` | `R--` | `WV` | WavPack Audio | audio | `not applicable` |  |
+| `XHTML` | `R--` | `HTML` | Extensible HyperText Markup Language | web markup document | `not applicable` | Web markup (`<meta>` tags); no image carrier. |
 | `XLAM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled add-in | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `XLSB` | `R--` | `ZIP,FPX` | Office Open XML Excel binary workbook | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `XLSM` | `R--` | `ZIP,FPX` | Office Open XML Excel macro-enabled workbook | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
