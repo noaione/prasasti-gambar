@@ -43,6 +43,8 @@ comparisons and applicable payload checks pass.
 3. **TIFF precedence.** The two-page fixture `tiff-metadata-precedence.tif`
    verifies default selection, all four IPTC copies and both XMP packets,
    and seven byte-for-byte metadata edits that preserve both image strips.
+   The multiple-resource TIFF fixture verifies independent numbering and
+   edits of the two Photoshop IPTC resources in IFD0.
    Continue with the other TIFF directory and trailer combinations.
 
 Then finish the remaining non-camera gaps and the writable and creatable

@@ -1,4 +1,4 @@
-# deferred work
+# required closeout work
 
 [The handoff](handoff.md#where-to-pick-up) gives the current starting point.
 The remaining milestone 2 work is active, and the non-camera milestone 4
@@ -103,6 +103,11 @@ Photoshop resources. Default reads prefer main IPTC and the last matching
 XMP value. Seven replace, add and delete edits match ExifTool byte for byte
 and preserve both image strips. The XMP edit also covers an original
 packet that starts with an XML declaration.
+The [multiple-resource fixture](../tests/data/tiff-multiple-iptc-resources.tif)
+verifies that two Photoshop IPTC resources in one IFD keep separate group
+numbers and both receive edits. Add, replace, copy and delete match byte
+for byte.
+Deleting an absent tag leaves the file unchanged.
 
 Match which IPTC and XMP tags ExifTool exposes and edits when the same
 metadata appears in multiple TIFF directories or carriers. Check default

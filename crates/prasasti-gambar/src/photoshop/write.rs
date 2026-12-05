@@ -2,7 +2,7 @@
 //! other resource is re-emitted with its name and even padding.
 
 use super::{DIGEST_RESOURCE, IPTC_RESOURCE, md5, resources};
-use crate::{Error, Group, TagSelector, Value};
+use crate::{Edit, Error, Group, TagSelector, Value, iptc};
 
 /// Finds the IPTC block inside IRB data. Fails on a stream the reference
 /// would refuse to rewrite or on more than one IPTC resource.
@@ -54,6 +54,42 @@ pub(crate) fn with_iptc(irb: &[u8], iptc: &[u8]) -> Result<Vec<u8>, Error> {
         push(&mut out, b"8BIM", IPTC_RESOURCE, &[0, 0], iptc)?;
     }
     Ok(out)
+}
+
+/// Applies edits to each IPTC resource independently, preserving the others.
+pub(crate) fn edit_iptc_resources(
+    irb: &[u8],
+    edits: &[&Edit],
+    offset_minutes: Option<i16>,
+    warnings: &mut Vec<String>,
+) -> Result<(Option<Vec<u8>>, Vec<bool>), Error> {
+    let (items, warning) = resources(irb);
+    if warning.is_some() {
+        return Err(Error::UnsafeRewrite("bad Photoshop IRB resource"));
+    }
+    let mut output = Vec::with_capacity(irb.len());
+    let mut applied = vec![false; edits.len()];
+    let mut changed = false;
+    for item in items {
+        let mut data = item.data;
+        let replacement;
+        if item.kind == b"8BIM" && item.id == IPTC_RESOURCE {
+            let (edited, outcomes) = iptc::apply(Some(data), edits, offset_minutes, warnings)?;
+            for (applied, outcome) in applied.iter_mut().zip(outcomes) {
+                *applied |= outcome;
+            }
+            replacement = edited;
+            if let Some(edited) = &replacement {
+                changed = true;
+                if edited.is_empty() {
+                    continue;
+                }
+                data = edited;
+            }
+        }
+        push(&mut output, item.kind, item.id, item.name, data)?;
+    }
+    Ok((changed.then_some(output), applied))
 }
 
 pub(crate) fn writes_digest(selector: &TagSelector) -> bool {

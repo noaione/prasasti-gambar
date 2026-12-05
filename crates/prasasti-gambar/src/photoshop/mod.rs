@@ -9,7 +9,7 @@ use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, iptc, xmp};
 
 use self::resource::{Out, resource};
 
-pub(crate) use write::{apply_digest, iptc_block, with_iptc, writes_digest};
+pub(crate) use write::{apply_digest, edit_iptc_resources, iptc_block, with_iptc, writes_digest};
 
 pub(crate) const IPTC_RESOURCE: u16 = 0x0404;
 pub(crate) const DIGEST_RESOURCE: u16 = 0x0425;
@@ -94,6 +94,26 @@ pub(crate) fn extract(
     output: &mut Metadata,
     options: &ReadOptions,
 ) -> Vec<String> {
+    extract_resources(bytes, standard, None, output, options)
+}
+
+/// TIFF stores Photoshop IPTC alongside its standard IFD0 IPTC.
+pub(crate) fn extract_tiff(
+    bytes: &[u8],
+    iptc_count: &mut usize,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Vec<String> {
+    extract_resources(bytes, false, Some(iptc_count), output, options)
+}
+
+fn extract_resources(
+    bytes: &[u8],
+    standard: bool,
+    mut iptc_count: Option<&mut usize>,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) -> Vec<String> {
     let (resources, warning) = resources(bytes);
     let mut warnings = Vec::new();
     let mut digests = (None, None);
@@ -108,7 +128,12 @@ pub(crate) fn extract(
                 ));
                 digests.1 = Some(current);
             }
-            warnings.extend(iptc::extract(item.data, output, options.unknown_tags));
+            warnings.extend(match iptc_count.as_deref_mut() {
+                Some(count) => {
+                    iptc::extract_numbered(item.data, output, count, options.unknown_tags)
+                }
+                None => iptc::extract(item.data, output, options.unknown_tags),
+            });
             continue;
         }
         if item.id == DIGEST_RESOURCE {

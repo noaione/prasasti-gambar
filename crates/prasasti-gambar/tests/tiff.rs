@@ -217,6 +217,70 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
 }
 
 #[test]
+fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
+    use md5::{Digest, Md5};
+    use metagambar::{Edit, Group};
+
+    let original = include_bytes!("data/tiff-multiple-iptc-resources.tif");
+    let city = TagSelector::qualified(Group::Iptc, "City");
+    let values = |data: &[u8]| {
+        let info = read_bytes(data, &Default::default()).unwrap();
+        info.select(&city)
+            .map(|tag| (tag.location().to_owned(), tag.display_value()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        values(original),
+        [
+            ("IPTC".into(), "Main IPTC".into()),
+            ("IPTC2".into(), "Main IRB".into()),
+            ("IPTC3".into(), "Extra Place".into()),
+            ("IPTC4".into(), "Page IPTC".into()),
+            ("IPTC5".into(), "Page IRB".into()),
+        ]
+    );
+    for (edit, digest) in [
+        (
+            Edit::set(city.clone(), "Changed"),
+            "1773c6c72ed619ee7c14cd351e899432",
+        ),
+        (
+            Edit::set(TagSelector::qualified(Group::Iptc, "Headline"), "Added"),
+            "a4e6d6c1fa112f772406abdd90d577fa",
+        ),
+        (
+            Edit::remove(city.clone()),
+            "b1305c7eac9366d10658abe0c89a3437",
+        ),
+    ] {
+        let output = edited(original, [edit]);
+        let actual: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(actual, digest);
+    }
+    let keywords = TagSelector::qualified(Group::Iptc, "Keywords");
+    assert_eq!(edited(original, [Edit::remove(keywords)]), original);
+
+    let source = read_bytes(
+        include_bytes!("data/tiff-metadata-precedence.tif"),
+        &Default::default(),
+    )
+    .unwrap();
+    let copies = ["Title", "City"].map(|name| {
+        let selector = TagSelector::named(name);
+        Edit::copy(source.get(&selector).unwrap(), selector)
+    });
+    let output = edited(original, copies);
+    let actual: String = Md5::digest(&output)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(actual, "98f9f9cb50093801c402eb2f43b5d0bb");
+}
+
+#[test]
 fn edits_move_every_strip() {
     use metagambar::{Edit, EditPlan, rewrite};
     use std::io::Cursor;

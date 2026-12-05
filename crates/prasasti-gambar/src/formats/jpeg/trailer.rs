@@ -1002,13 +1002,12 @@ fn trailer_iptc(
     warnings: &mut Vec<String>,
     unknown_tags: bool,
 ) {
-    let first = output.tags.len();
-    warnings.extend(iptc::extract(data, output, unknown_tags));
-    *iptc_count += 1;
-    let location: Box<str> = format!("IPTC{}", *iptc_count + 1).into();
-    for tag in &mut output.tags[first..] {
-        tag.location = Some(location.clone());
-    }
+    warnings.extend(iptc::extract_numbered(
+        data,
+        output,
+        iptc_count,
+        unknown_tags,
+    ));
 }
 
 fn afcp(

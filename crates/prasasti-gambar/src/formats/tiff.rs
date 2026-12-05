@@ -100,27 +100,19 @@ pub(crate) fn read(
         let mut found = Metadata::default();
         let messages = match id {
             0x02bc => xmp::extract(&block, &mut found),
-            0x83bb => {
-                if standard_iptc {
-                    let current = photoshop::hex(&photoshop::md5(&block));
-                    found
-                        .tags
-                        .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
-                }
+            0x83bb if standard_iptc => {
+                let current = photoshop::hex(&photoshop::md5(&block));
+                found
+                    .tags
+                    .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
                 iptc::extract(&block, &mut found, options.unknown_tags)
             }
-            0x8649 => photoshop::extract(&block, false, &mut found, options),
+            0x83bb => {
+                iptc::extract_numbered(&block, &mut found, &mut iptc_count, options.unknown_tags)
+            }
+            0x8649 => photoshop::extract_tiff(&block, &mut iptc_count, &mut found, options),
             _ => icc::extract(&block, &mut found, options.unknown_tags),
         };
-        if (id == 0x83bb && !standard_iptc)
-            || (id == 0x8649 && found.tags.iter().any(|tag| tag.group == Group::Iptc))
-        {
-            iptc_count += 1;
-            let location: Box<str> = format!("IPTC{}", iptc_count + 1).into();
-            for tag in found.tags.iter_mut().filter(|tag| tag.group == Group::Iptc) {
-                tag.location = Some(location.clone());
-            }
-        }
         warnings.extend(messages);
         blocks.push((at, found.tags));
     }
@@ -357,18 +349,14 @@ pub(crate) fn rewrite(
             block.resize(block.len().next_multiple_of(4), 0);
             new_iptc = Some(block);
         }
-        if let Some(irb) = original_irb
-            && let Some(block) = photoshop::iptc_block(irb)?
-        {
-            let (replacement, nested) = iptc::apply(
-                Some(block),
+        if let Some(irb) = original_irb {
+            let (replacement, nested) = photoshop::edit_iptc_resources(
+                irb,
                 &iptc_selected,
                 options.iptc_time_offset_minutes,
                 &mut warnings,
             )?;
-            if let Some(block) = replacement {
-                new_irb = Some(photoshop::with_iptc(irb, &block)?);
-            }
+            new_irb = replacement;
             for (applied, nested) in applied.iter_mut().zip(nested) {
                 *applied |= nested;
             }
@@ -453,20 +441,21 @@ pub(crate) fn rewrite(
                 Ok(packet.map(|packet| (exif::Kind::Byte, packet.packet)))
             }
             0x83bb | 0x8649 if !iptc_selected.is_empty() => {
-                let block = if id == 0x8649 {
-                    photoshop::iptc_block(contents)?
+                let (replacement, applied) = if id == 0x8649 {
+                    photoshop::edit_iptc_resources(
+                        contents,
+                        &iptc_selected,
+                        options.iptc_time_offset_minutes,
+                        &mut warnings,
+                    )?
                 } else {
-                    Some(contents)
+                    iptc::apply(
+                        Some(contents),
+                        &iptc_selected,
+                        options.iptc_time_offset_minutes,
+                        &mut warnings,
+                    )?
                 };
-                let Some(block) = block else {
-                    return Ok(None);
-                };
-                let (replacement, applied) = iptc::apply(
-                    Some(block),
-                    &iptc_selected,
-                    options.iptc_time_offset_minutes,
-                    &mut warnings,
-                )?;
                 for ((index, _), applied) in iptc_edits.iter().zip(applied) {
                     if applied {
                         outcomes[*index] = EditOutcome::Applied;
@@ -475,12 +464,10 @@ pub(crate) fn rewrite(
                 let Some(mut replacement) = replacement else {
                     return Ok(None);
                 };
-                if id == 0x8649 {
-                    Ok(Some((kind, photoshop::with_iptc(contents, &replacement)?)))
-                } else {
+                if id == 0x83bb {
                     replacement.resize(replacement.len().next_multiple_of(kind.width()), 0);
-                    Ok(Some((kind, replacement)))
                 }
+                Ok(Some((kind, replacement)))
             }
             _ => Ok(None),
         })?

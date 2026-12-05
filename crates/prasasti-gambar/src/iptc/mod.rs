@@ -14,6 +14,23 @@ use self::charset::{Charset, DESIGNATION, utf8};
 pub(crate) use catalog::label_index;
 pub(crate) use write::{apply, writes};
 
+/// Reads another non-standard IPTC block, keeping its distinct group.
+pub(crate) fn extract_numbered(
+    data: &[u8],
+    output: &mut Metadata,
+    count: &mut usize,
+    unknown_tags: bool,
+) -> Vec<String> {
+    let first = output.tags.len();
+    let warnings = extract(data, output, unknown_tags);
+    *count += 1;
+    let location: Box<str> = format!("IPTC{}", *count + 1).into();
+    for tag in &mut output.tags[first..] {
+        tag.location = Some(location.clone());
+    }
+    warnings
+}
+
 fn warn(warnings: &mut Vec<String>, message: &str) {
     if !warnings.iter().any(|item| item == message) {
         warnings.push(message.to_owned());
