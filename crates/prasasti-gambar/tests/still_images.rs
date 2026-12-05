@@ -1220,6 +1220,66 @@ fn edits_contiguous_jpeg_2000_variants() {
 }
 
 #[test]
+fn edits_jxl_with_extended_and_end_of_file_codestream_boxes() {
+    fn codestreams(mut bytes: &[u8]) -> Vec<&[u8]> {
+        let mut payloads = Vec::new();
+        while !bytes.is_empty() {
+            let (length, header) = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+                0 => (bytes.len(), 8),
+                1 => (
+                    u64::from_be_bytes(bytes[8..16].try_into().unwrap()) as usize,
+                    16,
+                ),
+                length => (length as usize, 8),
+            };
+            let (item, rest) = bytes.split_at(length);
+            if matches!(&item[4..8], b"jxlc" | b"jxlp") {
+                payloads.push(&item[header..]);
+            }
+            bytes = rest;
+        }
+        payloads
+    }
+
+    let edits = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Variant"),
+        Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Variant"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    for (source, expected) in [
+        (
+            include_bytes!("data/extended-contiguous.jxl").as_slice(),
+            "bdf4c94bb583d68d7eee534d83dc0980",
+        ),
+        (
+            include_bytes!("data/extended-to-end.jxl").as_slice(),
+            "236fa186509403ff0deeae56dfbb773c",
+        ),
+    ] {
+        let metadata = read_bytes(source, &Default::default()).unwrap();
+        let dimensions = |name| {
+            metadata
+                .get(&TagSelector::named(name))
+                .unwrap()
+                .value()
+                .as_u64()
+        };
+        assert_eq!(dimensions("ImageWidth"), Some(16));
+        assert_eq!(dimensions("ImageHeight"), Some(8));
+        let mut output = Vec::new();
+        let report = rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+        assert!(report.changed());
+        let digest: String = Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(digest, expected);
+        assert_eq!(codestreams(&output), codestreams(source));
+    }
+}
+
+#[test]
 fn reads_quicktime_sample_description_child_atoms() {
     let data = include_bytes!("data/sample-description.qtif");
     let info = read_bytes(data, &Default::default()).unwrap();

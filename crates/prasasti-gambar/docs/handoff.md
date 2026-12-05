@@ -18,9 +18,10 @@ comparisons and applicable payload checks pass.
    interleaved GIF text and MIDI extensions, and GIF, SVG, PNG and WebP
    JUMBF now have coverage. Mixed lossy/lossless WebP frames with alpha
    and ICC metadata also match. Contiguous JPF/JPH writes, single-page
-   JPM writes and fragmented JPX refusal are verified. Continue with
-   boxed JPEG XL layouts and finish every non-camera carrier and sidecar
-   variant in the backlog.
+   JPM writes and fragmented JPX refusal are verified. Extended and
+   end-of-file JPEG XL codestream boxes now have coverage. Continue with
+   HEIF/AVIF primary-image relationships and finish every non-camera
+   carrier and sidecar variant in the backlog.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
    including Google semantics and the remaining MIE trailer contents.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,

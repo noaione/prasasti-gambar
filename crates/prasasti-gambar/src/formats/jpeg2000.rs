@@ -989,6 +989,13 @@ pub(crate) fn rewrite(
         }
         if let Some(bytes) = replacement {
             output.write_all(&bytes)?;
+        } else if jxl
+            && matches!(&item.id, b"jxlc" | b"jxlp")
+            && item.data.start - item.span.start == 16
+        {
+            // ExifTool writes the shortest header that fits the codestream box.
+            output.write_all(&boxes::header(&item.id, item.data.end - item.data.start)?)?;
+            boxes::copy(input, output, item.data)?;
         } else {
             boxes::copy(input, output, item.span)?;
         }
