@@ -866,3 +866,33 @@ fn reads_icc_chunk_sets_like_the_reference() {
         assert_eq!(found, read, "{warnings:?}");
     }
 }
+
+#[test]
+fn extracts_every_mpf_image_and_skips_those_outside_the_file() {
+    // what the reference extracts with `-b`; its plain read has no warning
+    let images = |data: &[u8]| {
+        let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
+        let names: Vec<_> = metadata
+            .tags()
+            .iter()
+            .filter(
+                |tag| matches!(tag.value(), Value::Bytes(bytes) if bytes.starts_with(b"\xff\xd8")),
+            )
+            .map(|tag| tag.name().to_owned())
+            .collect();
+        let warnings: Vec<_> = metadata
+            .diagnostics()
+            .iter()
+            .map(|d| d.message.clone())
+            .collect();
+        (names, warnings)
+    };
+    assert_eq!(
+        images(include_bytes!("data/mpf-three.jpg")),
+        (vec!["PreviewImage".into(), "MPImage3".into()], vec![])
+    );
+    assert_eq!(
+        images(include_bytes!("data/mpf-preview-outside.jpg")),
+        (vec!["MPImage3".into()], vec![])
+    );
+}

@@ -323,7 +323,7 @@ pub(crate) fn read(
     // ICC chunks by sequence number, with the declared chunk count
     let mut icc_chunks: Vec<(u8, u8, u64, Vec<u8>)> = Vec::new();
     let mut extended: Extended = BTreeMap::new();
-    let mut preview: Option<(u64, u64, String)> = None;
+    let mut mpf_images = Vec::new();
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic { offset, message });
     };
@@ -434,7 +434,7 @@ pub(crate) fn read(
                 } else if let Some(rest) = bytes.strip_prefix(b"MPF\0") {
                     // the image offsets count from the MPF TIFF header
                     match mpf::extract(rest, part.data.start + 4, &mut output) {
-                        Ok(found) => preview = preview.or(found),
+                        Ok(found) => mpf_images.extend(found),
                         Err(message) => warn(&mut output, part.start, message.into()),
                     }
                 }
@@ -488,20 +488,7 @@ pub(crate) fn read(
     let start = segments.last().map_or(0, |part| part.start);
     extended_xmp(extended, &mut output, start);
     icc_profile(icc_chunks, &mut output, options.unknown_tags);
-    if let Some((start, length, location)) = preview {
-        let file_len = input.seek(SeekFrom::End(0))?;
-        // shortcut: an image outside the file or over the metadata budget is
-        // left out, where the reference still lists it until it is extracted
-        if start.checked_add(length).is_some_and(|end| end <= file_len) && length <= budget {
-            let mut image =
-                vec![0; usize::try_from(length).map_err(|_| Error::LimitExceeded("MPF image"))?];
-            input.seek(SeekFrom::Start(start))?;
-            input.read_exact(&mut image)?;
-            let mut tag = Tag::new(Group::Mpf, "PreviewImage", Value::Bytes(image));
-            tag.location = Some(location.into());
-            output.tags.push(tag);
-        }
-    }
+    mpf_images_read(input, mpf_images, &mut output, &mut budget)?;
     // trailers follow the end of the image; a stream that cannot be walked
     // to its end has none the reader trusts
     if let Some(last) = segments.last()
@@ -564,6 +551,51 @@ fn extended_xmp(extended: Extended, output: &mut Metadata, offset: u64) {
             output.diagnostics.push(Diagnostic { offset, message });
         }
     }
+}
+
+/// Reads the images MPF lists place in the file, as the reference does when
+/// it extracts binary data: the first large thumbnail is `PreviewImage` and
+/// the others take their entry's `MPImage` group name; the first entry, the
+/// main image, is looked at last. Images count against the metadata budget
+/// like any other block.
+fn mpf_images_read(
+    input: &mut (impl Read + Seek),
+    mut images: Vec<mpf::Image>,
+    output: &mut Metadata,
+    budget: &mut u64,
+) -> Result<(), Error> {
+    let file_len = input.seek(SeekFrom::End(0))?;
+    if !images.is_empty() {
+        images.rotate_left(1);
+    }
+    let mut did_preview = false;
+    for image in images {
+        if image.start == 0 || image.length == 0 {
+            continue;
+        }
+        let preview = !did_preview && image.kind & 0x0f_0000 == 0x01_0000;
+        did_preview |= preview;
+        let name = if preview {
+            "PreviewImage"
+        } else {
+            image.location.as_str()
+        };
+        // a plain read of the reference lists an image outside the file
+        // without a warning; only extracting it with `-b` warns
+        let Some(range) = image
+            .start
+            .checked_add(image.length)
+            .filter(|end| *end <= file_len)
+            .map(|end| image.start..end)
+        else {
+            continue;
+        };
+        let bytes = crate::formats::blocks::bytes(input, range, budget)?;
+        let mut tag = Tag::new(Group::Mpf, name, Value::Bytes(bytes));
+        tag.location = Some(image.location.as_str().into());
+        output.tags.push(tag);
+    }
+    Ok(())
 }
 
 /// Joins ICC chunks as the reference does: the first chunk sets the total,

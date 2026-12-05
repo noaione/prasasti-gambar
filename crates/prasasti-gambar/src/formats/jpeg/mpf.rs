@@ -77,16 +77,23 @@ fn tag(location: &str, name: &str, raw: Value, display: Option<String>) -> Tag {
     tag
 }
 
+/// An image an MPF list places in the file: start, length, type and group.
+pub(crate) struct Image {
+    pub start: u64,
+    pub length: u64,
+    pub kind: u32,
+    pub location: String,
+}
+
 /// The 16-byte entries of the image list, in `MPImage1`, `MPImage2`, ...
-/// Returns the file offset and length of the first large thumbnail, the
-/// reference's `PreviewImage`.
+/// Adds every entry to `images`.
 fn images(
     list: &[u8],
     order: ByteOrder,
     base: u64,
     output: &mut Metadata,
-) -> Option<(u64, u64, String)> {
-    let mut preview = None;
+    images: &mut Vec<Image>,
+) {
     for (index, entry) in list
         .as_chunks::<16>()
         .0
@@ -142,11 +149,13 @@ fn images(
                 None,
             ),
         ]);
-        if preview.is_none() && start != 0 && length != 0 && kind & 0x0f_0000 == 0x01_0000 {
-            preview = Some((start, length, location));
-        }
+        images.push(Image {
+            start,
+            length,
+            kind,
+            location,
+        });
     }
-    preview
 }
 
 /// Reads one IFD and returns the offset of the next.
@@ -157,7 +166,7 @@ fn directory(
     location: &str,
     output: &mut Metadata,
     base: u64,
-    preview: &mut Option<(u64, u64, String)>,
+    found: &mut Vec<Image>,
 ) -> Option<u32> {
     let at = usize::try_from(offset).ok()?;
     let count = usize::from(order.u16(data.get(at..at + 2)?));
@@ -177,10 +186,7 @@ fn directory(
             data.get(start..start.checked_add(size)?)?
         };
         if id == 0xb002 {
-            let found = images(bytes, order, base, output);
-            if preview.is_none() {
-                *preview = found;
-            }
+            images(bytes, order, base, output, found);
             continue;
         }
         let Some(name) = name(id) else {
@@ -211,19 +217,18 @@ fn directory(
 }
 
 /// Reads the MPF index (the APP2 data after `MPF\0`, whose TIFF header is at
-/// file offset `base`). Returns the preview image's file offset, length and
-/// group.
+/// file offset `base`). Returns the images its lists hold.
 pub(crate) fn extract(
     data: &[u8],
     base: u64,
     output: &mut Metadata,
-) -> Result<Option<(u64, u64, String)>, &'static str> {
+) -> Result<Vec<Image>, &'static str> {
     let order = match data.get(..4) {
         Some(b"II\x2a\0") => ByteOrder::Little,
         Some(b"MM\0\x2a") => ByteOrder::Big,
         _ => return Err("Invalid MPF header"),
     };
-    let mut preview = None;
+    let mut found = Vec::new();
     let mut offset = order.u32(&data[4..8]);
     // the index IFD is MPF0 and the attribute IFDs follow it
     for number in 0..MAX_ENTRIES {
@@ -231,10 +236,10 @@ pub(crate) fn extract(
             break;
         }
         let location = format!("MPF{number}");
-        offset = directory(data, order, offset, &location, output, base, &mut preview)
+        offset = directory(data, order, offset, &location, output, base, &mut found)
             .ok_or("Bad MPF directory")?;
     }
-    Ok(preview)
+    Ok(found)
 }
 
 /// An MPF image list entry: the position of its start field in the data

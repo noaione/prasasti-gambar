@@ -75,7 +75,7 @@ are further layouts, each needing a fixture.
 
 | Carrier | Open variants |
 | --- | --- |
-| JPEG | More Google trailer semantics, remaining vendor trailers (Insta360 and NikonApp are camera trailers, out of scope here), MIE trailer contents other than the EXIF, ICC, IPTC and XMP of its `Meta` group, Canon VRD trailer contents (only the boundary is found), unknown data before a trailer without a length stops the scan, as in the reference, images outside the file or over the budget (`src/formats/jpeg/mod.rs:460`) |
+| JPEG | More Google trailer semantics, remaining vendor trailers (Insta360 and NikonApp are camera trailers, out of scope here), MIE trailer contents other than the EXIF, ICC, IPTC and XMP of its `Meta` group, Canon VRD trailer contents (only the boundary is found), unknown data before a trailer without a length stops the scan, as in the reference |
 | TIFF | More IFD layouts and relocations |
 | PNG and APNG | More APNG frame layouts |
 | GIF | More animation layouts |
