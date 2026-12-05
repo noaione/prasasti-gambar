@@ -140,6 +140,8 @@ pub(crate) fn read(
         output.tags.extend(manifest.tags);
         output.diagnostics.extend(manifest.diagnostics);
     }
+    crate::exif::composites(&mut output);
+    crate::iptc::composites(&mut output);
     Ok(output)
 }
 

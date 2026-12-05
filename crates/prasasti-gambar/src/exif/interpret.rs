@@ -1292,14 +1292,16 @@ fn scale_factor(output: &Metadata) -> Option<f64> {
             .into_iter()
             .filter_map(|(w, h)| Some((value(w)?, value(h)?)))
             .find(|(w, h)| (0.5..2.0).contains(&(w / h)) && w / h != 0.5)?;
-            let diagonal = (width * units / x).hypot(height * units / y);
+            let w = width * units / x;
+            let h = height * units / y;
+            let diagonal = (w * w + h * h).sqrt();
             if !(diagonal > 1.0 && diagonal < 100.0) {
                 return None;
             }
             diagonal
         }
     };
-    Some(36f64.hypot(24.0) / diagonal)
+    Some((36f64 * 36.0 + 24.0 * 24.0).sqrt() / diagonal)
 }
 
 /// The reference's Canon CalcSensorDiag: most Canon cameras store the
@@ -1320,7 +1322,11 @@ fn canon_sensor_diagonal(output: &Metadata) -> Option<f64> {
         && (61..1500).contains(&x_size)
         && (61..1000).contains(&y_size)
         && x_size != y_size)
-        .then(|| (x_size as f64).hypot(y_size as f64) * 0.0254)
+        .then(|| {
+            let x = x_size as f64;
+            let y = y_size as f64;
+            (x * x + y * y).sqrt() * 0.0254
+        })
 }
 
 /// The reference's GPSAltitude composite, from GPS or else XMP, with the
@@ -1370,7 +1376,7 @@ fn optics(
     let value = |name| number_of(output, name);
     let focal = value("FocalLength");
     let mut tags = Vec::new();
-    let circle = scale.map(|scale| 36f64.hypot(24.0) / (scale * 1440.0));
+    let circle = scale.map(|scale| (24f64 * 24.0 + 36.0 * 36.0).sqrt() / (scale * 1440.0));
     if let Some(circle) = circle {
         let mut tag = Tag::new(group, "CircleOfConfusion", Value::Float(circle));
         tag.display = Some(format!("{circle:.3} mm"));
@@ -1448,11 +1454,14 @@ fn optics(
         tag.display = Some(display);
         tags.push(("Exif-FOV", tag));
     }
+    let perl_float = |value: f64| crate::number::perl(value).parse::<f64>().unwrap_or(value);
     if exists("FocalLength") {
-        let focal = focal.unwrap_or_default();
-        let equivalent = focal * truthy(scale).unwrap_or(1.0);
+        let focal = focal.map(perl_float).unwrap_or_default();
+        // alignment: ExifTool's ToFloat coerces numeric inputs through Perl's default %.15g string form.
+        let rounded_scale = scale.map(perl_float);
+        let equivalent = focal * truthy(rounded_scale).unwrap_or(1.0);
         let mut tag = Tag::new(group, "FocalLength35efl", Value::Float(equivalent));
-        tag.display = Some(if truthy(scale).is_some() {
+        tag.display = Some(if truthy(rounded_scale).is_some() {
             format!("{focal:.1} mm (35 mm equivalent: {equivalent:.1} mm)")
         } else {
             format!("{equivalent:.1} mm")
@@ -1463,9 +1472,13 @@ fn optics(
         && aperture.is_some()
         && let Some(circle) = circle
     {
-        let distance = match (truthy(aperture), truthy(Some(circle))) {
+        // alignment: ExifTool's HyperfocalDistance runs ToFloat on aperture and CircleOfConfusion.
+        let distance = match (
+            truthy(aperture.map(perl_float)),
+            truthy(Some(perl_float(circle))),
+        ) {
             (Some(aperture), Some(circle)) => {
-                let focal = focal.unwrap_or_default();
+                let focal = focal.map(perl_float).unwrap_or_default();
                 Value::Float(focal * focal / (aperture * circle * 1000.0))
             }
             _ => Value::Text("inf".into()),

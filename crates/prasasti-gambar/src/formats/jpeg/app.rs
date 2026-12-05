@@ -752,13 +752,9 @@ pub(super) fn app9(data: &[u8], offset: u64, output: &mut Metadata) {
 /// APP10: the PhotoStudio Unicode comment and Apple's HDR gain curve.
 pub(super) fn app10(data: &[u8], output: &mut Metadata) {
     if let Some(text) = data.strip_prefix(b"UNICODE\0") {
-        push(
-            output,
-            Group::File,
-            "Comment",
-            Value::Text(utf16_be(text)),
-            None,
-        );
+        let mut comment = Tag::new(Group::File, "Comment", Value::Text(utf16_be(text)));
+        comment.priority = 0;
+        output.tags.push(comment);
     } else if data.starts_with(b"AROT\0\0") && data.len() >= 10 {
         let size = u32_be(data, 6).expect("checked length");
         push(

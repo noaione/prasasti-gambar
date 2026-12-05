@@ -157,9 +157,10 @@ pub(crate) fn read(
             family.extract(data, at, &mut output, options);
             continue;
         }
-        let mut tag = |name, value: u32, display: Option<String>| {
+        let mut tag = |name, value: u32, display: Option<String>, priority: i16| {
             let mut tag = Tag::new(Group::Riff, name, Value::Unsigned(u64::from(value)));
             tag.display = display;
+            tag.priority = priority;
             output.tags.push(tag);
         };
         match &chunk.id {
@@ -185,6 +186,7 @@ pub(crate) fn read(
                             } else {
                                 display
                             }),
+                            1,
                         );
                     } else if &chunk.id == b"VP8 " {
                         let versions = [
@@ -198,22 +200,31 @@ pub(crate) fn read(
                             "VP8Version",
                             u32::from(version),
                             versions.get(usize::from(version)).map(|s| (*s).into()),
+                            1,
                         );
                     }
-                    tag("ImageWidth", width, None);
+                    // RIFF::VP8 and RIFF::VP8L give ImageWidth/Height Priority => 0 so VP8X wins.
+                    let dim_priority = i16::from(&chunk.id == b"VP8X");
+                    tag("ImageWidth", width, None, dim_priority);
                     let lossy = &chunk.id == b"VP8 ";
                     if lossy {
-                        tag("HorizontalScale", u32::from(le16(&data[6..]) >> 14), None);
+                        tag(
+                            "HorizontalScale",
+                            u32::from(le16(&data[6..]) >> 14),
+                            None,
+                            1,
+                        );
                     }
-                    tag("ImageHeight", height, None);
+                    tag("ImageHeight", height, None, dim_priority);
                     if lossy {
-                        tag("VerticalScale", u32::from(le16(&data[8..]) >> 14), None);
+                        tag("VerticalScale", u32::from(le16(&data[8..]) >> 14), None, 1);
                     } else if &chunk.id == b"VP8L" {
                         let alpha = u32::from((data[4] >> 4) & 1);
                         tag(
                             "AlphaIsUsed",
                             alpha,
                             Some(if alpha == 0 { "No" } else { "Yes" }.into()),
+                            1,
                         );
                     }
                 }
@@ -262,6 +273,7 @@ pub(crate) fn read(
                             name,
                             u32::from(value),
                             labels.get(usize::from(value)).map(|s| (*s).into()),
+                            1,
                         );
                     }
                 }

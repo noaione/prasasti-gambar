@@ -197,6 +197,7 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
     let mut metadata = read_with_extension(&mut File::open(path)?, options, extension)?;
     if let Some(extension) = extension {
         tiff::photo_alias(&mut metadata, extension);
+        jpeg::photo_alias(&mut metadata, extension);
     }
     Ok(metadata)
 }

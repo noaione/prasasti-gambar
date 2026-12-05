@@ -175,13 +175,21 @@ fn read_j2c(
                     .push(Tag::new(Group::File, "ImageHeight", height.into()));
             }
         } else if marker == 0x64 && size >= 4 {
+            let header = blocks::bytes(input, at + 4..at + 6, &mut budget)?;
+            let reg = u16::from_be_bytes([header[0], header[1]]);
             let bytes = blocks::bytes(input, at + 6..end, &mut budget)?;
-            let comment = String::from_utf8_lossy(&bytes)
-                .trim_end_matches('\0')
-                .to_owned();
-            output
-                .tags
-                .push(Tag::new(Group::File, "Comment", comment.into()));
+            let value = match reg {
+                0 | 65535 => Value::Bytes(bytes),
+                1 => Value::Text(bytes.iter().map(|&b| char::from(b)).collect()),
+                _ => Value::Text(
+                    String::from_utf8_lossy(&bytes)
+                        .trim_end_matches('\0')
+                        .to_owned(),
+                ),
+            };
+            let mut comment = Tag::new(Group::File, "Comment", value);
+            comment.priority = 0;
+            output.tags.push(comment);
         }
         at = end;
     }
@@ -337,12 +345,13 @@ fn metadata(
     prefix: usize,
     jxl: bool,
     budget: &mut u64,
-) -> Result<(Vec<u8>, u64), Error> {
+) -> Result<(Vec<u8>, u64, Vec<u8>), Error> {
     let mut at = item.data.start + prefix as u64;
     let mut data = blocks::bytes(input, at..item.data.end, budget)?;
     if &item.id == b"brob" {
         data = brotli(&data, budget)?;
     }
+    let mut header = Vec::new();
     if family == Family::Exif {
         let start = if jxl {
             exif_start(&data).ok_or(Error::InvalidContainer("invalid JPEG XL EXIF offset"))?
@@ -351,10 +360,11 @@ fn metadata(
         } else {
             0
         };
+        header = data[..start].to_vec();
         data.drain(..start);
         at += start as u64;
     }
-    Ok((data, at))
+    Ok((data, at, header))
 }
 
 pub(crate) fn read(
@@ -384,7 +394,7 @@ pub(crate) fn read(
     let mut documents = 0;
     for item in &list {
         if let Some((family, prefix)) = lookup(input, item, jxl)? {
-            let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
+            let (data, at, _) = metadata(input, item, family, prefix, jxl, &mut budget)?;
             if family == Family::Iptc {
                 for message in crate::iptc::extract(&data, &mut output, options.unknown_tags) {
                     output.diagnostics.push(crate::Diagnostic {
@@ -653,24 +663,28 @@ fn encode(
     data: &[u8],
     jxl: bool,
     compressed: bool,
-    exif_prefix: bool,
+    exif_header: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
     // ExifTool keeps an empty compressed XMP stream when the last tag is removed.
     if data.is_empty() && !(compressed && family == Family::Xmp) {
         return Ok(out);
     }
-    let (id, prefix) = match (family, jxl) {
-        (Family::Exif, true) => (b"Exif", b"\0\0\0\0".as_slice()),
-        (Family::Xmp, true) => (b"xml ", b"".as_slice()),
-        (Family::Exif, false) => (b"uuid", UUID_EXIF),
-        (Family::Iptc, false) => (b"uuid", UUID_IPTC),
-        (Family::Xmp, false) => (b"uuid", UUID_XMP),
+    let id = match (family, jxl) {
+        (Family::Exif, true) => b"Exif",
+        (Family::Xmp, true) => b"xml ",
+        (Family::Exif | Family::Iptc | Family::Xmp, false) => b"uuid",
         _ => unreachable!("not a metadata box"),
     };
-    let mut body = prefix.to_vec();
-    if exif_prefix {
-        body.extend(b"Exif\0\0");
+    let uuid: &[u8] = match (family, jxl) {
+        (Family::Exif, false) => UUID_EXIF,
+        (Family::Iptc, false) => UUID_IPTC,
+        (Family::Xmp, false) => UUID_XMP,
+        _ => &[],
+    };
+    let mut body = uuid.to_vec();
+    if family == Family::Exif {
+        body.extend_from_slice(exif_header);
     }
     body.extend(data);
     if compressed {
@@ -806,7 +820,7 @@ pub(crate) fn rewrite(
         let mut header = JXL.to_vec();
         boxes::append(&mut header, b"ftyp", b"jxl \0\0\0\0jxl ")?;
         for (family, data) in changes {
-            header.extend(encode(family, &data, true, false, false)?);
+            header.extend(encode(family, &data, true, false, b"\0\0\0\0")?);
         }
         header.extend(boxes::header(b"jxlc", len)?);
         output.write_all(&header)?;
@@ -829,7 +843,7 @@ pub(crate) fn rewrite(
     let mut kinds = Vec::new();
     let mut headers = Vec::new();
     let mut color = Vec::new();
-    let mut exif_prefix = vec![false; list.len()];
+    let mut exif_headers = vec![Vec::new(); list.len()];
     for (index, item) in list.iter().enumerate() {
         let mut kind = lookup(input, item, jxl)?;
         if kind == Some((Family::Exif, 16)) {
@@ -949,9 +963,9 @@ pub(crate) fn rewrite(
             }
             let item = &list[index];
             let (_, prefix) = kinds[index].expect("selected box kind");
-            let (data, at) = metadata(input, item, family, prefix, jxl, &mut budget)?;
-            if family == Family::Exif && !jxl {
-                exif_prefix[index] = at != item.data.start + prefix as u64;
+            let (data, _, header) = metadata(input, item, family, prefix, jxl, &mut budget)?;
+            if family == Family::Exif {
+                exif_headers[index] = header;
             }
             Ok(data)
         },
@@ -1003,6 +1017,7 @@ pub(crate) fn rewrite(
     let mut additions = Vec::new();
     let mut replacements = vec![None; list.len()];
     // ExifTool emits outstanding EXIF, IPTC and XMP boxes in name order.
+    let new_exif_header: &[u8] = if jxl { b"\0\0\0\0" } else { &[] };
     for family in [Family::Exif, Family::Iptc, Family::Xmp] {
         for (_, index, data) in changes.iter().filter(|(kind, ..)| *kind == family) {
             if let Some(index) = index {
@@ -1015,7 +1030,7 @@ pub(crate) fn rewrite(
                                     .into(),
                             );
                         }
-                        additions.extend(encode(family, data, jxl, false, false)?);
+                        additions.extend(encode(family, data, jxl, false, new_exif_header)?);
                     }
                 } else {
                     replacements[*index] = Some(encode(
@@ -1023,11 +1038,11 @@ pub(crate) fn rewrite(
                         data,
                         jxl,
                         &list[*index].id == b"brob",
-                        exif_prefix[*index],
+                        &exif_headers[*index],
                     )?);
                 }
             } else {
-                additions.extend(encode(family, data, jxl, false, false)?);
+                additions.extend(encode(family, data, jxl, false, new_exif_header)?);
             }
         }
     }

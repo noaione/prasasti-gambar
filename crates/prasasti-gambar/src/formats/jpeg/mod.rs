@@ -570,11 +570,10 @@ pub(crate) fn read(
                     .iter()
                     .rposition(|byte| *byte != 0)
                     .map_or(0, |at| at + 1);
-                output.tags.push(Tag::new(
-                    Group::File,
-                    "Comment",
-                    exif::fix_utf8(&bytes[..end]).into(),
-                ));
+                let mut comment =
+                    Tag::new(Group::File, "Comment", exif::fix_utf8(&bytes[..end]).into());
+                comment.priority = 0;
+                output.tags.push(comment);
             }
             _ => {}
         }
@@ -613,6 +612,21 @@ pub(crate) fn read(
     app_state.composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)
+}
+
+/// The reference overrides JPEG FileType/FileTypeExtension to MPO for `.mpo` files.
+pub(crate) fn photo_alias(output: &mut Metadata, extension: &str) {
+    if extension.eq_ignore_ascii_case("mpo")
+        && output.tags.first().is_some_and(|tag| {
+            tag.group == Group::File
+                && tag.name() == "FileType"
+                && tag.value() == &Value::from("JPEG")
+        })
+    {
+        output.tags[0] = Tag::new(Group::File, "FileType", "MPO".into());
+        output.tags[1] = Tag::new(Group::File, "FileTypeExtension", "MPO".into());
+        output.tags[1].display = Some("mpo".into());
+    }
 }
 
 /// Reads an IFD1 thumbnail that lies past the EXIF segment from the file,

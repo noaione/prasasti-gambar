@@ -265,6 +265,9 @@ pub(crate) fn read(
                             };
                             let text = String::from_utf8_lossy(bytes).into_owned();
                             add_tag(&mut output, group, name, text, None);
+                            if kind == Kind::Comment {
+                                output.tags.last_mut().expect("comment tag").priority = 0;
+                            }
                         }
                         (Kind::Control, [bits, low, high, color]) => {
                             duration += u64::from(u16::from_le_bytes([*low, *high]));
