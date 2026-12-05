@@ -66,13 +66,20 @@ with distinct layouts and reference policies.
 | WebP | Further animation and ICC layouts beyond the verified mixed, transparent frames. |
 | JPEG 2000 | Additional JP2-family layouts and aliases, including further JPM page and reference layouts. Contiguous JPF/JPH edits and single-page JPM edits preserve the codestream. Fragmented JPX reads and write refusal, including edits that would otherwise be no-ops, match. |
 | JPEG XL | Further boxed layouts and metadata placement beyond the verified contiguous, split, extended-size and end-of-file codestream layouts. |
-| HEIF and AVIF | Further primary-item relationships, HEIC files with multiple EXIF items, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. A 10-bit PQ AVIF now verifies pixel aspect ratio, signed clean aperture offsets, and preservation of the coded image and alpha. |
+| HEIF and AVIF | Further primary-item relationships, additional compressed and HDR layouts, and SlimHEIF rewrite behavior within the metadata budget. A 10-bit PQ AVIF verifies pixel aspect ratio, signed clean aperture offsets, and preservation of the coded image and alpha. Separate primary and secondary EXIF and XMP items also match. The offset collision below is still open. |
 | JPEG aliases | Generic aliases with distinct payload or metadata layouts. Camera-specific aliases are part of the paused work. |
 | TIFF | More IFD layouts and relocations. Tag precedence and TIFF trailer follow-ups are tracked in stage 3. |
 | Sidecars | More copy cases and exported XML layouts and rewrites. ExifTool's detailed XML export preserves EXIF, IPTC, XMP, and XML-specific groups on read. SVG exposes the raw manifest and nested JUMBF tags. |
 | FLIF, JNG/MNG, JXR | Further animation and metadata layouts and remaining JPEG XR bit depths and multi-image layouts. |
 | WPG, PSP, BMP, ICO | Further record, profile and image layouts beyond the verified WPG v2, legacy PSP aliases, BMP V5 profiles and multi-size ICO fixtures. |
 | BPG | Verify the remaining composites that can be built from shared EXIF or XMP tags. Camera-specific inputs remain paused. |
+
+On [heic-exif-offset-collision.heic](../tests/data/heic-exif-offset-collision.heic),
+run ExifTool 13.64 with `-a -G0:1:3 -s -Artist -Title -Warning`.
+It emits `IFD0 pointer references previous EXIF directory` for document 1
+and omits its Artist. The EXIF items start at `0x5c2` and `0x8a1`. The
+reference computes the same directory tracking address for the first EXIF
+container and the second IFD0. Native reads both Artist values.
 
 ## 2. jpeg trailers
 

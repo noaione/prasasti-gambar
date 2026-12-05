@@ -944,6 +944,43 @@ fn reads_heic_thumbnail_and_alpha_associations() {
     );
 }
 
+#[test]
+fn edits_heic_with_exif_and_xmp_on_both_images() {
+    // heif-enc -q 67 -t 8 on two generated images, each with EXIF and XMP.
+    let source = include_bytes!("data/heic-multiple-exif.heic").as_slice();
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let title = TagSelector::qualified(Group::Xmp, "Title");
+    let check = |bytes: &[u8], primary: &str| {
+        let info = read_bytes(bytes, &Default::default()).unwrap();
+        assert!(info.diagnostics().is_empty());
+        for (selector, document) in [(&artist, 1), (&title, 2)] {
+            assert_eq!(
+                info.select(selector)
+                    .map(|tag| (tag.document_number(), tag.display_value()))
+                    .collect::<Vec<_>>(),
+                [(None, primary.into()), (Some(document), "Secondary".into())]
+            );
+        }
+    };
+    check(source, "Primary");
+    let edits = EditPlan::from([
+        Edit::set(artist.clone(), "Edited"),
+        Edit::set(title.clone(), "Edited"),
+    ]);
+    let mut options = WriteOptions::default();
+    options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
+    let mut output = Vec::new();
+    rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
+    assert_eq!(
+        Md5::digest(&output)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "8ccc544dd0d1666eccee666864002291"
+    );
+    check(&output, "Edited");
+}
+
 fn check_avif_media(source: &[u8], expected: &str, dimensions: [u64; 2]) {
     let before = read_bytes(source, &Default::default()).unwrap();
     let width = TagSelector::named("ImageWidth");

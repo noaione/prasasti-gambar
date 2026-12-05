@@ -25,7 +25,10 @@ comparisons and applicable payload checks pass.
    associated subdocuments. The 10-bit HDR fixture `hdr-cropped.avif`
    covers pixel aspect ratio and signed clean aperture offsets. Its EXIF
    and XMP rewrite matches ExifTool byte for byte and preserves the coded
-   image and alpha. JNG with alpha, mixed PNG/JNG frames in
+   image and alpha. On `heic-multiple-exif.heic`, primary EXIF/XMP edits
+   match ExifTool byte for byte and preserve both secondary tags and all
+   eight coded items. The separate directory offset collision is still
+   active in the deferred list. JNG with alpha, mixed PNG/JNG frames in
    MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
    The ExifTool `-X -l -t` fixture `tests/data/exiftool-export.xml` verifies
