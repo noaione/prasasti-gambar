@@ -566,30 +566,58 @@ fn extended_xmp(extended: Extended, output: &mut Metadata, offset: u64) {
     }
 }
 
-/// Joins ICC chunks in sequence order and decodes the profile.
-fn icc_profile(mut chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata, unknown_tags: bool) {
-    let Some(&(_, count, start, _)) = chunks.first() else {
-        return;
+/// Joins ICC chunks as the reference does: the first chunk sets the total,
+/// a chunk with another total ends the set, duplicates are appended, and the
+/// profile is decoded once as many chunks as the total have arrived.
+fn icc_profile(chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata, unknown_tags: bool) {
+    let warn = |output: &mut Metadata, offset, message: &str| {
+        output.diagnostics.push(Diagnostic {
+            offset,
+            message: message.into(),
+        });
     };
-    chunks.sort_by_key(|chunk| chunk.0);
-    let ordered = chunks.len() == usize::from(count)
-        && chunks
-            .iter()
-            .enumerate()
-            .all(|(index, chunk)| usize::from(chunk.0) == index + 1);
-    if !ordered {
-        // shortcut: the reference also reads partly valid chunk sets
-        output.diagnostics.push(Diagnostic {
-            offset: start,
-            message: "Invalid or extraneous ICC_Profile chunk(s)".into(),
-        });
-        return;
+    let mut total = None;
+    let mut count: Option<usize> = None;
+    let mut slots: Vec<Option<Vec<u8>>> = vec![None; 256];
+    let mut last = 0;
+    for (number, chunks_total, start, data) in chunks {
+        last = start;
+        match total {
+            Some(total) if total != chunks_total => count = None,
+            Some(_) => {}
+            None => {
+                total = Some(chunks_total);
+                count = Some(0);
+                if chunks_total == 0 {
+                    warn(output, start, "ICC_Profile chunk count is zero");
+                }
+            }
+        }
+        let Some(seen) = count.as_mut() else {
+            warn(output, start, "Invalid or extraneous ICC_Profile chunk(s)");
+            continue;
+        };
+        match &mut slots[usize::from(number)] {
+            Some(slot) => {
+                warn(output, start, "Duplicate ICC_Profile chunk number(s)");
+                slot.extend(data);
+            }
+            slot => *slot = Some(data),
+        }
+        *seen += 1;
+        if *seen >= usize::from(chunks_total) {
+            count = None;
+            let data: Vec<u8> = slots
+                .iter_mut()
+                .filter_map(Option::take)
+                .flatten()
+                .collect();
+            for message in icc::extract(&data, output, unknown_tags) {
+                warn(output, start, &message);
+            }
+        }
     }
-    let data: Vec<u8> = chunks.into_iter().flat_map(|chunk| chunk.3).collect();
-    for message in icc::extract(&data, output, unknown_tags) {
-        output.diagnostics.push(Diagnostic {
-            offset: start,
-            message,
-        });
+    if count.is_some() {
+        warn(output, last, "[minor] Incomplete ICC_Profile record");
     }
 }

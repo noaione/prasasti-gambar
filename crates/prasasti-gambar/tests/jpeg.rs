@@ -809,3 +809,60 @@ fn reads_a_oneplus_trailer_and_copies_it_with_the_trailers_before_it() {
     .unwrap();
     assert!(output.ends_with(&[mie.as_slice(), one_plus].concat()));
 }
+
+#[test]
+fn reads_icc_chunk_sets_like_the_reference() {
+    // warnings printed by the reference for each chunk layout
+    let icc = include_bytes!("data/icc-profile.icc");
+    let (a, b) = icc.split_at(icc.len() / 2);
+    let segment = |number: u8, total: u8, data: &[u8]| {
+        let mut body = b"ICC_PROFILE\0".to_vec();
+        body.extend([number, total]);
+        body.extend(data);
+        let mut out = vec![0xff, 0xe2];
+        out.extend(u16::try_from(body.len() + 2).unwrap().to_be_bytes());
+        out.extend(body);
+        out
+    };
+    for (chunks, warning, read) in [
+        (vec![(2, 2, b), (1, 2, a)], None, true),
+        (
+            vec![(1, 2, a)],
+            Some("[minor] Incomplete ICC_Profile record"),
+            false,
+        ),
+        (
+            vec![(1, 2, a), (2, 3, b)],
+            Some("Invalid or extraneous ICC_Profile chunk(s)"),
+            false,
+        ),
+        (vec![(1, 2, a), (3, 2, b)], None, true),
+        (
+            vec![(0, 0, &icc[..])],
+            Some("ICC_Profile chunk count is zero"),
+            true,
+        ),
+    ] {
+        let mut image = JPEG[..2].to_vec();
+        for (number, total, data) in &chunks {
+            image.extend(segment(*number, *total, data));
+        }
+        image.extend(&JPEG[2..]);
+        let metadata = read_bytes(&image, &ReadOptions::default()).unwrap();
+        let warnings: Vec<_> = metadata
+            .diagnostics()
+            .iter()
+            .map(|d| d.message.as_str())
+            .collect();
+        assert_eq!(
+            warnings,
+            warning.into_iter().collect::<Vec<_>>(),
+            "{:?}",
+            chunks.len()
+        );
+        let found = metadata
+            .get(&TagSelector::named("ProfileDescription"))
+            .is_some();
+        assert_eq!(found, read, "{warnings:?}");
+    }
+}
