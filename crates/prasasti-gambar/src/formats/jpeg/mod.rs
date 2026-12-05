@@ -351,7 +351,11 @@ pub(crate) fn read(
     let mut jumbf = jumbf::App11::default();
     let mut jps = false;
     let warn = |output: &mut Metadata, offset: u64, message: String| {
-        output.diagnostics.push(Diagnostic { offset, message });
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset,
+            message,
+        });
     };
     // EXIF continuation segments already joined to the one before them
     let mut joined = 0;
@@ -433,6 +437,7 @@ pub(crate) fn read(
                         exif::extract(&tiff, part.data.start + skip as u64, &mut output, options)
                     {
                         output.diagnostics.push(Diagnostic {
+                            location: None,
                             offset: part.start,
                             message: error.to_string(),
                         });
@@ -539,6 +544,7 @@ pub(crate) fn read(
                 if !continues && let Some((start, data)) = irb.take() {
                     for message in photoshop::extract(&data, true, &mut output, options) {
                         output.diagnostics.push(Diagnostic {
+                            location: None,
                             offset: start,
                             message,
                         });
@@ -587,7 +593,7 @@ pub(crate) fn read(
             &mut output,
             &mut iptc_count,
             &mut budget,
-            options.unknown_tags,
+            options,
         )? {
             warn(&mut output, image_end, message);
         }
@@ -698,7 +704,11 @@ fn extended_xmp(extended: Extended, output: &mut Metadata, offset: u64) {
             messages.push(format!("Ignored non-standard extended XMP (GUID {guid})"));
         }
         for message in messages {
-            output.diagnostics.push(Diagnostic { offset, message });
+            output.diagnostics.push(Diagnostic {
+                location: None,
+                offset,
+                message,
+            });
         }
     }
 }
@@ -754,6 +764,7 @@ fn mpf_images_read(
 fn icc_profile(chunks: Vec<(u8, u8, u64, Vec<u8>)>, output: &mut Metadata, unknown_tags: bool) {
     let warn = |output: &mut Metadata, offset, message: &str| {
         output.diagnostics.push(Diagnostic {
+            location: None,
             offset,
             message: message.into(),
         });

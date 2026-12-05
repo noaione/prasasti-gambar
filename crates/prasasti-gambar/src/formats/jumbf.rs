@@ -85,6 +85,7 @@ impl Reader<'_> {
 
     fn warn(&mut self, message: &str) {
         self.output.diagnostics.push(Diagnostic {
+            location: None,
             offset: self.offset,
             message: message.into(),
         });

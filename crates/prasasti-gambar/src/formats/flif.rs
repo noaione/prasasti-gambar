@@ -189,6 +189,7 @@ pub(crate) fn read(
                 options,
             ),
             Err(Error::InvalidContainer(_)) => output.diagnostics.push(Diagnostic {
+                location: None,
                 offset: chunk.data.start,
                 message: format!(
                     "Error inflating FLIF {} chunk",

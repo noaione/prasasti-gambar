@@ -160,6 +160,7 @@ pub(super) fn read(
     ));
     if !matches!(version, 1 | 2) {
         output.diagnostics.push(Diagnostic {
+            location: None,
             offset: 10,
             message: "Unsupported WPG version".into(),
         });
@@ -183,6 +184,7 @@ pub(super) fn read(
         let stop = at + length;
         if stop > end {
             output.diagnostics.push(Diagnostic {
+                location: None,
                 offset: at,
                 message: "Truncated record".into(),
             });
@@ -199,6 +201,7 @@ pub(super) fn read(
                 }
             } else {
                 output.diagnostics.push(Diagnostic {
+                    location: None,
                     offset: at,
                     message: if version == 1 {
                         "Truncated start record"

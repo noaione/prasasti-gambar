@@ -740,7 +740,11 @@ impl Fpxr {
 
     fn read(&mut self, data: &[u8], offset: u64, output: &mut Metadata, options: &ReadOptions) {
         let warn = |output: &mut Metadata, message: String| {
-            output.diagnostics.push(Diagnostic { offset, message });
+            output.diagnostics.push(Diagnostic {
+                location: None,
+                offset,
+                message,
+            });
         };
         if data.len() < 13 {
             return warn(output, "FPXR segment too small".into());
@@ -864,7 +868,11 @@ fn warn(output: &mut Metadata, offset: u64, message: impl Into<String>) {
         .iter()
         .any(|item| item.message == message)
     {
-        output.diagnostics.push(Diagnostic { offset, message });
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset,
+            message,
+        });
     }
 }
 

@@ -128,7 +128,11 @@ fn parasites(mut data: &[u8], start: u64, output: &mut Metadata, options: &ReadO
             }
             "iptc-data" => {
                 for message in iptc::extract(body, output, options.unknown_tags) {
-                    output.diagnostics.push(Diagnostic { offset, message });
+                    output.diagnostics.push(Diagnostic {
+                        location: None,
+                        offset,
+                        message,
+                    });
                 }
             }
             "icc-profile" => Family::Icc.extract(body, offset, output, options),
@@ -139,11 +143,13 @@ fn parasites(mut data: &[u8], start: u64, output: &mut Metadata, options: &ReadO
             }
             "gimp-image-metadata" => {
                 let warnings = xmp::extract_xml(body, output);
-                output.diagnostics.extend(
-                    warnings
-                        .into_iter()
-                        .map(|message| Diagnostic { offset, message }),
-                );
+                output
+                    .diagnostics
+                    .extend(warnings.into_iter().map(|message| Diagnostic {
+                        location: None,
+                        offset,
+                        message,
+                    }));
             }
             name if options.unknown_tags && !name.is_empty() => {
                 tag(output, name, Value::Bytes(body.to_vec()), None);

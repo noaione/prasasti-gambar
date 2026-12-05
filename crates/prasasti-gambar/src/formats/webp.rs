@@ -149,6 +149,7 @@ pub(crate) fn read(
             };
             if let Some(warning) = warning {
                 output.diagnostics.push(Diagnostic {
+                    location: None,
                     offset: chunk.data.start,
                     message: warning.into(),
                 });

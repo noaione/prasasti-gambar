@@ -336,6 +336,7 @@ pub(crate) fn read(
             if family == Family::Iptc {
                 for message in crate::iptc::extract(&data, &mut output, options.unknown_tags) {
                     output.diagnostics.push(crate::Diagnostic {
+                        location: None,
                         offset: at,
                         message,
                     });
@@ -410,6 +411,7 @@ pub(crate) fn read(
                     output
                         .diagnostics
                         .extend(warnings.into_iter().map(|message| crate::Diagnostic {
+                            location: None,
                             offset: item.data.start,
                             message,
                         }));

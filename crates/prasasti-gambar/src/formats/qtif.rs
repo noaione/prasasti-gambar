@@ -73,6 +73,7 @@ pub(super) fn read(
             .filter(|&stop| stop >= start && stop <= end)
         else {
             output.diagnostics.push(Diagnostic {
+                location: None,
                 offset: at,
                 message: "Truncated QuickTime atom".into(),
             });

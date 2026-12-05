@@ -347,6 +347,7 @@ fn bmp(
                     Ok(profile) => Family::Icc.extract(&profile, start, &mut output, options),
                     Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
                         output.diagnostics.push(Diagnostic {
+                            location: None,
                             offset: start,
                             message: "[minor] Error loading profile data".into(),
                         });
@@ -382,6 +383,7 @@ fn icon(input: &mut (impl Read + Seek), budget: &mut u64, cursor: bool) -> Resul
     for offset in (0..u64::from(count)).map(|index| 6 + index * 16) {
         if offset + 16 > len {
             output.diagnostics.push(Diagnostic {
+                location: None,
                 offset,
                 message: "Truncated file".into(),
             });
@@ -477,6 +479,7 @@ fn pcx(input: &mut (impl Read + Seek), budget: &mut u64) -> Result<Metadata, Err
 
 fn warn(output: &mut Metadata, offset: u64, message: impl Into<String>) {
     output.diagnostics.push(Diagnostic {
+        location: None,
         offset,
         message: message.into(),
     });

@@ -80,6 +80,7 @@ pub(super) fn read(
             Ok(name) => name,
             Err(_) => {
                 output.diagnostics.push(Diagnostic {
+                    location: None,
                     offset: at,
                     message: "EXR format error".into(),
                 });
@@ -104,6 +105,7 @@ pub(super) fn read(
                 return Err(error.into());
             }
             output.diagnostics.push(Diagnostic {
+                location: None,
                 offset: at,
                 message: "Truncated or corrupted EXR file".into(),
             });

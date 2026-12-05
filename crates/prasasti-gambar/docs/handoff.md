@@ -30,7 +30,7 @@ comparisons and applicable payload checks pass.
    Continue with unresolved carrier variants and sidecar cases before
    starting the trailer work.
 2. **JPEG trailers.** Finish all non-camera trailer formats and layouts,
-   including the remaining MIE trailer contents.
+   including MIE tag writing.
 3. **TIFF precedence.** Finish IPTC and XMP precedence and edit selection,
    along with the applicable TIFF trailer cases from stage 2.
 
@@ -280,8 +280,13 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 ### jpeg trailers
 
 - [The JPEG trailer handler](../src/formats/jpeg/trailer.rs) reads AFCP,
-  FotoStation, PhotoMechanic, Vivo and Samsung metadata, and the IPTC in an
-  MIE trailer's `Meta` group. It uses the XMP
+  FotoStation, PhotoMechanic, Vivo and Samsung metadata. [The MIE
+  reader](../src/formats/mie.rs) ports `ProcessMIE` and `ProcessMIEGroup`
+  element by element, with the reference's group numbering, units, locales,
+  formats, compression, stacked documents and warning groups;
+  `tests/jpeg_mie.rs` pins it to the reference's listing. ID3 blocks in
+  `Meta` are skipped because there is no ID3 reader, and the Canon VRD
+  inside `MIE-Canon` is paused with camera work. It uses the XMP
   directory to locate Google trailer payloads, in the photo container and
   the depth-map device container. `tests/jpeg_google.rs` pins item naming,
   length alignment, padding, unknown-data skipping and the warnings to the
@@ -333,7 +338,7 @@ milestone 2 gate. The active ones are required for closeout and tracked in
 
 | Carrier | Verified operations | Follow-up variants |
 | --- | --- | --- |
-| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and Google container and device-container payloads, their warnings and preservation. | Remaining non-camera trailers and MIE fields outside EXIF, ICC, IPTC and XMP in `Meta`. Canon VRD is paused with camera work. |
+| JPEG and MPF | EXIF, IPTC, ICC and XMP edits. MPF reads, index removal and secondary-image preservation. JUMBF in APP11, including fragmented C2PA manifests and their JSON, CBOR and embedded binary data. AFCP and FotoStation IPTC edits, trailer removal, compound trailer reads and Google container and device-container payloads, their warnings and preservation. | Remaining non-camera trailers and MIE tag writes outside EXIF, ICC, IPTC and XMP in `Meta`. Canon VRD is paused with camera work. |
 | TIFF and BigTIFF | TIFF EXIF, XMP, IPTC and ICC writes. Classic TIFF strip relocation on successive pages and in SubIFD arrays and chains, including image data larger than the metadata budget. Classic TIFF reads trailers through the shared parser. AFCP offsets relocate and IPTC edits reach AFCP and FotoStation records, including stacked trailers after an odd-length strip. BigTIFF read and write refusal. | More IFD and trailer layouts. |
 | PNG and APNG | PNG text, EXIF, XMP, IPTC and ICC edits. Late text placement. APNG EXIF and XMP creation and complete output comparison on a two-frame image. | Raw EXIF, APP1, XMP and ICM replacements also match the reference. IPTC edits reach raw Photoshop profiles and preserve their other resources. Native density, timestamp, gamma, sRGB intent and ICC profile-name creation matches on APNG. More APNG frame layouts remain open. |
 | GIF | Comments, XMP and ICC replacement and deletion. Creation and removal on a two-frame GIF with looping and an unrelated application extension. | More animation layouts. Repeated XMP and ICC edits run per extension, and an edited XMP packet with NUL is refused as in ExifTool. |

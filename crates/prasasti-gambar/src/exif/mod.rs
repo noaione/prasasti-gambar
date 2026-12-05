@@ -761,6 +761,7 @@ pub(crate) fn warn(exif: &Exif<'_>, offset: u64, output: &mut Metadata) {
         exif.warnings
             .iter()
             .map(|message| crate::metadata::Diagnostic {
+                location: None,
                 offset,
                 message: message.clone(),
             }),
@@ -879,6 +880,7 @@ pub(crate) fn print_im(
 ) {
     let mut warn = |message: &str| {
         output.diagnostics.push(crate::Diagnostic {
+            location: None,
             offset,
             message: message.into(),
         })
@@ -1131,6 +1133,7 @@ fn collect_tags(
         } else {
             if let Some(message) = interpret::convert(&mut tag, order) {
                 output.diagnostics.push(crate::Diagnostic {
+                    location: None,
                     offset: base + entry.offset,
                     message,
                 });

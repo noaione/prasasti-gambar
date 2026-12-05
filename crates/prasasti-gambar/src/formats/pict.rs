@@ -138,7 +138,13 @@ fn walk(
         end,
         budget,
     };
-    let mut warning = |offset, message| output.diagnostics.push(Diagnostic { offset, message });
+    let mut warning = |offset, message| {
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset,
+            message,
+        })
+    };
     while picture.at < end {
         if wide && !picture.at.is_multiple_of(2) {
             picture.at += 1;

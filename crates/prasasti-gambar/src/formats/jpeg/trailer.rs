@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::{Edit, Error, Group, Metadata, Tag, Value, iptc, number};
+use crate::{Edit, Error, Group, Metadata, ReadOptions, Tag, Value, iptc, number};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
@@ -134,7 +134,10 @@ pub(in crate::formats) fn scan(
                     size[..count].copy_from_slice(&footer[12..12 + count]);
                     u64::from_le_bytes(size)
                 };
-                trailer_start(first, end, size, length).map(|(_, start)| (Kind::Mie, start))
+                trailer_start(first, end, size, length)
+                    .map(|(_, start)| mie_documents(input, first, start))
+                    .transpose()?
+                    .map(|start| (Kind::Mie, start))
             } else {
                 None
             }
@@ -297,6 +300,44 @@ fn one_plus(data: &[u8], output: &mut Metadata, unknown_tags: bool) {
             _ => {}
         }
     }
+}
+
+/// Where the MIE documents before the last one start: the reference walks
+/// back over each document's terminator, which holds its size.
+fn mie_documents(input: &mut (impl Read + Seek), first: u64, mut start: u64) -> Result<u64, Error> {
+    while start - first >= 10 {
+        let tail = read_at(input, start - 10, 10)?;
+        let big = match tail[8] {
+            0x10 => true,
+            0x18 => false,
+            _ => break,
+        };
+        let number = |bytes: &[u8]| {
+            let fold = |sum: u64, byte: &u8| sum << 8 | u64::from(*byte);
+            if big {
+                bytes.iter().fold(0, fold)
+            } else {
+                bytes.iter().rev().fold(0, fold)
+            }
+        };
+        let size = match tail[9] {
+            4 if tail.starts_with(b"~\0\0\x06") => number(&tail[4..8]),
+            8 => number(&tail[..8]),
+            _ => break,
+        };
+        // sizes count from the start of the file
+        if size < 12 || size > start {
+            break;
+        }
+        if tail[9] == 8 && (size < 14 || read_at(input, start - 14, 4)? != b"~\0\0\x0a") {
+            break;
+        }
+        if start - size < first {
+            break;
+        }
+        start -= size;
+    }
+    Ok(start)
 }
 
 fn trailer_start(first: u64, end: u64, size: u64, minimum: u64) -> Option<(Kind, u64)> {
@@ -603,8 +644,9 @@ pub(in crate::formats) fn extract(
     output: &mut Metadata,
     iptc_count: &mut usize,
     budget: &mut u64,
-    unknown_tags: bool,
+    options: &ReadOptions,
 ) -> Result<Vec<String>, Error> {
+    let unknown_tags = options.unknown_tags;
     let mut warnings = Vec::new();
     for trailer in trailers {
         if matches!(trailer.kind, Kind::Opaque) {
@@ -628,8 +670,21 @@ pub(in crate::formats) fn extract(
             Kind::OnePlus => one_plus(&data, output, unknown_tags),
             Kind::Samsung => samsung_tags(&data, output),
             Kind::Mie => {
-                if let Some(value) = super::mie::iptc(&data, budget) {
-                    trailer_iptc(&value, output, iptc_count, &mut warnings, unknown_tags);
+                let mut iptc = |data: &[u8], output: &mut Metadata, found: &mut Vec<String>| {
+                    trailer_iptc(data, output, iptc_count, found, unknown_tags);
+                };
+                let mut reader =
+                    crate::formats::mie::Reader::new(output, options, budget, &mut iptc);
+                reader.trailer(&data);
+                for (message, location) in reader.warnings {
+                    match location {
+                        Some(location) => output.diagnostics.push(crate::Diagnostic {
+                            offset: trailer.start,
+                            message,
+                            location: Some(location),
+                        }),
+                        None => warnings.push(message),
+                    }
                 }
             }
             Kind::Opaque => unreachable!("opaque trailer already skipped"),
@@ -1075,7 +1130,7 @@ mod tests {
             &mut output,
             &mut 0,
             &mut 1024,
-            false,
+            &crate::ReadOptions::default(),
         )
         .unwrap();
         let tagged = output

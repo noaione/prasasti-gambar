@@ -273,10 +273,11 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     } else {
         "Warning"
     };
-    let warnings = image
-        .diagnostics()
-        .iter()
-        .map(|item| json!([warning, item.message]));
+    let warnings = image.diagnostics().iter().map(|item| match &item.location {
+        // a warning filed under a group of its own, such as an MIE group
+        Some(location) if grouped => json!([format!("ExifTool:{location}:Warning"), item.message]),
+        _ => json!([warning, item.message]),
+    });
     if grouped {
         tags.splice(0..0, warnings);
     } else {

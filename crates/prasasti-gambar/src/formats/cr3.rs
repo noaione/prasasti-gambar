@@ -60,6 +60,7 @@ pub(super) fn read(
                 output
                     .diagnostics
                     .extend(warnings.into_iter().map(|message| Diagnostic {
+                        location: None,
                         offset: found.span.start,
                         message,
                     }));
@@ -117,6 +118,7 @@ fn canon(
                 // the reference gives these TIFF blocks no base
                 if let Err(error) = exif::extract_as(&data, root, 0, output, options) {
                     output.diagnostics.push(Diagnostic {
+                        location: None,
                         offset: child.span.start,
                         message: error.to_string(),
                     });

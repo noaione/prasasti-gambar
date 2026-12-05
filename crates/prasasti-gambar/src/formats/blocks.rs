@@ -111,6 +111,7 @@ impl Family {
         output
             .diagnostics
             .extend(messages.into_iter().map(|message| Diagnostic {
+                location: None,
                 offset: at,
                 message,
             }));

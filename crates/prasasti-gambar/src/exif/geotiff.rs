@@ -126,6 +126,7 @@ pub(super) fn extract(
 
 fn warn(output: &mut Metadata, offset: u64, message: impl Into<String>) {
     output.diagnostics.push(Diagnostic {
+        location: None,
         offset,
         message: message.into(),
     });

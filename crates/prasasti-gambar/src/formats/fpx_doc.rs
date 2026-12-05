@@ -28,6 +28,7 @@ fn ms_doc(name: &str, value: Value, display: Option<String>) -> Tag {
 
 fn warn(output: &mut Metadata, message: &str) {
     output.diagnostics.push(Diagnostic {
+        location: None,
         offset: 0,
         message: message.into(),
     });

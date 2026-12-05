@@ -120,11 +120,13 @@ pub(crate) fn read(
         },
         _ => xmp::extract(&data, &mut output),
     };
-    output.diagnostics.extend(
-        messages
-            .into_iter()
-            .map(|message| Diagnostic { offset: 0, message }),
-    );
+    output
+        .diagnostics
+        .extend(messages.into_iter().map(|message| Diagnostic {
+            location: None,
+            offset: 0,
+            message,
+        }));
     if document == Document::Svg {
         let mut manifest = Metadata::default();
         let mut documents = 0;

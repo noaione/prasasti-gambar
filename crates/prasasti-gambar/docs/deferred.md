@@ -80,9 +80,10 @@ Work through the non-camera formats and layouts in the pinned reference's
 trailer handlers. Cover standalone and stacked trailers, including mixed
 layouts where a metadata edit shifts a later payload.
 
-- Extend MIE beyond the EXIF, ICC, IPTC and XMP already read and written in
-  its `Meta` group. Cover remaining groups and fields used as JPEG trailers.
-  Carry standalone MIE operations into milestone 4.
+- Write MIE groups and fields beyond the EXIF, ICC, IPTC and XMP already
+  written in its `Meta` group, and stacked MIE documents, which the writer
+  refuses. Every group is read. ID3 inside `Meta` waits for an ID3 reader
+  (milestone 4 audio). Carry standalone MIE operations into milestone 4.
 - Cover every additional non-camera trailer and layout the reference
   handles, including read, editing, deletion, and relocation where applicable.
   Test the scan boundary when unknown data prevents traversal, which already

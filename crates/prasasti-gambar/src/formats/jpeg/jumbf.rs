@@ -118,6 +118,7 @@ impl App11 {
 
 fn warn(output: &mut Metadata, offset: u64, message: &str) {
     output.diagnostics.push(Diagnostic {
+        location: None,
         offset,
         message: message.into(),
     });

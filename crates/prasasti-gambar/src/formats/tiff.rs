@@ -140,14 +140,16 @@ pub(crate) fn read(
             &mut output,
             &mut iptc_count,
             &mut budget,
-            options.unknown_tags,
+            options,
         )?);
     }
-    output.diagnostics.extend(
-        warnings
-            .into_iter()
-            .map(|message| Diagnostic { offset: 0, message }),
-    );
+    output
+        .diagnostics
+        .extend(warnings.into_iter().map(|message| Diagnostic {
+            location: None,
+            offset: 0,
+            message,
+        }));
     exif::composites(&mut output);
     iptc::composites(&mut output);
     Ok(output)

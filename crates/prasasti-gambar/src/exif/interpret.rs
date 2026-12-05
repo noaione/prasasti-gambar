@@ -793,8 +793,10 @@ pub(crate) fn composites(output: &mut Metadata) {
     thumbnails.extend(rebuilt);
     let get = |group, name| output.get(&TagSelector::qualified(group, name));
     let as_number = |group, name| get(group, name).and_then(|tag| tag.value().as_f64());
-    // the reference takes these from any group, a maker note's after EXIF's
-    let aperture = get(Group::ExifIfd, "FNumber")
+    // the reference takes these from any group, a maker note's after EXIF's;
+    // an MIE trailer is read last at the same priority, so its value wins
+    let aperture = get(Group::Mie, "FNumber")
+        .or_else(|| get(Group::ExifIfd, "FNumber"))
         .or_else(|| get(Group::SigmaRaw, "FNumber"))
         .or_else(|| get(Group::MakerNotes, "FNumber"))
         .or_else(|| get(Group::ExifIfd, "ApertureValue"))
@@ -864,7 +866,8 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or(raf)
         .or(exif_size)
         .or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
-    let shutter = get(Group::ExifIfd, "ExposureTime")
+    let shutter = get(Group::Mie, "ExposureTime")
+        .or_else(|| get(Group::ExifIfd, "ExposureTime"))
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"))
         .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
@@ -902,6 +905,15 @@ pub(crate) fn composites(output: &mut Metadata) {
                 && let Some(value) = aperture.value().as_f64()
             {
                 format!("{value:.1}")
+            } else if aperture.group == Group::Mie
+                && let Some(value) = aperture.value().as_f64().filter(|value| *value > 0.0)
+            {
+                // the reference's PrintFNumber, which MIE does not apply itself
+                if value < 1.0 {
+                    format!("{value:.2}")
+                } else {
+                    format!("{value:.1}")
+                }
             } else {
                 aperture.display_value()
             },
@@ -1016,7 +1028,16 @@ pub(crate) fn composites(output: &mut Metadata) {
             Tag::new(group, "GPSDateTime", value.into()),
         ));
     }
-    if let (Some((lat, lat_display)), Some((lon, lon_display))) = (latitude, longitude) {
+    // without EXIF coordinates the reference takes another group's, such as
+    // an MIE trailer's
+    let other = |name| {
+        let tag = get(Group::Mie, name)?;
+        Some((tag.value().as_f64()?, tag.display_value()))
+    };
+    if let (Some((lat, lat_display)), Some((lon, lon_display))) = (
+        latitude.or_else(|| other("GPSLatitude")),
+        longitude.or_else(|| other("GPSLongitude")),
+    ) {
         let mut tag = Tag::new(
             group,
             "GPSPosition",

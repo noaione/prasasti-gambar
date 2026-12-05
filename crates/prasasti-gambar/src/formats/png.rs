@@ -198,6 +198,7 @@ fn add_tag(output: &mut Metadata, name: &str, value: impl Into<Value>, display: 
 
 fn warning(output: &mut Metadata, at: u64, message: impl Into<String>) {
     output.diagnostics.push(Diagnostic {
+        location: None,
         offset: at,
         message: message.into(),
     });

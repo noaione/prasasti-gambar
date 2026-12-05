@@ -49,6 +49,7 @@ pub(super) fn read(
     };
     if walk.heap(start, size.saturating_sub(start), 0, 0).is_none() {
         output.diagnostics.push(Diagnostic {
+            location: None,
             offset: start,
             message: "CRW file format error".into(),
         });
@@ -84,6 +85,7 @@ fn vrd<R: Read + Seek>(walk: &mut Walk<'_, R>, size: u64, output: &mut Metadata)
     };
     if walk.read(start, 20).as_deref() != Some(SIGNATURE) {
         output.diagnostics.push(Diagnostic {
+            location: None,
             offset: start,
             message: "Bad CanonVRD trailer".into(),
         });
@@ -105,6 +107,7 @@ fn vrd<R: Read + Seek>(walk: &mut Walk<'_, R>, size: u64, output: &mut Metadata)
             output
                 .diagnostics
                 .extend(warnings.into_iter().map(|message| Diagnostic {
+                    location: None,
                     offset: at,
                     message,
                 }));

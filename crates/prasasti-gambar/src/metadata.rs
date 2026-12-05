@@ -84,6 +84,8 @@ pub enum Group {
     Adobe,
     GraphConv,
     Stim,
+    /// MIE groups; the family 1 group, such as `MIE-Doc`, is the location.
+    Mie,
     Composite,
 }
 
@@ -154,6 +156,7 @@ impl Group {
             Self::Adobe => "Adobe",
             Self::GraphConv => "GraphConv",
             Self::Stim => "Stim",
+            Self::Mie => "MIE",
             Self::Composite => "Composite",
         }
     }
@@ -498,6 +501,9 @@ impl Tag {
 pub struct Diagnostic {
     pub offset: u64,
     pub message: String,
+    /// The family 1 group the reference files the warning under, such as
+    /// `MIE-Doc`, when it is not the main one.
+    pub location: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -578,6 +584,8 @@ impl Metadata {
                         | Group::Adobe
                         | Group::GraphConv
                         | Group::Stim => 1,
+                        // read last at the default priority, so the reference keeps it
+                        Group::Mie => 0,
                         // the reference reads Ducky at priority zero
                         Group::Ducky => 3,
                         // EXIF tags of the same name win over the maker note's

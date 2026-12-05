@@ -35,6 +35,7 @@ pub(super) fn read(
                 // no MRW fixture holds them
                 if let Err(error) = exif::extract(&data, 0, &mut output, options) {
                     output.diagnostics.push(Diagnostic {
+                        location: None,
                         offset: position,
                         message: error.to_string(),
                     });
@@ -64,6 +65,7 @@ pub(super) fn read(
     }
     if position != end {
         output.diagnostics.push(Diagnostic {
+            location: None,
             offset: position,
             message: "MRW format error".into(),
         });

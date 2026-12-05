@@ -1,5 +1,5 @@
-//! The IPTC in an MIE trailer's `Meta` group, read, and its EXIF, ICC, IPTC
-//! and XMP rewritten the way the reference's `WriteMIEGroup` does.
+//! An MIE trailer's EXIF, ICC, IPTC and XMP rewritten the way the
+//! reference's `WriteMIEGroup` does. `formats::mie` reads it.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -114,30 +114,6 @@ fn main(data: &[u8]) -> Option<(Element<'_>, Vec<Element<'_>>, usize)> {
     let header = element(data, 0, big, MAX_DEPTH).filter(|header| header.tag == b"0MIE")?;
     let (elements, _, end) = group(data, header.value.start, big, MAX_DEPTH)?;
     Some((header, elements, end))
-}
-
-/// The IPTC block of the trailer's `Meta` group.
-pub(super) fn iptc(data: &[u8], budget: &mut u64) -> Option<Vec<u8>> {
-    let (_, elements, _) = main(data)?;
-    let meta = elements
-        .iter()
-        .find(|element| element.tag == b"Meta" && is_group(element.format))?;
-    let contents = &data[meta.value.clone()];
-    let (contents, start) = if is_compressed(meta.format) {
-        (Cow::Owned(decompress(contents, budget).ok()?), 0)
-    } else {
-        (Cow::Borrowed(data), meta.value.start)
-    };
-    let (elements, ..) = group(&contents, start, big_endian(meta.format), MAX_DEPTH)?;
-    let iptc = elements
-        .iter()
-        .find(|element| element.tag == b"IPTC" && !is_group(element.format))?;
-    let value = &contents[iptc.value.clone()];
-    if is_compressed(iptc.format) {
-        decompress(value, budget).ok()
-    } else {
-        Some(value.to_vec())
-    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -448,6 +424,30 @@ mod tests {
         out
     }
 
+    /// The IPTC block of a trailer's `Meta` group.
+    fn read_iptc(data: &[u8], budget: &mut u64) -> Option<Vec<u8>> {
+        let (_, elements, _) = main(data)?;
+        let meta = elements
+            .iter()
+            .find(|element| element.tag == b"Meta" && is_group(element.format))?;
+        let contents = &data[meta.value.clone()];
+        let (contents, start) = if is_compressed(meta.format) {
+            (Cow::Owned(decompress(contents, budget).ok()?), 0)
+        } else {
+            (Cow::Borrowed(data), meta.value.start)
+        };
+        let (elements, ..) = group(&contents, start, big_endian(meta.format), MAX_DEPTH)?;
+        let iptc = elements
+            .iter()
+            .find(|element| element.tag == b"IPTC" && !is_group(element.format))?;
+        let value = &contents[iptc.value.clone()];
+        if is_compressed(iptc.format) {
+            decompress(value, budget).ok()
+        } else {
+            Some(value.to_vec())
+        }
+    }
+
     fn edit_with(data: &[u8], edit: &Edit, applied: &mut [bool]) -> Vec<u8> {
         super::edit(data, &[edit], None, applied, None, &mut Vec::new()).unwrap()
     }
@@ -471,7 +471,7 @@ mod tests {
 
         let edited = edited(&before, &keywords("grown and longer"));
         assert_eq!(edited, after);
-        assert_eq!(super::iptc(&edited, &mut 1024).as_deref(), Some(&iptc[8..]));
+        assert_eq!(read_iptc(&edited, &mut 1024).as_deref(), Some(&iptc[8..]));
 
         let remove = Edit::Remove(TagSelector::qualified(Group::Iptc, "Keywords"));
         assert_eq!(edit_with(&edited, &remove, &mut [false]), before);
@@ -505,7 +505,7 @@ mod tests {
         }
         // both compressed inputs are read too
         for (before, _) in &cases[2..] {
-            let block = super::iptc(before, &mut 1024).unwrap();
+            let block = read_iptc(before, &mut 1024).unwrap();
             assert!(block.starts_with(b"\x1c\x02\x19"));
         }
     }
@@ -515,7 +515,7 @@ mod tests {
         let before = include_bytes!("../../../tests/data/mie/compressed-iptc.bin");
         let long = "grown ".repeat(10);
         let after = edited(before, &keywords(&long));
-        let iptc = super::iptc(&after, &mut 1024).unwrap();
+        let iptc = read_iptc(&after, &mut 1024).unwrap();
         assert!(
             iptc.windows(long.len())
                 .any(|bytes| bytes == long.as_bytes())
