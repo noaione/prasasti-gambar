@@ -203,9 +203,9 @@ pub(crate) fn rewrite(
     let mut budget = ReadOptions::default().max_metadata_bytes;
     if let Some(item) = list.iter().find(|item| &item.id == b"mini") {
         let (replacement, report) = mini::rewrite(input, item, edits, options, &mut budget)?;
-        if let Some(bytes) = replacement {
+        if let Some(rewrite) = replacement {
             boxes::copy(input, output, 0..item.span.start)?;
-            output.write_all(&bytes)?;
+            rewrite.write(input, output)?;
             boxes::copy(input, output, item.span.end..len)?;
         } else {
             boxes::copy(input, output, 0..len)?;

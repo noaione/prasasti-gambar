@@ -1,6 +1,6 @@
 //! SlimHEIF (mif3) keeps its metadata and coded images in one bit-framed box.
 
-use std::io::{Read, Seek};
+use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
 use super::quicktime;
@@ -357,13 +357,37 @@ pub(super) fn read(
     Ok(())
 }
 
+pub(super) struct Rewrite {
+    header: Vec<u8>,
+    payloads: [Range<u64>; 11],
+    replacements: [Option<Vec<u8>>; 11],
+}
+
+impl Rewrite {
+    pub(super) fn write(
+        self,
+        input: &mut (impl Read + Seek),
+        output: &mut impl Write,
+    ) -> Result<(), Error> {
+        output.write_all(&self.header)?;
+        for (range, replacement) in self.payloads.into_iter().zip(self.replacements) {
+            if let Some(bytes) = replacement {
+                output.write_all(&bytes)?;
+            } else {
+                boxes::copy(input, output, range)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(super) fn rewrite(
     input: &mut (impl Read + Seek),
     item: &BoxHeader,
     edits: &[Edit],
     options: &WriteOptions,
     budget: &mut u64,
-) -> Result<(Option<Vec<u8>>, WriteReport), Error> {
+) -> Result<(Option<Rewrite>, WriteReport), Error> {
     let mini = Mini::load(input, item)?;
     let mut original = [None, None, None];
     let (changes, mut report) = blocks::rewrite(
@@ -382,14 +406,14 @@ pub(super) fn rewrite(
             Ok(data)
         },
     )?;
-    let mut replacements = [None, None, None];
+    let mut replacements = std::array::from_fn(|_| None);
     for (family, bytes) in changes {
         let index = CHUNKS
             .iter()
             .position(|(known, _)| *known == family)
             .expect("mini family");
         if original[index].as_deref() != Some(&bytes) {
-            replacements[index] = Some(
+            replacements[CHUNKS[index].1] = Some(
                 if mini.compressed && family != Family::Icc && !bytes.is_empty() {
                     compress(&bytes)?
                 } else {
@@ -402,27 +426,97 @@ pub(super) fn rewrite(
         report.outcomes.fill(EditOutcome::Absent);
         return Ok((None, report));
     }
-    let sizes = std::array::from_fn(|index| {
-        replacements[index].as_ref().map_or_else(
-            || (mini.ranges[CHUNKS[index].1].end - mini.ranges[CHUNKS[index].1].start) as u32,
-            |data| u32::try_from(data.len()).unwrap_or(u32::MAX),
-        )
+    let sizes: [u64; 11] = std::array::from_fn(|index| {
+        let range = &mini.ranges[index];
+        replacements[index]
+            .as_ref()
+            .map_or(range.end - range.start, |data| data.len() as u64)
     });
-    let mut data = mini.encode_header(sizes)?;
-    // shortcut: the mini box is assembled in memory up to the rewrite budget.
-    // Stream its coded ranges when large SlimHEIF files need editing.
-    for (index, range) in mini.ranges.into_iter().enumerate() {
-        if let Some(replacement) = CHUNKS
-            .iter()
-            .position(|(_, chunk)| *chunk == index)
-            .and_then(|index| replacements[index].take())
-        {
-            data.extend(replacement);
-        } else {
-            data.extend(blocks::bytes(input, range, budget)?);
-        }
+    let metadata_sizes = CHUNKS.map(|(_, index)| u32::try_from(sizes[index]).unwrap_or(u32::MAX));
+    let mini_header = mini.encode_header(metadata_sizes)?;
+    let mut header = boxes::header(
+        b"mini",
+        mini_header.len() as u64 + sizes.iter().sum::<u64>(),
+    )?;
+    header.extend(mini_header);
+    let rewrite = Rewrite {
+        header,
+        payloads: mini.ranges,
+        replacements,
+    };
+    Ok((Some(rewrite), report))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use crate::{EditPlan, Group, TagSelector, read_bytes};
+
+    use super::*;
+
+    #[test]
+    fn streams_a_mini_image_larger_than_the_metadata_budget() {
+        // heif-enc --mini -A -q 60 on an 8x8 RGB gradient.
+        let compact = include_bytes!("../../../tests/data/slim.avif");
+        let mut input = Cursor::new(compact);
+        let entries = boxes::scan(&mut input, 0..compact.len() as u64).unwrap();
+        let box_header = &entries[1];
+        let mini = Mini::load(&mut input, box_header).unwrap();
+        let config = &compact[mini.ranges[0].start as usize..mini.ranges[0].end as usize];
+        let coded = &compact[mini.ranges[8].start as usize..mini.ranges[8].end as usize];
+
+        // Add a valid AV1 Padding OBU with a 16 MiB payload and trailing bits.
+        let padding_size = 16 * 1024 * 1024;
+        let padding_header = b"\x7a\x80\x80\x80\x08\x80";
+        let image_size = coded.len() + padding_header.len() + padding_size - 1;
+        assert!(image_size as u64 > ReadOptions::default().max_metadata_bytes);
+        let mut header = Writer::default();
+        header
+            .copy(&mini.header, 0..mini.codec_flags.end - 1)
+            .unwrap();
+        header.put(1, 1);
+        header
+            .copy(
+                &mini.header,
+                mini.config_sizes.start..mini.config_sizes.end - 15,
+            )
+            .unwrap();
+        header.put(u32::try_from(image_size - 1).unwrap(), 28);
+        let mut data = compact[..box_header.span.start as usize].to_vec();
+        data.extend(
+            boxes::header(
+                b"mini",
+                (header.bytes.len() + config.len() + image_size) as u64,
+            )
+            .unwrap(),
+        );
+        data.extend(header.bytes);
+        data.extend(config);
+        let media_start = data.len();
+        data.extend(coded);
+        data.extend(padding_header);
+        data.resize(media_start + image_size, 0);
+
+        let title = TagSelector::qualified(Group::Xmp, "Title");
+        let plan = EditPlan::from([Edit::set(title.clone(), "Streamed")]);
+        let mut output = Vec::new();
+        let report = crate::rewrite(
+            &mut Cursor::new(&data),
+            &mut output,
+            &plan,
+            &WriteOptions::default(),
+        )
+        .unwrap();
+        assert!(report.changed());
+        let saved = read_bytes(&output, &ReadOptions::default()).unwrap();
+        assert_eq!(saved.get(&title).unwrap().display_value(), "Streamed");
+        let mut input = Cursor::new(&output);
+        let entries = boxes::scan(&mut input, 0..output.len() as u64).unwrap();
+        let edited = Mini::load(&mut input, &entries[1]).unwrap();
+        let range =
+            |index: usize| edited.ranges[index].start as usize..edited.ranges[index].end as usize;
+        assert_eq!(&output[range(0)], config);
+        assert_eq!(&output[range(8)], &data[media_start..]);
     }
-    let mut encoded = Vec::new();
-    boxes::append(&mut encoded, b"mini", &data)?;
-    Ok((Some(encoded), report))
 }

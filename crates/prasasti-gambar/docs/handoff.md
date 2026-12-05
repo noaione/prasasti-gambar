@@ -29,8 +29,11 @@ comparisons and applicable payload checks pass.
    match ExifTool byte for byte and preserve both secondary tags and all
    eight coded items. `heic-exif-offset-collision.heic` now matches the
    directory warning and visible tags, and the byte-for-byte rewrite
-   restores the secondary Artist when the items move. JNG with alpha, mixed PNG/JNG frames in
-   MNG, animated FLIF, and additional JPEG XR bit depths have fixtures.
+   restores the secondary Artist when the items move. A SlimHEIF XMP edit
+   streams an AV1 item above the metadata budget and preserves its
+   configuration, coded bytes and decoded pixels. JNG with alpha, mixed
+   PNG/JNG frames in MNG, animated FLIF, and additional JPEG XR bit depths
+   have fixtures.
    WPG v2, legacy PSP aliases, BMP profiles and multi-icon ICO are covered.
    JPEG APP13 reads and edits distinct IPTC resources in the same
    Photoshop block, with the standard resource supplying the digest.
