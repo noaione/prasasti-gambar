@@ -664,6 +664,139 @@ def rust_float(value: float) -> str:
     return shown if "." in shown or "e" in shown else f"{shown}.0"
 
 
+def arithmetic(source: str, n: str) -> str | None:
+    """A Perl numeric expression of `$val` as a Rust f64 expression, or None.
+
+    Covers numbers, `$val`, `+ - * / **`, comparisons, `and`/`&&`, `? :`
+    and the exp, log, abs and int functions.
+    """
+    tokens = re.findall(
+        # numbers without a sign: a minus is an operator here
+        r"\s*(\*\*|<=|>=|==|!=|&&|\band\b|\$val\b|"
+        + NUMBER.replace("(-?", "(", 1)
+        + r"|exp|log|abs|int|[-+*/()?:<>])",
+        source,
+    )
+    if "".join(t[0] for t in tokens).replace(" ", "") != source.replace(" ", ""):
+        return None
+    items = [t[0].strip() for t in tokens]
+    at = 0
+
+    def peek() -> str | None:
+        return items[at] if at < len(items) else None
+
+    def take(expected: str | None = None) -> str:
+        nonlocal at
+        token = peek()
+        if token is None or (expected is not None and token != expected):
+            raise ValueError(token)
+        at += 1
+        return token
+
+    def bare(code: str) -> str:
+        # an expression that stands alone needs no outer parentheses
+        while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
+            code = code[1:-1]
+        return code
+
+    def as_bool(node: tuple[str, str]) -> str:
+        kind, code = node
+        return bare(code) if kind == "bool" else f"{code} != 0.0"
+
+    def as_num(node: tuple[str, str]) -> str:
+        kind, code = node
+        if kind == "bool":
+            raise ValueError("boolean as number")
+        return code
+
+    def ternary() -> tuple[str, str]:
+        test = conjunction()
+        if peek() != "?":
+            return test
+        take("?")
+        yes = ternary()
+        take(":")
+        no = ternary()
+        return (
+            "num",
+            f"(if {as_bool(test)} {{ {bare(as_num(yes))} }} else {{ {bare(as_num(no))} }})",
+        )
+
+    def conjunction() -> tuple[str, str]:
+        node = comparison()
+        while peek() in ("and", "&&"):
+            take()
+            node = "bool", f"{as_bool(node)} && {as_bool(comparison())}"
+        return node
+
+    def comparison() -> tuple[str, str]:
+        node = additive()
+        if peek() in ("==", "!=", "<", ">", "<=", ">="):
+            op = take()
+            node = "bool", f"{as_num(node)} {op} {as_num(additive())}"
+        return node
+
+    def additive() -> tuple[str, str]:
+        node = multiplicative()
+        while peek() in ("+", "-"):
+            op = take()
+            node = "num", f"{as_num(node)} {op} {as_num(multiplicative())}"
+        return node
+
+    def multiplicative() -> tuple[str, str]:
+        node = unary()
+        while peek() in ("*", "/"):
+            op = take()
+            node = "num", f"{as_num(node)} {op} {as_num(unary())}"
+        return node
+
+    def unary() -> tuple[str, str]:
+        if peek() == "-":
+            take()
+            # Perl negates an integer zero to 0, where -0.0 would print "-0"
+            return "num", f"(0.0 - {as_num(unary())})"
+        return power()
+
+    def power() -> tuple[str, str]:
+        base = atom()
+        if peek() == "**":
+            take()
+            exponent = bare(as_num(unary()))
+            base_code = as_num(base)
+            if re.fullmatch(r"[\d.]+", base_code):
+                return "num", f"{base_code}_f64.powf({exponent})"
+            return "num", f"{base_code}.powf({exponent})"
+        return base
+
+    def atom() -> tuple[str, str]:
+        token = take()
+        if token == "$val":
+            return "num", n if re.fullmatch(r"\w+", n) else f"({n})"
+        if token == "(":
+            node = ternary()
+            take(")")
+            return node[0], f"({node[1]})"
+        if token in ("exp", "log", "abs", "int"):
+            take("(")
+            inner = bare(as_num(ternary()))
+            take(")")
+            method = {"exp": "exp", "log": "ln", "abs": "abs", "int": "trunc"}[token]
+            if re.fullmatch(r"[\d.]+", inner):
+                return "num", f"{inner}_f64.{method}()"
+            return "num", f"({inner}).{method}()"
+        if re.fullmatch(NUMBER, token):
+            return "num", rust_float(number(token))
+        raise ValueError(token)
+
+    try:
+        node = ternary()
+        if peek() is not None:
+            return None
+        return bare(as_num(node))
+    except ValueError:
+        return None
+
+
 def views(var: str, kind: str) -> dict[str, str]:
     """The `$N`, `$I` and `$V` forms a value has."""
     match kind:
@@ -734,7 +867,13 @@ def process(table: dict[str, Any]) -> str | None:
     proc = table.get("process_proc")
     if proc is None or proc == "sub Image::ExifTool::Nikon::ProcessNikon":
         return "ifd"
-    if proc.endswith(("::ProcessBinaryData", "Nikon::ProcessNikonEncrypted")):
+    if proc.endswith(
+        (
+            "::ProcessBinaryData",
+            "Nikon::ProcessNikonEncrypted",
+            "Sony::ProcessEnciphered",
+        )
+    ):
         return "binary"
     if proc.endswith("Canon::ProcessSerialData"):
         return "serial"
@@ -799,7 +938,9 @@ def reachable(functions: list[str], roots: list[str]) -> list[str]:
     }
     seen, queue = set(roots), list(roots)
     while queue:
-        for called in re.findall(r"\b(\w+)\((?:r\b|e\.|&sub\b)", by_name[queue.pop()]):
+        for called in re.findall(
+            r"\b(\w+)\((?:r\b|e\.|&sub\b|Block::new\(&data\b)", by_name[queue.pop()]
+        ):
             if called in by_name and called not in seen:
                 seen.add(called)
                 queue.append(called)
@@ -1391,6 +1532,13 @@ class Generator:
                 "text",
                 lets=[f'let {target} = format!("{m[1]}{{}}{m[2]}", {printed});'],
             )
+        if (
+            phase == "Value"
+            and "$N" in forms
+            and "$val" in source
+            and (expression := arithmetic(source, forms["$N"]))
+        ):
+            return Value(target, "num", lets=[f"let {target} = {expression};"])
         self.note("Conv", f"{phase} {source}")
         return None
 
@@ -1579,6 +1727,14 @@ class Generator:
             ):
                 block = f"{block}.with_order(ByteOrder::{order})"
         read = [f"{self.names[table]}({block}, cx, out);"]
+        proc = (sub or {}).get("ProcessProc") or target.get("process_proc", "")
+        if proc.endswith("Sony::ProcessEnciphered"):
+            # shortcut: the DoubleCipher of ExifTool 9.04-9.10 edits is not
+            # undone, add it with a file that has one
+            read = [
+                f"let data = decipher({block}.data());",
+                f"{self.names[table]}(Block::new(&data, {block}.order), cx, out);",
+            ]
         group = target.get("groups", {}).get("1")
         if group and group != self.group:
             read = [f"out.with_group({text(group)}, |out| {{", *read, "});"]

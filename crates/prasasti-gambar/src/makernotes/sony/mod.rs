@@ -122,9 +122,33 @@ fn read_text(data: &[u8], out: &mut Tags) {
     }
 }
 
+/// The reference's Decipher: Sony's substitution cipher, `c = b³ mod 249`
+/// for the bytes 2 to 247; the others stay as they are.
+fn decipher(data: &[u8]) -> Vec<u8> {
+    static TABLE: LazyLock<[u8; 256]> = LazyLock::new(|| {
+        let mut table: [u8; 256] = std::array::from_fn(|byte| byte as u8);
+        // in reverse, so the first byte with a code keeps it, as `tr` does
+        for byte in (2..=247u32).rev() {
+            table[(byte * byte * byte % 249) as usize] = byte as u8;
+        }
+        table
+    });
+    data.iter().map(|&byte| TABLE[usize::from(byte)]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deciphers_as_the_reference_table() {
+        // the first codes of the reference's `tr` list, then bytes it leaves
+        assert_eq!(decipher(b"\x08\x1b\x40\x7d\xd8"), [2, 3, 4, 5, 6]);
+        assert_eq!(
+            decipher(&[0, 1, 82, 165, 248, 255]),
+            [0, 1, 82, 165, 248, 255]
+        );
+    }
 
     #[test]
     fn finds_the_optional_pic_ifd_in_its_byte_order() {

@@ -361,8 +361,9 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -376,8 +377,9 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FlashModel
     if let Some(v) = r.u8(19).map(|v| v & 127) {
@@ -402,7 +404,8 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.u8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -598,8 +601,9 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -613,8 +617,9 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(35)
@@ -779,8 +784,9 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -794,8 +800,9 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(24) {
@@ -810,7 +817,8 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.u8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -997,8 +1005,9 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1012,8 +1021,9 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -1117,8 +1127,9 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1132,8 +1143,9 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
@@ -1153,7 +1165,8 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.u8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -1246,8 +1259,9 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1261,8 +1275,9 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
@@ -1282,7 +1297,8 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.u8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -1364,8 +1380,9 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1379,8 +1396,9 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -1501,8 +1519,9 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1516,8 +1535,9 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -1630,8 +1650,9 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1645,8 +1666,9 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -1750,8 +1772,9 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1765,8 +1788,9 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(12)
@@ -1790,7 +1814,8 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.i8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // CameraOrientation
     if let Some(v) = r.i8(39) {
@@ -2063,8 +2088,9 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2078,8 +2104,9 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -2109,7 +2136,8 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         && cx.state.lens_type == 124.0
         && let Some(v) = r.u8(27)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(30)
@@ -2151,8 +2179,9 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(99) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FlashExposureComp
     if let Some(v) = r.u8(103) {
@@ -2273,11 +2302,21 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFMicroAdjByLensValue
     if let Some(v) = r.u8(207) {
-        out.add("AFMicroAdjByLensValue", v);
+        let value = if (v as f64) < 128.0 {
+            v as f64
+        } else {
+            (v as f64) - 256.0
+        };
+        out.add("AFMicroAdjByLensValue", v).set_value(value);
     }
     // AFMicroAdjAllValue
     if let Some(v) = r.u8(209) {
-        out.add("AFMicroAdjAllValue", v);
+        let value = if (v as f64) < 128.0 {
+            v as f64
+        } else {
+            (v as f64) - 256.0
+        };
+        out.add("AFMicroAdjAllValue", v).set_value(value);
     }
     // ShutterButtonAFOn
     if let Some(v) = r.u8(212) {
@@ -2367,8 +2406,9 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2382,8 +2422,9 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(125) {
@@ -2471,8 +2512,9 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2486,8 +2528,9 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -2597,8 +2640,9 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2612,8 +2656,9 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
@@ -2726,8 +2771,9 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2741,8 +2787,9 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
@@ -2868,8 +2915,9 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2883,8 +2931,9 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
@@ -2986,8 +3035,9 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3001,8 +3051,9 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
@@ -3094,8 +3145,9 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3109,8 +3161,9 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
@@ -3205,8 +3258,9 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3220,8 +3274,9 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
@@ -3347,8 +3402,9 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(3)
         && v != 0
     {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3362,8 +3418,9 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISO
     if let Some(v) = r.u8(6) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
@@ -3443,18 +3500,23 @@ pub(super) fn camera_info_g5_xii(_r: Block, _cx: &mut Context, _out: &mut Tags) 
 pub(super) fn camera_info_power_shot(r: Block, cx: &mut Context, out: &mut Tags) {
     // ISO
     if let Some(v) = r.i32(0) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * ((((v as f64) - 411.0) / 96.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FNumber
     if let Some(v) = r.i32(20) {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = ((v as f64) / 192.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.i32(24) {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = ((0.0 - (v as f64)) / 96.0 * 2.0_f64.ln()).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Rotation
     if let Some(v) = r.i32(92) {
@@ -3479,18 +3541,23 @@ pub(super) fn camera_info_power_shot(r: Block, cx: &mut Context, out: &mut Tags)
 pub(super) fn camera_info_power_shot2(r: Block, cx: &mut Context, out: &mut Tags) {
     // ISO
     if let Some(v) = r.i32(4) {
-        let printed = format!("{:.0}", v as f64);
-        out.add("ISO", v).set_print(printed);
+        let value = 100.0 * ((((v as f64) - 411.0) / 96.0) * 2.0_f64.ln()).exp();
+        let printed = format!("{:.0}", value);
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // FNumber
     if let Some(v) = r.i32(24) {
-        let printed = general(v as f64, 2);
-        out.add("FNumber", v).set_print(printed);
+        let value = ((v as f64) / 192.0 * 2.0_f64.ln()).exp();
+        let printed = general(value, 2);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.i32(28) {
-        let printed = exposure_time(v as f64);
-        out.add("ExposureTime", v).set_print(printed);
+        let value = ((0.0 - (v as f64)) / 96.0 * 2.0_f64.ln()).exp();
+        let printed = exposure_time(value);
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Rotation
     if let Some(v) = r.i32(96) {
@@ -5257,7 +5324,12 @@ pub(super) fn color_data10(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashOutput
     if let Some(v) = r.i16(1330) {
-        out.add("FlashOutput", v);
+        let value = if (v as f64) >= 255.0 {
+            255.0
+        } else {
+            (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
+        };
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1332) {
@@ -6179,7 +6251,12 @@ pub(super) fn color_data12(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashOutput
     if let Some(v) = r.i16(1030) {
-        out.add("FlashOutput", v);
+        let value = if (v as f64) >= 255.0 {
+            255.0
+        } else {
+            (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
+        };
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1032) {
@@ -6624,7 +6701,12 @@ pub(super) fn color_data3(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashOutput
     if let Some(v) = r.i16(1168) {
-        out.add("FlashOutput", v);
+        let value = if (v as f64) >= 255.0 {
+            255.0
+        } else {
+            (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
+        };
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1170) {
@@ -6657,7 +6739,12 @@ pub(super) fn color_data4(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashOutput
     if let Some(v) = r.i16(1238) {
-        out.add("FlashOutput", v);
+        let value = if (v as f64) >= 255.0 {
+            255.0
+        } else {
+            (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
+        };
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1240) {
@@ -7427,7 +7514,12 @@ pub(super) fn color_data7(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashOutput
     if let Some(v) = r.i16(816) {
-        out.add("FlashOutput", v);
+        let value = if (v as f64) >= 255.0 {
+            255.0
+        } else {
+            (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
+        };
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(818) {
@@ -8684,7 +8776,8 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && !MODEL_22.is_match(cx.model)
         && let Some(v) = r.i16(32)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // LiveViewShooting
     if let Some(v) = r.i16(38) {

@@ -547,7 +547,8 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && !MODEL_6.is_match(cx.model)
         && let Some(v) = r.i16(32)
     {
-        out.add("MacroMagnification", v);
+        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+        out.add("MacroMagnification", v).set_value(value);
     }
     // LiveViewShooting
     if let Some(v) = r.i16(38) {
@@ -1139,8 +1140,15 @@ pub(super) fn exposure_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ShutterSpeedValue
     if let Some(v) = r.f32(4) {
-        let printed = exposure_time(v);
-        out.add("ShutterSpeedValue", v).set_print(printed);
+        let value = if (v).abs() < 100.0 {
+            1.0 / (2.0_f64.powf(v))
+        } else {
+            0.0
+        };
+        let printed = exposure_time(value);
+        out.add("ShutterSpeedValue", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ApertureValue
     if let Some(v) = r.f32(8) {

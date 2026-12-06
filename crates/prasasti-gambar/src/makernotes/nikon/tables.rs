@@ -11,6 +11,7 @@ use crate::makernotes::convert::{
     compensation_display, exposure_time, integers, numbers, plus_sign, print_fraction, word_string,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
+use crate::number::perl;
 use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
@@ -1176,13 +1177,16 @@ pub(super) fn flash_info0100(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashOutput, FlashCompensation
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
-            out.add("FlashOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(10) {
-            let printed = print_fraction(v as f64);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = print_fraction(value);
             out.add("FlashCompensation", v)
                 .set_priority(0)
+                .set_value(value)
                 .set_print(printed);
         }
     }
@@ -1226,23 +1230,31 @@ pub(super) fn flash_info0100(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(17) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(17) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(18) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(18) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
 }
@@ -1295,13 +1307,16 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashOutput, FlashCompensation
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
-            out.add("FlashOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(10) {
-            let printed = print_fraction(v as f64);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = print_fraction(value);
             out.add("FlashCompensation", v)
                 .set_priority(0)
+                .set_value(value)
                 .set_print(printed);
         }
     }
@@ -1351,34 +1366,46 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(18) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(18) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(19) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(19) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupCOutput, FlashGroupCCompensation
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(20) {
-            out.add("FlashGroupCOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupCOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(20) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupCCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupCCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
 }
@@ -1431,13 +1458,16 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashOutput, FlashCompensation
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
-            out.add("FlashOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(10) {
-            let printed = print_fraction(v as f64);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = print_fraction(value);
             out.add("FlashCompensation", v)
                 .set_priority(0)
+                .set_value(value)
                 .set_print(printed);
         }
     }
@@ -1486,55 +1516,73 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(19) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(19) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(20) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(20) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupCOutput, FlashGroupCCompensation
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(21) {
-            out.add("FlashGroupCOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupCOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(21) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupCCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupCCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // ExternalFlashCompensation
     if let Some(v) = r.i8(27) {
-        let printed = print_fraction(v as f64);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
         out.add("ExternalFlashCompensation", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed);
     }
     // FlashExposureComp3
     if let Some(v) = r.i8(29) {
-        let printed = print_fraction(v as f64);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
         out.add("FlashExposureComp3", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed);
     }
     // FlashExposureComp4
     if let Some(v) = r.i8(39) {
-        let printed = print_fraction(v as f64);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
         out.add("FlashExposureComp4", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed);
     }
 }
@@ -1629,47 +1677,62 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashOutput, FlashCompensation
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(39) {
-            out.add("FlashOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(39) {
-            let printed = print_fraction(v as f64);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = print_fraction(value);
             out.add("FlashCompensation", v)
                 .set_priority(0)
+                .set_value(value)
                 .set_print(printed);
         }
     }
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(40) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(41) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(41) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupCOutput, FlashGroupCCompensation
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
-            out.add("FlashGroupCOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupCOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(42) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupCCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupCCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
 }
@@ -1707,9 +1770,11 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashCompensation
     if let Some(v) = r.i8(10) {
-        let printed = print_fraction(v as f64);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
         out.add("FlashCompensation", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed);
     }
     // FlashFocalLength
@@ -1752,34 +1817,46 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(40) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(41) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(41) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupCOutput, FlashGroupCCompensation
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
-            out.add("FlashGroupCOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupCOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(42) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupCCompensation", v).set_print(printed);
+            let value = (0.0 - (v as f64)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupCCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
 }
@@ -1833,9 +1910,11 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     if (cx.state.flash_control_mode == 1.0 || cx.state.flash_control_mode == 2.0)
         && let Some(v) = r.i8(10)
     {
-        let printed = print_fraction(v as f64);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
         out.add("FlashCompensation", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed);
     }
     // RepeatingFlashRate
@@ -1879,7 +1958,8 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_control_mode >= 6.0
         && let Some(v) = r.u8(33)
     {
-        out.add("FlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+        out.add("FlashOutput", v).set_value(value);
     }
     // FlashIlluminationPattern
     if let Some(v) = r.u8(37) {
@@ -1894,34 +1974,46 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     // FlashGroupAOutput, FlashGroupACompensation
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
-            out.add("FlashGroupAOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupAOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(40) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupACompensation", v).set_print(printed);
+            let value = (0.0 - ((v as f64) - 2.0)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupACompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupBOutput, FlashGroupBCompensation
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(41) {
-            out.add("FlashGroupBOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupBOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(41) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupBCompensation", v).set_print(printed);
+            let value = (0.0 - ((v as f64) - 2.0)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupBCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
     // FlashGroupCOutput, FlashGroupCCompensation
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
-            out.add("FlashGroupCOutput", v);
+            let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+            out.add("FlashGroupCOutput", v).set_value(value);
         }
     } else {
         if let Some(v) = r.i8(42) {
-            let printed = compensation_display(v as f64);
-            out.add("FlashGroupCCompensation", v).set_print(printed);
+            let value = (0.0 - ((v as f64) - 2.0)) / 6.0;
+            let printed = compensation_display(value);
+            out.add("FlashGroupCCompensation", v)
+                .set_value(value)
+                .set_print(printed);
         }
     }
 }
@@ -1936,7 +2028,12 @@ pub(super) fn flash_info_unknown(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn gem(r: Block, _cx: &mut Context, out: &mut Tags) {
     // DigitalGEM
     if let Some(v) = r.u32(0) {
-        out.add("DigitalGEM", v);
+        let value = if (v as f64) < 95.0 {
+            (v as f64) / 20.0 - 1.0
+        } else {
+            4.0
+        };
+        out.add("DigitalGEM", v).set_value(value);
     }
 }
 
@@ -1987,9 +2084,11 @@ pub(super) fn hdr_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn iso_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ISO
     if let Some(v) = r.u8(0) {
-        let printed = (v as f64 + 0.5) as i64;
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
         out.add("ISO", v)
             .set_priority(0)
+            .set_value(value)
             .set_print(printed.to_string());
     }
     // ISOExpansion
@@ -1999,8 +2098,11 @@ pub(super) fn iso_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(6) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ISOExpansion2
     if let Some(v) = r.u16(10) {
@@ -2450,15 +2552,23 @@ pub(super) fn lens_data0800(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.new_lens_data != 0.0
         && let Some(v) = r.u16(54)
     {
-        let printed = format!("{:.1}", v as f64);
-        out.add("MaxAperture", v).set_priority(0).set_print(printed);
+        let value = 2.0_f64.powf((v as f64) / 384.0 - 1.0);
+        let printed = format!("{:.1}", value);
+        out.add("MaxAperture", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if cx.state.new_lens_data != 0.0
         && let Some(v) = r.u16(56)
     {
-        let printed = format!("{:.1}", v as f64);
-        out.add("FNumber", v).set_priority(0).set_print(printed);
+        let value = 2.0_f64.powf((v as f64) / 384.0 - 1.0);
+        let printed = format!("{:.1}", value);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if cx.state.new_lens_data != 0.0
@@ -2471,7 +2581,8 @@ pub(super) fn lens_data0800(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.lens_id != 0.0
         && let Some(v) = r.u16(78)
     {
-        out.add("FocusDistance", v);
+        let value = 2.0_f64.powf(((v as f64) - 80.0) / 12.0);
+        out.add("FocusDistance", v).set_value(value);
     }
     // FocusStepsFromInfinity
     if cx.state.lens_id != 0.0
@@ -3398,18 +3509,21 @@ pub(super) fn multi_exposure2(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn orientation_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // RollAngle
     if let Some(v) = r.fixed32u(0) {
-        let printed = format!("{:.1}", v);
-        out.add("RollAngle", v).set_print(printed);
+        let value = if v <= 180.0 { v } else { v - 360.0 };
+        let printed = format!("{:.1}", value);
+        out.add("RollAngle", v).set_value(value).set_print(printed);
     }
     // PitchAngle
     if let Some(v) = r.fixed32u(4) {
-        let printed = format!("{:.1}", v);
-        out.add("PitchAngle", v).set_print(printed);
+        let value = if v <= 180.0 { v } else { v - 360.0 };
+        let printed = format!("{:.1}", value);
+        out.add("PitchAngle", v).set_value(value).set_print(printed);
     }
     // YawAngle
     if let Some(v) = r.fixed32u(8) {
-        let printed = format!("{:.1}", v);
-        out.add("YawAngle", v).set_print(printed);
+        let value = if v <= 180.0 { v } else { v - 360.0 };
+        let printed = format!("{:.1}", value);
+        out.add("YawAngle", v).set_value(value).set_print(printed);
     }
 }
 
@@ -3800,8 +3914,11 @@ pub(super) fn shot_info_d300_s(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(613) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(646) {
@@ -3820,8 +3937,11 @@ pub(super) fn shot_info_d300a(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(604) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(633) {
@@ -3849,8 +3969,11 @@ pub(super) fn shot_info_d300b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(613) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(644) {
@@ -3883,8 +4006,11 @@ pub(super) fn shot_info_d3_s(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(545) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(578) {
@@ -3912,8 +4038,11 @@ pub(super) fn shot_info_d3_x(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(605) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(640) {
@@ -3932,8 +4061,11 @@ pub(super) fn shot_info_d3a(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(598) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(630) {
@@ -3971,8 +4103,11 @@ pub(super) fn shot_info_d3b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(605) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // PreFlashReturnStrength
     if let Some(v) = r.u8(650) {
@@ -4083,8 +4218,11 @@ pub(super) fn shot_info_d5000(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(693) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(726) {
@@ -4160,8 +4298,11 @@ pub(super) fn shot_info_d700(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(613) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(647) {
@@ -4246,8 +4387,10 @@ pub(super) fn shot_info_d800(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // RepeatingFlashOutputExternal
     if let Some(v) = r.u8(1216) {
-        let printed = exposure_time(v as f64);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
+        let printed = exposure_time(value);
         out.add("RepeatingFlashOutputExternal", v)
+            .set_value(value)
             .set_print(printed);
     }
     // RepeatingFlashRateExternal
@@ -4265,8 +4408,11 @@ pub(super) fn shot_info_d800(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureComp2
     if let Some(v) = r.i8(1234) {
-        let printed = print_fraction(v as f64);
-        out.add("FlashExposureComp2", v).set_print(printed);
+        let value = (0.0 - (v as f64)) / 6.0;
+        let printed = print_fraction(value);
+        out.add("FlashExposureComp2", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashRateBuilt-in
     if let Some(v) = r.u8(1242)
@@ -4306,8 +4452,11 @@ pub(super) fn shot_info_d90(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISO2
     if let Some(v) = r.u8(693) {
-        let printed = (v as f64 + 0.5) as i64;
-        out.add("ISO2", v).set_print(printed.to_string());
+        let value = 100.0 * (((v as f64) / 12.0 - 5.0) * 2.0_f64.ln()).exp();
+        let printed = (value + 0.5) as i64;
+        out.add("ISO2", v)
+            .set_value(value)
+            .set_print(printed.to_string());
     }
     // ShutterCount
     if let Some(v) = r.u32(725) {
@@ -5176,15 +5325,30 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(7).map(|v| v & 15) {
-        out.add("FineTuneOptCenterWeighted", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptCenterWeighted", v).set_value(value);
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(8).map(|v| (v & 240) >> 4) {
-        out.add("FineTuneOptMatrixMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptMatrixMetering", v).set_value(value);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
-        out.add("FineTuneOptSpotMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptSpotMetering", v).set_value(value);
     }
     // MultiSelectorShootMode
     if let Some(v) = r.u8(9).map(|v| (v & 192) >> 6) {
@@ -5654,15 +5818,30 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
-        out.add("FineTuneOptMatrixMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptMatrixMetering", v).set_value(value);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(9).map(|v| (v & 240) >> 4) {
-        out.add("FineTuneOptCenterWeighted", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptCenterWeighted", v).set_value(value);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(9).map(|v| v & 15) {
-        out.add("FineTuneOptSpotMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptSpotMetering", v).set_value(value);
     }
     // MultiSelectorShootMode
     if let Some(v) = r.u8(10).map(|v| (v & 192) >> 6) {
@@ -6101,7 +6280,8 @@ pub(super) fn nikon_custom_settings_d40(r: Block, _cx: &mut Context, out: &mut T
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(8).map(|v| v & 7) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf(0.0 - (v as f64));
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // FlashLevel
     if let Some(v) = r.i8(9) {
@@ -6242,7 +6422,8 @@ pub(super) fn nikon_custom_settings_d5000(r: Block, _cx: &mut Context, out: &mut
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(22).map(|v| v & 31) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // LiveViewAF
     if let Some(v) = r.u8(32).map(|v| (v & 96) >> 5) {
@@ -6363,7 +6544,8 @@ pub(super) fn nikon_custom_settings_d5100(r: Block, _cx: &mut Context, out: &mut
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(23).map(|v| v & 31) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
 }
 
@@ -6494,7 +6676,8 @@ pub(super) fn nikon_custom_settings_d5200(r: Block, _cx: &mut Context, out: &mut
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(23).map(|v| v & 31) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
 }
 
@@ -6556,15 +6739,30 @@ pub(super) fn nikon_custom_settings_d610(r: Block, _cx: &mut Context, out: &mut 
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(7).map(|v| v & 15) {
-        out.add("FineTuneOptMatrixMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptMatrixMetering", v).set_value(value);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(8).map(|v| (v & 240) >> 4) {
-        out.add("FineTuneOptCenterWeighted", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptCenterWeighted", v).set_value(value);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
-        out.add("FineTuneOptSpotMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptSpotMetering", v).set_value(value);
     }
     // ShutterReleaseButtonAE-L
     if let Some(v) = r.u8(17).map(|v| (v & 2) >> 1) {
@@ -6710,11 +6908,21 @@ pub(super) fn nikon_custom_settings_d700(r: Block, cx: &mut Context, out: &mut T
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(6).map(|v| (v & 240) >> 4) {
-        out.add("FineTuneOptMatrixMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptMatrixMetering", v).set_value(value);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(6).map(|v| v & 15) {
-        out.add("FineTuneOptSpotMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptSpotMetering", v).set_value(value);
     }
     // ShutterReleaseButtonAE-L
     if let Some(v) = r.u8(7).map(|v| (v & 128) >> 7) {
@@ -6825,27 +7033,43 @@ pub(super) fn nikon_custom_settings_d700(r: Block, cx: &mut Context, out: &mut T
     if cx.state.flash_control_builtin == 1.0
         && let Some(v) = r.u8(16).map(|v| v & 31)
     {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // RepeatingFlashOutput
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(17).map(|v| (v & 112) >> 4)
     {
-        let printed = exposure_time(v as f64);
-        out.add("RepeatingFlashOutput", v).set_print(printed);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) - 2.0);
+        let printed = exposure_time(value);
+        out.add("RepeatingFlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashCount
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(17).map(|v| v & 15)
     {
-        out.add("RepeatingFlashCount", v);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            5.0 * ((v as f64) - 7.0)
+        };
+        out.add("RepeatingFlashCount", v).set_value(value);
     }
     // RepeatingFlashRate
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(18).map(|v| (v & 240) >> 4)
     {
-        let printed = format!("{} Hz", v);
-        out.add("RepeatingFlashRate", v).set_print(printed);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            10.0 * ((v as f64) - 8.0)
+        };
+        let printed = format!("{} Hz", perl(value));
+        out.add("RepeatingFlashRate", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderInternalTTLChannel
     if cx.state.flash_control_builtin == 3.0
@@ -6858,24 +7082,30 @@ pub(super) fn nikon_custom_settings_d700(r: Block, cx: &mut Context, out: &mut T
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(20).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompBuiltin", v)
+            .set_value(value)
             .set_print(printed);
     }
     // CommanderInternalTTLCompGroupA
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(21).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompGroupA", v)
+            .set_value(value)
             .set_print(printed);
     }
     // CommanderInternalTTLCompGroupB
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(22).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompGroupB", v)
+            .set_value(value)
             .set_print(printed);
     }
     // AutoBracketSet
@@ -7253,50 +7483,72 @@ pub(super) fn nikon_custom_settings_d7000(r: Block, cx: &mut Context, out: &mut 
     if cx.state.flash_control_builtin == 1.0
         && let Some(v) = r.u8(23).map(|v| v & 31)
     {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // RepeatingFlashOutput
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(24).map(|v| (v & 112) >> 4)
     {
-        let printed = exposure_time(v as f64);
-        out.add("RepeatingFlashOutput", v).set_print(printed);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) - 2.0);
+        let printed = exposure_time(value);
+        out.add("RepeatingFlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashCount
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(24).map(|v| v & 15)
     {
-        out.add("RepeatingFlashCount", v);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            5.0 * ((v as f64) - 7.0)
+        };
+        out.add("RepeatingFlashCount", v).set_value(value);
     }
     // RepeatingFlashRate
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(25).map(|v| (v & 240) >> 4)
     {
-        let printed = format!("{} Hz", v);
-        out.add("RepeatingFlashRate", v).set_print(printed);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            10.0 * ((v as f64) - 8.0)
+        };
+        let printed = format!("{} Hz", perl(value));
+        out.add("RepeatingFlashRate", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderInternalTTLCompBuiltin
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(26).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompBuiltin", v)
+            .set_value(value)
             .set_print(printed);
     }
     // CommanderInternalTTLCompGroupA
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(27).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompGroupA", v)
+            .set_value(value)
             .set_print(printed);
     }
     // CommanderInternalTTLCompGroupB
     if cx.state.flash_control_builtin == 3.0
         && let Some(v) = r.u8(28).map(|v| v & 31)
     {
-        let printed = compensation_display(v as f64);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
         out.add("CommanderInternalTTLCompGroupB", v)
+            .set_value(value)
             .set_print(printed);
     }
     // FlashWarning
@@ -7459,8 +7711,11 @@ pub(super) fn nikon_custom_settings_d80(r: Block, _cx: &mut Context, out: &mut T
     }
     // FlashShutterSpeed
     if let Some(v) = r.u8(7).map(|v| (v & 120) >> 3) {
-        let printed = exposure_time(v as f64);
-        out.add("FlashShutterSpeed", v).set_print(printed);
+        let value = 2.0_f64.powf((v as f64) - 6.0);
+        let printed = exposure_time(value);
+        out.add("FlashShutterSpeed", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // AutoFP
     if let Some(v) = r.u8(7).map(|v| (v & 4) >> 2) {
@@ -7479,21 +7734,37 @@ pub(super) fn nikon_custom_settings_d80(r: Block, _cx: &mut Context, out: &mut T
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(8).map(|v| v & 7) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf(0.0 - (v as f64));
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // RepeatingFlashOutput
     if let Some(v) = r.u8(9).map(|v| (v & 112) >> 4) {
-        let printed = exposure_time(v as f64);
-        out.add("RepeatingFlashOutput", v).set_print(printed);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) - 2.0);
+        let printed = exposure_time(value);
+        out.add("RepeatingFlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashCount
     if let Some(v) = r.u8(9).map(|v| v & 15) {
-        out.add("RepeatingFlashCount", v);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            5.0 * ((v as f64) - 7.0)
+        };
+        out.add("RepeatingFlashCount", v).set_value(value);
     }
     // RepeatingFlashRate
     if let Some(v) = r.u8(10).map(|v| (v & 240) >> 4) {
-        let printed = format!("{} Hz", v);
-        out.add("RepeatingFlashRate", v).set_print(printed);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            10.0 * ((v as f64) - 8.0)
+        };
+        let printed = format!("{} Hz", perl(value));
+        out.add("RepeatingFlashRate", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderChannel
     if let Some(v) = r.u8(10).map(|v| v & 3) {
@@ -7517,30 +7788,42 @@ pub(super) fn nikon_custom_settings_d80(r: Block, _cx: &mut Context, out: &mut T
     }
     // CommanderInternalTTLComp
     if let Some(v) = r.u8(12).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderInternalTTLComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderInternalTTLComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderInternalManualOutput
     if let Some(v) = r.u8(12).map(|v| (v & 224) >> 5) {
-        out.add("CommanderInternalManualOutput", v);
+        let value = 2.0_f64.powf(0.0 - (v as f64));
+        out.add("CommanderInternalManualOutput", v).set_value(value);
     }
     // CommanderGroupA_TTL-AAComp
     if let Some(v) = r.u8(13).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupA_TTL-AAComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupA_TTL-AAComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderGroupAManualOutput
     if let Some(v) = r.u8(13).map(|v| (v & 224) >> 5) {
-        out.add("CommanderGroupAManualOutput", v);
+        let value = 2.0_f64.powf(0.0 - (v as f64));
+        out.add("CommanderGroupAManualOutput", v).set_value(value);
     }
     // CommanderGroupB_TTL-AAComp
     if let Some(v) = r.u8(14).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupB_TTL-AAComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupB_TTL-AAComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderGroupBManualOutput
     if let Some(v) = r.u8(14).map(|v| (v & 224) >> 5) {
-        out.add("CommanderGroupBManualOutput", v);
+        let value = 2.0_f64.powf(0.0 - (v as f64));
+        out.add("CommanderGroupBManualOutput", v).set_value(value);
     }
     // CenterAFArea
     if let Some(v) = r.u8(15).map(|v| (v & 128) >> 7) {
@@ -7600,27 +7883,43 @@ pub(super) fn nikon_custom_settings_d800(r: Block, cx: &mut Context, out: &mut T
     if cx.state.flash_control_builtin == 1.0
         && let Some(v) = r.u8(23).map(|v| v & 31)
     {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // RepeatingFlashOutput
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(24).map(|v| (v & 112) >> 4)
     {
-        let printed = exposure_time(v as f64);
-        out.add("RepeatingFlashOutput", v).set_print(printed);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) - 2.0);
+        let printed = exposure_time(value);
+        out.add("RepeatingFlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashCount
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(24).map(|v| v & 15)
     {
-        out.add("RepeatingFlashCount", v);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            5.0 * ((v as f64) - 7.0)
+        };
+        out.add("RepeatingFlashCount", v).set_value(value);
     }
     // RepeatingFlashRate
     if cx.state.flash_control_builtin == 2.0
         && let Some(v) = r.u8(25).map(|v| (v & 240) >> 4)
     {
-        let printed = format!("{} Hz", v);
-        out.add("RepeatingFlashRate", v).set_print(printed);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            10.0 * ((v as f64) - 8.0)
+        };
+        let printed = format!("{} Hz", perl(value));
+        out.add("RepeatingFlashRate", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderChannel
     if let Some(v) = r.u8(25).map(|v| v & 3) {
@@ -7634,7 +7933,8 @@ pub(super) fn nikon_custom_settings_d800(r: Block, cx: &mut Context, out: &mut T
     }
     // CommanderInternalManualOutput
     if let Some(v) = r.u8(27).map(|v| v & 31) {
-        out.add("CommanderInternalManualOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("CommanderInternalManualOutput", v).set_value(value);
     }
     // CommanderGroupAMode
     if let Some(v) = r.u8(28).map(|v| (v & 192) >> 6) {
@@ -7643,7 +7943,8 @@ pub(super) fn nikon_custom_settings_d800(r: Block, cx: &mut Context, out: &mut T
     }
     // CommanderGroupAManualOutput
     if let Some(v) = r.u8(28).map(|v| v & 31) {
-        out.add("CommanderGroupAManualOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("CommanderGroupAManualOutput", v).set_value(value);
     }
     // CommanderGroupBMode
     if let Some(v) = r.u8(29).map(|v| (v & 192) >> 6) {
@@ -7652,7 +7953,8 @@ pub(super) fn nikon_custom_settings_d800(r: Block, cx: &mut Context, out: &mut T
     }
     // CommanderGroupBManualOutput
     if let Some(v) = r.u8(29).map(|v| v & 31) {
-        out.add("CommanderGroupBManualOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("CommanderGroupBManualOutput", v).set_value(value);
     }
     // ModelingFlash
     if let Some(v) = r.u8(30).map(|v| (v & 32) >> 5) {
@@ -7661,18 +7963,27 @@ pub(super) fn nikon_custom_settings_d800(r: Block, cx: &mut Context, out: &mut T
     }
     // CommanderInternalTTLComp
     if let Some(v) = r.u8(30).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderInternalTTLComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderInternalTTLComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderGroupA_TTL-AAComp
     if let Some(v) = r.u8(31).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupA_TTL-AAComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupA_TTL-AAComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderGroupB_TTL-AAComp
     if let Some(v) = r.u8(32).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupB_TTL-AAComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupB_TTL-AAComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -7784,15 +8095,30 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
-        out.add("FineTuneOptMatrixMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptMatrixMetering", v).set_value(value);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(9).map(|v| (v & 240) >> 4) {
-        out.add("FineTuneOptCenterWeighted", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptCenterWeighted", v).set_value(value);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(9).map(|v| v & 15) {
-        out.add("FineTuneOptSpotMetering", v);
+        let value = (if (v as f64) > 7.0 {
+            (v as f64) - 16.0
+        } else {
+            v as f64
+        }) / 6.0;
+        out.add("FineTuneOptSpotMetering", v).set_value(value);
     }
     // CLModeShootingSpeed
     if let Some(v) = r.u8(11).map(|v| v & 7) {
@@ -7890,21 +8216,37 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
     }
     // ManualFlashOutput
     if let Some(v) = r.u8(24).map(|v| v & 31) {
-        out.add("ManualFlashOutput", v);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) / 3.0);
+        out.add("ManualFlashOutput", v).set_value(value);
     }
     // RepeatingFlashOutput
     if let Some(v) = r.u8(25).map(|v| (v & 112) >> 4) {
-        let printed = exposure_time(v as f64);
-        out.add("RepeatingFlashOutput", v).set_print(printed);
+        let value = 2.0_f64.powf((0.0 - (v as f64)) - 2.0);
+        let printed = exposure_time(value);
+        out.add("RepeatingFlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // RepeatingFlashCount
     if let Some(v) = r.u8(25).map(|v| v & 15) {
-        out.add("RepeatingFlashCount", v);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            5.0 * ((v as f64) - 7.0)
+        };
+        out.add("RepeatingFlashCount", v).set_value(value);
     }
     // RepeatingFlashRate
     if let Some(v) = r.u8(26).map(|v| (v & 240) >> 4) {
-        let printed = format!("{} Hz", v);
-        out.add("RepeatingFlashRate", v).set_print(printed);
+        let value = if (v as f64) < 10.0 {
+            (v as f64) + 1.0
+        } else {
+            10.0 * ((v as f64) - 8.0)
+        };
+        let printed = format!("{} Hz", perl(value));
+        out.add("RepeatingFlashRate", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashWarning
     if let Some(v) = r.u8(31).map(|v| (v & 128) >> 7) {
@@ -7913,8 +8255,11 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
     }
     // CommanderInternalTTLComp
     if let Some(v) = r.u8(31).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderInternalTTLComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderInternalTTLComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ModelingFlash
     if let Some(v) = r.u8(31).map(|v| (v & 32) >> 5) {
@@ -7928,13 +8273,19 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
     }
     // CommanderGroupA_TTLComp
     if let Some(v) = r.u8(32).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupA_TTLComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupA_TTLComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CommanderGroupB_TTLComp
     if let Some(v) = r.u8(33).map(|v| v & 31) {
-        let printed = compensation_display(v as f64);
-        out.add("CommanderGroupB_TTLComp", v).set_print(printed);
+        let value = ((v as f64) - 9.0) / 3.0;
+        let printed = compensation_display(value);
+        out.add("CommanderGroupB_TTLComp", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // LiveViewAF
     if let Some(v) = r.u8(34).map(|v| (v & 192) >> 6) {

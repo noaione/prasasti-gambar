@@ -714,19 +714,31 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     }
     // ShutterSpeedSetting
     if let Some(v) = r.u16(12) {
-        out.add("ShutterSpeedSetting", v);
+        let value = if (v as f64) != 0.0 {
+            2.0_f64.powf(6.0 - (v as f64) / 8.0)
+        } else {
+            0.0
+        };
+        out.add("ShutterSpeedSetting", v).set_value(value);
     }
     // ApertureSetting
     if let Some(v) = r.u16(14) {
-        out.add("ApertureSetting", v);
+        let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
+        out.add("ApertureSetting", v).set_value(value);
     }
     // ExposureTime
     if let Some(v) = r.u16(16) {
-        out.add("ExposureTime", v);
+        let value = if (v as f64) != 0.0 {
+            2.0_f64.powf(6.0 - (v as f64) / 8.0)
+        } else {
+            0.0
+        };
+        out.add("ExposureTime", v).set_value(value);
     }
     // FNumber
     if let Some(v) = r.u16(18) {
-        out.add("FNumber", v);
+        let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
+        out.add("FNumber", v).set_value(value);
     }
     // DriveMode2
     if let Some(v) = r.u16(20) {
@@ -1327,7 +1339,8 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // AverageLV
     if let Some(v) = r.u16(56) {
-        out.add("AverageLV", v);
+        let value = ((v as f64) - 106.0) / 8.0;
+        out.add("AverageLV", v).set_value(value);
     }
     // FrameNumber
     if let Some(v) = r.u8(60) {
@@ -1483,11 +1496,13 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // MeasuredLV
     if let Some(v) = r.u8(1680) {
-        out.add("MeasuredLV", v);
+        let value = ((v as f64) - 106.0) / 8.0;
+        out.add("MeasuredLV", v).set_value(value);
     }
     // BrightnessValue
     if let Some(v) = r.u8(1681) {
-        out.add("BrightnessValue", v);
+        let value = ((v as f64) - 106.0) / 8.0;
+        out.add("BrightnessValue", v).set_value(value);
     }
     // TiffMeteringImage
     if let Some(v) = r.bytes(4172, 9600) {
@@ -1498,7 +1513,12 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ExposureTime
     if let Some(v) = r.u8(18872) {
-        out.add("ExposureTime", v);
+        let value = if (v as f64) != 0.0 {
+            2.0_f64.powf(6.0 - (v as f64) / 8.0)
+        } else {
+            0.0
+        };
+        out.add("ExposureTime", v).set_value(value);
     }
     // ISO
     if let Some(v) = r.u8(18874) {
@@ -1510,7 +1530,8 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FocusDistance
     if let Some(v) = r.u8(18875) {
-        out.add("FocusDistance", v);
+        let value = 2.0_f64.powf(((v as f64) - 126.0) / 16.0);
+        out.add("FocusDistance", v).set_value(value);
     }
     // LensType
     if let Some(v) = r.u16_rev(18877) {
@@ -1542,7 +1563,8 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // BrightnessValue
     if let Some(v) = r.u8(18883) {
-        out.add("BrightnessValue", v);
+        let value = ((v as f64) - 106.0) / 8.0;
+        out.add("BrightnessValue", v).set_value(value);
     }
     // MaxAperture
     if let Some(v) = r.u8(18885) {

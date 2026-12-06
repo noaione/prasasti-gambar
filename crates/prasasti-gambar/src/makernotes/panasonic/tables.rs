@@ -652,7 +652,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0091 => {
             let r = e.block;
             if let Some(v) = r.i16(0) {
-                out.add("PitchAngle", v);
+                let value = (0.0 - (v as f64)) / 10.0;
+                out.add("PitchAngle", v).set_value(value);
             }
         }
         0x0092 => {

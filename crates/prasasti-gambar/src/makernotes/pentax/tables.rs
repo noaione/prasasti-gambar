@@ -204,7 +204,8 @@ pub(super) fn ae_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // AEError
     if let Some(v) = r.i8(8) {
-        out.add("AEError", v);
+        let value = (0.0 - ((v as f64) - 64.0)) / 8.0;
+        out.add("AEError", v).set_value(value);
     }
     // AEApertureSteps
     if let Some(v) = r.u8(11) {
@@ -2428,23 +2429,28 @@ pub(super) fn level_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // RollAngle
     if let Some(v) = r.i8(1) {
-        out.add("RollAngle", v);
+        let value = (0.0 - (v as f64)) / 2.0;
+        out.add("RollAngle", v).set_value(value);
     }
     // PitchAngle
     if let Some(v) = r.i8(2) {
-        out.add("PitchAngle", v);
+        let value = (0.0 - (v as f64)) / 2.0;
+        out.add("PitchAngle", v).set_value(value);
     }
     // CompositionAdjustX
     if let Some(v) = r.i8(5) {
-        out.add("CompositionAdjustX", v);
+        let value = 0.0 - (v as f64);
+        out.add("CompositionAdjustX", v).set_value(value);
     }
     // CompositionAdjustY
     if let Some(v) = r.i8(6) {
-        out.add("CompositionAdjustY", v);
+        let value = 0.0 - (v as f64);
+        out.add("CompositionAdjustY", v).set_value(value);
     }
     // CompositionAdjustRotation
     if let Some(v) = r.i8(7) {
-        out.add("CompositionAdjustRotation", v);
+        let value = (0.0 - (v as f64)) / 2.0;
+        out.add("CompositionAdjustRotation", v).set_value(value);
     }
 }
 
@@ -2456,11 +2462,13 @@ pub(super) fn level_info_k3_iii(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // RollAngle
     if let Some(v) = r.i16(3) {
-        out.add("RollAngle", v);
+        let value = (0.0 - (v as f64)) / 2.0;
+        out.add("RollAngle", v).set_value(value);
     }
     // PitchAngle
     if let Some(v) = r.i16(5) {
-        out.add("PitchAngle", v);
+        let value = (0.0 - (v as f64)) / 2.0;
+        out.add("PitchAngle", v).set_value(value);
     }
 }
 
@@ -3042,7 +3050,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if let Some(v) = e.int()
                 && v != 0
             {
-                out.add("ColorTemperature", e.value());
+                let value = 53190.0 - (v as f64);
+                out.add("ColorTemperature", e.value()).set_value(value);
             }
         }
         0x0053 => {
