@@ -21,6 +21,9 @@ enum Kind {
     /// Indexed by JSON at its end; the reference copies it, and the
     /// trailers before it, without rewriting them.
     OnePlus,
+    /// Canon DPP recipe data, read with the CanonVRD tables and copied as
+    /// it is on writes.
+    CanonVrd,
     Opaque,
 }
 
@@ -187,7 +190,7 @@ pub(in crate::formats) fn scan(
             if let Some((_, start)) = found
                 && read_at(input, start, 20)? == b"CANON OPTIONAL DATA\0"
             {
-                found
+                Some((Kind::CanonVrd, start))
             } else {
                 None
             }
@@ -790,6 +793,9 @@ pub(in crate::formats) fn extract(
             Kind::Vivo => vivo(&data, output),
             Kind::OnePlus => one_plus(&data, output, unknown_tags),
             Kind::Samsung => samsung_tags(&data, output, unknown_tags),
+            Kind::CanonVrd => {
+                crate::makernotes::canonvrd::record(&data, trailer.start, unknown_tags, output);
+            }
             Kind::Mie => {
                 let mut iptc = |data: &[u8], output: &mut Metadata, found: &mut Vec<String>| {
                     trailer_iptc(data, output, iptc_count, found, unknown_tags);
@@ -1227,6 +1233,22 @@ mod tests {
         out.extend(start.to_be_bytes());
         out.extend([0; 4]);
         out
+    }
+
+    #[test]
+    fn reads_a_canon_vrd_trailer() {
+        // an empty VRD record: the header, no blocks, the footer
+        let mut record = b"CANON OPTIONAL DATA\0\0\x01\0\0\0\0\0\0".to_vec();
+        record.extend(b"CANON OPTIONAL DATA\0");
+        record.extend([0; 42]);
+        record.extend([0xff, 0xd9]);
+        let mut file = vec![0xff, 0xd9];
+        file.extend(&record);
+        let found = scan(&mut Cursor::new(&file), 2, file.len() as u64, true).unwrap();
+        let kinds: Vec<_> = found.iter().map(|t| (t.kind, t.start)).collect();
+        assert_eq!(kinds, [(Kind::CanonVrd, 2)]);
+        // no group deletes it on writes, so it is copied unchanged
+        assert_eq!(found[0].group(), None);
     }
 
     #[test]

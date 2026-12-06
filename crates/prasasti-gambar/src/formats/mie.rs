@@ -66,8 +66,10 @@ enum Kind {
     Xmp,
     Iptc,
     Icc,
-    /// ID3 and Canon VRD blocks, which have no reader here.
+    /// ID3 blocks, which have no reader here.
     Skipped,
+    /// A CanonVRD record, read with the CanonVRD tables.
+    CanonVrd,
     Binary,
     /// A preview whose first byte the reference repairs.
     Image,
@@ -227,8 +229,7 @@ fn lookup(table: Table, tag: &str) -> Option<Info> {
             "Casio" | "FujiFilm" | "Kodak" | "KonicaMinolta" | "Nikon" | "Olympus" | "Panasonic"
             | "Pentax" | "Ricoh" | "Sigma" | "Sony",
         ) => (tag, Sub(Table::Unknown), Print::None, false),
-        // Canon VRD is camera work, which is paused
-        (Table::Canon, "VRD") => ("CanonVRD", Kind::Skipped, Print::None, false),
+        (Table::Canon, "VRD") => ("CanonVRD", Kind::CanonVrd, Print::None, false),
         _ => return None,
     };
     Some(Info {
@@ -1130,6 +1131,14 @@ impl<'a> Reader<'a> {
                     continue;
                 }
                 Kind::Skipped => continue,
+                Kind::CanonVrd => {
+                    crate::makernotes::canonvrd::block(
+                        &bytes,
+                        self.options.unknown_tags,
+                        self.output,
+                    );
+                    continue;
+                }
                 Kind::Binary => found = Value::Bytes(bytes.to_vec()),
                 Kind::Image => {
                     let mut image = bytes.to_vec();

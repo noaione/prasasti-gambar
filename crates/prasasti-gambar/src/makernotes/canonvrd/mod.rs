@@ -25,6 +25,22 @@ pub(crate) fn record_size(footer: &[u8]) -> Option<usize> {
     (size < 0x8000_0000).then_some(size)
 }
 
+/// ProcessCanonVRD over a block that holds a record at its end, as in MIE:
+/// nothing is read when the footer is not one.
+pub(crate) fn block(data: &[u8], unknown: bool, output: &mut Metadata) {
+    let size = data
+        .len()
+        .checked_sub(0x40)
+        .and_then(|at| record_size(&data[at..]));
+    match size.and_then(|size| data.len().checked_sub(size)) {
+        Some(start) => {
+            record(&data[start..], start as u64, unknown, output);
+        }
+        None if size.is_some() => warn(output, 0, "Bad CanonVRD trailer"),
+        None => {}
+    }
+}
+
 /// The reference's ProcessCanonVRD over a whole record: a 0x1c-byte
 /// header, blocks of a type and a size, then the footer. The edit blocks
 /// are big-endian.
@@ -386,5 +402,24 @@ mod tests {
             output.diagnostics[0].message,
             "Possibly corrupted VRD IHL data"
         );
+    }
+
+    #[test]
+    fn reads_a_record_at_the_end_of_a_block() {
+        let record = wrapped_dr4(b"IHL Created Optional Item Data");
+        let mut data = b"leading bytes".to_vec();
+        data.extend(&record);
+        let mut output = crate::Metadata::default();
+        super::block(&data, false, &mut output);
+        assert!(
+            output
+                .tags
+                .iter()
+                .any(|tag| tag.name() == "RawCodecVersion")
+        );
+        // a block without a footer reads nothing and warns about nothing
+        let mut output = crate::Metadata::default();
+        super::block(&record[..record.len() - 1], false, &mut output);
+        assert!(output.tags.is_empty() && output.diagnostics.is_empty());
     }
 }

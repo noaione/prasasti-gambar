@@ -186,9 +186,8 @@ pub(crate) fn read(
     {
         warnings.push(photoshop::STALE_IPTC_DIGEST.into());
     }
-    if kind == "TIFF"
-        && let Some(end) = tiff.image_end(end).filter(|&end| end <= len)
-    {
+    // the reference identifies trailers after every TIFF-based file
+    if let Some(end) = tiff.image_end(end).filter(|&end| end <= len) {
         let trailers = trailer::scan(input, end, len, false)?;
         warnings.extend(trailer::extract(
             input,
