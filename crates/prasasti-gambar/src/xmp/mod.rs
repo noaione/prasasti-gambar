@@ -1453,6 +1453,35 @@ pub(crate) fn extract_xisf(data: &[u8], output: &mut Metadata, structured: bool)
     extract_generic_xml(data, output, true, structured)
 }
 
+pub(crate) fn extract_named_xml(
+    data: &[u8],
+    output: &mut Metadata,
+    ignore: &[&str],
+    rename: impl Fn(String) -> String,
+) -> Vec<String> {
+    let data = decode(data);
+    let lookup = lookup();
+    let known = |prefix: &str| lookup.prefixes.contains_key(prefix);
+    let mut parser = Parser::new(&data, &lookup.uri2ns, &known);
+    parser.element(0, data.len(), &mut Vec::new());
+    for event in parser.events {
+        if let Event::Property(mut property) = event {
+            property
+                .props
+                .retain(|part| !ignore.contains(&part.as_str()));
+            if let Some((name, _, _)) = tag_id(&property.props) {
+                let name = rename(ucfirst(&name));
+                if !name.is_empty() {
+                    let value = text_value(&property.value);
+                    let value = convert_date(&value, true).unwrap_or(value);
+                    output.tags.push(Tag::new(Group::Xml, name, value.into()));
+                }
+            }
+        }
+    }
+    parser.warnings
+}
+
 fn extract_generic_xml(
     data: &[u8],
     output: &mut Metadata,

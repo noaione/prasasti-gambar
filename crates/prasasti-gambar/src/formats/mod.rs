@@ -16,6 +16,7 @@ mod fpx_charsets;
 mod fpx_doc;
 pub(crate) mod gif;
 pub(crate) mod heif;
+mod imaging_xml;
 pub(crate) mod indesign;
 mod itc;
 pub(crate) mod jpeg2000;

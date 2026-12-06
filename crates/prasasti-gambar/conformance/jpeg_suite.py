@@ -32,6 +32,14 @@ if TYPE_CHECKING:
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 TEST_DATA = "crates/metagambar/tests/data"
 LOCAL_FIXTURES = {
+    f"{TEST_DATA}/adjustments.nka": {
+        "sha256": "a3392d9329f263d5f4f20cd5550267d82a97e4201dc70f17c8a50fdab46adc3c",
+        "bytes": "127",
+    },
+    f"{TEST_DATA}/microscopy.lif": {
+        "sha256": "5875ed2be2eaebe4077017eb940b60db8a762766a8a02512548a1f468d349c2e",
+        "bytes": "565",
+    },
     f"{TEST_DATA}/picture-sequence.msf3": {
         "sha256": "68922faec1045426f7928d22a702c759da855710df285bb2e619579e726c5432",
         "bytes": "1068",
@@ -361,6 +369,9 @@ def file_kind(filename: str) -> tuple[str, str]:
         "dcm": ("DCM", "DICOM"),
         "fits": ("FITS", "FITS"),
         "itc": ("ITC", "ITC"),
+        "czi": ("CZI", "CZI"),
+        "lif": ("LIF", "LIF"),
+        "nka": ("NKA", "NKA"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1051,6 +1062,7 @@ def scenarios() -> list[Scenario]:
     return [
         *msf3_cases(),
         *dicom_cases(),
+        *imaging_xml_cases(),
         scenario_read(
             "itc-artwork",
             "ITC.itc",
@@ -3125,6 +3137,41 @@ def msf3_cases() -> list[Scenario]:
     return cases
 
 
+def imaging_xml_cases() -> list[Scenario]:
+    cases = []
+    for filename in ("ZISRAW.czi", "microscopy.lif", "adjustments.nka"):
+        name = Path(filename).suffix[1:]
+        reads = [
+            scenario_read(
+                f"{name}-{mode}",
+                filename,
+                f"jpeg-unstructured-{mode}",
+                include=("File:", "XML:"),
+                exclude=(),
+                metadata=name.upper(),
+            )
+            for mode in ("numeric", "display")
+        ]
+        reads.append(
+            scenario_edit(
+                f"{name}-write-refused",
+                filename,
+                ["-XMP:Title=Image"],
+                [set_tag("Title", "Image", "XMP")],
+                expected="rejected",
+                metadata=name.upper(),
+            )
+        )
+        if f"{TEST_DATA}/{filename}" in LOCAL_FIXTURES:
+            for scenario in reads:
+                scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+        cases.extend(reads)
+    cases.append(
+        scenario_read("czi-xml", "ZISRAW.czi", "binary", selector={"name": "XML", "group": "XML"}, metadata="CZI")
+    )
+    return cases
+
+
 def dicom_cases() -> list[Scenario]:
     include = ("File:", "DICOM:")
     cases = []
@@ -3234,6 +3281,11 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
         if scenario.case["format"] == "FITS":
             # ExifTool JSON moves repeated cards out of their physical order.
             observation["tags"].sort()
+        if scenario.case["format"] == "LIF":
+            observation["tags"] = [
+                [key, value[0] if key == "XML:TimeStampList" and isinstance(value, list) and len(value) == 1 else value]
+                for key, value in observation["tags"]
+            ]
 
 
 def without_exif(data: bytes, *, trailer_changes: bool = False, jfif: bool = False) -> bytes:

@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, dicom, fits, fpx, itc, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp,
-    qtif, raf, wpg, x3f, xcf,
+    cr3, crw, dicom, fits, fpx, imaging_xml, itc, kyocera, miff, mrw, openexr, photocd, pict, pmp,
+    png, psp, qtif, raf, wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -39,6 +39,7 @@ pub(crate) enum Format {
     Dicom(dicom::Header),
     Fits,
     Itc,
+    ImagingXml(imaging_xml::Format),
     Pfm,
 }
 
@@ -70,6 +71,9 @@ pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Opti
 }
 
 fn detect_head(head: &[u8]) -> Option<Format> {
+    if let Some(format) = imaging_xml::detect(head) {
+        return Some(Format::ImagingXml(format));
+    }
     if itc::detect(head) {
         return Some(Format::Itc);
     }
@@ -194,6 +198,7 @@ pub(crate) fn read(
         Format::Dicom(header) => dicom::read(input, header, options)?,
         Format::Fits => fits::read(input, options)?,
         Format::Itc => itc::read(input, options)?,
+        Format::ImagingXml(format) => imaging_xml::read(format, input, options)?,
         Format::Pfm => pfm(input, budget)?,
     };
     exif::composites(&mut output);
