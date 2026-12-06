@@ -69,9 +69,8 @@ DNG_DEFERRED = (
         )
     ),
 )
-# CR3 movie structure: the movie header, the tracks with their timed
-# metadata, the PRVW preview, mdat and the QuickTime composites wait for
-# the QuickTime movie support of milestone 4
+# CR3 movie structure stays with the paused camera work: the movie header,
+# timed track metadata, the PRVW preview, mdat and the QuickTime composites
 CR3_DEFERRED = (
     *DNG_DEFERRED,
     *(f"{group}:Track{number}:" for group in ("QuickTime", "MakerNotes", "File") for number in range(1, 5)),
@@ -367,19 +366,22 @@ def scenario_read(
         args.insert(0, f"-{tag}")
         if tag == "XML":
             args.insert(0, "-a")
+    extension, kind = file_kind(filename)
+    case: Case = {
+        "id": case_id,
+        "extension": extension,
+        "format": kind,
+        "metadata": metadata,
+        "operation": "read",
+        "profile": profile,
+        "expected": "read",
+        "fixtures": [f"t/images/{filename}"],
+        "args": args,
+    }
+    if unknown_tags:
+        case["unknown_tags"] = True
     return Scenario(
-        {
-            "id": case_id,
-            "extension": file_kind(filename)[0],
-            "format": file_kind(filename)[1],
-            "metadata": metadata,
-            "operation": "read",
-            "profile": profile,
-            "expected": "read",
-            "fixtures": [f"t/images/{filename}"],
-            "args": args,
-            **({"unknown_tags": True} if unknown_tags else {}),
-        },
+        case,
         include,
         exclude,
         binary=selector,
