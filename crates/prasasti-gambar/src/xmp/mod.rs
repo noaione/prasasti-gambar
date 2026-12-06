@@ -259,7 +259,7 @@ fn pdf_date(text: &str) -> String {
 
 /// The reference's `DecodeBase64`, which stops at the first character that
 /// is not base64 or white space.
-fn decode_base64(text: &str) -> Vec<u8> {
+pub(crate) fn decode_base64(text: &str) -> Vec<u8> {
     let mut bits = 0u32;
     let mut count = 0;
     let mut out = Vec::new();
@@ -767,7 +767,7 @@ fn standard_lang(lang: &str) -> String {
 }
 
 /// The reference's `ConvertXMPDate`, which turns ISO 8601 into EXIF form.
-fn convert_date(value: &str, unsure: bool) -> Option<String> {
+pub(crate) fn convert_date(value: &str, unsure: bool) -> Option<String> {
     let bytes = value.as_bytes();
     let digits = |range: std::ops::Range<usize>| {
         bytes

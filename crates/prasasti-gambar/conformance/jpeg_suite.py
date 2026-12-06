@@ -32,6 +32,14 @@ if TYPE_CHECKING:
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 TEST_DATA = "crates/metagambar/tests/data"
 LOCAL_FIXTURES = {
+    f"{TEST_DATA}/adjustments.onp": {
+        "sha256": "66140e59ab03ed1321c8a646fdcaa061687ea623b3b25676f0ccc54a69c9e0bd",
+        "bytes": "345",
+    },
+    f"{TEST_DATA}/binary.aae": {
+        "sha256": "b1204b7e0fb78e76771efe512b59d46fe14e205188b9464e811d372bf3fe07cd",
+        "bytes": "464",
+    },
     f"{TEST_DATA}/settings.cos": {
         "sha256": "95ad870b5352dfb8a34effd4afae3269bda304ffcb8dfeefd312ae9867355cff",
         "bytes": "3280",
@@ -383,6 +391,8 @@ def file_kind(filename: str) -> tuple[str, str]:
         "mrc": ("MRC", "MRC"),
         "cos": ("COS", "COS"),
         "newer": ("NEWER", "XML"),
+        "aae": ("AAE", "AAE"),
+        "onp": ("ONP", "ONP"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1074,6 +1084,7 @@ def scenarios() -> list[Scenario]:
         *msf3_cases(),
         *dicom_cases(),
         *imaging_xml_cases(),
+        *edit_sidecar_cases(),
         scenario_read(
             "itc-artwork",
             "ITC.itc",
@@ -3145,6 +3156,31 @@ def msf3_cases() -> list[Scenario]:
     for scenario in cases:
         scenario.case["metadata"] = "QuickTime"
         scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+    return cases
+
+
+def edit_sidecar_cases() -> list[Scenario]:
+    cases = []
+    for name, filename in (("aae", "PLIST.aae"), ("aae-binary", "binary.aae"), ("onp", "adjustments.onp")):
+        include = ("File:", "PLIST:", "JSON:")
+        scenarios = [
+            scenario_read(f"{name}-{mode}", filename, f"jpeg-unstructured-{mode}", include=include, exclude=())
+            for mode in ("display", "numeric")
+        ]
+        scenarios.append(
+            scenario_edit(
+                f"{name}-write-refused",
+                filename,
+                ["-XMP:Title=Image"],
+                [set_tag("Title", "Image", "XMP")],
+                expected="rejected",
+                include=include,
+            )
+        )
+        if f"{TEST_DATA}/{filename}" in LOCAL_FIXTURES:
+            for scenario in scenarios:
+                scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+        cases.extend(scenarios)
     return cases
 
 

@@ -9,6 +9,7 @@ mod boxes;
 mod cr3;
 mod crw;
 mod dicom;
+mod edit_sidecar;
 mod fits;
 pub(crate) mod flif;
 mod fpx;

@@ -13,6 +13,8 @@ enum Document {
     Svg,
     Inx,
     Cos,
+    Aae,
+    Onp,
     Xml,
 }
 
@@ -30,6 +32,14 @@ fn name_is(markup: &[u8], name: &[u8]) -> bool {
 /// Identifies the carrier by its opening markup. A declaration may precede
 /// SVG, RDF or an ordinary XML document.
 fn detect(data: &[u8]) -> Option<Document> {
+    if (data.starts_with(b"bplist00") || find(data, b"<plist").is_some())
+        && find(data, b"adjustmentBaseVersion").is_some()
+    {
+        return Some(Document::Aae);
+    }
+    if super::edit_sidecar::is_onp(data) {
+        return Some(Document::Onp);
+    }
     let mut head = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
     let mut xml = false;
     loop {
@@ -109,6 +119,8 @@ pub(crate) fn read(
     let data = xmp::decode(&contents(input, options.max_metadata_bytes)?);
     let document = detect(&data).ok_or(Error::UnsupportedFormat)?;
     let (kind, mime) = match document {
+        Document::Aae => return super::edit_sidecar::read_aae(&data, options),
+        Document::Onp => return super::edit_sidecar::read_onp(&data, options),
         // the reference names a document declaring Nikon's settings namespace NXD
         Document::Xmp
             if find(&data, b"=\"http://ns.nikon.com/BASIC_PARAM").is_some()
@@ -176,7 +188,9 @@ pub(crate) fn rewrite(
                 Some(Document::Xmp) => {}
                 Some(Document::Svg) => return Err(Error::UnsafeRewrite("writing SVG metadata")),
                 Some(Document::Inx) => return Err(Error::UnsafeRewrite("writing INX metadata")),
-                Some(Document::Cos) => return Err(Error::UnsafeRewrite("read-only raster image")),
+                Some(Document::Cos | Document::Aae | Document::Onp) => {
+                    return Err(Error::UnsafeRewrite("read-only raster image"));
+                }
                 Some(Document::Xml) => {
                     return Err(Error::UnsafeRewrite("writing non-RDF XML metadata"));
                 }

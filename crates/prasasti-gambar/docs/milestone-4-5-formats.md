@@ -90,7 +90,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Apple Photos edit PLIST. |
+| `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Implemented. Reads XML and binary Photos property lists and their compressed adjustment data. |
 | `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | Implemented. Reads preamble-free ACR-NEMA using the shared DICOM catalog. |
 | `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Reads Capture One key/value settings and extracts binary color corrections. |
 | `CZI` | `R--` | `CZI` | Zeiss Integrated Software RAW | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads GUIDs, the embedded XML block and flattened microscopy tags. |
@@ -106,7 +106,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the image header and FEI1/FEI2 records, with optional per-frame extraction. |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Capture One settings with the reference XML file type. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Implemented. Reads the embedded Nikon NX Studio adjustment XML. |
-| `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | ON1 JSON preset sidecar. |
+| `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | Implemented. Reads ON1 JSON settings and embedded property lists. |
 | `PFM` | `R--` | `Font,PFM2` | Portable FloatMap HDR image / Printer Font Metrics | HDR raster image (PFM2) / font metric | `applicable` | Implemented for Portable FloatMap HDR raster (`PFM2`). Printer font metrics are outside the inventory scope. |
 
 ### milestone 5 — not applicable (144)
