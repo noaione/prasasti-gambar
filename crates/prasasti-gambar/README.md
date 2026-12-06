@@ -13,7 +13,7 @@ blocks without decoding pixel data or shelling out to external binaries.
 - **Metadata families:** EXIF (`IFD0`, `ExifIFD`, `GPS`, `InteropIFD`, `IFD1`,
   `SubIFD`), IPTC-IIM, Photoshop IRB (including `IPTCDigest`), XMP / Extended XMP
   (including structures, lists, lang-alt, and shifts), ICC profiles, JUMBF/C2PA,
-  vendor MakerNotes, and ExifTool-compatible composites.
+  SEAL (read), vendor MakerNotes, and ExifTool-compatible composites.
 - **Writable still images:** JPEG (`MPO`, `JPS`), Classic TIFF, DNG (self-contained
   private data), HD Photo / JPEG XR, PNG / APNG / MNG / JNG, GIF, WebP,
   JPEG 2000 (`JP2`, `JPH`, `JPM`), JPEG XL (container and wrapped codestreams),
@@ -23,7 +23,8 @@ blocks without decoding pixel data or shelling out to external binaries.
   `FotoStation`, `PhotoMechanic`, `Vivo`).
 - **Read-only formats:** legacy rasters and HDR formats (`BMP`, `ICO`, `CUR`,
   `PCX`, `BPG`, `PGF`, `HDR`, `OpenEXR`, `XCF`, `DPX`, `MIFF`, `XISF`, `WPG`,
-  `PSP`, `PCD`, `PMP`, `PICT`, `QTIF`), BigTIFF, bare `J2C`, camera RAW
+  `PSP`, `PCD`, `PMP`, `PICT`, `QTIF`), `MSF3` image sequences,
+  BigTIFF, bare `J2C`, camera RAW
   (`CR3`, `CRW`, `RAF`, `MRW`, `X3F`, and TIFF-based RAW variants), `SVG`/`INX`/`XML`,
   and OLE2/FlashPix compound documents.
 

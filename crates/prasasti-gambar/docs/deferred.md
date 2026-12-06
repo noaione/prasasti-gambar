@@ -84,7 +84,7 @@ removal (`-Trailer:All=` on JPEG and TIFF, including odd-strip padding), stacked
 MIE/AFCP and OnePlus/AFCP layouts, Vivo `HDRImage` and `JSONInfo`, Samsung
 `QDIO` audio offset relocation and trailer tags, TIFF reads that stop at a Vivo
 or OnePlus footer, and the unknown-data scan boundary. ID3 inside MIE `Meta`
-waits for Milestone 4, and camera-specific trailers (`CanonVRD`, `Insta360`,
+waits for an audio metadata reader, and camera-specific trailers (`CanonVRD`, `Insta360`,
 `NikonApp`) remain paused in [paused camera work](#5-paused-camera-work).
 
 ## 3. tiff precedence
@@ -158,8 +158,7 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
   [jpeg_suite.py](../conformance/jpeg_suite.py) lists them. Remove each
   from the list as it is fixed.
 - **CR3 movie structure.** The movie header, tracks, Canon timed metadata
-  (CTMD), PRVW and `mdat` share milestone 4 QuickTime infrastructure and
-  stay paused with CR3 (`src/formats/cr3.rs`).
+  (CTMD), PRVW and `mdat` stay paused with CR3 (`src/formats/cr3.rs`).
 - **CanonVRD**: of a CRW's VRD trailer only the XMP block is read; the
   Digital Photo Professional edit data is not decoded
   (`src/formats/crw.rs` `vrd`).
