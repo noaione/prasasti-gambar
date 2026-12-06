@@ -333,7 +333,7 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
             // ExifTool's binary output is the space-separated decimal table.
             if let Some(bytes) = &tag.stored {
                 let mut text = String::new();
-                for word in bytes.chunks_exact(2) {
+                for word in bytes.as_chunks::<2>().0 {
                     if !text.is_empty() {
                         text.push(' ');
                     }
@@ -388,7 +388,9 @@ fn reference_values(tag: &mut Tag, id: u16, flags: u8) {
         )),
         0xc763 => Some(Value::Text(
             stored
-                .chunks_exact(8)
+                .as_chunks::<8>()
+                .0
+                .iter()
                 .map(|code| {
                     code.iter()
                         .map(|byte| format!("{byte:02x}"))
