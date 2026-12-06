@@ -162,7 +162,6 @@ pub(crate) fn read(
         output.diagnostics.extend(manifest.diagnostics);
     }
     crate::exif::composites(&mut output);
-    crate::iptc::composites(&mut output);
     Ok(output)
 }
 

@@ -528,7 +528,6 @@ pub(crate) fn read(
     walk(ps, found, &mut output, options);
     composites(&mut output);
     crate::exif::composites(&mut output);
-    crate::iptc::composites(&mut output);
     Ok(output)
 }
 

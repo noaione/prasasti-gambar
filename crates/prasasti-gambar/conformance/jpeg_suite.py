@@ -3861,6 +3861,11 @@ def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
             scenario.case["format"] = NATIVE_RAW_TYPES.get(Path(path).name, scenario.case["extension"])
             cases.append(scenario)
         for suffix, tag, group in {
+            "1958-tif": (
+                ("tone-curve-table", "ToneCurveTable", "MakerNotes"),
+                ("white-balance-table", "WhiteBalanceTable", "MakerNotes"),
+                ("tone-curve-matching", "ToneCurveMatching", "MakerNotes"),
+            ),
             "3381-nrw": (("thumbnailimage", "ThumbnailImage", "IFD0"), ("otherimage", "OtherImage", "SubIFD")),
             "7317-dng": (("linearization", "LinearizationTable", "IFD0"),),
         }.get(stem, ()):

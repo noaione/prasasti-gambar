@@ -44,6 +44,53 @@ pub(super) fn camera_info_timestamp(words: &[i64]) -> Option<String> {
     })
 }
 
+fn long_table(value: Value) -> Value {
+    let words = value.to_string();
+    if words.len() > 64 {
+        Value::Bytes(words.into_bytes())
+    } else {
+        value
+    }
+}
+
+fn print_af_points_1d(data: &[u8]) -> String {
+    let Some((&selected, mask)) = data.split_first().filter(|(_, mask)| mask.len() == 7) else {
+        return "Unknown".into();
+    };
+    const POINTS: &[u8] = &[
+        0, 0, 0x04, 0x06, 0x08, 0x0a, 0x0c, 0x0e, 0x10, 0, 0, 0x21, 0x23, 0x25, 0x27, 0x29, 0x2b,
+        0x2d, 0x2f, 0x31, 0x33, 0x40, 0x42, 0x44, 0x46, 0x48, 0x4a, 0x4c, 0x4d, 0x50, 0x52, 0x54,
+        0x61, 0x63, 0x65, 0x67, 0x69, 0x6b, 0x6d, 0x6f, 0x71, 0x73, 0, 0, 0x84, 0x86, 0x88, 0x8a,
+        0x8c, 0x8e, 0x90, 0, 0, 0, 0, 0,
+    ];
+    let mut row = b'\0';
+    let mut column = 0;
+    let mut active = Vec::new();
+    let mut focusing = if selected == 0xff {
+        "Auto".into()
+    } else {
+        format!("Unknown (0x{selected:02x})")
+    };
+    for (bit, (&point, &next_row)) in POINTS
+        .iter()
+        .zip(b"  AAAAAAA  BBBBBBBBBBCCCCCCCCCCCDDDDDDDDDD  EEEEEEE     ")
+        .enumerate()
+    {
+        if row != next_row {
+            row = next_row;
+            column = 0;
+        }
+        column += 1;
+        if point == selected {
+            focusing = format!("{}{column}", char::from(row));
+        }
+        if mask[bit / 8] & (1 << (bit % 8)) != 0 {
+            active.push(format!("{}{column}", char::from(row)));
+        }
+    }
+    format!("{focusing} ({})", active.join(","))
+}
+
 pub(super) fn camera_iso(code: i64) -> Option<Value> {
     if code == 0x7fff {
         return None;

@@ -11,7 +11,7 @@ pub(super) mod soft;
 pub(super) mod trailer;
 mod write;
 
-use crate::{exif, icc, iptc, photoshop, xmp};
+use crate::{exif, icc, photoshop, xmp};
 
 pub(crate) use write::rewrite;
 
@@ -610,7 +610,6 @@ pub(crate) fn read(
     }
     exif::composites(&mut output);
     app_state.composites(&mut output);
-    iptc::composites(&mut output);
     Ok(output)
 }
 

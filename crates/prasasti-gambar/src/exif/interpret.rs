@@ -888,7 +888,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     // Canon and Phase One RAW files give the image size in ExifIFD
     let exif_size = get(Group::File, "FileType")
         .is_some_and(
-            |tag| matches!(tag.value(), Value::Text(kind) if kind == "CR2" || kind == "IIQ"),
+            |tag| matches!(tag.value(), Value::Text(kind) if matches!(kind.as_str(), "CR2" | "IIQ" | "Canon 1D RAW")),
         )
         .then(|| {
             let size = |name| as_number(Group::ExifIfd, name).filter(|value| *value != 0.0);
@@ -1180,6 +1180,11 @@ pub(crate) fn composites(output: &mut Metadata) {
             .into_iter()
             .map(|(key, tag)| (1, key, tag)),
     );
+    tags.extend(
+        crate::iptc::composites(output)
+            .into_iter()
+            .map(|(key, tag)| (1, key, tag)),
+    );
     // FlashPix's PreviewImage: the JPEG inside ScreenNail, in its group
     if let Some(nail) = output.get(&TagSelector::named("ScreenNail"))
         && let Value::Bytes(bytes) = nail.value()
@@ -1212,6 +1217,18 @@ pub(crate) fn composites(output: &mut Metadata) {
     rest.sort_by_key(|(key, _)| *key);
     output.tags.extend(built);
     output.tags.extend(rest.into_iter().map(|(_, tag)| tag));
+    if output
+        .get(&TagSelector::named("DateTimeOriginal"))
+        .is_none()
+        && let Some(created) =
+            output.get(&TagSelector::qualified(Group::Composite, "DateTimeCreated"))
+    {
+        output.tags.push(Tag::new(
+            Group::Composite,
+            "DateTimeOriginal",
+            created.value().clone(),
+        ));
+    }
 }
 
 /// The Composite tags built so far and those waiting for the scheduler.
@@ -1259,6 +1276,9 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
     }
     if any(&|tag| tag.group == Group::Xmp) {
         modules.push("XMP");
+    }
+    if any(&|tag| tag.group == Group::Iptc) {
+        modules.push("IPTC");
     }
     if any(&|tag| tag.family() == "FlashPix") {
         modules.push("FlashPix");

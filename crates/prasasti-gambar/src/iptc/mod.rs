@@ -39,7 +39,7 @@ fn warn(warnings: &mut Vec<String>, message: &str) {
 
 /// Adds the reference's IPTC date/time composites and the EXIF
 /// `DateTimeOriginal` fallback it builds from them.
-pub(crate) fn composites(output: &mut Metadata) {
+pub(crate) fn composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
     let value = |name: &str| {
         output
             .get(&crate::TagSelector::qualified(Group::Iptc, name))
@@ -48,22 +48,19 @@ pub(crate) fn composites(output: &mut Metadata) {
     let pair = |date: &str, time: &str| Some(format!("{} {}", value(date)?, value(time)?));
     let created = pair("DateCreated", "TimeCreated");
     let digital = pair("DigitalCreationDate", "DigitalCreationTime");
-    let original = output
-        .get(&crate::TagSelector::named("DateTimeOriginal"))
-        .is_none()
-        .then(|| created.clone())
-        .flatten();
-    for (name, value) in [
-        ("DateTimeCreated", created),
-        ("DigitalCreationDateTime", digital),
-        ("DateTimeOriginal", original),
-    ] {
-        if let Some(value) = value {
-            output
-                .tags
-                .push(Tag::new(Group::Composite, name, Value::Text(value)));
-        }
-    }
+    [
+        ("IPTC-DateTimeCreated", "DateTimeCreated", created),
+        (
+            "IPTC-DigitalCreationDateTime",
+            "DigitalCreationDateTime",
+            digital,
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(key, name, value)| {
+        Some((key, Tag::new(Group::Composite, name, Value::Text(value?))))
+    })
+    .collect()
 }
 
 /// Reformats `YYYYMMDD` dates and `HHMMSS+HHMM` times with colons.

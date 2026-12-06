@@ -8,7 +8,7 @@ use std::ops::Range;
 use super::blocks::{self, Family, compress, decompress};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
-    WriteOptions, WriteReport, exif, iptc, photoshop, xmp,
+    WriteOptions, WriteReport, exif, photoshop, xmp,
 };
 
 const PNG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
@@ -356,7 +356,6 @@ pub(crate) fn read(
         );
     }
     exif::composites(&mut output);
-    iptc::composites(&mut output);
     Ok(output)
 }
 

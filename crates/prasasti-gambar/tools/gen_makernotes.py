@@ -144,6 +144,15 @@ PORTS: dict[str, tuple[str, str]] = {
         'print_picture_control($I, "Normal", "%+d")',
         "text",
     ),
+    r"length($val) > 64 ? \$val : $val": ("long_table($V.clone())", "value"),
+    "Image::ExifTool::Canon::PrintAFPoints1D($val)": (
+        "print_af_points_1d(e.block.data())",
+        "text",
+    ),
+    "sub Image::ExifTool::CanonCustom::ConvertPfn": (
+        'match $I { 0 => "Off".into(), 1 => "On".into(), value => format!("On ({value})") }',
+        "text",
+    ),
     'Image::ExifTool::Nikon::PrintPC($val,"None")': (
         'print_picture_control($I, "None", "%+d")',
         "text",
@@ -1441,6 +1450,8 @@ class Generator:
 
     def translate(self, code: str, data: str, count: str) -> str | None:
         code = code.strip().replace("$self->{", "$$self{")
+        if code == 'GetByteOrder() eq "MM"' and data.startswith("r."):
+            return "r.order == ByteOrder::Big"
         if code == r"$$valPt =~ /^02(\d{2})/ and $1 < 11":
             return f"early_color_balance({data})"
         while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):

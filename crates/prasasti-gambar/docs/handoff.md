@@ -37,6 +37,10 @@ The upstream `Lytro.lfp` fixture matches in `lfp-numeric`, `lfp-display`,
 `lfp-json` and `lfp-write-refused`. The
 `reads_lfr_alias_and_embedded_lytro_preview` test covers the LFR alias with
 an added JPEG preview that ExifTool extracts byte for byte.
+Both `native-raw-1958-tif-{numeric,display}` cases match the EOS-1D
+capture, including its full-resolution dimensions and IPTC composite order.
+The three corresponding binary cases check the tone curve table, white
+balance table and tone curve matching data by SHA-256.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to

@@ -229,7 +229,6 @@ pub(crate) fn read(
             message,
         }));
     exif::composites(&mut output);
-    iptc::composites(&mut output);
     Ok(output)
 }
 

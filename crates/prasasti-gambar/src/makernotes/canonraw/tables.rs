@@ -3,7 +3,6 @@
 use std::sync::LazyLock;
 
 use super::records;
-use crate::Value;
 use crate::makernotes::canon::{
     aperture, camera_iso, ev, exposure, iso, optical_zoom, self_timer, target_exposure_known,
 };
@@ -13,6 +12,7 @@ use crate::makernotes::convert::{
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, label_hex};
 use crate::number::{general, perl};
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::Layout;
 use crate::makernotes::detect::Table;
@@ -473,6 +473,10 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if MODEL_4.is_match(cx.model) {
         if let Some(v) = r.u32(2) {
             out.add("FileNumber", v);
+        }
+    } else if r.order == ByteOrder::Big {
+        if let Some(v) = r.u32(2) {
+            out.add("ShutterCount", v);
         }
     } else if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u32(2)

@@ -3,16 +3,16 @@
 use std::sync::LazyLock;
 
 use super::{
-    aperture, camera_info_timestamp, camera_iso, ev, exposure, firmware, iso, optical_zoom,
-    self_timer, target_exposure_known,
+    aperture, camera_info_timestamp, camera_iso, ev, exposure, firmware, iso, long_table,
+    optical_zoom, print_af_points_1d, self_timer, target_exposure_known,
 };
-use crate::Value;
 use crate::makernotes::convert::{
     decode_bits, exposure_time, file_number, focus_distance, integers, plus_sign, print_fraction,
     print_parameter, unix_time,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, label_hex, whole};
 use crate::number::{general, perl};
+use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -9418,6 +9418,10 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         if let Some(v) = r.u32(2) {
             out.add("FileNumber", v);
         }
+    } else if r.order == ByteOrder::Big {
+        if let Some(v) = r.u32(2) {
+            out.add("ShutterCount", v);
+        }
     } else if MODEL_23.is_match(cx.model)
         && let Some(v) = r.u32(2)
     {
@@ -10172,7 +10176,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             file_info(e.block, cx, out);
         }
         0x0094 => {
-            out.add("AFPointsInFocus1D", e.value());
+            let printed = print_af_points_1d(e.block.data());
+            out.add("AFPointsInFocus1D", e.value()).set_print(printed);
         }
         0x0095 => {
             let v = e.text();
@@ -10202,16 +10207,24 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             processing(e.block, cx, out);
         }
         0x00a1 => {
-            out.add("ToneCurveTable", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("ToneCurveTable", e.value()).set_value(value);
         }
         0x00a2 => {
-            out.add("SharpnessTable", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("SharpnessTable", e.value()).set_value(value);
         }
         0x00a3 => {
-            out.add("SharpnessFreqTable", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("SharpnessFreqTable", e.value()).set_value(value);
         }
         0x00a4 => {
-            out.add("WhiteBalanceTable", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("WhiteBalanceTable", e.value()).set_value(value);
         }
         0x00a9 => {
             color_balance(e.block, cx, out);
@@ -10229,10 +10242,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             modified_info(e.block, cx, out);
         }
         0x00b2 => {
-            out.add("ToneCurveMatching", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("ToneCurveMatching", e.value()).set_value(value);
         }
         0x00b3 => {
-            out.add("WhiteBalanceMatching", e.value());
+            let v = e.value();
+            let value = long_table(v.clone());
+            out.add("WhiteBalanceMatching", e.value()).set_value(value);
         }
         0x00b4 => {
             if let Some(v) = e.int() {
@@ -12814,119 +12831,264 @@ pub(super) fn canon_custom_personal_func_values(r: Block, _cx: &mut Context, out
 pub(super) fn canon_custom_personal_funcs(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PF0CustomFuncRegistration
     if let Some(v) = r.u16(2) {
-        out.add("PF0CustomFuncRegistration", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF0CustomFuncRegistration", v).set_print(printed);
     }
     // PF1DisableShootingModes
     if let Some(v) = r.u16(4) {
-        out.add("PF1DisableShootingModes", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF1DisableShootingModes", v).set_print(printed);
     }
     // PF2DisableMeteringModes
     if let Some(v) = r.u16(6) {
-        out.add("PF2DisableMeteringModes", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF2DisableMeteringModes", v).set_print(printed);
     }
     // PF3ManualExposureMetering
     if let Some(v) = r.u16(8) {
-        out.add("PF3ManualExposureMetering", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF3ManualExposureMetering", v).set_print(printed);
     }
     // PF4ExposureTimeLimits
     if let Some(v) = r.u16(10) {
-        out.add("PF4ExposureTimeLimits", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF4ExposureTimeLimits", v).set_print(printed);
     }
     // PF5ApertureLimits
     if let Some(v) = r.u16(12) {
-        out.add("PF5ApertureLimits", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF5ApertureLimits", v).set_print(printed);
     }
     // PF6PresetShootingModes
     if let Some(v) = r.u16(14) {
-        out.add("PF6PresetShootingModes", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF6PresetShootingModes", v).set_print(printed);
     }
     // PF7BracketContinuousShoot
     if let Some(v) = r.u16(16) {
-        out.add("PF7BracketContinuousShoot", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF7BracketContinuousShoot", v).set_print(printed);
     }
     // PF8SetBracketShots
     if let Some(v) = r.u16(18) {
-        out.add("PF8SetBracketShots", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF8SetBracketShots", v).set_print(printed);
     }
     // PF9ChangeBracketSequence
     if let Some(v) = r.u16(20) {
-        out.add("PF9ChangeBracketSequence", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF9ChangeBracketSequence", v).set_print(printed);
     }
     // PF10RetainProgramShift
     if let Some(v) = r.u16(22) {
-        out.add("PF10RetainProgramShift", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF10RetainProgramShift", v).set_print(printed);
     }
     // PF13DrivePriority
     if let Some(v) = r.u16(28) {
-        out.add("PF13DrivePriority", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF13DrivePriority", v).set_print(printed);
     }
     // PF14DisableFocusSearch
     if let Some(v) = r.u16(30) {
-        out.add("PF14DisableFocusSearch", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF14DisableFocusSearch", v).set_print(printed);
     }
     // PF15DisableAFAssistBeam
     if let Some(v) = r.u16(32) {
-        out.add("PF15DisableAFAssistBeam", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF15DisableAFAssistBeam", v).set_print(printed);
     }
     // PF16AutoFocusPointShoot
     if let Some(v) = r.u16(34) {
-        out.add("PF16AutoFocusPointShoot", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF16AutoFocusPointShoot", v).set_print(printed);
     }
     // PF17DisableAFPointSel
     if let Some(v) = r.u16(36) {
-        out.add("PF17DisableAFPointSel", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF17DisableAFPointSel", v).set_print(printed);
     }
     // PF18EnableAutoAFPointSel
     if let Some(v) = r.u16(38) {
-        out.add("PF18EnableAutoAFPointSel", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF18EnableAutoAFPointSel", v).set_print(printed);
     }
     // PF19ContinuousShootSpeed
     if let Some(v) = r.u16(40) {
-        out.add("PF19ContinuousShootSpeed", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF19ContinuousShootSpeed", v).set_print(printed);
     }
     // PF20LimitContinousShots
     if let Some(v) = r.u16(42) {
-        out.add("PF20LimitContinousShots", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF20LimitContinousShots", v).set_print(printed);
     }
     // PF21EnableQuietOperation
     if let Some(v) = r.u16(44) {
-        out.add("PF21EnableQuietOperation", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF21EnableQuietOperation", v).set_print(printed);
     }
     // PF23SetTimerLengths
     if let Some(v) = r.u16(48) {
-        out.add("PF23SetTimerLengths", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF23SetTimerLengths", v).set_print(printed);
     }
     // PF24LightLCDDuringBulb
     if let Some(v) = r.u16(50) {
-        out.add("PF24LightLCDDuringBulb", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF24LightLCDDuringBulb", v).set_print(printed);
     }
     // PF25DefaultClearSettings
     if let Some(v) = r.u16(52) {
-        out.add("PF25DefaultClearSettings", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF25DefaultClearSettings", v).set_print(printed);
     }
     // PF26ShortenReleaseLag
     if let Some(v) = r.u16(54) {
-        out.add("PF26ShortenReleaseLag", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF26ShortenReleaseLag", v).set_print(printed);
     }
     // PF27ReverseDialRotation
     if let Some(v) = r.u16(56) {
-        out.add("PF27ReverseDialRotation", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF27ReverseDialRotation", v).set_print(printed);
     }
     // PF28NoQuickDialExpComp
     if let Some(v) = r.u16(58) {
-        out.add("PF28NoQuickDialExpComp", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF28NoQuickDialExpComp", v).set_print(printed);
     }
     // PF29QuickDialSwitchOff
     if let Some(v) = r.u16(60) {
-        out.add("PF29QuickDialSwitchOff", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF29QuickDialSwitchOff", v).set_print(printed);
     }
     // PF30EnlargementMode
     if let Some(v) = r.u16(62) {
-        out.add("PF30EnlargementMode", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF30EnlargementMode", v).set_print(printed);
     }
     // PF31OriginalDecisionData
     if let Some(v) = r.u16(64) {
-        out.add("PF31OriginalDecisionData", v);
+        let printed = match v {
+            0 => "Off".into(),
+            1 => "On".into(),
+            value => format!("On ({value})"),
+        };
+        out.add("PF31OriginalDecisionData", v).set_print(printed);
     }
 }
 

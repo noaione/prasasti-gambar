@@ -179,7 +179,7 @@ extraction. The separate `native-raw-7795-mrw-artist` write case also matches.
 | `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `2908.gpr`, `3221.sr2`, `3255.arq`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
 | `7317.dng` | match | grouped reads and `native-raw-7317-dng-linearization` binary digest match |
 | `7795.mrw` | match | none |
-| `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
+| `1958.tif` | match | grouped reads and three extracted Canon tables match |
 | `2102.cr2` | match | none |
 | `2239.pef` | match | none |
 | `3381.nrw` | match | grouped reads and both extracted image payloads match |

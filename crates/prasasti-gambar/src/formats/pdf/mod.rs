@@ -35,7 +35,6 @@ pub(crate) fn read(
     let mut output = reader.output;
     super::postscript::composites(&mut output);
     crate::exif::composites(&mut output);
-    crate::iptc::composites(&mut output);
     Ok(output)
 }
 
