@@ -352,7 +352,9 @@ fn property(output: &mut Metadata, key: &str, text: String, unknown: bool) {
         "RESOLUTION" => lookup(&text, &[("LOW", "Low"), ("MED", "Medium"), ("HI", "High")]),
         "LENSMODEL" => Some(if let Ok(id) = i64::from_str_radix(&text, 16) {
             value = id.into();
-            makernotes::sigma_lens(id).map_or_else(|| format!("Unknown (0x{id:x})"), str::to_owned)
+            makernotes::SIGMA_LENSES
+                .get(&id.to_string())
+                .map_or_else(|| format!("Unknown (0x{id:x})"), str::to_owned)
         } else {
             format!("Unknown ({text})")
         }),

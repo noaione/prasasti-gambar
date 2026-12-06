@@ -15,6 +15,8 @@ mod ge;
 mod jvc;
 mod kodak;
 mod layout;
+mod lens;
+mod lens_tables;
 mod minolta;
 mod minoltaraw;
 mod motorola;
@@ -27,7 +29,10 @@ mod plist;
 mod ricoh;
 mod sanyo;
 mod sigma;
-pub(crate) use sigma::lens_type as sigma_lens;
+use canon::LENS_TYPE as CANON_LENSES;
+pub(crate) use lens::{LensTable, lens_id};
+pub(crate) use sigma::LENS_TYPE as SIGMA_LENSES;
+use sony::LENS_TYPE2 as SONY_E_LENSES;
 mod sony;
 mod vendors;
 
@@ -188,6 +193,32 @@ pub(crate) fn composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
         );
         tag.display = Some(if manual { "Off" } else { "On" }.into());
         tags.push(("Nikon-AutoFocus", tag));
+    }
+    // Nikon's LensID: the raw lens data as hex bytes, named by its table
+    let any = |name: &str| output.get(&crate::TagSelector::named(name));
+    let nikon = [
+        find("Nikon", "LensIDNumber"),
+        any("LensFStops"),
+        any("MinFocalLength"),
+        any("MaxFocalLength"),
+        any("MaxApertureAtMinFocal"),
+        any("MaxApertureAtMaxFocal"),
+        any("MCUVersion"),
+        find("Nikon", "LensType"),
+    ];
+    if nikon.iter().all(Option::is_some) {
+        let id = nikon
+            .iter()
+            .flatten()
+            .map(|tag| format!("{:02X}", tag.raw_value().as_f64().unwrap_or(0.0) as i64))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let display = lens_tables::NIKON_LENS_IDS
+            .get(&id)
+            .map_or_else(|| format!("Unknown ({id})"), str::to_owned);
+        let mut tag = Tag::new(Group::Composite, "LensID", id.into());
+        tag.display = Some(display);
+        tags.push(("Nikon-LensID", tag));
     }
     if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
         let mut tag = Tag::new(
@@ -637,9 +668,48 @@ pub(super) struct Tags<'a> {
     group: &'static str,
     pub make: &'a str,
     pub unknown: bool,
+    /// Tags whose value the reference divides by a later member at output.
+    late: Vec<(usize, &'static str)>,
+}
+
+impl Drop for Tags<'_> {
+    /// The reference's `$val / ($$self{Member} || 1)` value conversions,
+    /// with the print re-applied to the divided value.
+    fn drop(&mut self) {
+        for (index, member) in std::mem::take(&mut self.late) {
+            // shortcut: the member as this note set it last; a later note of
+            // the same file setting it again is not seen
+            let divisor = self.output.tags[self.first..]
+                .iter()
+                .rev()
+                .find(|tag| tag.name() == member)
+                .and_then(|tag| tag.raw_value().as_f64())
+                .filter(|divisor| *divisor != 0.0)
+                .unwrap_or(1.0);
+            let Some(tag) = self.output.tags.get_mut(index) else {
+                continue;
+            };
+            let raw = tag.raw_value().to_string();
+            let Some(value) = tag.raw_value().as_f64() else {
+                continue;
+            };
+            let divided = crate::number::perl(value / divisor);
+            if let Some(display) = &tag.display
+                && let Some(rest) = display.strip_prefix(&raw)
+            {
+                tag.display = Some(format!("{divided}{rest}"));
+            }
+            tag.converted = Some(Value::Float(value / divisor));
+        }
+    }
 }
 
 impl<'a> Tags<'a> {
+    /// Divides the tag just added by `member` once the note is read.
+    pub fn divide_later(&mut self, member: &'static str) {
+        self.late.push((self.output.tags.len() - 1, member));
+    }
+
     pub fn with_group(&mut self, group: &'static str, read: impl FnOnce(&mut Self)) {
         let previous = std::mem::replace(&mut self.group, group);
         read(self);
@@ -659,6 +729,7 @@ impl<'a> Tags<'a> {
             group,
             make,
             unknown,
+            late: Vec::new(),
         }
     }
 
@@ -697,6 +768,11 @@ impl Tag {
 
     pub(super) fn set_print(&mut self, printed: impl Into<String>) -> &mut Self {
         self.display = Some(clean(&printed.into()));
+        self
+    }
+
+    pub(super) fn set_lens(&mut self, lenses: LensTable) -> &mut Self {
+        self.lenses = Some(lenses);
         self
     }
 }

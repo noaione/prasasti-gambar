@@ -52,6 +52,8 @@ VENDORS = {
     "minoltaraw": ["MinoltaRaw::PRD", "MinoltaRaw::WBG", "MinoltaRaw::RIF"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
+# the tags whose lookup the LensID composite reads, with every alternative
+LENS_TAGS = {"LensType", "LensType2", "LensType3", "RFLensType"}
 # vendors whose tables reach another vendor's, by the vendor that lends its
 # hand-written ports
 LENDERS = {"canonraw": "canon"}
@@ -1009,6 +1011,8 @@ class Generator:
 
     def lookup(self, mapping: dict[str, str], name: str) -> tuple[str, bool]:
         """A `match` function for a lookup table, and whether its keys are integers."""
+        if name in LENS_TAGS:
+            return self.lens_lookup(mapping, name), False
         integral = [key for key in mapping if re.fullmatch(r"-?\d+", key)]
         numeric = bool(integral) and len(integral) >= len(mapping) * 0.9
         # fractional keys only serve the reference's OTHER lens matching
@@ -1029,16 +1033,42 @@ class Generator:
                 f"{k if numeric else text(k)} => {text(label)}," for k, label in entries
             )
             argument = "value: i64" if numeric else "value: &str"
-            visibility = (
-                "pub(crate) "
-                if self.vendor == "sigma" and function == "lens_type"
-                else ""
-            )
             self.lookup_code.append(
-                f"{visibility}fn {function}({argument}) -> Option<&'static str> {{\n"
+                f"fn {function}({argument}) -> Option<&'static str> {{\n"
                 f"Some(match value {{\n{arms}\n_ => return None,\n}})\n}}\n"
             )
         return self.lookups[key], numeric
+
+    def lens_lookup(self, mapping: dict[str, str], name: str) -> str:
+        """A lens table as sorted (key, lens) data, every key kept: the
+        LensID composite looks up a type's alternatives `<type>.1`, `.2`."""
+        entries = tuple(sorted(mapping.items(), key=lambda item: item[0].encode()))
+        key = ("lens", entries)
+        if key not in self.lookups:
+            function = snake(name)
+            while function in self.lookups.values() or function in self.names.values():
+                function += "_"
+            self.lookups[key] = function
+            rows = "\n".join(f"({text(k)}, {text(label)})," for k, label in entries)
+            self.lookup_code.append(
+                f"pub(crate) static {function.upper()}: LensTable = LensTable(&[\n{rows}\n]);\n"
+                f"fn {function}(value: &str) -> Option<&'static str> {{\n"
+                f"{function.upper()}.get(value)\n}}\n"
+            )
+        return self.lookups[key]
+
+    def lens_table(self, info: dict[str, Any]) -> str | None:
+        """The static lens table a LensType tag prints with, if any."""
+        conv = info.get("printconv")
+        if (
+            info["name"] not in LENS_TAGS
+            or not isinstance(conv, dict)
+            or "map" not in conv
+        ):
+            return None
+        if not conv["map"]:
+            return None
+        return self.lens_lookup(conv["map"], info["name"]).upper()
 
     def printed_lookup(
         self, conv: dict[str, Any], value: Value, name: str, hex_flag: bool
@@ -1339,7 +1369,21 @@ class Generator:
         self.raw_conv(info.get("rawconv"), value)
         if value.kind != kind:
             raw = raw_value(value.var, value.kind)
-        converted = self.converted(info.get("valueconv"), value, "Value", info)
+        # the reference converts at output, after later tags set the divisor
+        late = None
+        valueconv = info.get("valueconv")
+        if (
+            valueconv
+            and "code" in valueconv
+            and (
+                m := re.fullmatch(
+                    r"\$val ?/ ?\(\$\$self\{(\w+)\} ?\|\| ?1\)",
+                    squash(valueconv["code"]),
+                )
+            )
+        ):
+            late, valueconv = m[1], None
+        converted = self.converted(valueconv, value, "Value", info)
         printed = self.converted(
             info.get("printconv"), converted or value, "Print", info
         )
@@ -1373,7 +1417,11 @@ class Generator:
                 if printed.kind == "text"
                 else ".set_print(printed.to_string())"
             )
+            if lenses := self.lens_table(info):
+                add += f".set_lens({lenses})"
         body.append(f"{add};")
+        if late:
+            body.append(f"out.divide_later({text(late)});")
         if info.get("unknown"):
             conds.insert(0, "out.unknown")
         if conds:
@@ -2039,6 +2087,8 @@ class Generator:
             if re.search(rf"\b{name}\b", code)
         ]
         calls = ["bits", "int", "label", "label_hex", "whole"]
+        if re.search(r"\bLensTable\b", code):
+            types.append("LensTable")
         return types + [
             name for name in calls if re.search(rf"(?<![.\w]){name}\b(?=[(),])", code)
         ]
@@ -2078,7 +2128,7 @@ class Generator:
         lookups = [
             part
             for part in self.lookup_code
-            if re.search(rf"(?<![.\w]){part.split('(')[0][3:]}\b", code)
+            if re.search(rf"(?<![.\w]){re.search(r'fn (\w+)\(', part)[1]}\b", code)
         ]
         patterns = sorted(
             (static, regex, on)
@@ -2173,7 +2223,9 @@ class Generator:
                 "//! Generated by tools/gen_makernotes.py from ExifTool 13.64; do not edit.\n",
                 "use std::sync::LazyLock;\n" if statics else "",
                 *self.uses(code + "\n".join(lookups)),
-                "use crate::makernotes::{" + ", ".join(self.imports(functions)) + "};",
+                "use crate::makernotes::{"
+                + ", ".join(self.imports([*functions, *lookups]))
+                + "};",
                 f"use crate::number::{{{', '.join(numbers)}}};\n" if numbers else "",
                 "use crate::makernotes::detect::Table;",
                 "use crate::makernotes::{Layout, entries};\n"
@@ -2381,6 +2433,42 @@ class Detector:
         )
 
 
+# lookup hashes only composite tags print with, by the Rust static they become
+COMPOSITE_TABLES = {
+    "NIKON_LENS_IDS": ("Nikon", "nikonLensIDs"),
+}
+
+
+def composite_tables() -> None:
+    """src/makernotes/lens_tables.rs: the composites' own lookups, as sorted data."""
+    parts = [
+        "//! Generated by tools/gen_makernotes.py from ExifTool 13.64; do not edit.\n"
+    ]
+    parts.append("use super::LensTable;\n")
+    for static, (module, name) in COMPOSITE_TABLES.items():
+        script = (
+            f"use Image::ExifTool::{module}; use JSON::PP; "
+            f"my %h = %Image::ExifTool::{module}::{name}; "
+            "delete @h{qw(Notes OTHER BITMASK)}; "
+            "print JSON::PP->new->canonical->encode(\\%h);"
+        )
+        dump = subprocess.run(
+            ["perl", "-I", str(EXIFTOOL), "-e", script], check=True, capture_output=True
+        )
+        mapping = json.loads(dump.stdout)
+        rows = "\n".join(
+            f"({text(key)}, {text(value)}),"
+            for key, value in sorted(mapping.items(), key=lambda item: item[0].encode())
+        )
+        parts.append(
+            f"/// The reference's %{module}::{name}.\n"
+            f"pub(super) static {static}: LensTable = LensTable(&[\n{rows}\n]);\n"
+        )
+    output = CRATE / "src/makernotes/lens_tables.rs"
+    output.write_text("\n".join(parts))
+    subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
+
+
 def main() -> None:
     dump = subprocess.run(
         [
@@ -2443,6 +2531,7 @@ def main() -> None:
         )
     )
     subprocess.run(["rustfmt", "--edition", "2024", str(output)], check=True)
+    composite_tables()
     if "--report" in sys.argv:
         for snippet, uses in total.most_common():
             print(f"{uses:5} {snippet[:150]}")

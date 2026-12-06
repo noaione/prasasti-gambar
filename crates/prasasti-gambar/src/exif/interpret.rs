@@ -963,16 +963,24 @@ pub(crate) fn composites(output: &mut Metadata) {
         });
         [size, megapixels]
     });
-    if panasonic.is_none()
-        && let Some([size, megapixels]) = &sized
-    {
-        // with no composite ImageSize the reference retries in a later pass
+    if let Some([size, megapixels]) = sized {
+        // with only a stored ImageSize the reference builds Megapixels alone
         if megapixels_only.is_none() {
-            tags.push((1, "Exif-ImageSize", size.clone()));
-            tags.push((1, "Exif-Megapixels", megapixels.clone()));
-        } else {
-            tags.push((2, "Exif-Megapixels", megapixels.clone()));
+            tags.push((1, "Exif-ImageSize", size));
         }
+        tags.push((1, "Exif-Megapixels", megapixels));
+    }
+    if let Some((w, h)) = panasonic {
+        tags.push((
+            1,
+            "PanasonicRaw-ImageHeight",
+            Tag::new(group, "ImageHeight", Value::Unsigned(h)),
+        ));
+        tags.push((
+            1,
+            "PanasonicRaw-ImageWidth",
+            Tag::new(group, "ImageWidth", Value::Unsigned(w)),
+        ));
     }
     if let (Some(width), Some(height)) = (
         output.get(&TagSelector::named("PreviewImageWidth")),
@@ -1036,11 +1044,15 @@ pub(crate) fn composites(output: &mut Metadata) {
             tags.push((1, key, Tag::new(group, name, value.into())));
         }
     }
-    tags.extend(
-        thumbnails
-            .into_iter()
-            .map(|tag| (1, "Exif-ThumbnailImage", tag)),
-    );
+    // the rebuilt TIFF images come from building ThumbnailTIFF
+    tags.extend(thumbnails.into_iter().map(|tag| {
+        let key = if tag.name() == "ThumbnailImage" {
+            "Exif-ThumbnailImage"
+        } else {
+            "Exif-ThumbnailTIFF"
+        };
+        (1, key, tag)
+    }));
     for (key, name, coordinate) in [
         ("GPS-GPSLatitude", "GPSLatitude", &latitude),
         ("GPS-GPSLongitude", "GPSLongitude", &longitude),
@@ -1095,12 +1107,15 @@ pub(crate) fn composites(output: &mut Metadata) {
             .into_iter()
             .map(|(key, tag)| (1, key, tag)),
     );
+    if let Some(tag) = crate::makernotes::lens_id(output) {
+        tags.push((1, "Exif-LensID", tag));
+    }
     if !tags
         .iter()
         .any(|(_, _, tag)| tag.group == Group::Composite && tag.name() == "LensID")
         && let Some(tag) = lens_id_fallback(output)
     {
-        tags.push((3, "Exif-LensID", tag));
+        tags.push((3, "Exif-LensID-2", tag));
     }
     tags.extend(
         xmp_composites(output)
@@ -1121,15 +1136,100 @@ pub(crate) fn composites(output: &mut Metadata) {
         );
         tags.push((1, "FlashPix-PreviewImage", image));
     }
-    tags.sort_by_key(|(pass, key, _)| (*pass, *key));
-    output.tags.extend(tags.into_iter().map(|(_, _, tag)| tag));
-    if let (Some((w, h)), Some(sized)) = (panasonic, sized) {
-        output.tags.extend([
-            Tag::new(group, "ImageHeight", Value::Unsigned(h)),
-            Tag::new(group, "ImageWidth", Value::Unsigned(w)),
-        ]);
-        output.tags.extend(sized);
+    let modules = loaded_modules(output);
+    let mut pending = Pending {
+        output,
+        tags: tags.into_iter().map(|(_, key, tag)| (key, tag)).collect(),
+        built: Vec::new(),
+    };
+    super::schedule::order(&modules, &mut pending);
+    let Pending {
+        tags: mut rest,
+        built,
+        ..
+    } = pending;
+    // shortcut: a composite whose module the reference would not load is
+    // kept after the scheduled ones; none is expected
+    debug_assert!(rest.is_empty(), "unscheduled composites: {rest:?}");
+    rest.sort_by_key(|(key, _)| *key);
+    output.tags.extend(built);
+    output.tags.extend(rest.into_iter().map(|(_, tag)| tag));
+}
+
+/// The Composite tags built so far and those waiting for the scheduler.
+struct Pending<'a> {
+    output: &'a Metadata,
+    tags: Vec<(&'static str, Tag)>,
+    built: Vec<Tag>,
+}
+
+impl super::schedule::Builder for Pending<'_> {
+    fn exists(&self, group: Option<&str>, name: &str) -> bool {
+        let matches = |tag: &Tag| {
+            tag.name() == name
+                && group.is_none_or(|group| tag.family() == group || tag.location() == group)
+        };
+        self.built.iter().any(matches) || self.output.tags.iter().any(matches)
     }
+
+    fn build(&mut self, spec: &'static super::schedule::Spec) -> bool {
+        let mut made = false;
+        while let Some(at) = self.tags.iter().position(|(key, _)| *key == spec.key) {
+            let mut tag = self.tags.remove(at).1;
+            if spec.priority != 0 {
+                tag.priority = i16::from(spec.priority);
+            }
+            self.built.push(tag);
+            made = true;
+        }
+        made
+    }
+}
+
+/// The modules whose Composite tables the reference has loaded for this
+/// file: Exif always, the others when their metadata was read.
+fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
+    let mut modules = vec!["Exif"];
+    let any = |test: &dyn Fn(&Tag) -> bool| output.tags.iter().any(test);
+    let file_type = output
+        .get(&TagSelector::qualified(Group::File, "FileType"))
+        .map(|tag| tag.value().to_string())
+        .unwrap_or_default();
+    if any(&|tag| tag.group == Group::Gps) {
+        modules.push("GPS");
+    }
+    if any(&|tag| tag.group == Group::Xmp) {
+        modules.push("XMP");
+    }
+    if any(&|tag| tag.family() == "FlashPix") {
+        modules.push("FlashPix");
+    }
+    if matches!(file_type.as_str(), "RW2" | "RWL") || any(&|tag| tag.location() == "PanasonicRaw") {
+        modules.push("PanasonicRaw");
+    }
+    for (module, prefix) in [
+        ("Apple", "Apple"),
+        ("Canon", "Canon"),
+        ("FLIR", "FLIR"),
+        ("Kodak", "Kodak"),
+        ("Nikon", "Nikon"),
+        ("Olympus", "Olympus"),
+        ("Panasonic", "Panasonic"),
+        ("Ricoh", "Ricoh"),
+        ("Samsung", "Samsung"),
+        ("Sony", "Sony"),
+    ] {
+        let maker =
+            any(&|tag| tag.group == Group::MakerNotes && tag.location().starts_with(prefix));
+        let raw = match module {
+            "Canon" => matches!(file_type.as_str(), "CRW" | "CR3"),
+            _ => false,
+        };
+        if maker || raw {
+            modules.push(module);
+        }
+    }
+    modules
 }
 
 /// The reference's XMP composites: the GPS reference letters of XMP-exif

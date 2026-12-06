@@ -2,7 +2,7 @@
 
 mod tables;
 
-pub(super) use tables::read;
+pub(super) use tables::{LENS_TYPE, read};
 
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;

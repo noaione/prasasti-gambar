@@ -2,6 +2,8 @@
 
 mod tables;
 
+pub(super) use tables::LENS_TYPE2;
+
 use std::sync::LazyLock;
 
 use regex::bytes::Regex;

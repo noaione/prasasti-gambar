@@ -3762,7 +3762,7 @@ def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
                 Path(path).name,
                 f"jpeg-grouped-{mode}",
                 include=(),
-                exclude=NATIVE_RAW_DEFERRED.get(Path(path).name, ()),
+                exclude=("ExifTool:ExifToolVersion", *NATIVE_RAW_DEFERRED.get(Path(path).name, ())),
             )
             scenario.case["fixtures"] = [path]
             scenario.case["extension"] = Path(path).suffix[1:].upper()

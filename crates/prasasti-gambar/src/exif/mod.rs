@@ -1,4 +1,5 @@
 mod catalog;
+mod composite_specs;
 mod dng;
 mod field;
 mod geotiff;
@@ -9,6 +10,7 @@ mod panasonic_raw;
 mod print;
 mod rebuild;
 mod reference;
+mod schedule;
 
 /// The tags the reference's Exif table marks IsOffset: file offsets, counted
 /// from the start of the TIFF header in the file.
