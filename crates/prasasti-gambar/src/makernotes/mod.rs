@@ -105,6 +105,8 @@ pub(crate) struct Parent<'a> {
     pub block: Option<TiffBytes<'a>>,
     /// The TIFF file's type, as `ERF`; empty for EXIF in other files.
     pub tiff_type: &'static str,
+    /// IFD0 Software, which some conditions read.
+    pub software: String,
     /// The containing EXIF's byte order.
     pub exif_order: ByteOrder,
 }
@@ -190,6 +192,7 @@ pub(crate) fn canon_raw(
         entry_based: false,
         block: None,
         tiff_type: "",
+        software: "",
     };
     vendors::read(
         detect::Table::CanonRawMain,
@@ -225,6 +228,7 @@ pub(crate) fn minolta_raw(
         entry_based: false,
         block: None,
         tiff_type: "",
+        software: "",
     };
     vendors::read(
         table,
@@ -1034,17 +1038,18 @@ mod tests {
             model: String::new(),
             block: None,
             tiff_type: "",
+            software: String::new(),
             exif_order: ByteOrder::Little,
         };
         let little = ByteOrder::Little;
+        let (nikon_camera, fuji_camera, canon_camera) =
+            (camera("NIKON"), camera("FUJIFILM"), camera("Canon"));
         // a Nikon note carries a big-endian TIFF header at 10, its IFD at 18
         let mut nikon = b"Nikon\0\x02\x10\0\0MM\0\x2a\0\0\0\x08\0\x01".to_vec();
         nikon.resize(40, 0);
         let note = detect::detect(&nikon, "NIKON CORPORATION", "").unwrap();
         assert_eq!(note.table, Some(Table::NikonMain));
-        let layout = note
-            .locate(&nikon, 100, 12, little, &camera("NIKON"))
-            .unwrap();
+        let layout = note.locate(&nikon, 100, 12, little, &nikon_camera).unwrap();
         assert_eq!((layout.start, layout.base), (18, 110));
         assert!(matches!(layout.order, ByteOrder::Big));
         // FujiFilm points at its IFD with a little-endian offset at 8
@@ -1052,13 +1057,13 @@ mod tests {
         fuji.resize(40, 0);
         let note = detect::detect(&fuji, "FUJIFILM", "").unwrap();
         let layout = note
-            .locate(&fuji, 100, 12, ByteOrder::Big, &camera("FUJIFILM"))
+            .locate(&fuji, 100, 12, ByteOrder::Big, &fuji_camera)
             .unwrap();
         assert_eq!((layout.start, layout.base), (12, 100));
         // a Canon note keeps the EXIF order and offsets
         let note = detect::detect(&note_bytes(), "Canon", "").unwrap();
         let layout = note
-            .locate(&note_bytes(), 100, 12, little, &camera("Canon"))
+            .locate(&note_bytes(), 100, 12, little, &canon_camera)
             .unwrap();
         assert_eq!((layout.start, layout.base), (0, 0));
         assert!(matches!(layout.order, ByteOrder::Little));
@@ -1079,6 +1084,7 @@ mod tests {
             model: "PENTAX K10D".into(),
             block: None,
             tiff_type: "",
+            software: String::new(),
             exif_order: ByteOrder::Little,
         };
         let mut data = b"AOC\0MM\0\x01\0\x01\0\x03\0\0\0\x01\0\x07\0\0".to_vec();

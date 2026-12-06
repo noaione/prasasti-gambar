@@ -21,6 +21,7 @@ pub(super) struct Context<'a> {
 #[derive(Default)]
 pub(super) struct State {
     pub faces_detected: f64,
+    pub file_type: f64,
 }
 
 /// Reads a Casio maker note with its root `table`.
@@ -540,49 +541,64 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     let printed = label(best_shot_mode__________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
-            } else if cx.model == "EX-Z1050" {
+            } else if cx.model == "EX-Z750" && MODEL_4.is_match(&perl(cx.state.file_type)) {
                 if let Some(v) = e.int() {
                     let printed = label(best_shot_mode___________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
+            } else if cx.model == "EX-Z850" && MODEL_4.is_match(&perl(cx.state.file_type)) {
+                if let Some(v) = e.int() {
+                    let printed = label(best_shot_mode____________(v), v);
+                    out.add("BestShotMode", e.value()).set_print(printed);
+                }
+            } else if cx.model == "EX-Z1050" {
+                if let Some(v) = e.int() {
+                    let printed = label(best_shot_mode_____________(v), v);
+                    out.add("BestShotMode", e.value()).set_print(printed);
+                }
             } else if cx.model == "EX-Z1080" {
+                if let Some(v) = e.int() {
+                    let printed = label(best_shot_mode______________(v), v);
+                    out.add("BestShotMode", e.value()).set_print(printed);
+                }
+            } else if cx.model == "EX-Z1200" && MODEL_4.is_match(&perl(cx.state.file_type)) {
                 if let Some(v) = e.int() {
                     let printed = label(best_shot_mode____________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-Z2000" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode_____________(v), v);
+                    let printed = label(best_shot_mode_______________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-Z2300" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode______________(v), v);
+                    let printed = label(best_shot_mode________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-Z3000" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode_______________(v), v);
+                    let printed = label(best_shot_mode_________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-ZR100" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode________________(v), v);
+                    let printed = label(best_shot_mode__________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-ZR200" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode_________________(v), v);
+                    let printed = label(best_shot_mode___________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "QV-4000" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode__________________(v), v);
+                    let printed = label(best_shot_mode____________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else if cx.model == "EX-ZR300" {
                 if let Some(v) = e.int() {
-                    let printed = label(best_shot_mode___________________(v), v);
+                    let printed = label(best_shot_mode_____________________(v), v);
                     out.add("BestShotMode", e.value()).set_print(printed);
                 }
             } else {
@@ -1445,6 +1461,35 @@ fn best_shot_mode__________(value: i64) -> Option<&'static str> {
 fn best_shot_mode___________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
+        1 => "Portrait",
+        2 => "Scenery",
+        3 => "Night Scene",
+        4 => "Fireworks",
+        5 => "Backlight",
+        6 => "Silent",
+        _ => return None,
+    })
+}
+
+fn best_shot_mode____________(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
+        1 => "Portrait",
+        2 => "Scenery",
+        3 => "Night Scene",
+        4 => "Fireworks",
+        5 => "Backlight",
+        6 => "High Sensitivity",
+        7 => "Silent",
+        8 => "Short Movie",
+        9 => "Past Movie",
+        _ => return None,
+    })
+}
+
+fn best_shot_mode_____________(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
         1 => "Auto",
         2 => "Movie",
         3 => "Portrait",
@@ -1487,7 +1532,7 @@ fn best_shot_mode___________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode____________(value: i64) -> Option<&'static str> {
+fn best_shot_mode______________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Auto",
@@ -1535,7 +1580,7 @@ fn best_shot_mode____________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode_____________(value: i64) -> Option<&'static str> {
+fn best_shot_mode_______________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Auto",
@@ -1582,7 +1627,7 @@ fn best_shot_mode_____________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode______________(value: i64) -> Option<&'static str> {
+fn best_shot_mode________________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Auto",
@@ -1629,7 +1674,7 @@ fn best_shot_mode______________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode_______________(value: i64) -> Option<&'static str> {
+fn best_shot_mode_________________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Portrait",
@@ -1642,7 +1687,7 @@ fn best_shot_mode_______________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode________________(value: i64) -> Option<&'static str> {
+fn best_shot_mode__________________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "Child CS",
@@ -1681,7 +1726,7 @@ fn best_shot_mode________________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode_________________(value: i64) -> Option<&'static str> {
+fn best_shot_mode___________________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "High Speed Night Scene",
@@ -1722,7 +1767,7 @@ fn best_shot_mode_________________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode__________________(value: i64) -> Option<&'static str> {
+fn best_shot_mode____________________(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
         1 => "People",
@@ -1734,7 +1779,7 @@ fn best_shot_mode__________________(value: i64) -> Option<&'static str> {
     })
 }
 
-fn best_shot_mode___________________(value: i64) -> Option<&'static str> {
+fn best_shot_mode_____________________(value: i64) -> Option<&'static str> {
     Some(match value {
         1 => "High Speed Night Shot",
         2 => "Blurred Background",
@@ -1940,6 +1985,8 @@ static MODEL_0: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^QV-(3500EX|8000SX)").expect("generated pattern"));
 static MODEL_3: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^EX-Z(100|200)$").expect("generated pattern"));
+static MODEL_4: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^(MOV|AVI)$").expect("generated pattern"));
 
 #[cfg(test)]
 #[test]
@@ -1948,4 +1995,5 @@ fn patterns_compile() {
     LazyLock::force(&BYTES_2);
     LazyLock::force(&MODEL_0);
     LazyLock::force(&MODEL_3);
+    LazyLock::force(&MODEL_4);
 }

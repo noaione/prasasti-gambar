@@ -14,6 +14,7 @@ snippets by use count.
 from __future__ import annotations
 
 import collections
+from collections.abc import Callable
 import json
 import re
 import subprocess
@@ -680,7 +681,12 @@ def rust_float(value: float) -> str:
     return shown if "." in shown or "e" in shown else f"{shown}.0"
 
 
-def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
+def arithmetic(
+    source: str,
+    n: str | None,
+    truth: bool = False,
+    member: Callable[[str], str | None] | None = None,
+) -> str | None:
     """A Perl numeric expression of `$val` as a Rust f64 expression, or None.
 
     Covers numbers, `$val`, `+ - * / **`, comparisons, `and`/`&&`, `? :`
@@ -688,7 +694,7 @@ def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
     """
     tokens = re.findall(
         # numbers without a sign: a minus is an operator here
-        r"\s*(\*\*|<<|>>|<=|>=|==|!=|&&|\band\b|\$val\b|"
+        r"\s*(\*\*|<<|>>|<=|>=|==|!=|&&|\band\b|\$val\b|\$\$self\{\w+\}|"
         + NUMBER.replace("(-?", "(", 1)
         + r"|exp|log|abs|int|[-+*/()?:<>&|])",
         source,
@@ -816,7 +822,14 @@ def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
     def atom() -> tuple[str, str]:
         token = take()
         if token == "$val":
+            if n is None:
+                raise ValueError(token)
             return "num", n if re.fullmatch(r"\w+", n) else f"({n})"
+        if m := re.fullmatch(r"\$\$self\{(\w+)\}", token):
+            code = member(m[1]) if member else None
+            if code is None:
+                raise ValueError(token)
+            return "num", code
         if token == "(":
             node = ternary()
             take(")")
@@ -1317,6 +1330,22 @@ class Generator:
         if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
             name = self.pattern("(?s-u)" + m[1], "bytes")
             return name and f"{name}.is_match({data})"
+        if m := re.fullmatch(
+            r"\$\$self\{Software\} ?(=~|!~) ?m?/((?:\\.|[^/])*)/(i?)", code
+        ):
+            name = self.pattern(("(?i)" if m[3] else "") + m[2], "model")
+            return name and f"{'' if m[1] == '=~' else '!'}{name}.is_match(cx.software)"
+        if m := re.fullmatch(r"defined \$\$self\{(\w+)\}", code):
+            # set by the member's stores (see `generate`)
+            return f"cx.state.{self.kept(m[1] + '_defined')}"
+        if m := re.fullmatch(r"\$\$self\{(\w+)\} ?(=~|!~) ?/((?:\\.|[^/])*)/", code):
+            # a number the note stored, matched as the reference prints it
+            name = self.pattern(m[3], "model")
+            # the member's text or printed number, decided in `generate`
+            return (
+                name
+                and f"{'' if m[2] == '=~' else '!'}{name}.is_match(@MEMBER[{snake(m[1])}])"
+            )
         if m := re.fullmatch(r"\$\$self\{TIFF_TYPE\} ?(eq|ne) ?[\"'](\w+)[\"']", code):
             return f"cx.tiff_type {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
         if m := re.fullmatch(r"\$\$self\{Model\} ?(eq|ne) ?[\"']([^\"']*)[\"']", code):
@@ -1344,7 +1373,17 @@ class Generator:
             if m[2]:
                 return f"cx.state.{name} {m[2]} {rust_float(number(m[3]))}"
             return f"cx.state.{name} != 0.0"
-        return None
+        # arithmetic on the numbers the note stored
+        strings = ("Model", "Make", "Software", "TIFF_TYPE", "FILE_TYPE", "MetaVersion")
+        test = arithmetic(
+            code,
+            None,
+            truth=True,
+            member=lambda name: (
+                None if name in strings else f"cx.state.{self.kept(name)}"
+            ),
+        )
+        return test
 
     def kept(self, name: str) -> str:
         """A state field a condition reads."""
@@ -1739,6 +1778,8 @@ class Generator:
         forms = views(value.var, value.kind)
         if store and "$N" in forms:
             lines.append(f"cx.state.{snake(store)} = {forms['$N']};")
+        elif store and value.kind == "text" and store != "MetaVersion":
+            lines.append(f"cx.state.{snake(store)}_text.clone_from(&{value.var});")
         if store == "MetaVersion" and value.kind == "text":
             lines.append(f"cx.state.meta_version.clone_from(&{value.var});")
         if store in ("PentaxDate", "PentaxTime"):
@@ -2511,12 +2552,38 @@ class Generator:
         functions = reachable(functions, [self.names[root] for root in self.roots])
         # a value is kept only when a reachable condition reads it
         code = "\n".join(functions)
-        state = sorted(set(re.findall(r"cx\.state\.(\w+)\b(?!\s*=[^=])", code)))
-        stores = re.compile(r"^\s*cx\.state\.(\w+) = .*;\n", re.MULTILINE)
+        texts = set(re.findall(r"cx\.state\.(\w+)_text\.clone_from", code))
         functions = [
-            finish(stores.sub(lambda m: m[0] if m[1] in state else "", f))
+            re.sub(
+                r"@MEMBER\[(\w+)\]",
+                lambda m: (
+                    f"&cx.state.{m[1]}_text"
+                    if m[1] in texts
+                    else f"&perl(cx.state.{m[1]})"
+                ),
+                f,
+            )
             for f in functions
         ]
+        code = "\n".join(functions)
+        state = sorted(
+            set(re.findall(r"cx\.state\.(\w+)\b(?!\s*=[^=]|\.clone_from)", code))
+        )
+        stores = re.compile(
+            r"^(\s*)cx\.state\.(\w+?)(?:_text\.clone_from\(.*\)| = .*);\n", re.MULTILINE
+        )
+
+        def keep(m: re.Match[str]) -> str:
+            text_store = "_text.clone_from" in m[0]
+            field = f"{m[2]}_text" if text_store else m[2]
+            kept = m[0] if field in state else ""
+            # a member a `defined` test reads records that a store set it
+            if m[2] + "_defined" in state:
+                return kept + f"{m[1]}cx.state.{m[2]}_defined = true;\n"
+            return kept
+
+        functions = [finish(stores.sub(keep, f)) for f in functions]
+        state = sorted(set(state))
         code = "\n".join(functions)
         lookups = [
             part
@@ -2546,7 +2613,10 @@ class Generator:
             "pentax_time": "Option<u32>",
             "meta_version": "String",
         }
-        fields = "\n".join(f"pub {name}: {types.get(name, 'f64')}," for name in state)
+        fields = "\n".join(
+            f"pub {name}: {'bool' if name.endswith('_defined') else 'String' if name.endswith('_text') else types.get(name, 'f64')},"
+            for name in state
+        )
         initial_state = "State::default()"
         if "maker_note_sigma_ver" in state:
             initial_state = (
@@ -2560,6 +2630,8 @@ class Generator:
             # read from; each segment is read with its own context
             initial_state = "State { minolta_prd: 1.0 }"
         context = ["model: &'a str,"] if "cx.model" in code else []
+        if "cx.software" in code:
+            context.append("software: &'a str,")
         directory = "cx.directory" in code
         keys = "cx.keys" in code
         offsets = "cx.offsets" in code
@@ -2645,7 +2717,8 @@ class Generator:
                 f"/// Reads a {self.group} maker note with its root `table`.",
                 f"pub(in crate::makernotes) fn read(table: Table, data: &[u8], {at}: u64, layout: &Layout, {model}: &str, out: &mut Tags) {{",
                 "let mut cx = Context {"
-                + ("model," if context else "")
+                + ("model," if "cx.model" in code else "")
+                + ("software: layout.software," if "cx.software" in code else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")
                 + ("tiff_type: layout.tiff_type," if tiff_type else "")
                 + ("directory: 0," if directory else "")

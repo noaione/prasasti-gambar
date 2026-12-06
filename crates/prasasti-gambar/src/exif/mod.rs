@@ -1095,7 +1095,7 @@ fn parent<'a>(
     block: Option<crate::makernotes::TiffBytes<'a>>,
     tiff_type: Option<&'static str>,
 ) -> Parent<'a> {
-    let [make, model] = [0x010f, 0x0110].map(|id| {
+    let [make, model, software] = [0x010f, 0x0110, 0x0131].map(|id| {
         root.entry(id)
             .map(|entry| field::text(&entry.data))
             .unwrap_or_default()
@@ -1105,6 +1105,7 @@ fn parent<'a>(
         model,
         block,
         tiff_type: tiff_type.unwrap_or_default(),
+        software,
         exif_order: order,
     }
 }

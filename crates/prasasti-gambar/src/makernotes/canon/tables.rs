@@ -28,12 +28,15 @@ pub(super) struct Context<'a> {
 pub(super) struct State {
     pub af_info_count: f64,
     pub camera_info_count: f64,
+    pub canon_firm_ver: f64,
     pub color_data_version: f64,
     pub faces_detected: f64,
     pub focus_distance_upper: f64,
     pub focus_distance_upper2: f64,
     pub lens_info_layout2: f64,
     pub lens_info_serial: f64,
+    pub lens_model_defined: bool,
+    pub lens_model_text: String,
     pub lens_type: f64,
     pub rf_lens_type: f64,
 }
@@ -2410,6 +2413,20 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // PictureStyleInfo
     ps_info(r.rest(759), cx, out);
+    // TimeStamp
+    if cx.state.canon_firm_ver != 0.0
+        && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
+        && let Some(v) = r.values(1195, 3, 2, Block::u16)
+    {
+        out.add("TimeStamp", v.clone());
+    }
+    // TimeStamp
+    if cx.state.canon_firm_ver != 0.0
+        && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
+        && let Some(v) = r.values(1199, 3, 2, Block::u16)
+    {
+        out.add("TimeStamp", v.clone());
+    }
 }
 
 pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -2694,21 +2711,21 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FocalLength", v).set_print(printed);
     }
     // CameraOrientation
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u8(54)
     {
         let printed = label(camera_orientation(v), v);
         out.add("CameraOrientation", v).set_print(printed);
     }
     // CameraOrientation
-    if MODEL_9.is_match(cx.model)
+    if MODEL_11.is_match(cx.model)
         && let Some(v) = r.u8(58)
     {
         let printed = label(camera_orientation(v), v);
         out.add("CameraOrientation", v).set_print(printed);
     }
     // FocusDistanceUpper
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u16_rev(85)
     {
         let value = v as f64 / 100.0;
@@ -2718,7 +2735,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // FocusDistanceLower
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u16_rev(87)
     {
         let value = v as f64 / 100.0;
@@ -2728,7 +2745,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // ColorTemperature
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u16(125)
     {
         out.add("ColorTemperature", v);
@@ -2755,25 +2772,25 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FirmwareVersion", v.as_str());
     }
     // FileIndex
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u32(473)
     {
         let value = v as f64 + 1.0;
         out.add("FileIndex", v).set_value(value);
     }
     // DirectoryIndex
-    if MODEL_8.is_match(cx.model)
+    if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u32(485)
     {
         let value = v as f64 - 1.0;
         out.add("DirectoryIndex", v).set_value(value);
     }
     // PictureStyleInfo
-    if MODEL_9.is_match(cx.model) {
+    if MODEL_11.is_match(cx.model) {
         ps_info2(r.rest(761), cx, out);
     }
     // PictureStyleInfo
-    if MODEL_8.is_match(cx.model) {
+    if MODEL_10.is_match(cx.model) {
         ps_info2(r.rest(801), cx, out);
     }
 }
@@ -2877,42 +2894,42 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("MaxFocalLength", v).set_print(printed);
     }
     // FirmwareVersion
-    if MODEL_10.is_match(cx.model)
+    if MODEL_12.is_match(cx.model)
         && let Some(v) = r.text(539, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
         out.add("FirmwareVersion", v.as_str());
     }
     // FirmwareVersion
-    if MODEL_11.is_match(cx.model)
+    if MODEL_13.is_match(cx.model)
         && let Some(v) = r.text(544, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
         out.add("FirmwareVersion", v.as_str());
     }
     // FileIndex
-    if MODEL_10.is_match(cx.model)
+    if MODEL_12.is_match(cx.model)
         && let Some(v) = r.u32(624)
     {
         let value = v as f64 + 1.0;
         out.add("FileIndex", v).set_value(value);
     }
     // FileIndex
-    if MODEL_11.is_match(cx.model)
+    if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u32(628)
     {
         let value = v as f64 + 1.0;
         out.add("FileIndex", v).set_value(value);
     }
     // DirectoryIndex
-    if MODEL_10.is_match(cx.model)
+    if MODEL_12.is_match(cx.model)
         && let Some(v) = r.u32(636)
     {
         let value = v as f64 - 1.0;
         out.add("DirectoryIndex", v).set_value(value);
     }
     // DirectoryIndex
-    if MODEL_11.is_match(cx.model)
+    if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u32(640)
     {
         let value = v as f64 - 1.0;
@@ -3407,6 +3424,20 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // PictureStyleInfo
     ps_info(r.rest(807), cx, out);
+    // TimeStamp
+    if cx.state.canon_firm_ver != 0.0
+        && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
+        && let Some(v) = r.values(1247, 3, 2, Block::u16)
+    {
+        out.add("TimeStamp", v.clone());
+    }
+    // TimeStamp
+    if cx.state.canon_firm_ver != 0.0
+        && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
+        && let Some(v) = r.values(1251, 3, 2, Block::u16)
+    {
+        out.add("TimeStamp", v.clone());
+    }
 }
 
 pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
@@ -3627,7 +3658,7 @@ pub(super) fn camera_info_r100(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn camera_info_r3(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AFTrackingHistory
-    if BYTES_12.is_match(r.rest(36).data())
+    if BYTES_14.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
         out.add(
@@ -3719,7 +3750,7 @@ pub(super) fn camera_info_r6(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn camera_info_r6m2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AFTrackingHistory
-    if BYTES_12.is_match(r.rest(36).data())
+    if BYTES_14.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
         out.add(
@@ -3749,7 +3780,7 @@ pub(super) fn camera_info_r6m3(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn camera_info_r7(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AFTrackingHistory
-    if BYTES_13.is_match(r.rest(36).data())
+    if BYTES_15.is_match(r.rest(36).data())
         && let Some(v) = r.bytes(36, 2048)
     {
         out.add(
@@ -3773,7 +3804,7 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FirmwareInfo", v.as_str());
     }
     // LensSerialNumber
-    if MODEL_14.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.bytes(363, 5)
     {
         out.add(
@@ -3783,7 +3814,7 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
         .set_priority(0);
     }
     // FirmwareVersion
-    if BYTES_15.is_match(r.rest(1473).data())
+    if BYTES_17.is_match(r.rest(1473).data())
         && let Some(v) = r.text(1473, 6)
     {
         out.add("FirmwareVersion", v.as_str());
@@ -4093,7 +4124,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("HDR-PQ", v).set_print(printed);
     }
     // BlackoutFreeShooting
-    if MODEL_16.is_match(cx.model)
+    if MODEL_18.is_match(cx.model)
         && let Some(v) = r.i16(138)
     {
         let printed = label(aeb_auto_cancel(v), v);
@@ -4131,7 +4162,7 @@ pub(super) fn color_balance(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("WB_RGGBLevelsFlash", v.clone());
     }
     // WB_RGGBLevelsCustom, BlackLevels
-    if !MODEL_17.is_match(cx.model) {
+    if !MODEL_19.is_match(cx.model) {
         if let Some(v) = r.values(58, 4, 2, Block::i16) {
             out.add("WB_RGGBLevelsCustom", v.clone());
         }
@@ -8638,7 +8669,7 @@ pub(super) fn color_data_unknown(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn color_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // Saturation
-    if MODEL_18.is_match(cx.model)
+    if MODEL_20.is_match(cx.model)
         && let Some(v) = r.i16(2)
     {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
@@ -8771,18 +8802,18 @@ pub(super) fn face_detect3(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // FileNumber, FileNumber, ShutterCount, ShutterCount
-    if MODEL_19.is_match(cx.model) {
+    if MODEL_21.is_match(cx.model) {
         if let Some(v) = r.u32(2) {
             let value = ((v & 0xffc0) >> 6) * 10000 + ((v >> 16) & 0xff) + ((v & 0x3f) << 8);
             let printed = file_number(value);
             out.add("FileNumber", v).set_value(value).set_print(printed);
         }
-    } else if MODEL_20.is_match(cx.model) {
+    } else if MODEL_22.is_match(cx.model) {
         if let Some(v) = r.u32(2) {
             let printed = file_number(v);
             out.add("FileNumber", v).set_print(printed);
         }
-    } else if MODEL_21.is_match(cx.model)
+    } else if MODEL_23.is_match(cx.model)
         && let Some(v) = r.u32(2)
     {
         let value = ((((v >> 16) as f64) as i64)
@@ -8853,7 +8884,7 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // MacroMagnification, ExitPupilCode
     if cx.state.lens_type != 0.0
         && cx.state.lens_type == 124.0
-        && !MODEL_22.is_match(cx.model)
+        && !MODEL_24.is_match(cx.model)
         && let Some(v) = r.i16(32)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
@@ -8899,7 +8930,7 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FlashExposureLock", v).set_print(printed);
     }
     // Extender
-    if MODEL_24.is_match(cx.model)
+    if MODEL_26.is_match(cx.model)
         && let Some(v) = r.i16(52)
     {
         let printed = label(extender(v), v);
@@ -8919,7 +8950,7 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_lens(RF_LENS_TYPE);
     }
     // CameraTemperature2
-    if MODEL_25.is_match(cx.model)
+    if MODEL_27.is_match(cx.model)
         && let Some(v) = r.i16(174)
     {
         let value = v as f64 - 128.0;
@@ -8929,7 +8960,7 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // CameraTemperature3
-    if MODEL_25.is_match(cx.model)
+    if MODEL_27.is_match(cx.model)
         && let Some(v) = r.i16(176)
     {
         let value = v as f64 - 128.0;
@@ -8996,7 +9027,7 @@ pub(super) fn focal_length(r: Block, cx: &mut Context, out: &mut Tags) {
         out.divide_later("FocalUnits");
     }
     // FocalPlaneXSize, FocalPlaneXUnknown
-    if !MODEL_3.is_match(cx.model) || MODEL_26.is_match(cx.model) || MODEL_27.is_match(cx.model) {
+    if !MODEL_3.is_match(cx.model) || MODEL_28.is_match(cx.model) || MODEL_29.is_match(cx.model) {
         if let Some(v) = r.u16(4)
             && v >= 40
         {
@@ -9014,7 +9045,7 @@ pub(super) fn focal_length(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     }
     // FocalPlaneYSize, FocalPlaneYUnknown
-    if !MODEL_3.is_match(cx.model) || MODEL_26.is_match(cx.model) || MODEL_27.is_match(cx.model) {
+    if !MODEL_3.is_match(cx.model) || MODEL_28.is_match(cx.model) || MODEL_29.is_match(cx.model) {
         if let Some(v) = r.u16(6)
             && v >= 40
         {
@@ -9102,6 +9133,16 @@ pub(super) fn lens_info(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add(
             "LensAFCount",
+            Value::Text(String::from_utf8_lossy(v).into_owned()),
+        );
+    }
+    // LensISCount
+    if ((cx.state.lens_info_serial != 0.0 || cx.state.rf_lens_type != 0.0)
+        && (!(cx.state.lens_model_defined) || MODEL_30.is_match(&cx.state.lens_model_text)))
+        && let Some(v) = r.bytes(12, 3)
+    {
+        out.add(
+            "LensISCount",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         );
     }
@@ -9231,7 +9272,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             unknown_d30(e.block, cx, out);
         }
         0x000c => {
-            if MODEL_28.is_match(cx.model) {
+            if MODEL_31.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = format!(
                         "{:04x}{}",
@@ -9240,7 +9281,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     );
                     out.add("SerialNumber", e.value()).set_print(printed);
                 }
-            } else if MODEL_18.is_match(cx.model) {
+            } else if MODEL_20.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = format!("{:06}", v);
                     out.add("SerialNumber", e.value()).set_print(printed);
@@ -9254,84 +9295,84 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x000d => {
             cx.state.camera_info_count = e.count as f64;
-            if e.count != 0 && MODEL_29.is_match(cx.model) {
+            if e.count != 0 && MODEL_32.is_match(cx.model) {
                 camera_info1_d(e.block, cx, out);
-            } else if MODEL_30.is_match(cx.model) {
-                camera_info1_dmk_ii(e.block, cx, out);
-            } else if MODEL_31.is_match(cx.model) {
-                camera_info1_dmk_iin(e.block, cx, out);
-            } else if MODEL_32.is_match(cx.model) {
-                camera_info1_dmk_iii(e.block, cx, out);
             } else if MODEL_33.is_match(cx.model) {
-                camera_info1_dmk_iv(e.block, cx, out);
+                camera_info1_dmk_ii(e.block, cx, out);
             } else if MODEL_34.is_match(cx.model) {
-                camera_info1_dx(e.block, cx, out);
+                camera_info1_dmk_iin(e.block, cx, out);
             } else if MODEL_35.is_match(cx.model) {
-                camera_info5_d(e.block, cx, out);
+                camera_info1_dmk_iii(e.block, cx, out);
             } else if MODEL_36.is_match(cx.model) {
-                camera_info5_dmk_ii(e.block, cx, out);
+                camera_info1_dmk_iv(e.block, cx, out);
             } else if MODEL_37.is_match(cx.model) {
-                camera_info5_dmk_iii(e.block, cx, out);
+                camera_info1_dx(e.block, cx, out);
             } else if MODEL_38.is_match(cx.model) {
-                camera_info6_d(e.block, cx, out);
+                camera_info5_d(e.block, cx, out);
             } else if MODEL_39.is_match(cx.model) {
-                camera_info7_d(e.block, cx, out);
+                camera_info5_dmk_ii(e.block, cx, out);
             } else if MODEL_40.is_match(cx.model) {
-                camera_info40_d(e.block, cx, out);
+                camera_info5_dmk_iii(e.block, cx, out);
             } else if MODEL_41.is_match(cx.model) {
-                camera_info50_d(e.block, cx, out);
-            } else if MODEL_8.is_match(cx.model) {
-                camera_info60_d(e.block, cx, out);
+                camera_info6_d(e.block, cx, out);
             } else if MODEL_42.is_match(cx.model) {
-                camera_info70_d(e.block, cx, out);
+                camera_info7_d(e.block, cx, out);
             } else if MODEL_43.is_match(cx.model) {
-                camera_info80_d(e.block, cx, out);
+                camera_info40_d(e.block, cx, out);
             } else if MODEL_44.is_match(cx.model) {
-                camera_info450_d(e.block, cx, out);
-            } else if MODEL_45.is_match(cx.model) {
-                camera_info500_d(e.block, cx, out);
-            } else if MODEL_46.is_match(cx.model) {
-                camera_info550_d(e.block, cx, out);
-            } else if MODEL_47.is_match(cx.model) {
-                camera_info600_d(e.block, cx, out);
-            } else if MODEL_48.is_match(cx.model) || MODEL_49.is_match(cx.model) {
-                camera_info650_d(e.block, cx, out);
-            } else if MODEL_50.is_match(cx.model) || MODEL_51.is_match(cx.model) {
-                camera_info750_d(e.block, cx, out);
-            } else if MODEL_52.is_match(cx.model) {
-                camera_info1000_d(e.block, cx, out);
-            } else if MODEL_53.is_match(cx.model) {
-                camera_info600_d(e.block, cx, out);
-            } else if MODEL_9.is_match(cx.model) {
+                camera_info50_d(e.block, cx, out);
+            } else if MODEL_10.is_match(cx.model) {
                 camera_info60_d(e.block, cx, out);
-            } else if MODEL_54.is_match(cx.model)
+            } else if MODEL_45.is_match(cx.model) {
+                camera_info70_d(e.block, cx, out);
+            } else if MODEL_46.is_match(cx.model) {
+                camera_info80_d(e.block, cx, out);
+            } else if MODEL_47.is_match(cx.model) {
+                camera_info450_d(e.block, cx, out);
+            } else if MODEL_48.is_match(cx.model) {
+                camera_info500_d(e.block, cx, out);
+            } else if MODEL_49.is_match(cx.model) {
+                camera_info550_d(e.block, cx, out);
+            } else if MODEL_50.is_match(cx.model) {
+                camera_info600_d(e.block, cx, out);
+            } else if MODEL_51.is_match(cx.model) || MODEL_52.is_match(cx.model) {
+                camera_info650_d(e.block, cx, out);
+            } else if MODEL_53.is_match(cx.model) || MODEL_54.is_match(cx.model) {
+                camera_info750_d(e.block, cx, out);
+            } else if MODEL_55.is_match(cx.model) {
+                camera_info1000_d(e.block, cx, out);
+            } else if MODEL_56.is_match(cx.model) {
+                camera_info600_d(e.block, cx, out);
+            } else if MODEL_11.is_match(cx.model) {
+                camera_info60_d(e.block, cx, out);
+            } else if MODEL_57.is_match(cx.model)
                 && e.count == 4608
-                && BYTES_55.is_match(e.block.data())
+                && BYTES_58.is_match(e.block.data())
             {
                 camera_info_r3(e.block, cx, out);
-            } else if MODEL_25.is_match(cx.model) {
+            } else if MODEL_27.is_match(cx.model) {
                 camera_info_r5m2(e.block, cx, out);
-            } else if MODEL_56.is_match(cx.model) {
+            } else if MODEL_59.is_match(cx.model) {
                 camera_info_r6(e.block, cx, out);
-            } else if MODEL_57.is_match(cx.model) {
+            } else if MODEL_60.is_match(cx.model) {
                 camera_info_r6m2(e.block, cx, out);
-            } else if MODEL_58.is_match(cx.model) {
+            } else if MODEL_61.is_match(cx.model) {
                 camera_info_r6m3(e.block, cx, out);
-            } else if MODEL_59.is_match(cx.model)
+            } else if MODEL_62.is_match(cx.model)
                 && e.count == 4608
-                && BYTES_55.is_match(e.block.data())
+                && BYTES_58.is_match(e.block.data())
             {
                 camera_info_r7(e.block, cx, out);
-            } else if MODEL_60.is_match(cx.model) {
+            } else if MODEL_63.is_match(cx.model) {
                 camera_info_r50_v(e.block, cx, out);
-            } else if MODEL_61.is_match(cx.model)
+            } else if MODEL_64.is_match(cx.model)
                 && e.count == 4608
-                && BYTES_62.is_match(e.block.data())
+                && BYTES_65.is_match(e.block.data())
             {
                 camera_info_r100(e.block, cx, out);
-            } else if MODEL_63.is_match(cx.model) {
+            } else if MODEL_66.is_match(cx.model) {
                 camera_info_rp(e.block, cx, out);
-            } else if MODEL_64.is_match(cx.model) {
+            } else if MODEL_67.is_match(cx.model) {
                 camera_info_g5_xii(e.block, cx, out);
             } else if e.format() == "int32u" && (e.count == 138 || e.count == 148) {
                 camera_info_power_shot(e.block, cx, out);
@@ -9355,35 +9396,35 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("CanonFileLength", e.value());
         }
         0x000f => {
-            if MODEL_18.is_match(cx.model) {
+            if MODEL_20.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions1_d(e.block, cx, out);
                 });
-            } else if MODEL_65.is_match(cx.model) {
+            } else if MODEL_68.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions5_d(e.block, cx, out);
                 });
-            } else if MODEL_66.is_match(cx.model) {
+            } else if MODEL_69.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions10_d(e.block, cx, out);
                 });
-            } else if MODEL_67.is_match(cx.model) {
+            } else if MODEL_70.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions20_d(e.block, cx, out);
                 });
-            } else if MODEL_68.is_match(cx.model) {
+            } else if MODEL_71.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions30_d(e.block, cx, out);
                 });
-            } else if MODEL_69.is_match(cx.model) {
+            } else if MODEL_72.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions350_d(e.block, cx, out);
                 });
-            } else if MODEL_70.is_match(cx.model) {
+            } else if MODEL_73.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions400_d(e.block, cx, out);
                 });
-            } else if MODEL_28.is_match(cx.model) || MODEL_17.is_match(cx.model) {
+            } else if MODEL_31.is_match(cx.model) || MODEL_19.is_match(cx.model) {
                 out.with_group("CanonCustom", |out| {
                     canon_custom_functions_d30(e.block, cx, out);
                 });
@@ -9438,7 +9479,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("FirmwareRevision", e.value());
         }
         0x0023 => {
-            if BYTES_71.is_match(e.block.data()) {
+            if BYTES_74.is_match(e.block.data()) {
                 let r = e.block;
                 if let Some(v) = r.values(0, r.len() / 4, 4, Block::u32) {
                     out.add("Categories", v.clone());
@@ -9457,7 +9498,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.unknown(e);
         }
         0x0027 => {
-            if BYTES_72.is_match(e.block.data()) {
+            if BYTES_75.is_match(e.block.data()) {
                 contrast_info(e.block, cx, out);
             } else {
                 out.unknown(e);
@@ -9526,10 +9567,12 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0095 => {
             let v = e.text();
+            cx.state.lens_model_text.clone_from(&v);
+            cx.state.lens_model_defined = true;
             out.add("LensModel", v.as_str());
         }
         0x0096 => {
-            if MODEL_65.is_match(cx.model) {
+            if MODEL_68.is_match(cx.model) {
                 serial_info(e.block, cx, out);
             } else {
                 let v = e.text();
@@ -9627,7 +9670,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 color_data9(e.block, cx, out);
             } else if e.count == 2024 || e.count == 3656 {
                 color_data10(e.block, cx, out);
-            } else if (e.count == 3973 || e.count == 3778) && BYTES_73.is_match(e.block.data()) {
+            } else if (e.count == 3973 || e.count == 3778) && BYTES_76.is_match(e.block.data()) {
                 color_data11(e.block, cx, out);
             } else if e.count == 4528 || e.count == 3778 || e.count == 3447 {
                 color_data12(e.block, cx, out);
@@ -9712,7 +9755,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x4026 => {}
         0x4027 => {
-            if !MODEL_76.is_match(cx.model) && BYTES_77.is_match(e.block.data()) {
+            if !MODEL_79.is_match(cx.model) && BYTES_80.is_match(e.block.data()) {
                 firmware_info(e.block, cx, out);
             } else {
                 out.unknown(e);
@@ -9780,7 +9823,7 @@ pub(super) fn modified_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ModifiedToneCurve", v).set_print(printed);
     }
     // ModifiedSharpness
-    if MODEL_78.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.i16(4)
     {
         out.add("ModifiedSharpness", v);
@@ -10597,7 +10640,7 @@ pub(super) fn processing(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ToneCurve", v).set_print(printed);
     }
     // Sharpness
-    if !MODEL_19.is_match(cx.model)
+    if !MODEL_21.is_match(cx.model)
         && let Some(v) = r.i16(4)
     {
         out.add("Sharpness", v).set_priority(0);
@@ -10719,13 +10762,13 @@ pub(super) fn sensor_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn serial_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // InternalSerialNumber2
     if let Some(v) = r.text(0, 9)
-        && BYTES_79.is_match(v.as_bytes())
+        && BYTES_82.is_match(v.as_bytes())
     {
         out.add("InternalSerialNumber2", v.as_str());
     }
     // InternalSerialNumber
     if let Some(v) = r.text(9, r.len().saturating_sub(9))
-        && BYTES_79.is_match(v.as_bytes())
+        && BYTES_82.is_match(v.as_bytes())
     {
         out.add("InternalSerialNumber", v.as_str());
     }
@@ -10804,7 +10847,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // CameraTemperature
     if MODEL_3.is_match(cx.model)
-        && !MODEL_80.is_match(cx.model)
+        && !MODEL_83.is_match(cx.model)
         && let Some(v) = r.i16(24)
         && v != 0
     {
@@ -10887,7 +10930,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // ExposureTime, ExposureTime
-    if MODEL_19.is_match(cx.model) {
+    if MODEL_21.is_match(cx.model) {
         if let Some(v) = r.i16(44)
             && v as f64 != 0.0
         {
@@ -11067,7 +11110,7 @@ pub(super) fn canon_custom_functions10_d(r: Block, cx: &mut Context, out: &mut T
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11154,7 +11197,7 @@ pub(super) fn canon_custom_functions1_d(r: Block, cx: &mut Context, out: &mut Ta
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11261,7 +11304,7 @@ pub(super) fn canon_custom_functions20_d(r: Block, cx: &mut Context, out: &mut T
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11352,7 +11395,7 @@ pub(super) fn canon_custom_functions30_d(r: Block, cx: &mut Context, out: &mut T
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11447,7 +11490,7 @@ pub(super) fn canon_custom_functions350_d(r: Block, cx: &mut Context, out: &mut 
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11502,7 +11545,7 @@ pub(super) fn canon_custom_functions400_d(r: Block, cx: &mut Context, out: &mut 
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11565,7 +11608,7 @@ pub(super) fn canon_custom_functions5_d(r: Block, cx: &mut Context, out: &mut Ta
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -11668,7 +11711,7 @@ pub(super) fn canon_custom_functions_d30(r: Block, cx: &mut Context, out: &mut T
         return;
     };
     let Some(len) = r.u16(0) else { return };
-    if len != size && !(MODEL_81.is_match(cx.model) && len + 2 == size) {
+    if len != size && !(MODEL_84.is_match(cx.model) && len + 2 == size) {
         return;
     }
     let mut at = 2;
@@ -14944,220 +14987,226 @@ fn set_button_when_shooting__(value: i64) -> Option<&'static str> {
     })
 }
 
-static BYTES_12: LazyLock<regex::bytes::Regex> =
+static BYTES_14: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^[\x05\x0d]"#).expect("generated pattern"));
-static BYTES_13: LazyLock<regex::bytes::Regex> =
+static BYTES_15: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^\x07"#).expect("generated pattern"));
-static BYTES_15: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+static BYTES_17: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?s-u)^\d\.\d\.\d\x00"#).expect("generated pattern")
 });
-static BYTES_55: LazyLock<regex::bytes::Regex> =
+static BYTES_58: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^\xbb\xcc"#).expect("generated pattern"));
-static BYTES_62: LazyLock<regex::bytes::Regex> =
+static BYTES_65: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^\xbb\xbb"#).expect("generated pattern"));
 static BYTES_7: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?-u)^\d+\.\d+\.\d+\s*$"#).expect("generated pattern")
 });
-static BYTES_71: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+static BYTES_74: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?s-u)^\x08\x00\x00\x00"#).expect("generated pattern")
 });
-static BYTES_72: LazyLock<regex::bytes::Regex> =
+static BYTES_75: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^\x0a\x00"#).expect("generated pattern"));
-static BYTES_73: LazyLock<regex::bytes::Regex> =
+static BYTES_76: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^[\x00-\x40]"#).expect("generated pattern"));
-static BYTES_77: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+static BYTES_80: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?s-u)^\x18\x00\x00\x00"#).expect("generated pattern")
 });
-static BYTES_79: LazyLock<regex::bytes::Regex> =
+static BYTES_82: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?-u)^\w{6}"#).expect("generated pattern"));
 static MODEL_0: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"EOS R\d"#).expect("generated pattern"));
 static MODEL_1: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("5D ").expect("generated pattern"));
-static MODEL_10: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_10: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 60D$").expect("generated pattern"));
+static MODEL_11: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(1200D|REBEL T5|Kiss X70)\b"#).expect("generated pattern")
+});
+static MODEL_12: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(650D|REBEL T4i|Kiss X6i)\b"#).expect("generated pattern")
 });
-static MODEL_11: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_13: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(700D|REBEL T5i|Kiss X7i)\b"#).expect("generated pattern")
 });
-static MODEL_14: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^Canon EOS 5DS").expect("generated pattern"));
 static MODEL_16: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R5m2$"#).expect("generated pattern"));
-static MODEL_17: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"EOS D60\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^Canon EOS 5DS").expect("generated pattern"));
 static MODEL_18: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS-1D").expect("generated pattern"));
-static MODEL_19: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(20D|350D|REBEL XT|Kiss Digital N)\b"#).expect("generated pattern")
-});
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R5m2$"#).expect("generated pattern"));
+static MODEL_19: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"EOS D60\b"#).expect("generated pattern"));
 static MODEL_2: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS-1D X|EOS R").expect("generated pattern"));
-static MODEL_20: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_20: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS-1D").expect("generated pattern"));
+static MODEL_21: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(20D|350D|REBEL XT|Kiss Digital N)\b"#).expect("generated pattern")
+});
+static MODEL_22: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(30D|400D|REBEL XTi|Kiss Digital X|K236)\b"#).expect("generated pattern")
 });
-static MODEL_21: LazyLock<regex::Regex> =
+static MODEL_23: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark II\b"#).expect("generated pattern"));
-static MODEL_22: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_24: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(40D|450D|REBEL XSi|Kiss X2)\b"#).expect("generated pattern")
 });
-static MODEL_24: LazyLock<regex::Regex> =
+static MODEL_26: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bEOS R(P|\d+)?(m\d)?\b"#).expect("generated pattern"));
-static MODEL_25: LazyLock<regex::Regex> =
+static MODEL_27: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bEOS (R1|R5m2)$"#).expect("generated pattern"));
-static MODEL_26: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_28: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(1DS?|5D|D30|D60|10D|20D|30D|K236)$"#).expect("generated pattern")
 });
-static MODEL_27: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_29: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b((300D|350D|400D) DIGITAL|REBEL( XTi?)?|Kiss Digital( [NX])?)$"#)
         .expect("generated pattern")
 });
-static MODEL_28: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"EOS D30\b"#).expect("generated pattern"));
-static MODEL_29: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b1DS?$"#).expect("generated pattern"));
 static MODEL_3: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS").expect("generated pattern"));
 static MODEL_30: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark II$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bIS\b"#).expect("generated pattern"));
 static MODEL_31: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark II N$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"EOS D30\b"#).expect("generated pattern"));
 static MODEL_32: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark III$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\b1DS?$"#).expect("generated pattern"));
 static MODEL_33: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b1D Mark IV$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark II$"#).expect("generated pattern"));
 static MODEL_34: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS-1D X$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark II N$"#).expect("generated pattern"));
 static MODEL_35: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 5D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\b1Ds? Mark III$"#).expect("generated pattern"));
 static MODEL_36: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 5D Mark II$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\b1D Mark IV$"#).expect("generated pattern"));
 static MODEL_37: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 5D Mark III$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS-1D X$").expect("generated pattern"));
 static MODEL_38: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 6D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS 5D$").expect("generated pattern"));
 static MODEL_39: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 7D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS 5D Mark II$").expect("generated pattern"));
 static MODEL_4: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\b1D$"#).expect("generated pattern"));
 static MODEL_40: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 40D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS 5D Mark III$").expect("generated pattern"));
 static MODEL_41: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 50D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS 6D$").expect("generated pattern"));
 static MODEL_42: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 70D$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("EOS 7D$").expect("generated pattern"));
 static MODEL_43: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 40D$").expect("generated pattern"));
+static MODEL_44: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 50D$").expect("generated pattern"));
+static MODEL_45: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 70D$").expect("generated pattern"));
+static MODEL_46: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 80D$").expect("generated pattern"));
-static MODEL_44: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_47: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(450D|REBEL XSi|Kiss X2)\b"#).expect("generated pattern")
 });
-static MODEL_45: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_48: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(500D|REBEL T1i|Kiss X3)\b"#).expect("generated pattern")
 });
-static MODEL_46: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(550D|REBEL T2i|Kiss X4)\b"#).expect("generated pattern")
-});
-static MODEL_47: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(600D|REBEL T3i|Kiss X5)\b"#).expect("generated pattern")
-});
-static MODEL_48: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(650D|REBEL T4i|Kiss X6i)\b"#).expect("generated pattern")
-});
 static MODEL_49: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(700D|REBEL T5i|Kiss X7i)\b"#).expect("generated pattern")
+    regex::Regex::new(r#"\b(550D|REBEL T2i|Kiss X4)\b"#).expect("generated pattern")
 });
 static MODEL_5: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\b1DS$"#).expect("generated pattern"));
 static MODEL_50: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(750D|Rebel T6i|Kiss X8i)\b"#).expect("generated pattern")
+    regex::Regex::new(r#"\b(600D|REBEL T3i|Kiss X5)\b"#).expect("generated pattern")
 });
 static MODEL_51: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(760D|Rebel T6s|8000D)\b"#).expect("generated pattern")
+    regex::Regex::new(r#"\b(650D|REBEL T4i|Kiss X6i)\b"#).expect("generated pattern")
 });
 static MODEL_52: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(1000D|REBEL XS|Kiss F)\b"#).expect("generated pattern")
+    regex::Regex::new(r#"\b(700D|REBEL T5i|Kiss X7i)\b"#).expect("generated pattern")
 });
 static MODEL_53: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(750D|Rebel T6i|Kiss X8i)\b"#).expect("generated pattern")
+});
+static MODEL_54: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(760D|Rebel T6s|8000D)\b"#).expect("generated pattern")
+});
+static MODEL_55: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\b(1000D|REBEL XS|Kiss F)\b"#).expect("generated pattern")
+});
+static MODEL_56: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(1100D|REBEL T3|Kiss X50)\b"#).expect("generated pattern")
 });
-static MODEL_54: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R3$"#).expect("generated pattern"));
-static MODEL_56: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R[56]$"#).expect("generated pattern"));
 static MODEL_57: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS (R6m2|R8|R50)$"#).expect("generated pattern"));
-static MODEL_58: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\bEOS R(6 Mark III|6 V|8 Mark II)$"#).expect("generated pattern")
-});
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R3$"#).expect("generated pattern"));
 static MODEL_59: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R(7|10)$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R[56]$"#).expect("generated pattern"));
 static MODEL_6: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\b1D Mark III$"#).expect("generated pattern"));
 static MODEL_60: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R50 V$"#).expect("generated pattern"));
-static MODEL_61: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS R100$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS (R6m2|R8|R50)$"#).expect("generated pattern"));
+static MODEL_61: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"\bEOS R(6 Mark III|6 V|8 Mark II)$"#).expect("generated pattern")
+});
+static MODEL_62: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R(7|10)$"#).expect("generated pattern"));
 static MODEL_63: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bEOS RP$"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R50 V$"#).expect("generated pattern"));
 static MODEL_64: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\bG5 X Mark II$"#).expect("generated pattern"));
-static MODEL_65: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 5D").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R100$"#).expect("generated pattern"));
 static MODEL_66: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 10D").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS RP$"#).expect("generated pattern"));
 static MODEL_67: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 20D").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"\bG5 X Mark II$"#).expect("generated pattern"));
 static MODEL_68: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 5D").expect("generated pattern"));
+static MODEL_69: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 10D").expect("generated pattern"));
+static MODEL_70: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS 20D").expect("generated pattern"));
+static MODEL_71: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("EOS 30D").expect("generated pattern"));
-static MODEL_69: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_72: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(350D|REBEL XT|Kiss Digital N)\b"#).expect("generated pattern")
 });
-static MODEL_70: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_73: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(400D|REBEL XTi|Kiss Digital X|K236)\b"#).expect("generated pattern")
 });
-static MODEL_76: LazyLock<regex::Regex> =
+static MODEL_79: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bEOS M"#).expect("generated pattern"));
-static MODEL_78: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"\b(1D|5D)"#).expect("generated pattern"));
 static MODEL_8: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS 60D$").expect("generated pattern"));
-static MODEL_80: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("EOS-1DS?$").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"^1\."#).expect("generated pattern"));
 static MODEL_81: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"\b(1D|5D)"#).expect("generated pattern"));
+static MODEL_83: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("EOS-1DS?$").expect("generated pattern"));
+static MODEL_84: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bD60\b"#).expect("generated pattern"));
-static MODEL_9: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"\b(1200D|REBEL T5|Kiss X70)\b"#).expect("generated pattern")
-});
+static MODEL_9: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"^2\."#).expect("generated pattern"));
 
 #[cfg(test)]
 #[test]
 fn patterns_compile() {
-    LazyLock::force(&BYTES_12);
-    LazyLock::force(&BYTES_13);
+    LazyLock::force(&BYTES_14);
     LazyLock::force(&BYTES_15);
-    LazyLock::force(&BYTES_55);
-    LazyLock::force(&BYTES_62);
+    LazyLock::force(&BYTES_17);
+    LazyLock::force(&BYTES_58);
+    LazyLock::force(&BYTES_65);
     LazyLock::force(&BYTES_7);
-    LazyLock::force(&BYTES_71);
-    LazyLock::force(&BYTES_72);
-    LazyLock::force(&BYTES_73);
-    LazyLock::force(&BYTES_77);
-    LazyLock::force(&BYTES_79);
+    LazyLock::force(&BYTES_74);
+    LazyLock::force(&BYTES_75);
+    LazyLock::force(&BYTES_76);
+    LazyLock::force(&BYTES_80);
+    LazyLock::force(&BYTES_82);
     LazyLock::force(&MODEL_0);
     LazyLock::force(&MODEL_1);
     LazyLock::force(&MODEL_10);
     LazyLock::force(&MODEL_11);
-    LazyLock::force(&MODEL_14);
+    LazyLock::force(&MODEL_12);
+    LazyLock::force(&MODEL_13);
     LazyLock::force(&MODEL_16);
-    LazyLock::force(&MODEL_17);
     LazyLock::force(&MODEL_18);
     LazyLock::force(&MODEL_19);
     LazyLock::force(&MODEL_2);
     LazyLock::force(&MODEL_20);
     LazyLock::force(&MODEL_21);
     LazyLock::force(&MODEL_22);
+    LazyLock::force(&MODEL_23);
     LazyLock::force(&MODEL_24);
-    LazyLock::force(&MODEL_25);
     LazyLock::force(&MODEL_26);
     LazyLock::force(&MODEL_27);
     LazyLock::force(&MODEL_28);
@@ -15190,25 +15239,28 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_52);
     LazyLock::force(&MODEL_53);
     LazyLock::force(&MODEL_54);
+    LazyLock::force(&MODEL_55);
     LazyLock::force(&MODEL_56);
     LazyLock::force(&MODEL_57);
-    LazyLock::force(&MODEL_58);
     LazyLock::force(&MODEL_59);
     LazyLock::force(&MODEL_6);
     LazyLock::force(&MODEL_60);
     LazyLock::force(&MODEL_61);
+    LazyLock::force(&MODEL_62);
     LazyLock::force(&MODEL_63);
     LazyLock::force(&MODEL_64);
-    LazyLock::force(&MODEL_65);
     LazyLock::force(&MODEL_66);
     LazyLock::force(&MODEL_67);
     LazyLock::force(&MODEL_68);
     LazyLock::force(&MODEL_69);
     LazyLock::force(&MODEL_70);
-    LazyLock::force(&MODEL_76);
-    LazyLock::force(&MODEL_78);
+    LazyLock::force(&MODEL_71);
+    LazyLock::force(&MODEL_72);
+    LazyLock::force(&MODEL_73);
+    LazyLock::force(&MODEL_79);
     LazyLock::force(&MODEL_8);
-    LazyLock::force(&MODEL_80);
     LazyLock::force(&MODEL_81);
+    LazyLock::force(&MODEL_83);
+    LazyLock::force(&MODEL_84);
     LazyLock::force(&MODEL_9);
 }

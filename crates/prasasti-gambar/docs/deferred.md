@@ -196,6 +196,9 @@ and print conversions built from them (`print_text`: `sprintf` with one
 `%d`/`%f`/`%x` field, `$val`, literals, PrintExposureTime and PrintFNumber,
 inside an optional `cond ? a : b`, several fields allowed), Perl's integer
 operators (`>> << & |`), and RawConv filters of the form `cond ? $val : undef`.
+Conditions may test the members a note stores (`$$self{Ver9401} =~ /^(185)/`,
+`($$self{FlashFired} & 1) != 1`, `defined $$self{LensModel}`; text members
+are kept as text) and IFD0 Software.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

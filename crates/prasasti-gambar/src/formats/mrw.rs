@@ -57,6 +57,7 @@ pub(super) fn read(
                     model: text("Model"),
                     block: None,
                     tiff_type: "",
+                    software: String::new(),
                     exif_order: ByteOrder::Big,
                 };
                 makernotes::minolta_raw(segment, &data, &parent, &mut output, options);

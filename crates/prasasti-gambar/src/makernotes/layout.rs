@@ -67,6 +67,8 @@ pub(crate) struct Layout<'a> {
     pub block: Option<super::TiffBytes<'a>>,
     /// The reference's TIFF_TYPE: the TIFF file's type, empty elsewhere.
     pub tiff_type: &'static str,
+    /// IFD0 Software.
+    pub software: &'a str,
 }
 
 pub(super) fn guess_order(data: &[u8], order: ByteOrder) -> Option<ByteOrder> {
@@ -151,7 +153,7 @@ impl Note {
         at: u64,
         tiff: i64,
         exif: ByteOrder,
-        parent: &Parent<'a>,
+        parent: &'a Parent<'a>,
     ) -> Option<Layout<'a>> {
         let mut start = self.start;
         let mut tiff_header = None;
@@ -190,6 +192,7 @@ impl Note {
             entry_based: self.entry_based,
             block: parent.block,
             tiff_type: parent.tiff_type,
+            software: &parent.software,
         };
         if !self.keep_base && tiff_header.is_none() {
             self.fix_base(data, note, &parent.make, &parent.model, &mut layout);

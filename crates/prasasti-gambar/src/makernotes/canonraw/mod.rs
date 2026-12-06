@@ -84,6 +84,7 @@ mod tests {
             entry_based: false,
             block: None,
             tiff_type: "",
+            software: "",
         };
         let records = records(&data, layout);
         let sizes: Vec<_> = records

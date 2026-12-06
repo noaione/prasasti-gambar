@@ -60,6 +60,7 @@ pub(super) fn read(
         model,
         block: None,
         tiff_type: "",
+        software: String::new(),
         exif_order: order,
     };
     makernotes::canon_raw(&walk.records, order, &parent, &mut output, options);

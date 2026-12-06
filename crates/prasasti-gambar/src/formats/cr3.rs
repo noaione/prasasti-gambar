@@ -150,6 +150,7 @@ fn maker_note(data: &[u8], output: &mut Metadata, options: &ReadOptions) {
         model: text("Model"),
         block: Some(crate::makernotes::TiffBytes::Whole(data)),
         tiff_type: "",
+        software: String::new(),
         exif_order: order,
     };
     let Some(note) = data.get(8..) else {

@@ -214,6 +214,7 @@ mod tests {
             entry_based: false,
             block: None,
             tiff_type: "",
+            software: "",
         };
         let mut note = [0; 38];
         assert!(pic_ifd(&note, layout).is_none());

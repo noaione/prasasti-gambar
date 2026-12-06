@@ -30,6 +30,7 @@ pub(super) struct Context<'a> {
 /// Values earlier tags keep for later conditions.
 #[derive(Default)]
 pub(super) struct State {
+    pub image_stabilization_defined: bool,
     pub olympus_camer: f64,
 }
 
@@ -851,6 +852,7 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0604 => {
             if let Some(v) = e.int() {
+                cx.state.image_stabilization_defined = true;
                 let printed = label(image_stabilization(v), v);
                 out.add("ImageStabilization", e.value()).set_print(printed);
             }
@@ -1209,7 +1211,7 @@ pub(super) fn focus_info(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x1600 => {
-            if !(out.has("ImageStabilization")) {
+            if !(cx.state.image_stabilization_defined) {
                 let printed = stabilization(e.block.data());
                 out.add("ImageStabilization", e.value()).set_print(printed);
             } else {
