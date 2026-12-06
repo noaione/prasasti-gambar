@@ -50,6 +50,26 @@ fn file_type(data: &[u8]) -> Result<Metadata, Error> {
         .get(..4)
         .ok_or(Error::InvalidContainer("truncated HEIF brand"))?;
     if major == b"msf3" {
+        if let Some(brand) = data
+            .get(4..)
+            .filter(|brand| brand.len() == 4 && brand.iter().all(u8::is_ascii_alphanumeric))
+        {
+            let brand = text(brand);
+            let mut output = blocks::file(
+                "MSF3",
+                &brand.to_ascii_uppercase(),
+                &format!("image/{brand}"),
+            );
+            quicktime(
+                &mut output,
+                None,
+                "MajorBrand",
+                "msf3",
+                Some("Multi-Sequence Format v3"),
+            );
+            quicktime(&mut output, None, "CompatibleBrand", brand, None);
+            return Ok(output);
+        }
         let (kind, mime) = match data.get(4..8) {
             Some(b"avif" | b"avis" | b"avio" | b"miaf") => ("AVIF", "image/avif"),
             Some(b"heic") => ("HEIC", "image/heic"),
@@ -146,10 +166,7 @@ pub(crate) fn read(
     let (ftyp, rest) = list.split_first().ok_or(Error::UnsupportedFormat)?;
     let data = blocks::bytes(input, ftyp.data.clone(), &mut budget)?;
     let mut output = file_type(&data)?;
-    let sequence = matches!(
-        data.get(..4),
-        Some(b"msf3" | b"msf1" | b"avis" | b"hevc" | b"hevx")
-    );
+    let sequence = data.starts_with(b"msf3");
     let mut deferred = Vec::new();
     let mut last_mdat = None;
     let mut media_bytes = 0;

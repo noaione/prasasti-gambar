@@ -124,8 +124,12 @@ impl Tags<'_> {
     }
 
     fn duration(&mut self, name: &str, ticks: u64, scale: u32) {
-        let time = duration(ticks, scale);
-        self.display(name, time, &blocks::duration(time));
+        if scale == 0 {
+            self.add(name, Value::Unsigned(ticks));
+        } else {
+            let time = duration(ticks, scale);
+            self.display(name, time, &blocks::duration(time));
+        }
     }
 }
 
@@ -169,14 +173,17 @@ fn track_header(data: &[u8], tags: &mut Tags<'_>, scale: u32) -> Result<(), Erro
     tags.add("MatrixStructure", matrix(&rest[16..52]));
     for (name, at) in [("ImageWidth", 52), ("ImageHeight", 56)] {
         let value = word(rest, at);
-        tags.add(
-            name,
-            if value < 65536 {
-                f64::from(value)
-            } else {
-                fixed(value)
-            },
-        );
+        if value != 0 {
+            // ExifTool accepts dimensions stored as integers as well as 16.16 values.
+            tags.add(
+                name,
+                if value & 0xfff00000 != 0 {
+                    value >> 16
+                } else {
+                    value
+                },
+            );
+        }
     }
     Ok(())
 }

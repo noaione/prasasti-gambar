@@ -49,3 +49,31 @@ fn reads_picture_sequence_and_rejects_edits_before_output() {
     assert!(!report.changed());
     assert_eq!(output, data);
 }
+
+#[test]
+fn reads_compact_sequence_brand_and_track_dimensions_without_primary_item() {
+    let source = include_bytes!("data/picture-sequence.msf3");
+    // Replace the additional compatible brands with padding to preserve all
+    // media offsets, then hide the optional primary-item metadata.
+    let mut data = source.to_vec();
+    data[..4].copy_from_slice(&16u32.to_be_bytes());
+    data[16..20].copy_from_slice(&28u32.to_be_bytes());
+    data[20..24].copy_from_slice(b"free");
+    data[48..52].copy_from_slice(b"free");
+    let metadata = read_bytes(&data, &Default::default()).unwrap();
+    for (name, value) in [
+        ("FileType", "MSF3"),
+        ("FileTypeExtension", "avis"),
+        ("MIMEType", "image/avis"),
+        ("CompatibleBrand", "avis"),
+        ("ImageSize", "64x64"),
+    ] {
+        assert_eq!(
+            metadata
+                .get(&TagSelector::named(name))
+                .unwrap()
+                .display_value(),
+            value
+        );
+    }
+}
