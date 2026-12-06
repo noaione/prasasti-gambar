@@ -32,10 +32,6 @@ if TYPE_CHECKING:
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 TEST_DATA = "crates/metagambar/tests/data"
 LOCAL_FIXTURES = {
-    f"{TEST_DATA}/plain.djv": {
-        "sha256": "9dbeac4e3e968bca0f197729f56fb6df81c40d9af08dc67ee143ebbef3d37e96",
-        "bytes": "146",
-    },
     f"{TEST_DATA}/adjustments.onp": {
         "sha256": "66140e59ab03ed1321c8a646fdcaa061687ea623b3b25676f0ccc54a69c9e0bd",
         "bytes": "345",
@@ -397,8 +393,6 @@ def file_kind(filename: str) -> tuple[str, str]:
         "newer": ("NEWER", "XML"),
         "aae": ("AAE", "AAE"),
         "onp": ("ONP", "ONP"),
-        "djv": ("DJV", "DJVU"),
-        "djvu": ("DJVU", "DJVU (multi-page)"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1091,7 +1085,6 @@ def scenarios() -> list[Scenario]:
         *dicom_cases(),
         *imaging_xml_cases(),
         *edit_sidecar_cases(),
-        *djvu_cases(),
         scenario_read(
             "itc-artwork",
             "ITC.itc",
@@ -3163,34 +3156,6 @@ def msf3_cases() -> list[Scenario]:
     for scenario in cases:
         scenario.case["metadata"] = "QuickTime"
         scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
-    return cases
-
-
-def djvu_cases() -> list[Scenario]:
-    cases = []
-    for name, filename in (("djvu", "DjVu.djvu"), ("djv", "plain.djv")):
-        include = ("File:", "DjVu:", "XMP:", "Composite:")
-        reads = [
-            scenario_read(
-                f"{name}-{mode}", filename, f"jpeg-grouped-{mode}", include=include, exclude=(), metadata="DjVu"
-            )
-            for mode in ("numeric", "display")
-        ]
-        reads.append(
-            scenario_edit(
-                f"{name}-write-refused",
-                filename,
-                ["-XMP:Title=Image"],
-                [set_tag("Title", "Image", "XMP")],
-                expected="rejected",
-                include=include,
-                metadata="DjVu",
-            )
-        )
-        if f"{TEST_DATA}/{filename}" in LOCAL_FIXTURES:
-            for scenario in reads:
-                scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
-        cases.extend(reads)
     return cases
 
 

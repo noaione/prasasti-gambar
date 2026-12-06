@@ -84,7 +84,7 @@ Milestone 4 inventories all remaining `W` (write) and `C` (create) non-camera ex
 
 Milestone 5 covers all remaining read-only extensions (162 total: 18 `applicable`, 144 `not applicable`), ordered alphabetically inside each applicability section.
 
-All 18 applicable extensions have read-only handlers and comparison cases.
+The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions.
 
 ### milestone 5 — applicable (18)
 
@@ -98,8 +98,8 @@ All 18 applicable extensions have read-only handlers and comparison cases.
 | `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
 | `DIC` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
 | `DICM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Grouped numeric and display reads, binary extraction and read-only behavior verified against ExifTool 13.64. |
-| `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Implemented. Alias of DJVU, verified with a plain annotation page. |
-| `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Implemented. Reads IFF page headers, plain and BZZ-compressed annotations, and embedded XMP. |
+| `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
+| `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Implemented. Reads primary-header cards and continued strings. |
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | Implemented. Reads item metadata and extracts embedded JPEG or PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the UTF-16 XML header, flattened tags and timestamps. |

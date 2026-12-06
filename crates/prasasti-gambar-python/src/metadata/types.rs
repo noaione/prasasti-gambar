@@ -46,7 +46,6 @@ const GROUPS: &[(&str, Group)] = &[
     ("dicom", Group::Dicom),
     ("fits", Group::Fits),
     ("itc", Group::Itc),
-    ("djvu", Group::DjVu),
     ("plist", Group::Plist),
     ("json", Group::Json),
     ("gimp", Group::Gimp),

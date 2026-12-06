@@ -831,7 +831,6 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Photoshop, name))
             .or_else(|| get(Group::PhotoCd, name))
             .or_else(|| get(Group::Itc, name))
-            .or_else(|| get(Group::DjVu, name))
             .or_else(|| get(Group::Gif, name))
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))
