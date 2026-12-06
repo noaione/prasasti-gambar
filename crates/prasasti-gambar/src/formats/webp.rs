@@ -123,6 +123,11 @@ pub(crate) fn read(
     let mut animation = None;
     let mut documents = 0;
     for chunk in &chunks {
+        if &chunk.id == b"SEAL" {
+            let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+            crate::xmp::extract_seal(&data, &mut output);
+            continue;
+        }
         if &chunk.id == b"C2PA" {
             let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
             super::jumbf::extract_block(

@@ -11,6 +11,10 @@ whole-file stripping (`Edit::clear_all`), selective stripping
 (`Edit::clear_except`), and metadata-family removal (`Edit::ClearExif`,
 `JUMBF:All`, `Trailer:All`) subject to the format rules noted below.
 
+SEAL attributes are readable from JPEG APP8/APP9, TIFF IFD0, XMP, PNG, WebP,
+HEIF, AVIF, Netpbm comments and PDF trailer comments. They are exposed in
+the `XML:SEAL` group.
+
 ### still images and containers
 
 | Format | Identifiers / Extensions | Read | Write | Metadata & Notes |

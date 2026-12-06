@@ -295,6 +295,10 @@ pub(crate) fn read(
             continue;
         }
         match &chunk.id {
+            b"seAl" => {
+                let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
+                xmp::extract_seal(&data, &mut output);
+            }
             b"caBX" => {
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 super::jumbf::extract_block(data, at, &mut documents, &mut output, options);

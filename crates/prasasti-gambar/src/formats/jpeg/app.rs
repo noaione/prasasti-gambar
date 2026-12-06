@@ -659,6 +659,10 @@ fn nitf(data: &[u8], output: &mut Metadata) {
 
 /// APP8: SPIFF, which the reference reads only at its sample's 32 bytes.
 pub(super) fn app8(data: &[u8], output: &mut Metadata) {
+    if let Some(seal) = data.strip_prefix(b"SEAL\0") {
+        crate::xmp::extract_seal(seal, output);
+        return;
+    }
     let group = Group::Spiff;
     let Some(data) = data.strip_prefix(b"SPIFF\0").filter(|_| data.len() == 32) else {
         return;
@@ -741,6 +745,10 @@ pub(super) fn app8(data: &[u8], output: &mut Metadata) {
 
 /// APP9: Media Jukebox's XML, read from after its `<MJMD>`.
 pub(super) fn app9(data: &[u8], offset: u64, output: &mut Metadata) {
+    if let Some(seal) = data.strip_prefix(b"SEAL\0") {
+        crate::xmp::extract_seal(seal, output);
+        return;
+    }
     if !data.starts_with(b"Media Jukebox\0") || data.len() <= 22 {
         return;
     }

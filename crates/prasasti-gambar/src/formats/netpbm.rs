@@ -99,9 +99,13 @@ pub(crate) fn read(
     };
     let mut output = blocks::file(kind, kind, mime);
     if let Some(comment) = header.comment {
-        let mut tag = Tag::new(Group::File, "Comment", comment.into());
-        tag.priority = 0;
-        output.tags.push(tag);
+        if comment.starts_with("<seal seal=") {
+            crate::xmp::extract_seal(comment.as_bytes(), &mut output);
+        } else {
+            let mut tag = Tag::new(Group::File, "Comment", comment.into());
+            tag.priority = 0;
+            output.tags.push(tag);
+        }
     }
     for (name, number) in ["ImageWidth", "ImageHeight", "MaxVal"]
         .into_iter()

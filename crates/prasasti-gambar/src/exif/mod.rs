@@ -1054,6 +1054,10 @@ fn collect_tags(
             }
             continue;
         }
+        if directory.group == Group::Ifd0 && entry.id == 0xcea1 {
+            crate::xmp::extract_seal(&entry.data, output);
+            continue;
+        }
         if (directory.group == Group::Ifd0 || nested)
             && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773)
         {

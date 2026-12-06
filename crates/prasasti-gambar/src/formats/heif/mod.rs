@@ -173,6 +173,10 @@ pub(crate) fn read(
     let mut seconds = 0.0;
     for item in rest {
         match &item.id {
+            b"SEAL" => {
+                let data = blocks::bytes(input, item.data.clone(), &mut budget)?;
+                crate::xmp::extract_seal(&data, &mut output);
+            }
             b"mini" => mini::read(input, item, &mut output, options, &mut budget)?,
             b"meta" => {
                 let meta = items::Meta::read(input, item, &mut budget)?;

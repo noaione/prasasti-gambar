@@ -819,8 +819,17 @@ impl<'a, 'o> Reader<'a, 'o> {
         let Some(caps) = TRAILER.captures(&buff) else {
             return -4;
         };
-        // shortcut: SEAL comments after startxref are not read; the SEAL
-        // table is not ported for any format yet
+        if self.capture.is_none() {
+            for line in caps[4].split(|byte| matches!(byte, b'\r' | b'\n')) {
+                if let Some(comment) = line.trim_ascii_start().strip_prefix(b"%") {
+                    let start = comment.iter().take_while(|&&byte| byte == b'%').count();
+                    let xml = comment[start..].trim_ascii_start();
+                    if xml.starts_with(b"<seal seal=") {
+                        crate::xmp::extract_seal(xml, &mut self.output);
+                    }
+                }
+            }
+        }
         let mut space = caps[1].to_vec();
         space.extend_from_slice(&caps[3]);
         let startxref = caps[2].to_vec();

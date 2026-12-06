@@ -1115,6 +1115,15 @@ impl Builder<'_> {
             .get("rdf:datatype")
             .filter(|encoding| encoding.contains("base64"))
             .map(|_| decode_base64(&property.value));
+        if ns == "seal" && tag == "seal" {
+            let bytes = encoded.unwrap_or_else(|| text_value(&property.value).into_bytes());
+            let mut seal = Metadata::default();
+            extract_seal(&bytes, &mut seal);
+            let tag = self.new_tag("XMP-seal", "Seal".into(), Value::Bytes(bytes));
+            self.output.tags.push(tag);
+            self.output.tags.extend(seal.tags);
+            return;
+        }
         let raw = match encoded {
             Some(bytes) if base64_is_binary(&bytes) => Value::Bytes(bytes),
             text => {
@@ -1377,6 +1386,43 @@ fn name_with(name: &str, lang: Option<&str>) -> String {
 /// Reads one XMP packet into `output` and returns the reference's warnings.
 pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
     extract_document(data, output, false)
+}
+
+pub(crate) fn extract_seal(data: &[u8], output: &mut Metadata) {
+    let data = decode(data);
+    let lookup = lookup();
+    let mut parser = Parser::new(&data, &lookup.uri2ns, &|_| false);
+    parser.element(0, data.len(), &mut Vec::new());
+    for event in parser.events {
+        let Event::Property(property) = event else {
+            continue;
+        };
+        let [root, key] = property.props.as_slice() else {
+            continue;
+        };
+        if root != "seal" || property.value.is_empty() {
+            continue;
+        }
+        let name = match key.as_str() {
+            "seal" => "SEALVersion",
+            "ka" => "KeyAlgorithm",
+            "kv" => "KeyVersion",
+            "da" => "DigestAlgorithm",
+            "b" => "ByteRange",
+            "d" => "Domain",
+            "uid" => "UniqueIdentifier",
+            "id" => "Identifier",
+            "sf" => "SignatureFormat",
+            "sl" => "SignatureLength",
+            "s" => "Signature",
+            "info" => "SEALComment",
+            "copyright" => "Copyright",
+            _ => continue,
+        };
+        let mut tag = Tag::new(Group::Xml, name, text_value(&property.value).into());
+        tag.location = Some("SEAL".into());
+        output.tags.push(tag);
+    }
 }
 
 pub(crate) fn extract_svg(data: &[u8], output: &mut Metadata) -> Vec<String> {
