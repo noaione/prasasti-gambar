@@ -41,6 +41,7 @@ pub enum Group {
     Radiance,
     OpenExr,
     Dicom,
+    Fits,
     Gimp,
     Miff,
     Psp,
@@ -132,6 +133,7 @@ impl Group {
             Self::Radiance => "Radiance",
             Self::OpenExr => "OpenEXR",
             Self::Dicom => "DICOM",
+            Self::Fits => "FITS",
             Self::Gimp => "GIMP",
             Self::Miff => "MIFF",
             Self::Psp => "PSP",
@@ -568,6 +570,7 @@ impl Metadata {
                         | Group::Mng
                         | Group::Radiance
                         | Group::OpenExr
+                        | Group::Fits
                         | Group::Dicom
                         | Group::Gimp
                         | Group::Miff

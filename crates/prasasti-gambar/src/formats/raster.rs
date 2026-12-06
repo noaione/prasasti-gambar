@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, dicom, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf,
-    wpg, x3f, xcf,
+    cr3, crw, dicom, fits, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif,
+    raf, wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -37,6 +37,8 @@ pub(crate) enum Format {
     Qtif,
     Fpx,
     Dicom(dicom::Header),
+    Fits,
+    Pfm,
 }
 
 pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Option<Format>, Error> {
@@ -67,6 +69,12 @@ pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Opti
 }
 
 fn detect_head(head: &[u8]) -> Option<Format> {
+    if fits::detect(head) {
+        return Some(Format::Fits);
+    }
+    if head.starts_with(b"PF\n") || head.starts_with(b"Pf\n") {
+        return Some(Format::Pfm);
+    }
     if head.starts_with(b"FUJIFILMCCD-RAW ") {
         return Some(Format::Raf);
     }
@@ -180,6 +188,8 @@ pub(crate) fn read(
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,
         Format::Dicom(header) => dicom::read(input, header, options)?,
+        Format::Fits => fits::read(input, options)?,
+        Format::Pfm => pfm(input, budget)?,
     };
     exif::composites(&mut output);
     Ok(output)
@@ -1111,5 +1121,45 @@ fn xisf(
     output
         .tags
         .insert(3, Tag::new(Group::Xml, "XML", Value::Bytes(xml)));
+    Ok(output)
+}
+
+fn pfm(input: &mut impl Read, budget: u64) -> Result<Metadata, Error> {
+    use std::sync::LazyLock;
+
+    static HEADER: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+        regex::bytes::Regex::new(r"\A(P[Ff])\n([0-9]+) ([0-9]+)\n([-+0-9.]+)\n")
+            .expect("PFM header")
+    });
+    let mut bytes = Vec::new();
+    input.take(budget.min(256)).read_to_end(&mut bytes)?;
+    let fields = HEADER.captures(&bytes).ok_or_else(|| {
+        if budget < 256 && bytes.len() as u64 == budget {
+            Error::LimitExceeded("metadata bytes")
+        } else {
+            Error::InvalidContainer("invalid PFM header")
+        }
+    })?;
+    let mut output = blocks::file("PFM", "PFM", "image/x-pfm");
+    let color = if &fields[1] == b"PF" {
+        ("PF", "RGB")
+    } else {
+        ("Pf", "Monochrome")
+    };
+    tag(&mut output, "ColorSpace", color.0, Some(color.1));
+    for (field, name) in [(2, "ImageWidth"), (3, "ImageHeight")] {
+        let value = std::str::from_utf8(&fields[field])
+            .expect("ASCII digits")
+            .parse::<u32>()
+            .map_err(|_| Error::InvalidContainer("invalid PFM dimensions"))?;
+        tag(&mut output, name, value, None);
+    }
+    let scale = std::str::from_utf8(&fields[4]).expect("ASCII scale");
+    let endian = if scale.parse::<f64>().is_ok_and(|value| value > 0.0) {
+        "Big-endian"
+    } else {
+        "Little-endian"
+    };
+    tag(&mut output, "ByteOrder", scale, Some(endian));
     Ok(output)
 }

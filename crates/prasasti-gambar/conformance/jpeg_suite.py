@@ -359,6 +359,8 @@ def file_kind(filename: str) -> tuple[str, str]:
         "msf3": ("MSF3", "AVIF"),
         "acr": ("ACR", "ACR"),
         "dcm": ("DCM", "DICOM"),
+        "fits": ("FITS", "FITS"),
+        "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
 
@@ -1048,6 +1050,29 @@ def scenarios() -> list[Scenario]:
     return [
         *msf3_cases(),
         *dicom_cases(),
+        *[
+            scenario_read(
+                f"{name}-{mode}",
+                filename,
+                f"jpeg-duplicates-{mode}" if name == "fits" else f"jpeg-grouped-{mode}",
+                include=("File:", "FITS:", "Composite:"),
+                exclude=(),
+                metadata=name.upper(),
+            )
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"))
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(
+                f"{name}-write-refused",
+                filename,
+                ["-XMP:Title=Image"],
+                [set_tag("Title", "Image", "XMP")],
+                expected="rejected",
+                metadata=name.upper(),
+            )
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"))
+        ],
         scenario_read(
             "jpeg-bare-default",
             BARE,
@@ -3198,6 +3223,9 @@ def project(observation: dict[str, Any], scenario: Scenario, *, native: bool = F
         if scenario.case["id"] in ("jp2-xml-numeric", "jp2-xml-display"):
             # The JSON reference serializes the extra copies after the main groups.
             observation["tags"].sort(key=lambda entry: entry[0])
+        if scenario.case["format"] == "FITS":
+            # ExifTool JSON moves repeated cards out of their physical order.
+            observation["tags"].sort()
 
 
 def without_exif(data: bytes, *, trailer_changes: bool = False, jfif: bool = False) -> bytes:

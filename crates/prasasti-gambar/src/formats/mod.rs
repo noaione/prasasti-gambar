@@ -9,6 +9,7 @@ mod boxes;
 mod cr3;
 mod crw;
 mod dicom;
+mod fits;
 pub(crate) mod flif;
 mod fpx;
 mod fpx_charsets;
