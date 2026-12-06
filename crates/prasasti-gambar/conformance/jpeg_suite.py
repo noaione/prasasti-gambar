@@ -360,6 +360,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "acr": ("ACR", "ACR"),
         "dcm": ("DCM", "DICOM"),
         "fits": ("FITS", "FITS"),
+        "itc": ("ITC", "ITC"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1050,16 +1051,23 @@ def scenarios() -> list[Scenario]:
     return [
         *msf3_cases(),
         *dicom_cases(),
+        scenario_read(
+            "itc-artwork",
+            "ITC.itc",
+            "binary",
+            selector={"name": "ImageData", "group": "ITC"},
+            metadata="ITC",
+        ),
         *[
             scenario_read(
                 f"{name}-{mode}",
                 filename,
                 f"jpeg-duplicates-{mode}" if name == "fits" else f"jpeg-grouped-{mode}",
-                include=("File:", "FITS:", "Composite:"),
+                include=("File:", "FITS:", "ITC:", "Composite:"),
                 exclude=(),
                 metadata=name.upper(),
             )
-            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"))
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"))
             for mode in ("numeric", "display")
         ],
         *[
@@ -1071,7 +1079,7 @@ def scenarios() -> list[Scenario]:
                 expected="rejected",
                 metadata=name.upper(),
             )
-            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"))
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"))
         ],
         scenario_read(
             "jpeg-bare-default",

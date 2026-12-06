@@ -21,6 +21,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         None => return Ok(TagSelector::named(name)),
         Some("File") => Group::File,
         Some("DICOM") => Group::Dicom,
+        Some("ITC") => Group::Itc,
         Some("IFD0") => Group::Ifd0,
         Some("IFD1") => Group::Ifd1,
         Some("ExifIFD") => Group::ExifIfd,

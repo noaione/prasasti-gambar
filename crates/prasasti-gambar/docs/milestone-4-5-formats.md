@@ -101,7 +101,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
 | `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Implemented. Reads primary-header cards and continued strings. |
-| `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | iTunes Cover Flow wrapper embedding JPEG/PNG artwork. |
+| `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | Implemented. Reads item metadata and extracts embedded JPEG or PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` |  |
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` |  |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Alias of COS. |

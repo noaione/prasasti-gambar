@@ -78,6 +78,7 @@ write/strip attempts.
 | Apple PICT | `PICT` | PICT v1/v2 frame headers and QuickTime image preview opcode payloads |
 | QuickTime Image | `QTIF` (`qtif`) | Image description atoms, color profile (`colr`) atoms |
 | Multi-Sequence Format v3 | `MSF3` (`msf3`) | Primary image metadata, picture-track headers and timing. ExifTool 13.64 refuses writes to this brand. |
+| iTunes Cover Flow | `ITC` | Library and track IDs, artwork metadata and embedded image bytes |
 | FITS | `FITS` | Primary-header cards, commentary and continued strings |
 | Portable FloatMap | `PFM` | Dimensions, color space and byte order |
 | DICOM and ACR-NEMA | `ACR`, `DC3`, `DCM`, `DIC`, `DICM` | DICOM tags and registered UID names. Reads preamble-free ACR-NEMA and explicit, implicit, big-endian and deflated datasets. Pixel data is exposed as a binary tag within the metadata budget |
