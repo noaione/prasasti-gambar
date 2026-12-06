@@ -1633,6 +1633,12 @@ def scenarios() -> list[Scenario]:
             [set_tag("Title", "New title", "XMP")],
         ),
         xmp_edit(
+            "xmp-pdf-trapped",
+            BARE,
+            ["-XMP:Trapped=True"],
+            [set_tag("Trapped", "True", "XMP")],
+        ),
+        xmp_edit(
             "xmp-create-mixed",
             GPS,
             [

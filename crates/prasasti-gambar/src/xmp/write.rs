@@ -1202,10 +1202,16 @@ pub(crate) fn apply(
                     items
                         .into_iter()
                         .map(|item| {
-                            check(entry.3, item).map_err(|reason| Error::InvalidValue {
-                                tag: selector.clone(),
-                                reason,
-                            })
+                            check(entry.3, item)
+                                .map(|text| match entry.6 {
+                                    // the reference's ValueConvInv for pdf:Trapped
+                                    Convert::NoSlash => format!("/{text}"),
+                                    _ => text,
+                                })
+                                .map_err(|reason| Error::InvalidValue {
+                                    tag: selector.clone(),
+                                    reason,
+                                })
                         })
                         .collect::<Result<Vec<_>, _>>()
                 })
