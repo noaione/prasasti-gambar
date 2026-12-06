@@ -14,11 +14,11 @@ snippets by use count.
 from __future__ import annotations
 
 import collections
-from collections.abc import Callable
 import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
