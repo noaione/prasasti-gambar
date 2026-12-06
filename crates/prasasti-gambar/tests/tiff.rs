@@ -1501,3 +1501,25 @@ fn names_raw_files_read_as_tiff_from_their_content() {
     let plain = ifd0(&[(0x0103, 3, 1, 1)], b"");
     assert_eq!(file_type(&plain), Value::Text("TIFF".into()));
 }
+
+#[test]
+fn keeps_the_gopro_type_of_a_dng_based_gpr_file() {
+    // a TIFF with DNGVersion: DNG by content, GPR by its extension
+    let dng = ifd0(&[(0xc612, 1, 4, 0x0001_0401)], b"");
+    let folder = std::env::temp_dir().join(format!("metagambar-gpr-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file_type = |name: &str| {
+        let path = folder.join(name);
+        std::fs::write(&path, &dng).unwrap();
+        let info = metagambar::read_path(&path, &ReadOptions::default()).unwrap();
+        let shown = info
+            .get(&TagSelector::named("FileType"))
+            .unwrap()
+            .display_value();
+        std::fs::remove_file(&path).unwrap();
+        shown
+    };
+    assert_eq!(file_type("sample.gpr"), "GPR");
+    assert_eq!(file_type("sample.tif"), "DNG");
+    std::fs::remove_dir(&folder).unwrap();
+}

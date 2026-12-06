@@ -171,12 +171,12 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-Status of the last run (36 of 68 cases match):
+Status of the last run (38 of 68 cases match):
 
 | File | Status | Remaining gaps |
 | --- | --- | --- |
-| `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3221.sr2`, `3255.arq`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
-| `7317.dng`, `2908.gpr`, `7795.mrw` | 2-3 differences | GPR and MRW `ImageSize`, MRW PrintIM |
+| `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `2908.gpr`, `3221.sr2`, `3255.arq`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
+| `7317.dng`, `7795.mrw` | 2-3 differences | DNG LinearizationTable and TimeCodes, MRW `ImageSize` and PrintIM |
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
 | `2102.cr2` | 2 differences | Canon `TimeStamp`, `RawMeasuredRGGB` |
 | `2239.pef` | 26 differences | Pentax conversions |

@@ -43,6 +43,7 @@ const RAW_TYPES: &[(&str, &str)] = &[
     ("DCR", "image/x-kodak-dcr"),
     ("ERF", "image/x-epson-erf"),
     ("FFF", "image/x-hasselblad-fff"),
+    ("GPR", "image/x-gopro-gpr"),
     ("IIQ", "image/x-raw"),
     ("K25", "image/x-kodak-k25"),
     ("KDC", "image/x-kodak-kdc"),
@@ -90,7 +91,8 @@ pub(crate) fn read(
         ("BTF", "image/x-tiff-big")
     } else if tiff.hdp_version.is_some() {
         ("HDP", "image/vnd.ms-photo")
-    } else if tiff.ifd0_entry(0xc612).is_some() {
+    } else if tiff.ifd0_entry(0xc612).is_some() && kind != "GPR" {
+        // the reference keeps GoPro's DNG-based GPR type
         ("DNG", "image/x-adobe-dng")
     } else if let Some(&(kind, mime)) = RAW_TYPES
         .iter()

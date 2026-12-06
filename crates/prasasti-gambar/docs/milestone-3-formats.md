@@ -10,8 +10,8 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | --- | ---: | ---: | ---: | --- |
 | `implemented (read + write)` | 2 | 2 | 0 | Conformance-tested reads and metadata rewrites (`CR2`, `DNG`), with MakerNote/optics composites (`DNG_DEFERRED`) and [native-raw.tsv](native-raw.tsv) variants remaining. |
 | `implemented (read-only)` | 10 | 10 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `IIQ`, `MRW`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
-| `partial` | 16 | 16 | 0 | `RAW` (Kyocera read done; Panasonic TIFF `RAW` unmapped) plus 15 `RAW_TYPES` TIFF aliases without per-format RAW fixtures or write policies (`FFF` FLIR thermal mode also missing). |
-| `not implemented` | 18 | 17 | 1 | Unhandled RAW/thermal/recipe containers (`ORF`/`ORI`, `CS1`, `DCP`, `DR4`, `FLIR`, `FPF`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`, `ARQ`, `GPR`, `INSP`, `THM`), plus ZIP-packaged `EIP` (`not applicable`). |
+| `partial` | 21 | 21 | 0 | `RAW` plus the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`, read with native RAW conformance where a fixture exists; write policies and the `FFF` FLIR thermal mode remain. |
+| `not implemented` | 13 | 12 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `FPF`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`, `INSP`, `THM`), plus ZIP-packaged `EIP` (`not applicable`). |
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
 > [!NOTE]
@@ -68,18 +68,18 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ARQ` | `RW-` | TIFF | Sony Alpha Pixel-Shift RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Read as ARW once SetARW names it, as the reference does; `3255.arq` matches; writes follow the ARW policy. |
 | `CS1` | `RW-` | PSD | Sinar CaptureShop 1-Shot RAW | `—` | `not implemented` | `applicable` | Sinar CaptureShop 1-shot RAW uses PSD container (waits for M4 PSD + Sinar support). |
-| `DCP` | `RW-` | TIFF | DNG Camera Profile | `—` | `not implemented` | `applicable` | Typed from the `IIRC`/`MMCR` header and read as TIFF; `DCP` profile tables open, writes refused. |
+| `DCP` | `RW-` | TIFF | DNG Camera Profile | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Typed from the `IIRC`/`MMCR` header and read as TIFF; `DCP` profile tables open, writes refused. |
 | `DR4` | `RWC` | DR4 | Canon VRD version 4 Recipe | `—` | `not implemented` | `applicable` | Canon DPP v4 recipe format (`RWC`). |
 | `EIP` | `R--` | ZIP | Capture One Enhanced Image Package | `—` | `not implemented` | `not applicable` | Capture One Enhanced Image Package requires a ZIP container. |
 | `FLIR` | `R--` | FLIR | FLIR File Format | `makernotes/flir (embedded)` | `not implemented` | `applicable` | Standalone FLIR FFF container unimplemented (embedded JPEG/TIFF FLIR maker notes exist). |
 | `FPF` | `R--` | FPF | FLIR Public image Format | `—` | `not implemented` | `applicable` | FLIR Public image Format thermal raster. |
-| `GPR` | `RW-` | TIFF / DNG | General Purpose RAW | `—` | `not implemented` | `applicable` | GoPro VC-5 RAW (`2908.gpr`); not mapped in `RAW_TYPES` (currently hits `DNG` via tag `0xc612`). |
+| `GPR` | `RW-` | TIFF / DNG | General Purpose RAW | `formats/tiff.rs` | `partial` | `applicable` | In `RAW_TYPES` and kept over the DNGVersion override, as the reference does; `2908.gpr` matches; writes follow the TIFF path. |
 | `INSP` | `RW-` | JPEG | Insta360 Picture | `formats/jpeg/mod.rs (plain JPEG)` | `not implemented` | `applicable` | Insta360 Picture reads as plain `JPEG`; `photo_alias` does not yet map `.insp` -> `INSP` or Insta360 write rules. |
 | `KVAR` | `R--` | KVAR | Kandao Video Asset Resource | `—` | `not implemented` | `applicable` | Kandao Video Asset Resource. |
 | `LFP` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture. |
 | `LFR` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture alias. |
-| `ORF` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Typed from the `IIRO`/`IIRS`/`MMOR` header and read; `1799.orf` matches; writes refused. |
-| `ORI` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Read as ORF; `2857.ori` matches; writes refused. |
+| `ORF` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Typed from the `IIRO`/`IIRS`/`MMOR` header and read; `1799.orf` matches; writes refused. |
+| `ORI` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Read as ORF; `2857.ori` matches; writes refused. |
 | `RWZ` | `R--` | RWZ | Rawzor compressed image | `—` | `not implemented` | `applicable` | Rawzor compressed RAW wrapper. |
 | `SEQ` | `R--` | FLIR | FLIR image Sequence | `—` | `not implemented` | `applicable` | FLIR thermal image sequence. |
 | `THM` | `RW-` | JPEG | Thumbnail | `formats/jpeg/mod.rs (plain JPEG)` | `not implemented` | `applicable` | DCF thumbnail reads as plain `JPEG`; `photo_alias` does not yet map `.thm` -> `THM`. |
