@@ -614,18 +614,21 @@ pub(crate) fn read(
     Ok(output)
 }
 
-/// The reference overrides JPEG FileType/FileTypeExtension to MPO for `.mpo` files.
+/// JPEG-based extensions for which the reference reports a distinct type.
 pub(crate) fn photo_alias(output: &mut Metadata, extension: &str) {
-    if extension.eq_ignore_ascii_case("mpo")
+    let alias = ["MPO", "THM", "INSP"]
+        .into_iter()
+        .find(|alias| alias.eq_ignore_ascii_case(extension));
+    if let Some(alias) = alias
         && output.tags.first().is_some_and(|tag| {
             tag.group == Group::File
                 && tag.name() == "FileType"
                 && tag.value() == &Value::from("JPEG")
         })
     {
-        output.tags[0] = Tag::new(Group::File, "FileType", "MPO".into());
-        output.tags[1] = Tag::new(Group::File, "FileTypeExtension", "MPO".into());
-        output.tags[1].display = Some("mpo".into());
+        output.tags[0] = Tag::new(Group::File, "FileType", alias.into());
+        output.tags[1] = Tag::new(Group::File, "FileTypeExtension", alias.into());
+        output.tags[1].display = Some(alias.to_ascii_lowercase());
     }
 }
 

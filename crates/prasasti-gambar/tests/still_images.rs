@@ -2608,3 +2608,47 @@ fn honors_stage_one_extension_aliases() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn reads_and_rewrites_jpeg_camera_aliases() {
+    use metagambar::{ReadOptions, read_path, rewrite_path};
+
+    let dir =
+        std::env::temp_dir().join(format!("metagambar-camera-aliases-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
+    let options = WriteOptions::default();
+    let artist = TagSelector::qualified(Group::Ifd0, "Artist");
+    let edit = EditPlan::from([Edit::set(artist.clone(), "Metagambar")]);
+    for extension in ["thm", "insp"] {
+        let path = dir.join(format!("sample.{extension}"));
+        std::fs::write(&path, input).unwrap();
+        let check_alias = |metadata: &metagambar::Metadata| {
+            let get = |name| {
+                metadata
+                    .get(&TagSelector::named(name))
+                    .unwrap()
+                    .display_value()
+            };
+            assert_eq!(get("FileType"), extension.to_ascii_uppercase());
+            assert_eq!(get("FileTypeExtension"), extension);
+            assert_eq!(get("MIMEType"), "image/jpeg");
+        };
+        check_alias(&read_path(&path, &ReadOptions::default()).unwrap());
+        rewrite_path(&path, &path, &edit, &options, false).unwrap();
+        let output = std::fs::read(&path).unwrap();
+        // ExifTool 13.64 -overwrite_original -IFD0:Artist=Metagambar.
+        assert_eq!(md5_hex(&output), "2d078b38a5f322dd89584acb89e213c9");
+        let scan = output
+            .windows(2)
+            .position(|bytes| bytes == b"\xff\xda")
+            .unwrap();
+        assert_eq!(&output[scan..], &input[232..]);
+        let metadata = read_path(&path, &ReadOptions::default()).unwrap();
+        check_alias(&metadata);
+        assert_eq!(metadata.get(&artist).unwrap().display_value(), "Metagambar");
+        rewrite_path(&path, &path, &edit, &options, false).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), output);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

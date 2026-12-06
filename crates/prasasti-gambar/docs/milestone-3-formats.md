@@ -8,10 +8,10 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 
 | Implementation status | Extensions | Applicable | Not applicable | Scope |
 | --- | ---: | ---: | ---: | --- |
-| `implemented (read + write)` | 2 | 2 | 0 | Conformance-tested reads and metadata rewrites (`CR2`, `DNG`), with MakerNote/optics composites (`DNG_DEFERRED`) and [native-raw.tsv](native-raw.tsv) variants remaining. |
+| `implemented (read + write)` | 3 | 3 | 0 | Conformance-tested reads and metadata rewrites (`CR2`, `DNG`, `THM`), with MakerNote/optics composites (`DNG_DEFERRED`) and [native-raw.tsv](native-raw.tsv) variants remaining. |
 | `implemented (read-only)` | 10 | 10 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `IIQ`, `MRW`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
-| `partial` | 21 | 21 | 0 | `RAW` plus the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`, read with native RAW conformance where a fixture exists; write policies and the `FFF` FLIR thermal mode remain. |
-| `not implemented` | 13 | 12 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `FPF`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`, `INSP`, `THM`), plus ZIP-packaged `EIP` (`not applicable`). |
+| `partial` | 22 | 22 | 0 | `INSP`, `RAW`, the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`. Camera trailers, RAW write policies and the `FFF` FLIR thermal mode remain open. |
+| `not implemented` | 11 | 10 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `FPF`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`), plus ZIP-packaged `EIP` (`not applicable`). |
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
 > [!NOTE]
@@ -19,12 +19,13 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 
 ## formats by status
 
-### implemented — read and write (2)
+### implemented — read and write (3)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CR2` | `RW-` | TIFF (`CR\x02\0`) | Canon RAW 2 format | `formats/tiff.rs, exif/write.rs` | `implemented (read + write)` | `applicable` | Read (`CanonRaw.cr2`) and EXIF/XMP/IPTC/ICC writes with MakerNote relocation pass; `DNG_DEFERRED` composites and `native-raw.tsv` (`1230.cr2`, `2102.cr2`) open. |
 | `DNG` | `RW-` | TIFF (`0xc612` tag) | Digital Negative | `formats/tiff.rs, exif/write.rs` | `implemented (read + write)` | `applicable` | Read (`DNG.dng`, `ThumbnailTIFF`/`PreviewTIFF`, `MakN`) and writes pass for self-contained private data; non-self-contained `0xc634`, `DNG_DEFERRED`, and `3978.dng`/`7317.dng` open. |
+| `THM` | `RW-` | JPEG | DCF thumbnail | `formats/jpeg/mod.rs` | `implemented (read + write)` | `applicable` | JPEG metadata editing matches ExifTool under the THM alias and preserves the scan. |
 
 ### implemented — read-only (10)
 
@@ -41,7 +42,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `RW2` | `RW-` | Panasonic TIFF (`IIU\0`) | Panasonic RAW 2 | `formats/tiff.rs, exif/panasonic_raw.rs` | `implemented (read-only)` | `applicable` | `PanasonicRaw` IFD0, `WBInfo`/`DistortionInfo`, `JpgFromRaw` read tested (`Panasonic.rw2`); writes refused (`WriteJpgFromRaw`/`PatchRawDataOffset` pending); `7010.rw2` matches; `CameraIFD` open. |
 | `X3F` | `RW-` | X3F (`FOVb`) | Sigma RAW format | `formats/x3f.rs, makernotes/sigma` | `implemented (read-only)` | `applicable` | Properties, embedded JPEG EXIF/MakerNotes, `JpgFromRaw`/`PreviewImage` tested (`Sigma.x3f`, `SigmaDP2.x3f`); writes deferred; `1116.x3f` matches. |
 
-### partial — extension typing or single-variant read (16)
+### partial — extension typing or single-variant read (17)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -50,6 +51,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `1347.dcr` conformance open. |
 | `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2680.erf` matches; Epson RAW writes open. |
 | `FFF` | `RW-` | TIFF (`RAW_TYPES`) / FLIR | Hasselblad Flexible File Format (TIFF) / FLIR thermal (FLIR) | `formats/tiff.rs` | `partial` | `applicable` | Hasselblad TIFF mode typed in `RAW_TYPES` (`1640.fff` open); standalone FLIR `FFF` thermal mode and writes unimplemented. |
+| `INSP` | `RW-` | JPEG | Insta360 Picture | `formats/jpeg/mod.rs` | `partial` | `applicable` | The INSP alias and ordinary EXIF edits match ExifTool. The Insta360 camera trailer remains open. |
 | `K25` | `R--` | TIFF (`RAW_TYPES`) | Kodak DC25 RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; untested against Kodak DC25 fixtures. |
 | `KDC` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `2338.kdc` conformance open. |
 | `MEF` | `RW-` | TIFF (`RAW_TYPES`) | Mamiya (RAW) Electronic Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Mamiya RAW writes and fixtures open. |
@@ -62,7 +64,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `SRF` | `R--` | TIFF (`RAW_TYPES`) | Sony RAW Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Sony `1351.srf` conformance open. |
 | `SRW` | `RW-` | TIFF (`RAW_TYPES`) | Samsung RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Samsung RAW writes and `3668.srw` open. |
 
-### not implemented (18)
+### other format entries (16)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,7 +76,6 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `FLIR` | `R--` | FLIR | FLIR File Format | `makernotes/flir (embedded)` | `not implemented` | `applicable` | Standalone FLIR FFF container unimplemented (embedded JPEG/TIFF FLIR maker notes exist). |
 | `FPF` | `R--` | FPF | FLIR Public image Format | `—` | `not implemented` | `applicable` | FLIR Public image Format thermal raster. |
 | `GPR` | `RW-` | TIFF / DNG | General Purpose RAW | `formats/tiff.rs` | `partial` | `applicable` | In `RAW_TYPES` and kept over the DNGVersion override, as the reference does; `2908.gpr` matches; writes follow the TIFF path. |
-| `INSP` | `RW-` | JPEG | Insta360 Picture | `formats/jpeg/mod.rs (plain JPEG)` | `not implemented` | `applicable` | Insta360 Picture reads as plain `JPEG`; `photo_alias` does not yet map `.insp` -> `INSP` or Insta360 write rules. |
 | `KVAR` | `R--` | KVAR | Kandao Video Asset Resource | `—` | `not implemented` | `applicable` | Kandao Video Asset Resource. |
 | `LFP` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture. |
 | `LFR` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture alias. |
@@ -82,5 +83,4 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `ORI` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Read as ORF; `2857.ori` matches; writes refused. |
 | `RWZ` | `R--` | RWZ | Rawzor compressed image | `—` | `not implemented` | `applicable` | Rawzor compressed RAW wrapper. |
 | `SEQ` | `R--` | FLIR | FLIR image Sequence | `—` | `not implemented` | `applicable` | FLIR thermal image sequence. |
-| `THM` | `RW-` | JPEG | Thumbnail | `formats/jpeg/mod.rs (plain JPEG)` | `not implemented` | `applicable` | DCF thumbnail reads as plain `JPEG`; `photo_alias` does not yet map `.thm` -> `THM`. |
 | `VRD` | `RWC` | VRD | Canon VRD Recipe Data | `formats/crw.rs (trailer XMP only)` | `not implemented` | `applicable` | Standalone `VRD` (`RWC`) and `mie.rs` CanonVRD blocks unimplemented; only CRW CanonVRD XMP trailer reads. |
