@@ -3,8 +3,8 @@
 use std::sync::LazyLock;
 
 use super::{
-    aperture, camera_iso, ev, exposure, firmware, iso, optical_zoom, self_timer,
-    target_exposure_known,
+    aperture, camera_info_timestamp, camera_iso, ev, exposure, firmware, iso, optical_zoom,
+    self_timer, target_exposure_known,
 };
 use crate::Value;
 use crate::makernotes::convert::{
@@ -633,8 +633,12 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureStyleInfo
     ps_info(r.rest(615), cx, out);
     // TimeStamp
-    if let Some(v) = r.values(851, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+    if let Some(v) = r.values(851, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
+    {
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
     // LensModel
     if let Some(v) = r.text(2359, 64) {
@@ -878,8 +882,12 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureStyleInfo
     ps_info2(r.rest(1012), cx, out);
     // TimeStamp
-    if let Some(v) = r.values(1476, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+    if let Some(v) = r.values(1476, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
+    {
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -1532,8 +1540,12 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureStyleInfo
     ps_info(r.rest(603), cx, out);
     // TimeStamp
-    if let Some(v) = r.values(839, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+    if let Some(v) = r.values(839, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
+    {
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
     // LensModel
     if let Some(v) = r.text(2347, 64) {
@@ -2922,15 +2934,21 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.canon_firm_ver != 0.0
         && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1195, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
     {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
     // TimeStamp
     if cx.state.canon_firm_ver != 0.0
         && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1199, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
     {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -3677,8 +3695,12 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureStyleInfo
     ps_info2(r.rest(966), cx, out);
     // TimeStamp
-    if let Some(v) = r.values(1430, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+    if let Some(v) = r.values(1430, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
+    {
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -3806,8 +3828,12 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureStyleInfo
     ps_info2(r.rest(975), cx, out);
     // TimeStamp
-    if let Some(v) = r.values(1439, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+    if let Some(v) = r.values(1439, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
+    {
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -4121,15 +4147,21 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.canon_firm_ver != 0.0
         && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1247, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
     {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
     // TimeStamp
     if cx.state.canon_firm_ver != 0.0
         && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1251, 3, 2, Block::u16)
+        && let Some(value) = camera_info_timestamp(&v)
     {
-        out.add("TimeStamp", v.clone()).set_priority(0);
+        out.add("TimeStamp", v.clone())
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -7212,7 +7244,11 @@ pub(super) fn color_data2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // RawMeasuredRGGB
     if let Some(v) = r.values(1236, 4, 4, Block::u32) {
-        out.add("RawMeasuredRGGB", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("RawMeasuredRGGB", v.clone()).set_value(value);
     }
 }
 
@@ -7371,7 +7407,11 @@ pub(super) fn color_data3(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // MeasuredRGGBData
     if let Some(v) = r.values(1294, 4, 4, Block::u32) {
-        out.add("MeasuredRGGBData", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("MeasuredRGGBData", v.clone()).set_value(value);
     }
 }
 
@@ -7415,7 +7455,11 @@ pub(super) fn color_data4(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // RawMeasuredRGGB
     if let Some(v) = r.values(1280, 4, 4, Block::u32) {
-        out.add("RawMeasuredRGGB", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("RawMeasuredRGGB", v.clone()).set_value(value);
     }
     // PerChannelBlackLevel
     if (cx.state.color_data_version == 4.0 || cx.state.color_data_version == 5.0)
@@ -7810,7 +7854,11 @@ pub(super) fn color_data6(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // RawMeasuredRGGB
     if let Some(v) = r.values(808, 4, 4, Block::u32) {
-        out.add("RawMeasuredRGGB", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("RawMeasuredRGGB", v.clone()).set_value(value);
     }
     // PerChannelBlackLevel
     if let Some(v) = r.values(958, 4, 2, Block::u16) {
@@ -8192,7 +8240,11 @@ pub(super) fn color_data7(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.color_data_version == 10.0
         && let Some(v) = r.values(858, 4, 4, Block::u32)
     {
-        out.add("RawMeasuredRGGB", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("RawMeasuredRGGB", v.clone()).set_value(value);
     }
     // PerChannelBlackLevel
     if cx.state.color_data_version == 10.0
@@ -8223,7 +8275,11 @@ pub(super) fn color_data7(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.color_data_version == 11.0
         && let Some(v) = r.values(1238, 4, 4, Block::u32)
     {
-        out.add("RawMeasuredRGGB", v.clone());
+        let value = v
+            .iter()
+            .map(|&word| (word as u32).rotate_left(16))
+            .collect::<Vec<_>>();
+        out.add("RawMeasuredRGGB", v.clone()).set_value(value);
     }
     // PerChannelBlackLevel
     if cx.state.color_data_version == 11.0
@@ -10511,28 +10567,28 @@ pub(super) fn my_colors(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ContrastStandard
     if let Some(v) = r.i32(0) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessStandard
     if let Some(v) = r.i32(4) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationStandard
     if let Some(v) = r.i32(8) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneStandard
     if let Some(v) = r.i32(12) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneStandard", v)
             .set_priority(0)
             .set_print(printed);
@@ -10541,7 +10597,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(16)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectStandard", v)
             .set_priority(0)
             .set_print(printed);
@@ -10550,35 +10606,35 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(20)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastPortrait
     if let Some(v) = r.i32(24) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessPortrait
     if let Some(v) = r.i32(28) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationPortrait
     if let Some(v) = r.i32(32) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorTonePortrait
     if let Some(v) = r.i32(36) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorTonePortrait", v)
             .set_priority(0)
             .set_print(printed);
@@ -10587,7 +10643,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(40)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectPortrait", v)
             .set_priority(0)
             .set_print(printed);
@@ -10596,35 +10652,35 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(44)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastLandscape
     if let Some(v) = r.i32(48) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessLandscape
     if let Some(v) = r.i32(52) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationLandscape
     if let Some(v) = r.i32(56) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneLandscape
     if let Some(v) = r.i32(60) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneLandscape", v)
             .set_priority(0)
             .set_print(printed);
@@ -10633,7 +10689,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(64)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectLandscape", v)
             .set_priority(0)
             .set_print(printed);
@@ -10642,35 +10698,35 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(68)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastNeutral
     if let Some(v) = r.i32(72) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessNeutral
     if let Some(v) = r.i32(76) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationNeutral
     if let Some(v) = r.i32(80) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneNeutral
     if let Some(v) = r.i32(84) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneNeutral", v)
             .set_priority(0)
             .set_print(printed);
@@ -10679,7 +10735,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(88)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectNeutral", v)
             .set_priority(0)
             .set_print(printed);
@@ -10688,35 +10744,35 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(92)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastFaithful
     if let Some(v) = r.i32(96) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessFaithful
     if let Some(v) = r.i32(100) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationFaithful
     if let Some(v) = r.i32(104) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneFaithful
     if let Some(v) = r.i32(108) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneFaithful", v)
             .set_priority(0)
             .set_print(printed);
@@ -10725,7 +10781,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(112)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectFaithful", v)
             .set_priority(0)
             .set_print(printed);
@@ -10734,21 +10790,21 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(116)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastMonochrome
     if let Some(v) = r.i32(120) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastMonochrome", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessMonochrome
     if let Some(v) = r.i32(124) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -10757,7 +10813,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(128)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -10766,7 +10822,7 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(132)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -10787,28 +10843,28 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef1
     if let Some(v) = r.i32(144) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef1
     if let Some(v) = r.i32(148) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef1
     if let Some(v) = r.i32(152) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef1
     if let Some(v) = r.i32(156) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef1", v)
             .set_priority(0)
             .set_print(printed);
@@ -10829,28 +10885,28 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef2
     if let Some(v) = r.i32(168) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef2
     if let Some(v) = r.i32(172) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef2
     if let Some(v) = r.i32(176) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef2
     if let Some(v) = r.i32(180) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef2", v)
             .set_priority(0)
             .set_print(printed);
@@ -10871,28 +10927,28 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef3
     if let Some(v) = r.i32(192) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef3
     if let Some(v) = r.i32(196) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef3
     if let Some(v) = r.i32(200) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef3
     if let Some(v) = r.i32(204) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef3", v)
             .set_priority(0)
             .set_print(printed);
@@ -10937,28 +10993,28 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ContrastStandard
     if let Some(v) = r.i32(0) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessStandard
     if let Some(v) = r.i32(4) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationStandard
     if let Some(v) = r.i32(8) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneStandard
     if let Some(v) = r.i32(12) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneStandard", v)
             .set_priority(0)
             .set_print(printed);
@@ -10967,7 +11023,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(16)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectStandard", v)
             .set_priority(0)
             .set_print(printed);
@@ -10976,35 +11032,35 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(20)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectStandard", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastPortrait
     if let Some(v) = r.i32(24) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessPortrait
     if let Some(v) = r.i32(28) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationPortrait
     if let Some(v) = r.i32(32) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorTonePortrait
     if let Some(v) = r.i32(36) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorTonePortrait", v)
             .set_priority(0)
             .set_print(printed);
@@ -11013,7 +11069,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(40)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectPortrait", v)
             .set_priority(0)
             .set_print(printed);
@@ -11022,35 +11078,35 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(44)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectPortrait", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastLandscape
     if let Some(v) = r.i32(48) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessLandscape
     if let Some(v) = r.i32(52) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationLandscape
     if let Some(v) = r.i32(56) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneLandscape
     if let Some(v) = r.i32(60) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneLandscape", v)
             .set_priority(0)
             .set_print(printed);
@@ -11059,7 +11115,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(64)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectLandscape", v)
             .set_priority(0)
             .set_print(printed);
@@ -11068,35 +11124,35 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(68)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectLandscape", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastNeutral
     if let Some(v) = r.i32(72) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessNeutral
     if let Some(v) = r.i32(76) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationNeutral
     if let Some(v) = r.i32(80) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneNeutral
     if let Some(v) = r.i32(84) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneNeutral", v)
             .set_priority(0)
             .set_print(printed);
@@ -11105,7 +11161,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(88)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectNeutral", v)
             .set_priority(0)
             .set_print(printed);
@@ -11114,35 +11170,35 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(92)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectNeutral", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastFaithful
     if let Some(v) = r.i32(96) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessFaithful
     if let Some(v) = r.i32(100) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationFaithful
     if let Some(v) = r.i32(104) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneFaithful
     if let Some(v) = r.i32(108) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneFaithful", v)
             .set_priority(0)
             .set_print(printed);
@@ -11151,7 +11207,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(112)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("FilterEffectFaithful", v)
             .set_priority(0)
             .set_print(printed);
@@ -11160,21 +11216,21 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(116)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ToningEffectFaithful", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ContrastMonochrome
     if let Some(v) = r.i32(120) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastMonochrome", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessMonochrome
     if let Some(v) = r.i32(124) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -11183,7 +11239,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(128)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -11192,7 +11248,7 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i32(132)
         && out.unknown
     {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -11213,28 +11269,28 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastAuto
     if let Some(v) = r.i32(144) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastAuto", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessAuto
     if let Some(v) = r.i32(148) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessAuto", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationAuto
     if let Some(v) = r.i32(152) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationAuto", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneAuto
     if let Some(v) = r.i32(156) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneAuto", v)
             .set_priority(0)
             .set_print(printed);
@@ -11255,28 +11311,28 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef1
     if let Some(v) = r.i32(168) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef1
     if let Some(v) = r.i32(172) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef1
     if let Some(v) = r.i32(176) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef1
     if let Some(v) = r.i32(180) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef1", v)
             .set_priority(0)
             .set_print(printed);
@@ -11297,28 +11353,28 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef2
     if let Some(v) = r.i32(192) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef2
     if let Some(v) = r.i32(196) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef2
     if let Some(v) = r.i32(200) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef2
     if let Some(v) = r.i32(204) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef2", v)
             .set_priority(0)
             .set_print(printed);
@@ -11339,28 +11395,28 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ContrastUserDef3
     if let Some(v) = r.i32(216) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ContrastUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SharpnessUserDef3
     if let Some(v) = r.i32(220) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SharpnessUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SaturationUserDef3
     if let Some(v) = r.i32(224) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SaturationUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ColorToneUserDef3
     if let Some(v) = r.i32(228) {
-        let printed = label(contrast_standard(v), v);
+        let printed = contrast_standard(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("ColorToneUserDef3", v)
             .set_priority(0)
             .set_print(printed);

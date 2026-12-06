@@ -136,6 +136,14 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    'my @a = split " ", $val; return ConvertUnixTime($a[0] + $a[1] * 65536 + $a[2] / 1000, 0, 3);': (
+        "camera_info_timestamp(&$V)",
+        "opt-text",
+    ),
+    "sub Image::ExifTool::Canon::SwapWords": (
+        "$V.iter().map(|&word| (word as u32).rotate_left(16)).collect::<Vec<_>>()",
+        "ints",
+    ),
     "2 ** ($val / 2)": ("2.0_f64.powf($N / 2.0)", "num"),
     "abs($val)<100 ? 2**(-$val) : 0": (
         "if $N.abs() < 100.0 { 2.0_f64.powf(-$N) } else { 0.0 }",
@@ -1573,6 +1581,11 @@ class Generator:
         if not function:
             found = "None::<&str>"
         if "OTHER" in extra:
+            if extra["OTHER"] == "sub Image::ExifTool::Canon::__ANON__" and conv[
+                "map"
+            ] == {"-559038737": "n/a"}:
+                # Canon's picture-style OTHER returns the number unchanged.
+                return f"{found}.map_or_else(|| {var}.to_string(), str::to_owned)"
             other = PORTS.get(extra["OTHER"]) or OTHER_PORTS.get((extra["OTHER"], name))
             expression = other and self.port(other[0], value)
             if expression:
@@ -1634,6 +1647,12 @@ class Generator:
                 return
         # the flag is set up front (see `minolta_prd` in `generate`)
         if source == '$$self{MinoltaPRD} = 1 if $$self{FILE_TYPE} eq "MRW"; $val':
+            return
+        if (
+            source
+            == 'my @a = split " ", $val; return(($a[0] or $a[1]) && $a[2] < 1000 ? $val : undef);'
+        ):
+            # camera_info_timestamp validates the fields before converting.
             return
         if store := STORE.fullmatch(source):
             if store["undef"]:

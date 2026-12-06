@@ -33,6 +33,17 @@ pub(super) fn iso(code: f64) -> f64 {
     (code / 32.0 * LN_2).exp() * 100.0
 }
 
+pub(super) fn camera_info_timestamp(words: &[i64]) -> Option<String> {
+    let &[low, high, millis] = words else {
+        return None;
+    };
+    let seconds = low + (high << 16);
+    (seconds != 0 && millis < 1000).then(|| {
+        let time = crate::number::unix_time(seconds as f64);
+        format!("{time}.{millis:03}")
+    })
+}
+
 pub(super) fn camera_iso(code: i64) -> Option<Value> {
     if code == 0x7fff {
         return None;
