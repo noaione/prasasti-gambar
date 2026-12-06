@@ -1217,7 +1217,8 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
         .get(&TagSelector::qualified(Group::File, "FileType"))
         .map(|tag| tag.value().to_string())
         .unwrap_or_default();
-    if any(&|tag| tag.group == Group::Gps) {
+    // XMP and other GPS coordinates load the GPS module too
+    if any(&|tag| tag.group == Group::Gps || tag.name().starts_with("GPS")) {
         modules.push("GPS");
     }
     if any(&|tag| tag.group == Group::Xmp) {
