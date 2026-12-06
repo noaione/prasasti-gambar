@@ -24,6 +24,8 @@ sensor size, raw dimensions and white-balance presets.
 `reads_and_rewrites_jpeg_camera_aliases` checks THM and INSP file typing on
 the pinned `Writer.jpg` fixture, matches ExifTool 13.64's Artist rewrite,
 and verifies the unchanged JPEG scan and repeated assignment.
+The upstream `FLIR.fpf` fixture matches grouped reads and the reference's
+write refusal in `fpf-numeric`, `fpf-display` and `fpf-write-refused`.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to

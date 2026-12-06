@@ -389,6 +389,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "newer": ("NEWER", "XML"),
         "onp": ("ONP", "ONP"),
         "pfm": ("PFM", "PFM"),
+        "fpf": ("FPF", "FPF"),
     }.get(suffix, ("JPG", "JPEG"))
 
 
@@ -1080,6 +1081,25 @@ def scenarios() -> list[Scenario]:
         *dicom_cases(),
         *imaging_xml_cases(),
         *onp_cases(),
+        *[
+            scenario_read(
+                f"fpf-{mode}",
+                "FLIR.fpf",
+                f"jpeg-grouped-{mode}",
+                include=("File:", "FLIR:", "Composite:"),
+                exclude=(),
+                metadata="FPF",
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_edit(
+            "fpf-write-refused",
+            "FLIR.fpf",
+            ["-XMP:Title=Thermal"],
+            [set_tag("Title", "Thermal", "XMP")],
+            expected="rejected",
+            metadata="FPF",
+        ),
         scenario_read(
             "itc-artwork",
             "ITC.itc",

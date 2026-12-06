@@ -9,9 +9,9 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | Implementation status | Extensions | Applicable | Not applicable | Scope |
 | --- | ---: | ---: | ---: | --- |
 | `implemented (read + write)` | 3 | 3 | 0 | Conformance-tested reads and metadata rewrites (`CR2`, `DNG`, `THM`), with MakerNote/optics composites (`DNG_DEFERRED`) and [native-raw.tsv](native-raw.tsv) variants remaining. |
-| `implemented (read-only)` | 10 | 10 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `IIQ`, `MRW`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
+| `implemented (read-only)` | 11 | 11 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `FPF`, `IIQ`, `MRW`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
 | `partial` | 22 | 22 | 0 | `INSP`, `RAW`, the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`. Camera trailers, RAW write policies and the `FFF` FLIR thermal mode remain open. |
-| `not implemented` | 11 | 10 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `FPF`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`), plus ZIP-packaged `EIP` (`not applicable`). |
+| `not implemented` | 10 | 9 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`), plus ZIP-packaged `EIP` (`not applicable`). |
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
 > [!NOTE]
@@ -27,13 +27,14 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `DNG` | `RW-` | TIFF (`0xc612` tag) | Digital Negative | `formats/tiff.rs, exif/write.rs` | `implemented (read + write)` | `applicable` | Read (`DNG.dng`, `ThumbnailTIFF`/`PreviewTIFF`, `MakN`) and writes pass for self-contained private data; non-self-contained `0xc634`, `DNG_DEFERRED`, and `3978.dng`/`7317.dng` open. |
 | `THM` | `RW-` | JPEG | DCF thumbnail | `formats/jpeg/mod.rs` | `implemented (read + write)` | `applicable` | JPEG metadata editing matches ExifTool under the THM alias and preserves the scan. |
 
-### implemented — read-only (10)
+### implemented — read-only (11)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CIFF` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Camera Image File Format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | Detected by magic via `crw.rs` and reported as `CRW`; writes refused. |
 | `CR3` | `RW-` | ISO BMFF (`ftypcrx `) | Canon RAW 3 format | `formats/cr3.rs` | `implemented (read-only)` | `applicable` | `ftyp`, Canon `uuid` (`CNCV`/`CMT1`–`CMT4`/`THMB`), XMP `uuid` tested (`CanonRaw.cr3`); movie tracks/`PRVW`/`mdat` need M4 QuickTime; M50 tags (`CR3_DEFERRED`), writes (refused), `4659.cr3`/`8964.cr3` open. |
 | `CRW` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Canon RAW format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | CIFF heap, `canonraw` table, and CanonVRD XMP trailer tested (`CanonRaw.crw`); writes refused; `2073.crw` matches. |
+| `FPF` | `R--` | FPF | FLIR Public Image Format | `formats/fpf.rs` | `implemented (read-only)` | `applicable` | Thermal image headers and write refusal match on `FLIR.fpf`. |
 | `IIQ` | `RW-` | TIFF (`RAW_TYPES`) | Phase One Intelligent Image Quality RAW | `formats/tiff.rs, makernotes/phaseone` | `implemented (read-only)` | `applicable` | Phase One header, `phaseone` vendor, `ThumbnailTIFF`/`PreviewTIFF` tested (`PhaseOne.iiq`); Phase One write policy unimplemented/untested; `8010.iiq` matches. |
 | `MRW` | `RW-` | MRW (`\0MRM`) | Minolta RAW format | `formats/mrw.rs, makernotes/minoltaraw` | `implemented (read-only)` | `applicable` | `TTW`, `PRD`, `WBG`, `RIF` tested (`Minolta.mrw`); writes refused; IFD0 XMP/IPTC skipped; `7795.mrw` open. |
 | `NEF` | `RW-` | TIFF (`RAW_TYPES`) | Nikon (RAW) Electronic Format | `formats/tiff.rs, makernotes/nikon` | `implemented (read-only)` | `applicable` | Nikon Capture offsets, `PreviewIFD`, `JpgFromRaw`/`PreviewImage` tested (`Nikon.nef`); dynamic encrypted layouts and NEF writes open; `5227.nef` matches. |
@@ -64,7 +65,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `SRF` | `R--` | TIFF (`RAW_TYPES`) | Sony RAW Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Sony `1351.srf` conformance open. |
 | `SRW` | `RW-` | TIFF (`RAW_TYPES`) | Samsung RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Samsung RAW writes and `3668.srw` open. |
 
-### other format entries (16)
+### other format entries (15)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,7 +75,6 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `DR4` | `RWC` | DR4 | Canon VRD version 4 Recipe | `—` | `not implemented` | `applicable` | Canon DPP v4 recipe format (`RWC`). |
 | `EIP` | `R--` | ZIP | Capture One Enhanced Image Package | `—` | `not implemented` | `not applicable` | Capture One Enhanced Image Package requires a ZIP container. |
 | `FLIR` | `R--` | FLIR | FLIR File Format | `makernotes/flir (embedded)` | `not implemented` | `applicable` | Standalone FLIR FFF container unimplemented (embedded JPEG/TIFF FLIR maker notes exist). |
-| `FPF` | `R--` | FPF | FLIR Public image Format | `—` | `not implemented` | `applicable` | FLIR Public image Format thermal raster. |
 | `GPR` | `RW-` | TIFF / DNG | General Purpose RAW | `formats/tiff.rs` | `partial` | `applicable` | In `RAW_TYPES` and kept over the DNGVersion override, as the reference does; `2908.gpr` matches; writes follow the TIFF path. |
 | `KVAR` | `R--` | KVAR | Kandao Video Asset Resource | `—` | `not implemented` | `applicable` | Kandao Video Asset Resource. |
 | `LFP` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture. |

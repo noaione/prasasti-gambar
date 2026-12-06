@@ -71,6 +71,7 @@ const GROUPS: &[(&str, Group)] = &[
     ("samsung", Group::Samsung),
     ("panasonicraw", Group::PanasonicRaw),
     ("raf", Group::Raf),
+    ("flir", Group::Flir),
     ("sigmaraw", Group::SigmaRaw),
     ("avi1", Group::Avi1),
     ("ocad", Group::Ocad),

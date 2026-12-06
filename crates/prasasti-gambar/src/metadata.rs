@@ -77,6 +77,7 @@ pub enum Group {
     PanasonicRaw,
     /// The header and raw image directories of a FujiFilm RAF file.
     Raf,
+    Flir,
     SigmaRaw,
     /// Uncommon JPEG APP segments, each its own family 1 group.
     Avi1,
@@ -163,6 +164,7 @@ impl Group {
             Self::Samsung => "Samsung",
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
+            Self::Flir => "FLIR",
             Self::SigmaRaw => "SigmaRaw",
             Self::Avi1 => "AVI1",
             Self::Ocad => "Ocad",
@@ -711,7 +713,8 @@ fn group_bucket(tag: &Tag) -> u8 {
         | Group::InteropIfd
         | Group::Iptc
         | Group::PanasonicRaw
-        | Group::Raf => 1,
+        | Group::Raf
+        | Group::Flir => 1,
         Group::Trailer
         | Group::Afcp
         | Group::FotoStation
