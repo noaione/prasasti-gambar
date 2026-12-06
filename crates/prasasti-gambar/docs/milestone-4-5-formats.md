@@ -103,7 +103,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Implemented. Reads primary-header cards and continued strings. |
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | Implemented. Reads item metadata and extracts embedded JPEG or PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the UTF-16 XML header, flattened tags and timestamps. |
-| `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` |  |
+| `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the image header and FEI1/FEI2 records, with optional per-frame extraction. |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Alias of COS. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Implemented. Reads the embedded Nikon NX Studio adjustment XML. |
 | `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | ON1 JSON preset sidecar. |

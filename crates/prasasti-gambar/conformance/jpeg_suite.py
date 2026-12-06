@@ -372,6 +372,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "czi": ("CZI", "CZI"),
         "lif": ("LIF", "LIF"),
         "nka": ("NKA", "NKA"),
+        "mrc": ("MRC", "MRC"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1079,7 +1080,7 @@ def scenarios() -> list[Scenario]:
                 exclude=(),
                 metadata=name.upper(),
             )
-            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"))
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"), ("mrc", "MRC.mrc"))
             for mode in ("numeric", "display")
         ],
         *[
@@ -1091,7 +1092,7 @@ def scenarios() -> list[Scenario]:
                 expected="rejected",
                 metadata=name.upper(),
             )
-            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"))
+            for name, filename in (("fits", "FITS.fits"), ("pfm", "PFM.pfm"), ("itc", "ITC.itc"), ("mrc", "MRC.mrc"))
         ],
         scenario_read(
             "jpeg-bare-default",

@@ -106,6 +106,7 @@ class ReadOptions:
     extract_geo_tiff_blocks: bool = False
     """Include original GeoTIFF directory and parameter blocks."""
     extract_exr_parts: bool = False
+    extract_mrc_frames: bool = False
     """Include metadata from every part of a multipart OpenEXR image."""
     extract_xisf_structures: bool = False
     """Include structured XISF tags alongside their flattened properties."""

@@ -13,6 +13,7 @@ const READ_KEYS: &[&str] = &[
     "extract_jumbf_blocks",
     "extract_geo_tiff_blocks",
     "extract_exr_parts",
+    "extract_mrc_frames",
     "extract_xisf_structures",
     "max_metadata_bytes",
 ];
@@ -91,6 +92,9 @@ pub(crate) fn parse_read_options(options_dict: &Bound<'_, PyDict>) -> PyResult<R
     }
     if let Some(value) = options::bool_opt(options_dict, "extract_exr_parts")? {
         parsed.extract_exr_parts = value;
+    }
+    if let Some(value) = options::bool_opt(options_dict, "extract_mrc_frames")? {
+        parsed.extract_mrc_frames = value;
     }
     if let Some(value) = options::bool_opt(options_dict, "extract_xisf_structures")? {
         parsed.extract_xisf_structures = value;

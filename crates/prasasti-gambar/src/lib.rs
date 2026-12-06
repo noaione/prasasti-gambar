@@ -88,6 +88,8 @@ pub struct ReadOptions {
     pub extract_geo_tiff_blocks: bool,
     /// Include metadata from every part of a multipart OpenEXR image.
     pub extract_exr_parts: bool,
+    /// Read extended metadata for every frame in an MRC image.
+    pub extract_mrc_frames: bool,
     /// Include structured XISF tags alongside their flattened properties.
     pub extract_xisf_structures: bool,
     /// Maximum metadata bytes read, including decoded compressed metadata.
@@ -102,6 +104,7 @@ impl Default for ReadOptions {
             extract_jumbf_blocks: false,
             extract_geo_tiff_blocks: false,
             extract_exr_parts: false,
+            extract_mrc_frames: false,
             extract_xisf_structures: false,
             max_metadata_bytes: 16 * 1024 * 1024,
         }
