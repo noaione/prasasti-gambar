@@ -6,7 +6,7 @@ use crate::makernotes::convert::{
     compensation_display, distance_display, exposure_time, minolta_white_balance, packed_date,
     print_fraction, print_parameter,
 };
-use crate::makernotes::{Block, Entry, LensTable, Tags, bits, label, whole};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, whole};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -2637,7 +2637,7 @@ fn zone_matching(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE: KeyTable = KeyTable(&[
     ("0", "Minolta AF 28-85mm F3.5-4.5 New"),
     ("1", "Minolta AF 80-200mm F2.8 HS-APO G"),
     ("10", "Minolta AF 28-105mm F3.5-4.5 [New]"),

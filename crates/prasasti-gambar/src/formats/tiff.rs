@@ -22,6 +22,13 @@ pub(crate) fn detect(head: &[u8]) -> bool {
         b"II\xbc\0",
         b"II\xbc\x01",
         b"IIU\0",
+        // Olympus ORF and DNG camera profiles
+        b"IIRO",
+        b"IIRS",
+        b"MMOR",
+        b"MMSR",
+        b"IIRC",
+        b"MMCR",
     ]
     .iter()
     .any(|signature| head.starts_with(signature))
@@ -51,6 +58,14 @@ const RAW_TYPES: &[(&str, &str)] = &[
     ("SRW", "image/x-samsung-srw"),
 ];
 
+/// The TIFF-based types the reference names from the header alone.
+const HEADER_TYPES: &[(&str, &str)] = &[
+    ("Canon 1D RAW", "image/x-raw"),
+    ("DCP", "application/octet-stream"),
+    ("ORF", "image/x-olympus-orf"),
+    ("RAW", "image/x-raw"),
+];
+
 /// The reference's TIFF type for a file with this extension.
 pub(crate) fn tiff_type(extension: Option<&str>) -> &'static str {
     extension
@@ -77,12 +92,20 @@ pub(crate) fn read(
         ("HDP", "image/vnd.ms-photo")
     } else if tiff.ifd0_entry(0xc612).is_some() {
         ("DNG", "image/x-adobe-dng")
-    } else if let Some(&(kind, mime)) = RAW_TYPES.iter().find(|(raw, _)| *raw == kind) {
+    } else if let Some(&(kind, mime)) = RAW_TYPES
+        .iter()
+        .chain(HEADER_TYPES)
+        .find(|(raw, _)| *raw == kind)
+    {
         (kind, mime)
     } else {
         ("TIFF", "image/tiff")
     };
-    let extension = &kind[..3];
+    let extension = if kind == "Canon 1D RAW" {
+        "TIF"
+    } else {
+        &kind[..3]
+    };
     output.tags.extend([
         Tag::new(Group::File, "FileType", kind.into()),
         Tag::new(Group::File, "FileTypeExtension", extension.into()),
@@ -227,7 +250,7 @@ pub(crate) fn rewrite_forced(
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
     // offset and a JpgFromRaw with full EXIF; port WriteJpgFromRaw and
     // PatchRawDataOffset to rewrite one
-    if matches!(tiff.tiff_type, Some("RW2" | "RWL")) {
+    if matches!(tiff.tiff_type, Some("RW2" | "RWL" | "RAW")) {
         return Err(Error::UnsafeRewrite(
             "Panasonic RAW files are not rewritten yet",
         ));

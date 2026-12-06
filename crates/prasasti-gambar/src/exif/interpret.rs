@@ -1227,7 +1227,9 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
     if any(&|tag| tag.family() == "FlashPix") {
         modules.push("FlashPix");
     }
-    if matches!(file_type.as_str(), "RW2" | "RWL") || any(&|tag| tag.location() == "PanasonicRaw") {
+    if matches!(file_type.as_str(), "RW2" | "RWL" | "RAW")
+        || any(&|tag| tag.location() == "PanasonicRaw")
+    {
         modules.push("PanasonicRaw");
     }
     for (module, prefix) in [
@@ -1797,7 +1799,8 @@ fn optics(
         && shutter > 0.0
         && iso > 0.0
     {
-        let light = (aperture * aperture * 100.0 / (shutter * iso)).log2();
+        // the reference divides natural logarithms, not log2
+        let light = (aperture * aperture * 100.0 / (shutter * iso)).ln() / std::f64::consts::LN_2;
         let mut tag = Tag::new(group, "LightValue", Value::Float(light));
         tag.display = Some(format!("{light:.1}"));
         tags.push(("Exif-LightValue", tag));

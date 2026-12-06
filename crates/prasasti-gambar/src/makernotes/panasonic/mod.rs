@@ -8,6 +8,39 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+/// The reference's `unpack "H4H2H2H2H2H2H2"` date: BCD digits as
+/// "YYYY:MM:DD HH:MM:SS.ss".
+fn packed_time(bytes: &[u8]) -> String {
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    let part = |range: std::ops::Range<usize>| hex.get(range).unwrap_or("");
+    format!(
+        "{}:{}:{} {}:{}:{}.{}",
+        part(0..4),
+        part(4..6),
+        part(6..8),
+        part(8..10),
+        part(10..12),
+        part(12..14),
+        part(14..16)
+    )
+}
+
+/// AFPointPosition's print: each coordinate with two significant digits.
+fn af_point_position(value: &str) -> String {
+    if value == "16777216 16777216" {
+        return "none".into();
+    }
+    if value.starts_with("4194303.9") {
+        return "n/a".into();
+    }
+    value
+        .split_whitespace()
+        .take(2)
+        .map(|part| crate::number::general(crate::number::numify(part), 2))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn firmware_version(bytes: &[u8]) -> String {
     if bytes.iter().any(|&byte| byte <= b'/') {
         return bytes

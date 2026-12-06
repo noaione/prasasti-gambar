@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use super::{note_version, strip_field};
 use crate::makernotes::convert::exposure_time;
-use crate::makernotes::{Block, Entry, LensTable, Tags, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, label};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -662,7 +662,7 @@ fn metering_mode(value: &str) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE: KeyTable = KeyTable(&[
     ("1024", "Sigma 19mm F2.8 EX DN"),
     ("1025", "Sigma 24mm F1.4 DG HSM | A"),
     ("1041", "Sigma 20mm F1.8 EX DG ASP RF"),

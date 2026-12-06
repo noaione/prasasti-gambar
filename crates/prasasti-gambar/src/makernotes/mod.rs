@@ -8,6 +8,7 @@ mod canonraw;
 mod casio;
 mod convert;
 pub(crate) use convert::print_fraction;
+mod composite_tables;
 mod detect;
 mod flir;
 mod fujifilm;
@@ -16,7 +17,6 @@ mod jvc;
 mod kodak;
 mod layout;
 mod lens;
-mod lens_tables;
 mod minolta;
 mod minoltaraw;
 mod motorola;
@@ -30,13 +30,14 @@ mod ricoh;
 mod sanyo;
 mod sigma;
 use canon::LENS_TYPE as CANON_LENSES;
-pub(crate) use lens::{LensTable, lens_id};
+pub(crate) use lens::{KeyTable, lens_id};
 pub(crate) use sigma::LENS_TYPE as SIGMA_LENSES;
 use sony::LENS_TYPE2 as SONY_E_LENSES;
 mod sony;
 mod vendors;
 
 use std::fmt::Display;
+use std::sync::LazyLock;
 
 use crate::exif::Kind;
 use crate::{ByteOrder, Group, Metadata, Rational, ReadOptions, Tag, Value};
@@ -213,12 +214,20 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
             .map(|tag| format!("{:02X}", tag.raw_value().as_f64().unwrap_or(0.0) as i64))
             .collect::<Vec<_>>()
             .join(" ");
-        let display = lens_tables::NIKON_LENS_IDS
+        let display = composite_tables::NIKON_LENS_IDS
             .get(&id)
             .map_or_else(|| format!("Unknown ({id})"), str::to_owned);
         let mut tag = Tag::new(Group::Composite, "LensID", id.into());
         tag.display = Some(display);
         tags.push(("Nikon-LensID", tag));
+    }
+    if let (Some(model), Some(scene), Some(kind)) =
+        (any("Model"), any("SceneMode"), any("AdvancedSceneType"))
+    {
+        let value = format!("{} {} {}", model.value(), scene.value(), kind.value());
+        let mut tag = Tag::new(Group::Composite, "AdvancedSceneMode", value.clone().into());
+        tag.display = Some(advanced_scene_mode(&value));
+        tags.push(("Panasonic-AdvancedSceneMode", tag));
     }
     if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
         let mut tag = Tag::new(
@@ -230,6 +239,35 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
         tags.push(("Nikon-LensSpec", tag));
     }
     tags
+}
+
+/// The print of Panasonic's AdvancedSceneMode: the scene and scene type
+/// after the model, or the shooting mode with the scene type.
+fn advanced_scene_mode(value: &str) -> String {
+    use composite_tables::{PANASONIC_SCENES, PANASONIC_SHOOTING_MODES};
+    if let Some(name) = PANASONIC_SCENES.get(value) {
+        return name.to_owned();
+    }
+    static LAST_TWO: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"^.* (\d+ \d+)").expect("scene pattern"));
+    let value = LAST_TWO.replace(value, "$1").into_owned();
+    if let Some(name) = PANASONIC_SCENES.get(&value) {
+        return name.to_owned();
+    }
+    let words: Vec<&str> = value.split(' ').collect();
+    if let Some(mode) = words
+        .first()
+        .and_then(|word| PANASONIC_SHOOTING_MODES.get(word))
+    {
+        let kind = words.get(1).copied().unwrap_or("");
+        return match crate::number::numify(kind) {
+            1.0 => mode.to_owned(),
+            5.0 => format!("{mode} (intelligent auto)"),
+            7.0 => format!("{mode} (intelligent auto plus)"),
+            _ => format!("{mode} ({kind})"),
+        };
+    }
+    format!("Unknown ({value})")
 }
 
 /// The reference's Composite PreviewImage from a maker note's start and
@@ -771,7 +809,7 @@ impl Tag {
         self
     }
 
-    pub(super) fn set_lens(&mut self, lenses: LensTable) -> &mut Self {
+    pub(super) fn set_lens(&mut self, lenses: KeyTable) -> &mut Self {
         self.lenses = Some(lenses);
         self
     }

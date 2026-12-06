@@ -129,7 +129,6 @@ pub(crate) fn is_float(text: &str) -> bool {
         })
 }
 
-
 /// Perl's numeric value of a string: its leading number, or zero.
 pub(crate) fn numify(text: &str) -> f64 {
     let text = text.trim_start();

@@ -11,7 +11,7 @@ use crate::makernotes::convert::{
     distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
     print_parameter,
 };
-use crate::makernotes::{Block, Entry, LensTable, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -3378,7 +3378,7 @@ fn camera_type2(value: &str) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE: KeyTable = KeyTable(&[
     ("0 00 00", "None"),
     ("0 01 00", "Olympus Zuiko Digital ED 50mm F2.0 Macro"),
     ("0 01 01", "Olympus Zuiko Digital 40-150mm F3.5-4.5"),

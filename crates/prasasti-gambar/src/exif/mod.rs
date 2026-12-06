@@ -507,7 +507,8 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                 return Ok(directory);
             }
         }
-        directory.panasonic = group == Group::Ifd0 && matches!(self.tiff_type, Some("RW2" | "RWL"));
+        directory.panasonic =
+            group == Group::Ifd0 && matches!(self.tiff_type, Some("RW2" | "RWL" | "RAW"));
         let mut warned = 0;
         for (index, raw) in fields[head..head + width * count]
             .chunks_exact(width)
@@ -662,23 +663,36 @@ impl<'a> Exif<'a> {
             b"MM\0\x2a" => (ByteOrder::Big, false, None),
             b"II\x2b\0" => (ByteOrder::Little, true, None),
             b"MM\0\x2b" => (ByteOrder::Big, true, None),
-            // Panasonic RAW: a TIFF with its own identifier, only as a file
-            b"IIU\0" if tiff_type.is_some() => (ByteOrder::Little, false, None),
+            // Panasonic RAW, Olympus ORF and DNG camera profiles: a TIFF with
+            // its own identifier, only as a file
+            b"IIU\0" | b"IIRO" | b"IIRS" | b"IIRC" if tiff_type.is_some() => {
+                (ByteOrder::Little, false, None)
+            }
+            b"MMOR" | b"MMSR" | b"MMCR" if tiff_type.is_some() => (ByteOrder::Big, false, None),
             [b'I', b'I', 0xbc, version @ (0 | 1)] => (ByteOrder::Little, false, Some(*version)),
             _ => return Err(Error::InvalidExif("invalid TIFF signature")),
         };
-        // Canon's signature after the header makes a TIFF file a CR2
+        // the reference's DoProcessTIFF: the identifier and the signature
+        // after the header name the file type
+        const RW2_MAGIC: &[u8; 16] =
+            b"\x88\xe7\x74\xd8\xf8\x25\x1d\x4d\x94\x7a\x6e\x77\x82\x2b\x5d\x6a";
+        let first = order.u32(&header[4..]);
         let tiff_type = match tiff_type {
-            Some(kind) if &header[..4] == b"IIU\0" => {
-                Some(if kind == "RWL" { "RWL" } else { "RW2" })
-            }
-            Some(_)
-                if !big
-                    && hdp_version.is_none()
-                    && order.u32(&header[4..]) >= 16
-                    && bytes(8, 4).is_ok_and(|sig| &sig[..] == b"CR\x02\0") =>
-            {
-                Some("CR2")
+            Some(kind) if &header[..4] == b"IIU\0" => Some(
+                if first >= 0x18 && bytes(8, 16).is_ok_and(|magic| &magic[..] == RW2_MAGIC) {
+                    if kind == "RWL" { "RWL" } else { "RW2" }
+                } else {
+                    "RAW"
+                },
+            ),
+            Some("TIFF") if matches!(&header[2..4], b"RO" | b"RS" | b"OR" | b"SR") => Some("ORF"),
+            Some("TIFF") if matches!(&header[2..4], b"RC" | b"CR") => Some("DCP"),
+            Some(_) if !big && hdp_version.is_none() && first >= 16 => {
+                match bytes(8, 4).as_deref() {
+                    Ok(b"CR\x02\0") => Some("CR2"),
+                    Ok(b"\xba\xb0\xac\xbb") => Some("Canon 1D RAW"),
+                    _ => tiff_type,
+                }
             }
             other => other,
         };

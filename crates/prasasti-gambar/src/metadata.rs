@@ -489,7 +489,7 @@ pub struct Tag {
     /// The printed form of a list or structure, item by item.
     pub(crate) printed: Option<Value>,
     /// The lens table a maker-note LensType prints with, for the LensID composite.
-    pub(crate) lenses: Option<crate::makernotes::LensTable>,
+    pub(crate) lenses: Option<crate::makernotes::KeyTable>,
 }
 
 impl Tag {

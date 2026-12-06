@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use super::{elapsed_time, firmware_version, serial_number};
+use super::{af_point_position, elapsed_time, firmware_version, packed_time, serial_number};
 use crate::Value;
 use crate::makernotes::convert::{print_fraction, print_parameter, word_string};
 use crate::makernotes::{Block, Entry, Tags, label, label_hex};
@@ -459,7 +459,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("PanasonicImageHeight", e.value());
         }
         0x004d => {
-            out.add("AFPointPosition", e.value());
+            let v = e.value();
+            let printed = af_point_position(&v.to_string());
+            out.add("AFPointPosition", e.value()).set_print(printed);
         }
         0x004e => {
             face_det_info(e.block, cx, out);
@@ -936,11 +938,15 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn time_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PanasonicDateTime
-    if let Some(v) = r.bytes(0, 8) {
+    if let Some(v) = r.bytes(0, 8)
+        && !BYTES_5.is_match(v)
+    {
+        let value = packed_time(v);
         out.add(
             "PanasonicDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // TimeLapseShotNumber
     if let Some(v) = r.u32(16) {
@@ -1790,6 +1796,8 @@ fn highlight_warning(value: i64) -> Option<&'static str> {
     })
 }
 
+static BYTES_5: LazyLock<regex::bytes::Regex> =
+    LazyLock::new(|| regex::bytes::Regex::new(r#"(?-u)^\x00"#).expect("generated pattern"));
 static MODEL_0: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"DMC-FZ10\b"#).expect("generated pattern"));
 static MODEL_1: LazyLock<regex::Regex> = LazyLock::new(|| {
@@ -1806,6 +1814,7 @@ static MODEL_4: LazyLock<regex::Regex> =
 #[cfg(test)]
 #[test]
 fn patterns_compile() {
+    LazyLock::force(&BYTES_5);
     LazyLock::force(&MODEL_0);
     LazyLock::force(&MODEL_1);
     LazyLock::force(&MODEL_2);

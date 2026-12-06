@@ -12,9 +12,9 @@ use crate::{Group, Metadata, Tag, TagSelector};
 /// A maker-note lens table: (key, lens) sorted by key bytes, with the
 /// reference's `<type>.<n>` keys for lenses sharing a type.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) struct LensTable(pub(crate) &'static [(&'static str, &'static str)]);
+pub(crate) struct KeyTable(pub(crate) &'static [(&'static str, &'static str)]);
 
-impl LensTable {
+impl KeyTable {
     pub(crate) fn get(self, key: &str) -> Option<&'static str> {
         self.0
             .binary_search_by(|(k, _)| k.as_bytes().cmp(key.as_bytes()))
@@ -36,9 +36,9 @@ impl LensTable {
     }
 }
 
-impl fmt::Debug for LensTable {
+impl fmt::Debug for KeyTable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "LensTable({} lenses)", self.0.len())
+        write!(f, "KeyTable({} lenses)", self.0.len())
     }
 }
 
@@ -136,7 +136,7 @@ fn with_teleconverter(lens: &str, short: f64) -> String {
 }
 
 struct CanonInputs<'a> {
-    table: LensTable,
+    table: KeyTable,
     canon: bool,
     lens_type: &'a str,
     short: f64,
@@ -394,7 +394,7 @@ struct PrintInputs<'a> {
     camera: &'a str,
     key: String,
     printed: String,
-    table: Option<LensTable>,
+    table: Option<KeyTable>,
     lens_spec: Option<String>,
     focal: Option<String>,
     max_aperture: Option<String>,
@@ -617,7 +617,7 @@ fn metabones(high: i64) -> bool {
 
 /// The reference's E-mount table for a Sony LensType of 65535: each
 /// distinct LensType2 lens, keyed 65535, 65535.1 and on in key order.
-fn sony_e_mount() -> LensTable {
+fn sony_e_mount() -> KeyTable {
     static TABLE: LazyLock<Vec<(&'static str, &'static str)>> = LazyLock::new(|| {
         let mut seen = std::collections::HashSet::new();
         let mut keys: Vec<(String, &'static str)> = Vec::new();
@@ -639,7 +639,7 @@ fn sony_e_mount() -> LensTable {
         rows.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
         rows
     });
-    LensTable(TABLE.as_slice())
+    KeyTable(TABLE.as_slice())
 }
 
 #[cfg(test)]
@@ -662,7 +662,7 @@ mod tests {
     fn canon_unknown_lens_reports_its_range() {
         static ROWS: [(&str, &str); 1] = [("1", "Canon EF 50mm f/1.8")];
         let unknown = canon_lens_id(CanonInputs {
-            table: LensTable(&ROWS),
+            table: KeyTable(&ROWS),
             canon: true,
             lens_type: "65535",
             short: 10.0,

@@ -94,7 +94,6 @@ pub(super) fn firmware(data: &[u8]) -> Option<String> {
     ))
 }
 
-
 /// Perl truth of a value as text.
 fn truthy(text: &str) -> bool {
     !text.is_empty() && text != "0"

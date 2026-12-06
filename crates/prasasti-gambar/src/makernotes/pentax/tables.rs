@@ -8,7 +8,7 @@ use super::{
     pentax_firmware, pentax_time_code, relist, shutter_count, time_display,
 };
 use crate::makernotes::convert::{compensation_display, exposure_time, integers, word_string};
-use crate::makernotes::{Block, Entry, LensTable, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -4677,7 +4677,7 @@ fn focus_range_index(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE: KeyTable = KeyTable(&[
     ("0 0", "M-42 or No Lens"),
     ("1 0", "K or M Lens"),
     ("10 0", "645 A Series Lens"),

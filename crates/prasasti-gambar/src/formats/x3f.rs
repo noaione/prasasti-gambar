@@ -391,6 +391,12 @@ fn property(output: &mut Metadata, key: &str, text: String, unknown: bool) {
         _ => None,
     };
     add(output, name, value, display);
+    if key == "LENSMODEL"
+        && let Some(tag) = output.tags.last_mut()
+    {
+        // the LensID composite reads the Sigma lens table it printed with
+        tag.lenses = Some(makernotes::SIGMA_LENSES);
+    }
 }
 
 fn lookup(value: &str, labels: &[(&str, &str)]) -> Option<String> {

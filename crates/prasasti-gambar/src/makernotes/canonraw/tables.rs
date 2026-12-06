@@ -11,7 +11,7 @@ use crate::makernotes::convert::{
     decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_fraction,
     print_parameter, unix_time,
 };
-use crate::makernotes::{Block, Entry, LensTable, Tags, bits, label, label_hex};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, label_hex};
 use crate::number::{general, perl};
 
 use crate::makernotes::Layout;
@@ -1811,7 +1811,7 @@ fn canon_exposure_mode(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE: KeyTable = KeyTable(&[
     ("-1", "n/a"),
     ("1", "Canon EF 50mm f/1.8"),
     ("10", "Canon EF 50mm f/2.5 Macro or Sigma Lens"),
@@ -2657,7 +2657,7 @@ fn extender(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static RF_LENS_TYPE: LensTable = LensTable(&[
+pub(crate) static RF_LENS_TYPE: KeyTable = KeyTable(&[
     ("0", "n/a"),
     ("257", "Canon RF 50mm F1.2L USM"),
     ("258", "Canon RF 24-105mm F4L IS USM"),

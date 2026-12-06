@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use crate::makernotes::convert::{compensation_display, plus_sign};
-use crate::makernotes::{Block, Entry, LensTable, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -3876,7 +3876,7 @@ fn sequence_number(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE2: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE2: KeyTable = KeyTable(&[
     ("0", "Unknown E-mount lens or other lens"),
     ("0.1", "Sigma 19mm F2.8 [EX] DN"),
     ("0.10", "Zeiss Touit 50mm F2.8 Macro"),
@@ -4851,7 +4851,7 @@ fn image_stabilization___(value: i64) -> Option<&'static str> {
     })
 }
 
-pub(crate) static LENS_TYPE_: LensTable = LensTable(&[
+pub(crate) static LENS_TYPE_: KeyTable = KeyTable(&[
     ("0", "Minolta AF 28-85mm F3.5-4.5 New"),
     ("1", "Minolta AF 80-200mm F2.8 HS-APO G"),
     ("10", "Minolta AF 28-105mm F3.5-4.5 [New]"),
