@@ -284,7 +284,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
         let kind = Kind::from_id(format).filter(|kind| {
             self.big || !matches!(kind, Kind::Long8 | Kind::SignedLong8 | Kind::Ifd8)
         });
-        let Some(kind) = kind else {
+        let Some(mut kind) = kind else {
             if format != 0 {
                 self.tolerate(
                     || format!("Bad format ({format}) for {name} entry {index}"),
@@ -302,7 +302,11 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
             )?;
             return Ok(Step::Stop);
         };
-        let count = if self.big {
+        let count = if group == Group::SubIfd && self.tiff_type == Some("SRW") && id == 0xa101 {
+            // Samsung declares this four-byte field as a one-character string.
+            kind = Kind::Undefined;
+            4
+        } else if self.big {
             u32::try_from(self.order.u64(&raw[4..]))
                 .map_err(|_| Error::InvalidExif("field size overflow"))?
         } else {
@@ -414,7 +418,18 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                     self.order.u64(value)
                 };
                 if offset != 0 {
-                    entry.sub_ifds.push((index, self.sub_ifd(offset)?));
+                    let child = if self.tiff_type == Some("SRW") && group == Group::Ifd1 {
+                        // Samsung duplicates the primary SubIFD group when the
+                        // secondary thumbnail is attached to IFD1.
+                        let mut child = self.directory(Group::SubIfd, offset, None)?;
+                        if let Some((_, _, 0x0201, name)) = &mut child.preview {
+                            *name = "ThumbnailImage";
+                        }
+                        child
+                    } else {
+                        self.sub_ifd(offset)?
+                    };
+                    entry.sub_ifds.push((index, child));
                 }
             }
         }
@@ -1117,6 +1132,19 @@ impl Exif<'_> {
             options,
             (&mut embedded, nested),
         );
+        if self.tiff_type == Some("SRW") {
+            // SRW's two SubIFDs share a group, and the reference adds their
+            // binary images after it has read the fields of both.
+            let images: Vec<_> = output
+                .tags
+                .extract_if(.., |tag| {
+                    tag.group == Group::SubIfd
+                        && tag.location() == "SubIFD"
+                        && matches!(tag.name(), "JpgFromRaw" | "ThumbnailImage")
+                })
+                .collect();
+            output.tags.extend(images);
+        }
         embedded
     }
 }

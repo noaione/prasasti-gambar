@@ -357,6 +357,11 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.converted = Some(Value::Bytes(text.into_bytes()));
             }
         }
+        (Group::Ifd0, 0xa101) if tag.name() == "SamsungRawByteOrder" => {
+            if let Some(data) = &tag.stored {
+                tag.converted = Some(fix_utf8(data).trim_matches('\0').into());
+            }
+        }
         _ => {}
     }
     if tag.converted.is_none() {
@@ -866,6 +871,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             .iter()
             .find(|tag| tag.group == *group && tag.location == *location && tag.name() == name)
     };
+    let srw = get(Group::File, "FileType").is_some_and(|tag| tag.value() == &Value::from("SRW"));
     // a TIFF file has no File dimensions; the reference then uses IFD0's
     let dimension = |name| {
         get(Group::File, name)
@@ -891,6 +897,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             // PostScript's own ImageWidth and ImageHeight composites
             .or_else(|| get(Group::Composite, name))
             .or_else(|| full(name))
+            .or_else(|| srw.then(|| get(Group::SubIfd, name)).flatten())
             .or_else(|| get(Group::Ifd0, name))
             .or_else(|| get(Group::MakerNotes, name))
             .or_else(|| get(Group::Xmp, name))
@@ -1346,6 +1353,9 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
             any(&|tag| tag.group == Group::MakerNotes && tag.location().starts_with(prefix));
         let raw = match module {
             "Canon" => matches!(file_type.as_str(), "CRW" | "CR3"),
+            "Nikon" if file_type == "SRW" => {
+                any(&|tag| tag.group == Group::MakerNotes && tag.location() == "PreviewIFD")
+            }
             _ => false,
         };
         if maker || raw {

@@ -27,6 +27,7 @@ mod pentax;
 mod phaseone;
 mod plist;
 mod ricoh;
+mod samsung;
 mod sanyo;
 mod sigma;
 use canon::LENS_TYPE as CANON_LENSES;
@@ -333,6 +334,24 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
         })
     };
     let mut tags = canon::composites(output, scale);
+    if let (Some(as_shot), Some(black)) = (
+        find("Samsung", "WB_RGGBLevelsUncorrected"),
+        find("Samsung", "WB_RGGBLevelsBlack"),
+    ) {
+        let as_shot = convert::integers(as_shot.value());
+        let black = convert::integers(black.value());
+        let levels: Vec<_> = as_shot
+            .into_iter()
+            .zip(black)
+            .map(|(gain, offset)| gain - offset)
+            .collect();
+        if levels.len() == 4 {
+            tags.push((
+                "Samsung-WB_RGGBLevels",
+                Tag::new(Group::Composite, "WB_RGGBLevels", levels.into()),
+            ));
+        }
+    }
     if let Some(mode) = find("Nikon", "FocusMode") {
         let manual = mode
             .value()
@@ -831,6 +850,34 @@ impl<'a> Entry<'a> {
             self.source_at,
             Layout {
                 start,
+                entry_based: false,
+                ..self.layout
+            },
+        )
+    }
+
+    /// Loads a Samsung preview IFD whose pointer and byte order are independent
+    /// of the bytes kept in the MakerNote.
+    pub fn external_ifd(&self, shift: i64) -> Vec<Entry<'a>> {
+        let Some((at, header)) = self.block.u32(0).and_then(|offset| {
+            let at = usize::try_from(self.layout.base + offset + shift).ok()?;
+            Some((at, self.layout.block?.get(at, 2)?))
+        }) else {
+            return Vec::new();
+        };
+        let Some(order) = layout::guess_order(header, self.layout.order) else {
+            return Vec::new();
+        };
+        let length = 2 + 12 * usize::from(order.u16(header));
+        let Some(fields) = self.layout.block.and_then(|block| block.get(at, length)) else {
+            return Vec::new();
+        };
+        entries(
+            fields,
+            at as u64,
+            Layout {
+                start: 0,
+                order,
                 entry_based: false,
                 ..self.layout
             },

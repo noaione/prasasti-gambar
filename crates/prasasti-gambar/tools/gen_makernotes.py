@@ -45,6 +45,7 @@ VENDORS = {
     "minolta": ["Minolta::Main"],
     "pentax": ["Pentax::Main", "Pentax::Type2"],
     "nikon": ["Nikon::Main", "Nikon::Type2"],
+    "samsung": ["Samsung::Main", "Samsung::Type2"],
     "sony": ["Sony::Main", "Sony::SR2SubIFD"],
     "phaseone": ["PhaseOne::Main"],
     # not maker notes: the CIFF heap of a Canon CRW file
@@ -136,6 +137,11 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    "$val=~s/ .*//; $val": ("first_number(&$V)", "num"),
+    r'$val =~ /\d/ ? "$val C" : $val': (
+        '{ let shown = $V.to_string(); if shown.bytes().any(|byte| byte.is_ascii_digit()) { format!("{shown} C") } else { shown } }',
+        "text",
+    ),
     'my @a=split " ",$val;$a[0]*=2;$a[3]*=2;"@a"': (
         "nrw_levels(&$V)",
         "ints",
@@ -2246,6 +2252,14 @@ class Generator:
         if block == "e.block" and sub == {"Start": "$val", "TagTable": table}:
             entries = "e.pointed_ifd()"
         elif (
+            block == "e.block"
+            and table == "Image::ExifTool::Nikon::PreviewIFD"
+            and sub.get("ByteOrder") == "Unknown"
+            and sub.get("Start") in ("$val", "$val - 36")
+        ):
+            shift = -36 if sub["Start"].endswith("36") else 0
+            entries = f"e.external_ifd({shift})"
+        elif (
             block != "e.block"
             or start is None
             or base is None
@@ -2366,6 +2380,31 @@ class Generator:
                 if info.get("unknown")
                 else self.call(sub, "e.block", info["subdirectory"])
             )
+        if self.vendor == "samsung" and info["name"] == "FocalLengthIn35mmFormat":
+            return collapse(
+                "let Some(v) = e.block.u32(0)", self.tag(info, Value("v", "int"), "v")
+            )
+        raw_source = squash((info.get("rawconv") or {}).get("code", ""))
+        if raw_source == '$$self{EncryptionKey} = [ split(" ",$val) ]; $val':
+            return [
+                "let v = e.value();",
+                "cx.state.encryption_key = integers(&v);",
+                *self.tag({**info, "rawconv": None}, Value("v", "value"), "v"),
+            ]
+        if match := re.fullmatch(
+            r"Image::ExifTool::Samsung::Crypt\(\$self,\$val,\$tagInfo,(.+)\)",
+            raw_source,
+        ):
+            salts = [part.strip('" ') for part in match[1].split(",")]
+            values = ", ".join(
+                f"({abs(int(salt))}, {str(salt.startswith('-')).lower()})"
+                for salt in salts
+            )
+            format = text(info["writable"])
+            return collapse(
+                f"let Some(v) = crypt(&e.value(), &cx.state.encryption_key, {format}, &[{values}])",
+                self.tag({**info, "rawconv": None}, Value("v", "value"), "v"),
+            )
         if info.get("format"):
             width = FORMATS[re.match(r"\w+", info["format"])[0]][0]
             read = self.read(
@@ -2393,6 +2432,11 @@ class Generator:
                 ),
             ]
         kind = WRITABLE.get(info.get("writable", ""), "value")
+        if self.vendor == "samsung" and (
+            info["name"] == "CameraTemperature"
+            or (info.get("valueconv") or {}).get("code") == "$val=~s/ .*//; $val"
+        ):
+            kind = "value"
         if self.vendor == "olympus" and info["name"] in (
             "PanoramaMode",
             "SensorTemperature",
@@ -2412,7 +2456,6 @@ class Generator:
         lines = self.tag(info, value, "v" if offset else raw)
         if not re.search(r"\bv\b", "\n".join(lines)):
             return lines
-        raw_source = squash((info.get("rawconv") or {}).get("code", ""))
         if (
             (port := PORTS.get(raw_source))
             and port[1].startswith("opt-")
@@ -2902,6 +2945,7 @@ class Generator:
             "pentax_date": "Option<u32>",
             "pentax_time": "Option<u32>",
             "meta_version": "String",
+            "encryption_key": "Vec<i64>",
         }
         fields = "\n".join(
             f"pub {name}: {'bool' if name.endswith('_defined') else 'String' if name.endswith('_text') else types.get(name, 'f64')},"

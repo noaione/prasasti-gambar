@@ -3868,6 +3868,10 @@ def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
                 ("tone-curve-matching", "ToneCurveMatching", "MakerNotes"),
             ),
             "3381-nrw": (("thumbnailimage", "ThumbnailImage", "IFD0"), ("otherimage", "OtherImage", "SubIFD")),
+            "3668-srw": (
+                ("previewimage", "PreviewImage", "MakerNotes"),
+                ("thumbnailimage", "ThumbnailImage", "SubIFD"),
+            ),
             "7317-dng": (("linearization", "LinearizationTable", "IFD0"),),
         }.get(stem, ()):
             scenario = scenario_read(

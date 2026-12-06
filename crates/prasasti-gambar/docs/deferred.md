@@ -186,7 +186,7 @@ RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 | `2338.kdc`, `1347.dcr` | match | grouped reads and the DCR `ImageExpansionTable` digest match |
 | `3918.raf` | match | none |
 | `1351.srf` | match | SRF0 to SRF6, with SRF1 and SRF2 on decrypted; SRF6's EXIF tags keep IFD0's priority |
-| `3668.srw` | 61 missing | Samsung maker notes and their LensID |
+| `3668.srw` | match | grouped reads and the `PreviewImage`/`ThumbnailImage` digests match |
 | `3196.mos` | 113 missing | Leaf tables |
 | `1640.fff` | 236 missing | Hasselblad PLIST XML, IFD1, IPTC |
 | `4659.cr3`, `8964.cr3` | ~300 missing | CR3 QuickTime tracks and newer Canon tags |

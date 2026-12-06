@@ -15,7 +15,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
 > [!NOTE]
-> Embedded vendor MakerNote tables are generated for 19 vendors under `src/makernotes/` (Apple, Canon, Casio, FLIR, FujiFilm, GE, JVC, Kodak, Minolta, Motorola, Nikon, Olympus, Panasonic, Pentax, Ricoh, Sanyo, Sigma, Sony, plus CanonRaw, MinoltaRaw, and PhaseOne). Remaining gaps across implemented formats include encrypted Nikon offset tables, newer Canon bodies (`CR3_DEFERRED`), M-RAW/FujiIFD/RAFData in `RAF`, and the [34 native RAW samples](native-raw.tsv).
+> Embedded vendor MakerNote tables are generated for 20 vendors under `src/makernotes/` (Apple, Canon, Casio, FLIR, FujiFilm, GE, JVC, Kodak, Minolta, Motorola, Nikon, Olympus, Panasonic, Pentax, Ricoh, Samsung, Sanyo, Sigma, Sony, plus CanonRaw, MinoltaRaw, and PhaseOne). Remaining gaps across implemented formats include encrypted Nikon offset tables, newer Canon bodies (`CR3_DEFERRED`), M-RAW/FujiIFD/RAFData in `RAF`, and the [34 native RAW samples](native-raw.tsv).
 
 ## formats by status
 
@@ -65,7 +65,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `RAW` | `RW-` | Kyocera (`ARECOYK`) / Panasonic TIFF | Panasonic RAW (TIFF) / Kyocera Contax N Digital RAW (RAW) | `formats/kyocera.rs` | `partial` | `applicable` | Kyocera Contax N Digital read tested (`KyoceraRaw.raw`); Panasonic TIFF-based `RAW` (`RW-`, `2282.raw`) is typed from its header and matches; writes refused. |
 | `RWL` | `RW-` | Panasonic TIFF (`IIU\0`) | Leica RAW | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Typed in `RAW_TYPES`, `IIU\0` Leica branch handled, writes refused; `2811.rwl` matches. |
 | `SR2` | `RW-` | TIFF (`RAW_TYPES`) | Sony RAW Format 2 | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; SR2Private and the decrypted SR2SubIFD read; `3221.sr2` matches; Sony writes open. |
-| `SRW` | `RW-` | TIFF (`RAW_TYPES`) | Samsung RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Samsung RAW writes and `3668.srw` open. |
+| `SRW` | `RW-` | TIFF (`RAW_TYPES`) | Samsung RAW format | `formats/tiff.rs, makernotes/samsung` | `partial` | `applicable` | Samsung Type2 maker notes (with the encrypted integer fields), the PreviewIFD, both SubIFDs and LensID read as the reference; `3668.srw` matches. Samsung RAW writes open. |
 
 ### other format entries (13)
 

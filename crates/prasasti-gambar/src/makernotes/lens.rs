@@ -323,6 +323,11 @@ fn canon_lens_id(input: CanonInputs) -> String {
 pub(crate) fn lens_id(output: &Metadata) -> Option<Tag> {
     let get = |name: &str| output.get(&TagSelector::named(name));
     let lens_type = get("LensType")?;
+    if lens_type.group() == Group::MakerNotes && lens_type.location() == "Samsung" {
+        let mut tag = Tag::new(Group::Composite, "LensID", lens_type.value().clone());
+        tag.display = Some(lens_type.display_value());
+        return Some(tag);
+    }
     let raw = lens_type.value().to_string();
     if lens_type.lenses.is_none() {
         static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(mm|\d/F)").expect("name"));
