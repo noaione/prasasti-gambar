@@ -128,6 +128,48 @@ pub(super) fn exposure_time(seconds: f64) -> String {
     crate::xmp::print_exposure_time(seconds)
 }
 
+/// A value as the words of the reference's `split " ", $val`.
+pub(super) trait Words {
+    fn words(&self) -> Vec<String>;
+}
+
+impl Words for Value {
+    fn words(&self) -> Vec<String> {
+        self.to_string()
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+impl Words for String {
+    fn words(&self) -> Vec<String> {
+        self.split_whitespace().map(str::to_owned).collect()
+    }
+}
+
+impl Words for Vec<i64> {
+    fn words(&self) -> Vec<String> {
+        self.iter().map(ToString::to_string).collect()
+    }
+}
+
+/// `unpack "H*", pack "C*", split " ", $val`: each number as a hex byte.
+pub(super) fn hex_bytes(value: &impl Words) -> String {
+    value
+        .words()
+        .iter()
+        .map(|word| format!("{:02x}", crate::number::numify(word) as i64 as u8))
+        .collect()
+}
+
+/// `join(" ", reverse split(" ", $val))`.
+pub(super) fn reversed_words(value: &impl Words) -> String {
+    let mut words = value.words();
+    words.reverse();
+    words.join(" ")
+}
+
 /// `PrintFNumber`: one decimal, two below 1.0; zero and below as they are.
 pub(super) fn print_fnumber(value: f64) -> String {
     match value {

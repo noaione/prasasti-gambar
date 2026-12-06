@@ -2,8 +2,8 @@
 
 use super::{phase_one_format, phase_one_value};
 use crate::makernotes::convert::{exposure_time, numbers, unix_time};
-use crate::makernotes::{Block, Tags, int, label};
-use crate::number::general;
+use crate::makernotes::{Block, Tags, int, label, whole};
+use crate::number::{general, perl};
 use crate::{ByteOrder, Value};
 
 use crate::makernotes::Layout;
@@ -80,8 +80,11 @@ pub(super) fn main(r: Block, cx: &mut Context, out: &mut Tags) {
         match id {
             256 => {
                 if let Some(v) = int(&value) {
-                    let printed = label(camera_orientation(v), v);
-                    out.add("CameraOrientation", v).set_print(printed);
+                    let value = (v & 3) as f64;
+                    let printed = label(whole(value).and_then(camera_orientation), perl(value));
+                    out.add("CameraOrientation", v)
+                        .set_value(value)
+                        .set_print(printed);
                 }
             }
             258 => {

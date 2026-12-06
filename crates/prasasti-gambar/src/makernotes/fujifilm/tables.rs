@@ -484,7 +484,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x1438 => {
-            out.add("ImageCount", e.value());
+            if let Some(v) = e.int() {
+                let value = (v & 32767) as f64;
+                out.add("ImageCount", e.value()).set_value(value);
+            }
         }
         0x1443 => {
             if let Some(v) = e.int() {

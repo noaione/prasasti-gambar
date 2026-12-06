@@ -122,6 +122,60 @@ fn read_text(data: &[u8], out: &mut Tags) {
     }
 }
 
+/// `join " ", unpack "H2H2", $val`: the first two bytes in hex.
+fn hex_pair(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .take(2)
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The reference's `sprintf` of unpacked bytes: a missing one prints 0.
+fn field(values: &[i64], index: usize, digits: usize) -> String {
+    crate::number::precision_int(values.get(index).copied().unwrap_or(0), digits)
+}
+
+/// `unpack('vC*')` as "YYYY:MM:DD HH:MM:SS": a little-endian year, then bytes.
+fn year_date(bytes: &[u8]) -> String {
+    let year = bytes
+        .get(..2)
+        .map_or(0, |year| i64::from(u16::from_le_bytes([year[0], year[1]])));
+    let rest: Vec<i64> = bytes.iter().skip(2).map(|&byte| i64::from(byte)).collect();
+    format!(
+        "{}:{}:{} {}:{}:{}",
+        field(&[year], 0, 4),
+        field(&rest, 0, 2),
+        field(&rest, 1, 2),
+        field(&rest, 2, 2),
+        field(&rest, 3, 2),
+        field(&rest, 4, 2)
+    )
+}
+
+/// SonyDateTime2: bytes from the year 2000, none when the year byte is 0.
+fn short_date(bytes: &[u8]) -> Option<String> {
+    let values: Vec<i64> = bytes.iter().map(|&byte| i64::from(byte)).collect();
+    (values.first().copied().unwrap_or(0) > 0).then(|| {
+        format!(
+            "20{}:{}:{} {}:{}:{}",
+            field(&values, 0, 2),
+            field(&values, 1, 2),
+            field(&values, 2, 2),
+            field(&values, 3, 2),
+            field(&values, 4, 2),
+            field(&values, 5, 2)
+        )
+    })
+}
+
+/// `sprintf("%.2d:%.2d", unpack('C*'))`.
+fn hour_minute(bytes: &[u8]) -> String {
+    let values: Vec<i64> = bytes.iter().map(|&byte| i64::from(byte)).collect();
+    format!("{}:{}", field(&values, 0, 2), field(&values, 1, 2))
+}
+
 /// The reference's Decipher: Sony's substitution cipher, `c = b³ mod 249`
 /// for the bytes 2 to 247; the others stay as they are.
 fn decipher(data: &[u8]) -> Vec<u8> {

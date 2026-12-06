@@ -478,7 +478,9 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u32(2)
     {
-        out.add("ShutterCount", v);
+        let value = ((((v >> 16) as f64) as i64)
+            | ((((((v & 65535) as f64) as i64) << 16) as f64) as i64)) as f64;
+        out.add("ShutterCount", v).set_value(value);
     }
     // BracketMode
     if let Some(v) = r.i16(6) {
@@ -1386,7 +1388,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x180b => {
             if MODEL_15.is_match(cx.model) {
-                out.add("SerialNumber", e.value());
+                if let Some(v) = e.int() {
+                    let printed = format!(
+                        "{:x}-{}",
+                        (v >> 16),
+                        crate::number::precision_int(v & 65535, 5)
+                    );
+                    out.add("SerialNumber", e.value()).set_print(printed);
+                }
             } else if MODEL_0.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = format!("{:010}", v);

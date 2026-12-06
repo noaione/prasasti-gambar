@@ -1535,17 +1535,26 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     }
     // FlashFocalLength
-    if let Some(v) = r.u8(12) {
+    if let Some(v) = r.u8(12)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} mm", v);
         out.add("FlashFocalLength", v).set_print(printed);
     }
     // RepeatingFlashRate
-    if let Some(v) = r.u8(13) {
+    if let Some(v) = r.u8(13)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} Hz", v);
         out.add("RepeatingFlashRate", v).set_print(printed);
     }
     // RepeatingFlashCount
-    if let Some(v) = r.u8(14) {
+    if let Some(v) = r.u8(14)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         out.add("RepeatingFlashCount", v);
     }
     // FlashGNDistance
@@ -1717,17 +1726,26 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FlashControlMode", v).set_print(printed);
     }
     // FlashFocalLength
-    if let Some(v) = r.u8(12) {
+    if let Some(v) = r.u8(12)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} mm", v);
         out.add("FlashFocalLength", v).set_print(printed);
     }
     // RepeatingFlashRate
-    if let Some(v) = r.u8(13) {
+    if let Some(v) = r.u8(13)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} Hz", v);
         out.add("RepeatingFlashRate", v).set_print(printed);
     }
     // RepeatingFlashCount
-    if let Some(v) = r.u8(14) {
+    if let Some(v) = r.u8(14)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         out.add("RepeatingFlashCount", v);
     }
     // FlashGNDistance
@@ -1890,17 +1908,26 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // FlashFocalLength
-    if let Some(v) = r.u8(12) {
+    if let Some(v) = r.u8(12)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} mm", v);
         out.add("FlashFocalLength", v).set_print(printed);
     }
     // RepeatingFlashRate
-    if let Some(v) = r.u8(13) {
+    if let Some(v) = r.u8(13)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} Hz", v);
         out.add("RepeatingFlashRate", v).set_print(printed);
     }
     // RepeatingFlashCount
-    if let Some(v) = r.u8(14) {
+    if let Some(v) = r.u8(14)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         out.add("RepeatingFlashCount", v);
     }
     // FlashGNDistance
@@ -2051,12 +2078,18 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // RepeatingFlashRate
-    if let Some(v) = r.u8(13) {
+    if let Some(v) = r.u8(13)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} Hz", v);
         out.add("RepeatingFlashRate", v).set_print(printed);
     }
     // RepeatingFlashCount
-    if let Some(v) = r.u8(14) {
+    if let Some(v) = r.u8(14)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         out.add("RepeatingFlashCount", v);
     }
     // FlashGNDistance
@@ -2107,7 +2140,10 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("FlashIlluminationPattern", v).set_print(printed);
     }
     // FlashFocalLength
-    if let Some(v) = r.u8(38) {
+    if let Some(v) = r.u8(38)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
+    {
         let printed = format!("{} mm", v);
         out.add("FlashFocalLength", v).set_print(printed);
     }

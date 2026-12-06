@@ -697,7 +697,8 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn caf_point_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // NumCAFPoints
     if let Some(v) = r.u8(1) {
-        out.add("NumCAFPoints", v);
+        let value = ((v >> 4) as f64) * ((v & 15) as f64);
+        out.add("NumCAFPoints", v).set_value(value);
     }
     // CAFGridSize
     if let Some(v) = r.u8(1) {

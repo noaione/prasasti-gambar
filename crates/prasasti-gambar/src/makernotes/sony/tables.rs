@@ -2,9 +2,10 @@
 
 use std::sync::LazyLock;
 
-use super::decipher;
+use super::{decipher, hex_pair, hour_minute, short_date, year_date};
 use crate::makernotes::convert::{
-    compensation_display, exposure_time, plus_sign, print_fnumber, word_string,
+    compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
+    word_string,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, whole};
 use crate::number::perl;
@@ -2451,13 +2452,19 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u16(1008)
     {
-        out.add("LensE-mountVersion", v);
+        let printed = format!("{:x}.{:02x}", (v >> 8), (v & 255));
+        out.add("LensE-mountVersion", v).set_print(printed);
     }
     // LensFirmwareVersion
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u16(1011)
     {
-        out.add("LensFirmwareVersion", v);
+        let printed = format!(
+            "Ver.{:02x}.{}",
+            (v >> 8),
+            crate::number::precision_int(v & 255, 3)
+        );
+        out.add("LensFirmwareVersion", v).set_print(printed);
     }
     // LensType2
     if MODEL_14.is_match(cx.model)
@@ -3542,7 +3549,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("CreativeStyle", v.as_str()).set_print(printed);
         }
         0xb021 => {
-            out.add("ColorTemperature", e.value());
+            if let Some(v) = e.int() {
+                let printed = if (v as f64) != 0.0 {
+                    if (v as f64) == 4294967295.0 {
+                        "n/a".to_owned()
+                    } else {
+                        v.to_string()
+                    }
+                } else {
+                    "Auto".to_owned()
+                };
+                out.add("ColorTemperature", e.value()).set_print(printed);
+            }
         }
         0xb022 => {
             let r = e.block;
@@ -3603,13 +3621,19 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0xb02b => {
             let v = e.value();
-            let printed = v.to_string().replace(' ', "x");
-            out.add("FullImageSize", e.value()).set_print(printed);
+            let value = reversed_words(&v);
+            let printed = value.to_string().replace(' ', "x");
+            out.add("FullImageSize", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0xb02c => {
             let v = e.value();
-            let printed = v.to_string().replace(' ', "x");
-            out.add("PreviewImageSize", e.value()).set_print(printed);
+            let value = reversed_words(&v);
+            let printed = value.to_string().replace(' ', "x");
+            out.add("PreviewImageSize", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0xb040 => {
             if let Some(v) = e.int()
@@ -4094,10 +4118,12 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // SonyDateTime
     if let Some(v) = r.bytes(438, 7) {
+        let value = year_date(v);
         out.add(
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(804) {
@@ -4232,10 +4258,12 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // SonyDateTime
     if let Some(v) = r.bytes(528, 7) {
+        let value = year_date(v);
         out.add(
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(768) {
@@ -4359,10 +4387,12 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // SonyDateTime
     if let Some(v) = r.bytes(510, 7) {
+        let value = year_date(v);
         out.add(
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(892) {
@@ -4480,10 +4510,12 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // SonyDateTime
     if let Some(v) = r.bytes(556, 7) {
+        let value = year_date(v);
         out.add(
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(808) {
@@ -5614,11 +5646,13 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
     // SonyDateTime2
     if MODEL_78.is_match(cx.model)
         && let Some(v) = r.bytes(81, 6)
+        && let Some(value) = short_date(v)
     {
         out.add(
             "SonyDateTime2",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // ReleaseMode2
     if !MODEL_79.is_match(cx.model)
@@ -5631,13 +5665,17 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_80.is_match(cx.model)
         && let Some(v) = r.values(124, 4, 1, Block::u8)
     {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
     // InternalSerialNumber
     if MODEL_57.is_match(cx.model)
         && let Some(v) = r.values(240, 5, 1, Block::u8)
     {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(261) {
@@ -5685,19 +5723,23 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_82.is_match(cx.model)
         && let Some(v) = r.bytes(277, 2)
     {
+        let value = hex_pair(v);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // LensSpecFeatures
     if !MODEL_82.is_match(cx.model)
         && let Some(v) = r.bytes(278, 2)
     {
+        let value = hex_pair(v);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // ShutterCount3
     if MODEL_83.is_match(cx.model)
@@ -5790,10 +5832,12 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_89.is_match(cx.model)
         && let Some(v) = r.bytes(97, 2)
     {
+        let value = hour_minute(v);
         out.add(
             "SonyTimeMinSec",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // ReleaseMode2
     if MODEL_87.is_match(cx.model)
@@ -5804,7 +5848,9 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // InternalSerialNumber
     if let Some(v) = r.values(136, 6, 1, Block::u8) {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(261) {
@@ -5850,10 +5896,12 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // LensSpecFeatures
     if let Some(v) = r.bytes(278, 2) {
+        let value = hex_pair(v);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
     // ShutterCount3
     if MODEL_92.is_match(cx.model)
@@ -5886,11 +5934,13 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensSpecFeatures, APS-CSizeCapture
     if MODEL_93.is_match(cx.model) {
         if let Some(v) = r.bytes(540, 2) {
+            let value = hex_pair(v);
             out.add(
                 "LensSpecFeatures",
                 Value::Text(String::from_utf8_lossy(v).into_owned()),
             )
-            .set_priority(0);
+            .set_priority(0)
+            .set_value(value);
         }
     } else if MODEL_99.is_match(cx.model)
         && let Some(v) = r.u8(540)
@@ -5902,11 +5952,13 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_94.is_match(cx.model)
         && let Some(v) = r.bytes(542, 2)
     {
+        let value = hex_pair(v);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
-        .set_priority(0);
+        .set_priority(0)
+        .set_value(value);
     }
 }
 
@@ -5987,13 +6039,17 @@ pub(super) fn tag9050c(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_100.is_match(cx.model)
         && let Some(v) = r.values(136, 6, 1, Block::u8)
     {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
     // InternalSerialNumber
     if MODEL_101.is_match(cx.model)
         && let Some(v) = r.values(138, 6, 1, Block::u8)
     {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
 }
 
@@ -6039,7 +6095,9 @@ pub(super) fn tag9050d(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_103.is_match(cx.model)
         && let Some(v) = r.values(56, 6, 1, Block::u8)
     {
-        out.add("InternalSerialNumber", v.clone());
+        let printed = hex_bytes(&v);
+        out.add("InternalSerialNumber", v.clone())
+            .set_print(printed);
     }
 }
 
@@ -6186,7 +6244,7 @@ pub(super) fn tag9400c(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn tag9401(r: Block, cx: &mut Context, out: &mut Tags) {
     // Ver9401
     if let Some(v) = r.u8(0) {
-        out.add("Ver9401", v);
+        cx.state.ver9401 = v as f64;
     }
     // ISOInfo
     if cx.state.ver9401 == 181.0 {
@@ -6222,7 +6280,6 @@ pub(super) fn tag9403(r: Block, cx: &mut Context, out: &mut Tags) {
     // TempTest2
     if let Some(v) = r.u8(4) {
         cx.state.temp_test2 = v as f64;
-        out.add("TempTest2", v);
     }
     // CameraTemperature
     if cx.state.temp_test2 != 0.0
@@ -6623,6 +6680,8 @@ pub(super) fn tag9406(r: Block, cx: &mut Context, out: &mut Tags) {
     // BatteryLevelGrip2
     if !MODEL_123.is_match(cx.model)
         && let Some(v) = r.u8(8)
+        && (v as f64) != 0.0
+        && (v as f64) != 255.0
     {
         let printed = format!("{}%", v);
         out.add("BatteryLevelGrip2", v).set_print(printed);
@@ -6632,11 +6691,11 @@ pub(super) fn tag9406(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn tag9406b(r: Block, cx: &mut Context, out: &mut Tags) {
     // Battery2
     if let Some(v) = r.u8(1) {
-        out.add("Battery2", v);
+        cx.state.battery2 = v as f64;
     }
     // BatteryStatus1
     if let Some(v) = r.u8(4) {
-        out.add("BatteryStatus1", v);
+        cx.state.battery_status1 = v as f64;
     }
     // BatteryLevel
     if cx.state.battery_status1 != 5.0
@@ -6649,7 +6708,7 @@ pub(super) fn tag9406b(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.battery2 == 1.0
         && let Some(v) = r.u8(6)
     {
-        out.add("BatteryStatus2", v);
+        cx.state.battery_status2 = v as f64;
     }
     // BatteryLevel2
     if cx.state.battery2 == 1.0
@@ -6713,19 +6772,26 @@ pub(super) fn tag940c(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // CameraE-mountVersion
     if let Some(v) = r.u16(11) {
-        out.add("CameraE-mountVersion", v);
+        let printed = format!("{:x}.{:02x}", (v >> 8), (v & 255));
+        out.add("CameraE-mountVersion", v).set_print(printed);
     }
     // LensE-mountVersion
     if cx.state.lens_mount != 0.0
         && let Some(v) = r.u16(13)
     {
-        out.add("LensE-mountVersion", v);
+        let printed = format!("{:x}.{:02x}", (v >> 8), (v & 255));
+        out.add("LensE-mountVersion", v).set_print(printed);
     }
     // LensFirmwareVersion
     if cx.state.lens_mount != 0.0
         && let Some(v) = r.u16(20)
     {
-        out.add("LensFirmwareVersion", v);
+        let printed = format!(
+            "Ver.{:02x}.{}",
+            (v >> 8),
+            crate::number::precision_int(v & 255, 3)
+        );
+        out.add("LensFirmwareVersion", v).set_print(printed);
     }
 }
 

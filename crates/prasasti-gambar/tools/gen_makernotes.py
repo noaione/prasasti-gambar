@@ -66,6 +66,20 @@ LENDERS = {"canonraw": "canon"}
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
+    'unpack "H*", pack "C*", split " ", $val': ("hex_bytes(&$V)", "text"),
+    'join(" ", reverse split(" ", $val))': ("reversed_words(&$V)", "text"),
+    'join " ", unpack "H2H2", $val': ("hex_pair($V)", "text"),
+    "my @v = unpack('vC*', $val); "
+    'return sprintf("%.4d:%.2d:%.2d %.2d:%.2d:%.2d", @v)': ("year_date($V)", "text"),
+    "my @v = unpack('C*', $val); return undef unless $v[0] > 0; "
+    'return sprintf("20%.2d:%.2d:%.2d %.2d:%.2d:%.2d", @v)': (
+        "short_date($V)",
+        "opt-text",
+    ),
+    "my @v = unpack('C*', $val); return sprintf(\"%.2d:%.2d\", @v)": (
+        "hour_minute($V)",
+        "text",
+    ),
     # AFPointDetails' bit fields
     '(($val >> 13) & 0x7) . " " . (($val >> 12) & 0x1) . " " . (($val >> 11) & 0x1) . " " . # subject detect face and eye half press (($val >> 8) & 0x3) . " " . (($val >> 7) & 0x1) . " " . (($val >> 5) & 0x1) . " " . # eye AF face detect x-AF with MF (($val >> 4) & 0x1) . " " . (($val >> 3) & 0x1) . " " . ($val & 0x7)': (
         "af_point_bits($I)",
@@ -567,7 +581,9 @@ WRITABLE = {
 NEGATE = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
 NUMBER = r"(-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?))"
 STORE = re.compile(
-    r"\(?\$\$self\{(\w+)\} = \$val\)?(?:; \$val)?(?P<undef> \|\| undef)?"
+    r"\(?\$\$self\{(\w+)\} ?= ?\$val\)?(?:; \$val)?(?P<undef> \|\| undef)?"
+    # a tag kept only for later conditions, shown with -U -U
+    r"(?P<hidden>; \$\$self\{OPTIONS\}\{Unknown\} ?< ?2 ? \? ?undef ?: ?\$val)?"
 )
 
 unported: collections.Counter[str] = collections.Counter()
@@ -672,9 +688,9 @@ def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
     """
     tokens = re.findall(
         # numbers without a sign: a minus is an operator here
-        r"\s*(\*\*|<=|>=|==|!=|&&|\band\b|\$val\b|"
+        r"\s*(\*\*|<<|>>|<=|>=|==|!=|&&|\band\b|\$val\b|"
         + NUMBER.replace("(-?", "(", 1)
-        + r"|exp|log|abs|int|[-+*/()?:<>])",
+        + r"|exp|log|abs|int|[-+*/()?:<>&|])",
         source,
     )
     if "".join(t[0] for t in tokens).replace(" ", "") != source.replace(" ", ""):
@@ -723,17 +739,46 @@ def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
         )
 
     def conjunction() -> tuple[str, str]:
-        node = comparison()
+        node = bitwise("|")
         while peek() in ("and", "&&"):
             take()
-            node = "bool", f"{as_bool(node)} && {as_bool(comparison())}"
+            node = "bool", f"{as_bool(node)} && {as_bool(bitwise('|'))}"
+        return node
+
+    def integer(node: tuple[str, str]) -> str:
+        code = as_num(node)
+        if re.fullmatch(r"\d+\.0", code):
+            return code[:-2]
+        if m := re.fullmatch(r"\((\w+) as f64\)|(\w+) as f64", code):
+            # an integer value already
+            return m[1] or m[2]
+        return (
+            f"({code} as i64)"
+            if re.fullmatch(r"[\w.]+", code)
+            else f"(({code}) as i64)"
+        )
+
+    def bitwise(op: str) -> tuple[str, str]:
+        # Perl's integer operators, on the values as integers
+        inner = (lambda: bitwise("&")) if op == "|" else comparison
+        node = inner()
+        while peek() == op:
+            take()
+            node = "num", f"(({integer(node)} {op} {integer(inner())}) as f64)"
         return node
 
     def comparison() -> tuple[str, str]:
-        node = additive()
+        node = shift()
         if peek() in ("==", "!=", "<", ">", "<=", ">="):
             op = take()
-            node = "bool", f"{as_num(node)} {op} {as_num(additive())}"
+            node = "bool", f"{as_num(node)} {op} {as_num(shift())}"
+        return node
+
+    def shift() -> tuple[str, str]:
+        node = additive()
+        while peek() in ("<<", ">>"):
+            op = take()
+            node = "num", f"(({integer(node)} {op} {integer(additive())}) as f64)"
         return node
 
     def additive() -> tuple[str, str]:
@@ -833,8 +878,12 @@ def printf(spec: str, argument: str) -> tuple[str, str] | None:
     align = f">{width}" if width else ""
     if kind == "f":
         return f"{{:{align}.{precision or 6}}}", argument
-    receiver = argument if re.fullmatch(r"\w+", argument) else f"({argument})"
-    whole = f"{receiver}.trunc() as i64"
+    if (m := re.fullmatch(r"\(?\((.+)\) as f64\)?", argument)) and balanced(m[1]):
+        # already an integer from Perl's integer operators
+        whole = m[1] if precision and kind == "d" else f"({m[1]})"
+    else:
+        receiver = argument if re.fullmatch(r"\w+", argument) else f"({argument})"
+        whole = f"{receiver}.trunc() as i64"
     if kind == "x":
         return (f"{{:0{precision}x}}" if precision else "{:x}"), whole
     if precision:
@@ -851,6 +900,8 @@ def print_text(source: str, var: str, kind: str) -> str | None:
     """
     forms = views(var, kind)
     number_of = forms.get("$N")
+    if source.startswith("(") and source.endswith(")") and balanced(source[1:-1]):
+        return print_text(source[1:-1].strip(), var, kind)
     if parts := split_ternary(source):
         if number_of is None:
             return None
@@ -877,20 +928,46 @@ def print_text(source: str, var: str, kind: str) -> str | None:
         expression = arithmetic(source, number_of)
         return expression and f"perl({expression})"
     fields = re.findall(r"%(?!%)\d*(?:\.\d+)?[a-zA-Z]", m[1])
-    argument = arithmetic(m[2], number_of)
-    if len(fields) != 1 or argument is None:
+    arguments = [arithmetic(part, number_of) for part in split_arguments(m[2])]
+    if not fields or len(fields) != len(arguments) or None in arguments:
         return None
-    converted = printf(fields[0], argument)
-    if converted is None:
-        return None
-    placeholder, argument = converted
-    before, after = (
-        part.replace("%%", "%").replace("{", "{{").replace("}", "}}")
-        for part in m[1].split(fields[0], 1)
-    )
-    if placeholder == "{}" and not before and not after:
+    pieces = re.split(r"%(?!%)\d*(?:\.\d+)?[a-zA-Z]", m[1])
+    template, values = "", []
+    for index, spec in enumerate(fields):
+        converted = printf(spec, arguments[index])
+        if converted is None:
+            return None
+        template += escape_format(pieces[index]) + converted[0]
+        values.append(converted[1])
+    template += escape_format(pieces[-1])
+    if template == "{}":
+        argument = values[0]
         return argument if argument.startswith("crate::") else f"{argument}.to_string()"
-    return f'format!("{before}{placeholder}{after}", {argument})'
+    return f'format!("{template}", {", ".join(values)})'
+
+
+def escape_format(literal: str) -> str:
+    return literal.replace("%%", "%").replace("{", "{{").replace("}", "}}")
+
+
+def split_arguments(source: str) -> list[str]:
+    """Comma-separated arguments outside parentheses and quotes."""
+    parts, depth, quote, current = [], 0, None, ""
+    for char in source:
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(current.strip())
+            current = ""
+            continue
+        current += char
+    return [*parts, current.strip()]
 
 
 def views(var: str, kind: str) -> dict[str, str]:
@@ -1447,6 +1524,16 @@ class Generator:
             else:
                 value.conds.append(f"({forms['$N']}) {op} {rust_float(limit)}")
             return
+        # a test of the value that keeps or drops it
+        forms = views(value.var, value.kind)
+        if (
+            "$N" in forms
+            and (parts := split_ternary(source))
+            and {parts[1], parts[2]} == {"$val", "undef"}
+            and (test := arithmetic(parts[0], forms["$N"], truth=True))
+        ):
+            value.conds.append(test if parts[1] == "$val" else f"!({test})")
+            return
         if source in PORTS:
             template, out = PORTS[source]
             expression = self.port(template, value)
@@ -1657,6 +1744,10 @@ class Generator:
         if store in ("PentaxDate", "PentaxTime"):
             field = snake(store)
             lines.append(f"cx.state.{field} = {field}_code(e.block.data());")
+        if (m := STORE.fullmatch(raw_source)) and m["hidden"]:
+            # shortcut: the reference lists these only with -U -U, which
+            # has no read option yet
+            return lines
         kind = value.kind
         self.raw_conv(info.get("rawconv"), value)
         if value.kind != kind:

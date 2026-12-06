@@ -8785,7 +8785,9 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if MODEL_21.is_match(cx.model)
         && let Some(v) = r.u32(2)
     {
-        out.add("ShutterCount", v);
+        let value = ((((v >> 16) as f64) as i64)
+            | ((((((v & 65535) as f64) as i64) << 16) as f64) as i64)) as f64;
+        out.add("ShutterCount", v).set_value(value);
     }
     // BracketMode
     if let Some(v) = r.i16(6) {
@@ -8943,7 +8945,13 @@ pub(super) fn firmware_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(4)
         && v != 0
     {
-        out.add("InternalFirmwareVersion", v);
+        let value = format!(
+            "{}.{}.{}",
+            (((((v >> 16) as f64) as i64) & 255) as f64).trunc() as i64,
+            (((((v >> 8) as f64) as i64) & 255) as f64).trunc() as i64,
+            (v & 255)
+        );
+        out.add("InternalFirmwareVersion", v).set_value(value);
     }
     // MPUVersion
     if let Some(v) = r.u32(8) {
@@ -8954,7 +8962,13 @@ pub(super) fn firmware_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(20)
         && v != 0
     {
-        out.add("LensFirmwareVersion", v);
+        let value = format!(
+            "{}.{}.{}",
+            (((((v >> 16) as f64) as i64) & 255) as f64).trunc() as i64,
+            (((((v >> 8) as f64) as i64) & 255) as f64).trunc() as i64,
+            (v & 255)
+        );
+        out.add("LensFirmwareVersion", v).set_value(value);
     }
 }
 
@@ -9218,7 +9232,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x000c => {
             if MODEL_28.is_match(cx.model) {
-                out.add("SerialNumber", e.value());
+                if let Some(v) = e.int() {
+                    let printed = format!(
+                        "{:04x}{}",
+                        (v >> 16),
+                        crate::number::precision_int(v & 65535, 5)
+                    );
+                    out.add("SerialNumber", e.value()).set_print(printed);
+                }
             } else if MODEL_18.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = format!("{:06}", v);

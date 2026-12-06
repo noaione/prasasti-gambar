@@ -183,7 +183,7 @@ Status of the last run (30 of 68 cases match):
 | `3381.nrw` | 7 missing, 8 extra | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
 | `3918.raf` | 17 missing | FujiIFD |
-| `1582.arw`, `3221.sr2`, `1351.srf`, `3255.arq` | missing | Sony SR2/SRF private IFDs; Sony maker notes are deciphered (`Decipher`) but hidden-tag RawConvs and about 100 Sony conversions remain |
+| `1582.arw`, `3221.sr2`, `1351.srf`, `3255.arq` | missing | Sony SR2/SRF private IFDs; Sony maker notes are deciphered (`Decipher`); hidden `-U -U` tags are dropped; about 70 Sony conversion snippets and some model-conditioned variants remain |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
 | `3196.mos` | 113 missing | Leaf tables |
 | `1640.fff` | 236 missing | Hasselblad PLIST XML, IFD1, IPTC |
@@ -194,7 +194,8 @@ The maker-note generator translates plain Perl arithmetic on `$val`
 expressions (`arithmetic` in [gen_makernotes.py](../tools/gen_makernotes.py)),
 and print conversions built from them (`print_text`: `sprintf` with one
 `%d`/`%f`/`%x` field, `$val`, literals, PrintExposureTime and PrintFNumber,
-inside an optional `cond ? a : b`).
+inside an optional `cond ? a : b`, several fields allowed), Perl's integer
+operators (`>> << & |`), and RawConv filters of the form `cond ? $val : undef`.
 
 A streamed TIFF file now loads the byte ranges its maker note points to
 outside the note and reads the tags again, so out-of-note thumbnails and
