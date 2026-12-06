@@ -804,6 +804,21 @@ fn convert_date(value: &str, unsure: bool) -> Option<String> {
     (!unsure && digits(0..4)).then(|| value.replace('-', ":"))
 }
 
+/// Parses an integer rational (`numerator/denominator`) without reducing it.
+fn parse_rational(value: &str) -> Option<crate::Rational> {
+    let (numerator, denominator) = value.split_once('/')?;
+    let integer = |text: &str| {
+        let digits = text.strip_prefix('-').unwrap_or(text);
+        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse::<i64>().ok())
+            .flatten()
+    };
+    Some(crate::Rational::new(
+        integer(numerator)?,
+        integer(denominator)?,
+    ))
+}
+
 /// The reference's `ConvertRational`.
 fn convert_rational(value: &str) -> Option<Value> {
     let (numerator, denominator) = value.split_once('/')?;
@@ -1124,6 +1139,7 @@ impl Builder<'_> {
             self.output.tags.extend(seal.tags);
             return;
         }
+        let mut exact_rational = None;
         let raw = match encoded {
             Some(bytes) if base64_is_binary(&bytes) => Value::Bytes(bytes),
             text => {
@@ -1132,6 +1148,9 @@ impl Builder<'_> {
                     .map_or_else(|| text_value(&property.value), base64_text);
                 // Unknown tags get the reference's automatic conversion.
                 let unknown = entry.is_none();
+                if kind == Some(Kind::Rational) {
+                    exact_rational = parse_rational(&value);
+                }
                 if unknown || kind == Some(Kind::Rational) {
                     convert_rational(&value)
                 } else {
@@ -1238,6 +1257,12 @@ impl Builder<'_> {
             self.list((ns, tag, name), &location, position, raw, printed, priority);
         } else {
             self.simple(location, name, raw, display, priority);
+            if let Some(rational) = exact_rational
+                && let Some(tag) = self.output.tags.last_mut()
+            {
+                let converted = std::mem::replace(&mut tag.raw, Value::Rational(rational));
+                tag.converted = Some(converted);
+            }
         }
     }
 }

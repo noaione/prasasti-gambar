@@ -799,8 +799,10 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or_else(|| get(Group::ExifIfd, "FNumber"))
         .or_else(|| get(Group::SigmaRaw, "FNumber"))
         .or_else(|| get(Group::MakerNotes, "FNumber"))
+        .or_else(|| get(Group::Xmp, "FNumber"))
         .or_else(|| get(Group::ExifIfd, "ApertureValue"))
-        .or_else(|| get(Group::MakerNotes, "ApertureValue"));
+        .or_else(|| get(Group::MakerNotes, "ApertureValue"))
+        .or_else(|| get(Group::Xmp, "ApertureValue"));
     // the reference gives the first full-resolution image's directory
     // priority over the IFD0 dimensions
     let full_resolution = output
@@ -840,7 +842,13 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| full(name))
             .or_else(|| get(Group::Ifd0, name))
             .or_else(|| get(Group::MakerNotes, name))
-            .and_then(|tag| tag.value().as_u64())
+            .or_else(|| get(Group::Xmp, name))
+            .or_else(|| get(Group::Xml, name))
+            .and_then(|tag| {
+                tag.value()
+                    .as_u64()
+                    .or_else(|| tag.value().to_string().trim().parse::<u64>().ok())
+            })
     };
     // Canon and Phase One RAW files give the image size in ExifIFD
     let exif_size = get(Group::File, "FileType")
@@ -876,7 +884,9 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or_else(|| get(Group::Sony, "ExposureTime"))
         .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ExposureTime"))
-        .or_else(|| get(Group::MakerNotes, "ShutterSpeedValue"));
+        .or_else(|| get(Group::MakerNotes, "ShutterSpeedValue"))
+        .or_else(|| get(Group::Xmp, "ExposureTime"))
+        .or_else(|| get(Group::Xmp, "ShutterSpeedValue"));
     // the reference's ToDMS takes the letter from the sign of the result
     let coord = |name, reference, [positive, negative]: [&str; 2]| {
         let value = as_number(Group::Gps, name)?;
@@ -902,17 +912,19 @@ pub(crate) fn composites(output: &mut Metadata) {
     let group = Group::Composite;
     let shutter_value = shutter.and_then(|tag| to_float(&tag.value().to_string()));
     let aperture_value = aperture.and_then(|tag| to_float(&tag.value().to_string()));
-    if let Some(aperture) = aperture {
+    if let Some(aperture) = aperture
+        && aperture_value != Some(0.0)
+    {
         let mut tag = Tag::new(group, "Aperture", aperture.value().clone());
         tag.display = Some(
             if aperture.location.as_deref() == Some("KyoceraRaw")
                 && let Some(value) = aperture.value().as_f64()
             {
                 format!("{value:.1}")
-            } else if aperture.group == Group::Mie
+            } else if matches!(aperture.group, Group::Mie | Group::Xmp)
                 && let Some(value) = aperture.value().as_f64().filter(|value| *value > 0.0)
             {
-                // the reference's PrintFNumber, which MIE does not apply itself
+                // the reference's PrintFNumber, which MIE and XMP do not apply themselves
                 if value < 1.0 {
                     format!("{value:.2}")
                 } else {
@@ -981,7 +993,10 @@ pub(crate) fn composites(output: &mut Metadata) {
     }
     if let Some(shutter) = shutter {
         let mut tag = Tag::new(group, "ShutterSpeed", shutter.value().clone());
-        tag.display = Some(shutter.display_value());
+        let display = shutter_value
+            .map(super::print::exposure)
+            .unwrap_or_else(|| shutter.display_value());
+        tag.display = Some(display);
         tags.push((1, "Exif-ShutterSpeed", tag));
     }
     // the reference's SubSec composites, in its alphabetical order: the date with its sub-seconds and
@@ -1080,6 +1095,13 @@ pub(crate) fn composites(output: &mut Metadata) {
             .into_iter()
             .map(|(key, tag)| (1, key, tag)),
     );
+    if !tags
+        .iter()
+        .any(|(_, _, tag)| tag.group == Group::Composite && tag.name() == "LensID")
+        && let Some(tag) = lens_id_fallback(output)
+    {
+        tags.push((3, "Exif-LensID", tag));
+    }
     tags.extend(
         xmp_composites(output)
             .into_iter()
@@ -1213,6 +1235,55 @@ fn xmp_composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
         tags.push(("XMP-Flash", tag));
     }
     tags
+}
+
+fn contains_lens_spec(text: &str) -> bool {
+    text.contains("mm")
+        || text
+            .as_bytes()
+            .windows(3)
+            .any(|w| w[0].is_ascii_digit() && w[1] == b'/' && w[2] == b'F')
+}
+
+fn format_lens_id_2(value: &str) -> String {
+    use regex::Regex;
+    use std::sync::LazyLock;
+
+    static SLASH_F: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(\d)/F").expect("lens slash F"));
+    static MM_F: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"mmF").expect("lens mmF"));
+    static DIGIT_MM: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(\d) mm").expect("lens digit mm"));
+    static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" - ").expect("lens range dash"));
+
+    let s = SLASH_F.replace(value, "${1}mm F");
+    let s = MM_F.replace(&s, "mm F");
+    let s = DIGIT_MM.replace(&s, "${1}mm");
+    DASH.replace(&s, "-").into_owned()
+}
+
+/// ExifTool's `LensID-2` composite fallback from `LensModel` or `Lens`.
+fn lens_id_fallback(output: &Metadata) -> Option<Tag> {
+    let has_aux_lens_id = output.tags.iter().any(|tag| {
+        tag.group == Group::Xmp
+            && tag.location.as_deref() == Some("XMP-aux")
+            && tag.name() == "LensID"
+    });
+    if has_aux_lens_id && output.get(&TagSelector::named("Make")).is_some() {
+        return None;
+    }
+    let raw = [
+        output.get(&TagSelector::named("LensModel")),
+        output.get(&TagSelector::named("Lens")),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|tag| tag.value().to_string())
+    .find(|val| contains_lens_spec(val))?;
+    let display = format_lens_id_2(&raw);
+    let mut tag = Tag::new(Group::Composite, "LensID", Value::Text(raw));
+    tag.display = Some(display);
+    Some(tag)
 }
 
 /// The first number in a value, as the reference's ToFloat finds it.
@@ -1450,7 +1521,10 @@ fn optics(
             tags.push(("Exif-DOF", tag));
         }
     }
-    if let (Some(focal), Some(scale)) = (truthy(focal), scale.filter(|scale| *scale != 0.0)) {
+    let perl_float = |value: f64| crate::number::perl(value).parse::<f64>().unwrap_or(value);
+    let rounded_scale = scale.map(perl_float);
+    if let (Some(focal), Some(scale)) = (truthy(focal), rounded_scale.filter(|scale| *scale != 0.0))
+    {
         let focus = truthy(value("FocusDistance"));
         let mut correction = 1.0;
         if let Some(focus) = focus {
@@ -1478,11 +1552,9 @@ fn optics(
         tag.display = Some(display);
         tags.push(("Exif-FOV", tag));
     }
-    let perl_float = |value: f64| crate::number::perl(value).parse::<f64>().unwrap_or(value);
     if exists("FocalLength") {
         let focal = focal.map(perl_float).unwrap_or_default();
         // alignment: ExifTool's ToFloat coerces numeric inputs through Perl's default %.15g string form.
-        let rounded_scale = scale.map(perl_float);
         let equivalent = focal * truthy(rounded_scale).unwrap_or(1.0);
         let mut tag = Tag::new(group, "FocalLength35efl", Value::Float(equivalent));
         tag.display = Some(if truthy(rounded_scale).is_some() {
@@ -1517,6 +1589,7 @@ fn optics(
     // LightValue = log2(N^2 * 100 / (t * ISO)), each a positive number
     let iso = output
         .get(&TagSelector::named("ISO"))
+        .filter(|tag| tag.name() == "ISO")
         .and_then(|tag| to_float(&tag.display_value()));
     if let (Some(aperture), Some(shutter), Some(iso)) = (aperture, shutter, iso)
         && aperture > 0.0
