@@ -2,7 +2,9 @@
 
 use std::sync::LazyLock;
 
-use super::{decipher, hex_pair, hour_minute, short_date, year_date};
+use super::{
+    conv_lens_spec, decipher, hex_pair, hour_minute, print_lens_spec, short_date, year_date,
+};
 use crate::makernotes::convert::{
     compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
     word_string,
@@ -1170,10 +1172,14 @@ pub(super) fn camera_info(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // LensSpec
     if let Some(v) = r.bytes(0, 8) {
+        let value = conv_lens_spec(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpec",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // AFPointSelected
     if let Some(v) = r.u8(20) {
@@ -1257,10 +1263,14 @@ pub(super) fn camera_info3(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_7.is_match(cx.model)
         && let Some(v) = r.bytes(0, 8)
     {
+        let value = conv_lens_spec(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpec",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // FocalLength
     if !MODEL_8.is_match(cx.model)
@@ -3928,10 +3938,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0xb02a => {
             let r = e.block;
             if let Some(v) = r.bytes(0, r.len()) {
+                let value = conv_lens_spec(v);
+                let printed = print_lens_spec(&value);
                 out.add(
                     "LensSpec",
                     Value::Text(String::from_utf8_lossy(v).into_owned()),
-                );
+                )
+                .set_value(value.clone())
+                .set_print(printed);
             }
         }
         0xb02b => {
@@ -6343,22 +6357,26 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.bytes(277, 2)
     {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // LensSpecFeatures
     if !MODEL_82.is_match(cx.model)
         && let Some(v) = r.bytes(278, 2)
     {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // ShutterCount3
     if MODEL_83.is_match(cx.model)
@@ -6554,11 +6572,13 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensSpecFeatures
     if let Some(v) = r.bytes(278, 2) {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // ShutterCount3
     if MODEL_93.is_match(cx.model)
@@ -6593,12 +6613,14 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.bytes(493, 2)
     {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
         .set_priority(0)
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // APS-CSizeCapture
     if MODEL_98.is_match(cx.model)
@@ -6614,12 +6636,14 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.bytes(496, 2)
     {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
         .set_priority(0)
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
     // APS-CSizeCapture
     if MODEL_94.is_match(cx.model)
@@ -6632,12 +6656,14 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_94.is_match(cx.model) {
         if let Some(v) = r.bytes(540, 2) {
             let value = hex_pair(v);
+            let printed = print_lens_spec(&value);
             out.add(
                 "LensSpecFeatures",
                 Value::Text(String::from_utf8_lossy(v).into_owned()),
             )
             .set_priority(0)
-            .set_value(value);
+            .set_value(value.clone())
+            .set_print(printed);
         }
     } else if MODEL_100.is_match(cx.model)
         && let Some(v) = r.u8(540)
@@ -6650,12 +6676,14 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.bytes(542, 2)
     {
         let value = hex_pair(v);
+        let printed = print_lens_spec(&value);
         out.add(
             "LensSpecFeatures",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
         .set_priority(0)
-        .set_value(value);
+        .set_value(value.clone())
+        .set_print(printed);
     }
 }
 

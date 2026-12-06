@@ -202,7 +202,11 @@ are kept as text) and IFD0 Software. A table's `PRIORITY` applies to its
 tags, and a binary table Hook `$varSize += N if <camera name test>` shifts
 the offsets of the tags after it. Hooks on `CanonFirm` (FindFirmVer's
 firmware lookup, not ported) and on Nikon `FirmwareVersion` comparisons
-still skip their tag.
+still skip their tag. A print conversion is dropped when the value
+conversion before it is not translated (an anonymous sub, such as the A700
+byte-swapped LensSpec), so the tag keeps its raw value rather than a print
+of the wrong input. Sony LensSpec and LensSpecFeatures use ports of
+ConvLensSpec and PrintLensSpec.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

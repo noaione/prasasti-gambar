@@ -165,8 +165,7 @@ pub(super) fn ae_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FlashExposureCompSet
     if let Some(v) = r.i8(14) {
-        let printed = compensation_display(v as f64);
-        out.add("FlashExposureCompSet", v).set_print(printed);
+        out.add("FlashExposureCompSet", v);
     }
     // LevelIndicator
     if let Some(v) = r.u8(21) {
@@ -330,56 +329,14 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u16(0)
         && out.unknown
     {
-        let printed = af_points_unknown1(v).map_or_else(
-            || {
-                bits(
-                    v,
-                    &[
-                        (0, "Upper-left"),
-                        (1, "Top"),
-                        (2, "Upper-right"),
-                        (3, "Left"),
-                        (4, "Mid-left"),
-                        (5, "Center"),
-                        (6, "Mid-right"),
-                        (7, "Right"),
-                        (8, "Lower-left"),
-                        (9, "Bottom"),
-                        (10, "Lower-right"),
-                    ],
-                )
-            },
-            str::to_owned,
-        );
-        out.add("AFPointsUnknown1", v).set_print(printed);
+        out.add("AFPointsUnknown1", v);
     }
     // AFPointsUnknown2
     if !MODEL_0.is_match(cx.model)
         && let Some(v) = r.u16(2)
         && out.unknown
     {
-        let printed = af_points_unknown2(v).map_or_else(
-            || {
-                bits(
-                    v,
-                    &[
-                        (0, "Upper-left"),
-                        (1, "Top"),
-                        (2, "Upper-right"),
-                        (3, "Left"),
-                        (4, "Mid-left"),
-                        (5, "Center"),
-                        (6, "Mid-right"),
-                        (7, "Right"),
-                        (8, "Lower-left"),
-                        (9, "Bottom"),
-                        (10, "Lower-right"),
-                    ],
-                )
-            },
-            str::to_owned,
-        );
-        out.add("AFPointsUnknown2", v).set_print(printed);
+        out.add("AFPointsUnknown2", v);
     }
     // AFPredictor
     if let Some(v) = r.i16(4) {
@@ -702,8 +659,7 @@ pub(super) fn caf_point_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // CAFGridSize
     if let Some(v) = r.u8(1) {
-        let printed = v.to_string().replace(' ', "x");
-        out.add("CAFGridSize", v).set_print(printed);
+        out.add("CAFGridSize", v);
     }
 }
 
@@ -782,7 +738,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFPointMode
     if let Some(v) = r.u8(3).map(|v| (v & 240) >> 4) {
-        let printed = af_points_unknown2(v).map_or_else(
+        let printed = af_point_mode(v).map_or_else(
             || bits(v, &[(0, "Select"), (1, "Fixed Center")]),
             str::to_owned,
         );
@@ -795,7 +751,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFPointSelected2
     if let Some(v) = r.u16(4) {
-        let printed = af_points_unknown2(v).map_or_else(
+        let printed = af_point_mode(v).map_or_else(
             || {
                 bits(
                     v,
@@ -2464,11 +2420,7 @@ pub(super) fn lens_info4(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn lens_info5(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensType
     if let Some(v) = r.values(1, 5, 1, Block::u8) {
-        let printed = label(lens_type(&word_string(&v)), word_string(&v));
-        out.add("LensType", v.clone())
-            .set_priority(0)
-            .set_print(printed)
-            .set_lens(LENS_TYPE);
+        out.add("LensType", v.clone()).set_priority(0);
     }
     // LensData
     lens_data(r.rest(15), cx, out);
@@ -2609,20 +2561,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x000b => {
-            let v = e.value();
-            let printed = {
-                v.to_string()
-                    .split_whitespace()
-                    .map(str::to_owned)
-                    .enumerate()
-                    .map(|(index, item)| match index {
-                        0 => label(item.parse().ok().and_then(picture_mode), &item),
-                        _ => item,
-                    })
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            };
-            out.add("PictureMode", e.value()).set_print(printed);
+            out.add("PictureMode", e.value());
         }
         0x000c => {
             let v = e.value();
@@ -3012,8 +2951,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     .into_iter()
                     .enumerate()
                     .map(|(index, item)| match index {
-                        0 => label(picture_mode_(&item), &item),
-                        1 => label(item.parse().ok().and_then(picture_mode__), &item),
+                        0 => label(picture_mode(&item), &item),
+                        1 => label(item.parse().ok().and_then(picture_mode_), &item),
                         _ => item,
                     })
                     .collect::<Vec<_>>()
@@ -3112,17 +3051,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                         .set_print(printed);
                 }
             } else {
-                let v = e.value();
-                let printed = integers(&v)
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, item)| match index {
-                        0 => compensation_display(item as f64),
-                        _ => item.to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                out.add("FlashExposureComp", e.value()).set_print(printed);
+                out.add("FlashExposureComp", e.value());
             }
         }
         0x004f => {
@@ -3316,18 +3245,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("ShadowCorrection", e.value()).set_print(printed);
         }
         0x007a => {
-            let v = e.value();
-            let printed = integers(&v)
-                .into_iter()
-                .enumerate()
-                .map(|(index, item)| match index {
-                    0 => label(iso_auto_min_speed(item), item),
-                    1 => exposure_time(item as f64),
-                    _ => item.to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join("; ");
-            out.add("ISOAutoMinSpeed", e.value()).set_print(printed);
+            out.add("ISOAutoMinSpeed", e.value());
         }
         0x007b => {
             if let Some(v) = e.int() {
@@ -4055,22 +3973,6 @@ fn scene_mode(value: i64) -> Option<&'static str> {
     })
 }
 
-fn af_points_unknown1(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "(none)",
-        1911 => "Central 9 points",
-        2047 => "All",
-        _ => return None,
-    })
-}
-
-fn af_points_unknown2(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "Auto",
-        _ => return None,
-    })
-}
-
 fn af_points_in_focus(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "None",
@@ -4468,6 +4370,13 @@ fn flash_options(value: i64) -> Option<&'static str> {
         8 => "Slow-sync",
         9 => "Slow-sync, Red-eye reduction",
         10 => "Trailing-curtain Sync",
+        _ => return None,
+    })
+}
+
+fn af_point_mode(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Auto",
         _ => return None,
     })
 }
@@ -5273,67 +5182,6 @@ fn pentax_image_size(value: &str) -> Option<&'static str> {
     })
 }
 
-fn picture_mode(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "Program",
-        1 => "Shutter Speed Priority",
-        2 => "Program AE",
-        3 => "Manual",
-        5 => "Portrait",
-        6 => "Landscape",
-        8 => "Sport",
-        9 => "Night Scene",
-        11 => "Soft",
-        12 => "Surf & Snow",
-        13 => "Candlelight",
-        14 => "Autumn",
-        15 => "Macro",
-        17 => "Fireworks",
-        18 => "Text",
-        19 => "Panorama",
-        20 => "3-D",
-        21 => "Black & White",
-        22 => "Sepia",
-        23 => "Red",
-        24 => "Pink",
-        25 => "Purple",
-        26 => "Blue",
-        27 => "Green",
-        28 => "Yellow",
-        30 => "Self Portrait",
-        31 => "Illustrations",
-        33 => "Digital Filter",
-        35 => "Night Scene Portrait",
-        37 => "Museum",
-        38 => "Food",
-        39 => "Underwater",
-        40 => "Green Mode",
-        49 => "Light Pet",
-        50 => "Dark Pet",
-        51 => "Medium Pet",
-        53 => "Underwater",
-        54 => "Candlelight",
-        55 => "Natural Skin Tone",
-        56 => "Synchro Sound Record",
-        58 => "Frame Composite",
-        59 => "Report",
-        60 => "Kids",
-        61 => "Blur Reduction",
-        63 => "Panorama 2",
-        65 => "Half-length Portrait",
-        66 => "Portrait 2",
-        74 => "Digital Microscope",
-        75 => "Blue Sky",
-        80 => "Miniature",
-        81 => "HDR",
-        83 => "Fisheye",
-        85 => "Digital Filter 4",
-        221 => "P",
-        255 => "PICT",
-        _ => return None,
-    })
-}
-
 fn flash_mode(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Auto, Did not fire",
@@ -5907,7 +5755,7 @@ fn image_editing(value: &str) -> Option<&'static str> {
     })
 }
 
-fn picture_mode_(value: &str) -> Option<&'static str> {
+fn picture_mode(value: &str) -> Option<&'static str> {
     Some(match value {
         "0 0" => "Program",
         "0 1" => "Hi-speed Program",
@@ -5991,7 +5839,7 @@ fn picture_mode_(value: &str) -> Option<&'static str> {
     })
 }
 
-fn picture_mode__(value: i64) -> Option<&'static str> {
+fn picture_mode_(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "1/2 EV steps",
         1 => "1/3 EV steps",
@@ -6252,16 +6100,6 @@ fn shadow_correction(value: &str) -> Option<&'static str> {
         "1 3" => "Strong",
         "2" => "Auto 2",
         "2 4" => "Auto",
-        _ => return None,
-    })
-}
-
-fn iso_auto_min_speed(value: i64) -> Option<&'static str> {
-    Some(match value {
-        1 => "Shutter Speed Control",
-        2 => "Auto Slow",
-        3 => "Auto Standard",
-        4 => "Auto Fast",
         _ => return None,
     })
 }

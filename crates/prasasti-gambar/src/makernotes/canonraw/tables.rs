@@ -472,8 +472,7 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     } else if MODEL_4.is_match(cx.model) {
         if let Some(v) = r.u32(2) {
-            let printed = file_number(v);
-            out.add("FileNumber", v).set_print(printed);
+            out.add("FileNumber", v);
         }
     } else if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u32(2)

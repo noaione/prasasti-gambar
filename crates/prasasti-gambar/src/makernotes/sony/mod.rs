@@ -122,6 +122,116 @@ fn read_text(data: &[u8], out: &mut Tags) {
     }
 }
 
+/// The reference's ConvLensSpec: flags, focal lengths and f-numbers
+/// unpacked as `H2H4H4H2H2H2`, in LensInfo's order.
+fn conv_lens_spec(bytes: &[u8]) -> String {
+    let hex = |range: std::ops::Range<usize>| {
+        bytes.get(range).map_or_else(String::new, |part| {
+            part.iter().map(|byte| format!("{byte:02x}")).collect()
+        })
+    };
+    // Perl's `+= 0`: the leading decimal digits of the hex text
+    let number = |text: String| {
+        let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
+        digits.parse::<u64>().unwrap_or(0).to_string()
+    };
+    // `s/([a-f])/hex($1)/e` on the first hex letter, then divided by 10
+    let aperture = |text: String| {
+        let text = match text.find(|c: char| c.is_ascii_hexdigit() && !c.is_ascii_digit()) {
+            Some(at) => {
+                let digit = u8::from_str_radix(&text[at..=at], 16).unwrap_or(0);
+                format!("{}{digit}{}", &text[..at], &text[at + 1..])
+            }
+            None => text,
+        };
+        crate::number::perl(text.parse::<f64>().unwrap_or(0.0) / 10.0)
+    };
+    [
+        hex(0..1),
+        number(hex(1..3)),
+        number(hex(3..5)),
+        aperture(hex(5..6)),
+        aperture(hex(6..7)),
+        hex(7..8),
+    ]
+    .join(" ")
+}
+
+/// Lens features the reference adds to a LensSpec in this order: the
+/// flag mask, its names, and whether the name goes before the text.
+type LensFeature = (u16, &'static [(u16, &'static str)], bool);
+
+const LENS_FEATURES: &[LensFeature] = &[
+    (0x4000, &[(0x4000, "PZ")], true),
+    (
+        0x0300,
+        &[(0x0100, "DT"), (0x0200, "FE"), (0x0300, "E")],
+        true,
+    ),
+    (
+        0x00e0,
+        &[
+            (0x0020, "STF"),
+            (0x0040, "Reflex"),
+            (0x0060, "Macro"),
+            (0x0080, "Fisheye"),
+        ],
+        false,
+    ),
+    (0x000c, &[(0x0004, "ZA"), (0x0008, "G")], false),
+    (0x0003, &[(0x0001, "SSM"), (0x0002, "SAM")], false),
+    (0x8000, &[(0x8000, "OSS")], false),
+    (0x2000, &[(0x2000, "LE")], false),
+    (0x0800, &[(0x0800, "II")], false),
+];
+
+/// The reference's PrintLensSpec, for a LensSpec or a two-flag
+/// LensSpecFeatures value.
+fn print_lens_spec(value: &str) -> String {
+    let parts: Vec<&str> = value.split_whitespace().collect();
+    let number = |text: &str| text.parse::<f64>().unwrap_or(0.0);
+    let (flags, mut text) = match parts[..] {
+        [f1, f2] => ((f1, f2), Some(String::new())),
+        [f1, sf, lf, sa, la, f2, ..] => {
+            let (s, l, a, b) = (number(sf), number(lf), number(sa), number(la));
+            let valid = s != 0.0 && a != 0.0 && (l == 0.0 || l >= s) && (b == 0.0 || b >= a);
+            let focal = if l != s && l != 0.0 {
+                format!("{sf}-{lf}")
+            } else {
+                sf.into()
+            };
+            let aperture = if a != b && b != 0.0 {
+                format!("{sa}-{la}")
+            } else {
+                sa.into()
+            };
+            ((f1, f2), valid.then(|| format!("{focal}mm F{aperture}")))
+        }
+        _ => (("", ""), None),
+    };
+    let Some(spec) = text.as_mut() else {
+        return format!("Unknown ({value})");
+    };
+    let flags = u16::from_str_radix(&format!("{}{}", flags.0, flags.1), 16).unwrap_or(0);
+    for &(mask, names, prefix) in LENS_FEATURES {
+        let bits = mask & flags;
+        let name = names
+            .iter()
+            .find(|(id, _)| *id == bits)
+            .map(|(_, name)| *name);
+        if bits == 0 && name.is_none() {
+            continue;
+        }
+        let name = name.map_or_else(|| format!("Unknown({bits:04x})"), String::from);
+        *spec = match (spec.is_empty(), prefix) {
+            (true, _) => name,
+            (false, true) => format!("{name} {spec}"),
+            (false, false) => format!("{spec} {name}"),
+        };
+    }
+    text.unwrap_or_default()
+}
+
 /// `join " ", unpack "H2H2", $val`: the first two bytes in hex.
 fn hex_pair(bytes: &[u8]) -> String {
     bytes
@@ -202,6 +312,23 @@ mod tests {
             decipher(&[0, 1, 82, 165, 248, 255]),
             [0, 1, 82, 165, 248, 255]
         );
+    }
+
+    #[test]
+    fn prints_lens_specs_as_the_reference() {
+        let spec = conv_lens_spec(&[0x02, 0x00, 0x24, 0x00, 0x24, 0x14, 0x14, 0x00]);
+        assert_eq!(spec, "02 24 24 1.4 1.4 00");
+        assert_eq!(print_lens_spec(&spec), "FE 24mm F1.4");
+        let zoom = conv_lens_spec(&[0x01, 0x00, 0x18, 0x00, 0x55, 0x35, 0x56, 0x02]);
+        assert_eq!(print_lens_spec(&zoom), "DT 18-55mm F3.5-5.6 SAM");
+        assert_eq!(
+            conv_lens_spec(&[0, 0, 0, 0, 0, 0xb0, 0, 0]),
+            "00 0 0 11 0 00"
+        );
+        let zero = conv_lens_spec(&[0; 8]);
+        assert_eq!(print_lens_spec(&zero), "Unknown (00 0 0 0 0 00)");
+        assert_eq!(print_lens_spec("02 00"), "FE");
+        assert_eq!(print_lens_spec("00 00"), "");
     }
 
     #[test]

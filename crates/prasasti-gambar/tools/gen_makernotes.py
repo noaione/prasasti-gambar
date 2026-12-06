@@ -70,6 +70,8 @@ PORTS: dict[str, tuple[str, str]] = {
     'unpack "H*", pack "C*", split " ", $val': ("hex_bytes(&$V)", "text"),
     'join(" ", reverse split(" ", $val))': ("reversed_words(&$V)", "text"),
     'join " ", unpack "H2H2", $val': ("hex_pair($V)", "text"),
+    "sub Image::ExifTool::Sony::ConvLensSpec": ("conv_lens_spec($V)", "text"),
+    "sub Image::ExifTool::Sony::PrintLensSpec": ("print_lens_spec(&$V)", "text"),
     "my @v = unpack('vC*', $val); "
     'return sprintf("%.4d:%.2d:%.2d %.2d:%.2d:%.2d", @v)': ("year_date($V)", "text"),
     "my @v = unpack('C*', $val); return undef unless $v[0] > 0; "
@@ -1809,8 +1811,14 @@ class Generator:
         ):
             late, valueconv = m[1], None
         converted = self.converted(valueconv, value, "Value", info)
-        printed = self.converted(
-            info.get("printconv"), converted or value, "Print", info
+        # a print of a value the generator could not convert would read the
+        # wrong input; the tag keeps its raw value instead
+        printed = (
+            None
+            if valueconv and converted is None
+            else self.converted(
+                info.get("printconv"), converted or value, "Print", info
+            )
         )
         conds = list(value.conds)
         body: list[str] = []

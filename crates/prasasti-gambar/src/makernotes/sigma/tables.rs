@@ -259,11 +259,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0027 => {
             if cx.state.maker_note_sigma_ver >= 3.0 && e.format() == "string" {
-                let v = e.value();
-                let printed = label(lens_type(&v.to_string()), &v);
-                out.add("LensType", e.value())
-                    .set_print(printed)
-                    .set_lens(LENS_TYPE);
+                out.add("LensType", e.value());
             } else if cx.state.maker_note_sigma_ver >= 3.0 {
                 if let Some(v) = e.int() {
                     let printed = label(lens_type(&v.to_string()), v);

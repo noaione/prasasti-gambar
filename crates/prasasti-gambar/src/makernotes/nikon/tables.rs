@@ -8,7 +8,7 @@ use super::{
     version_value,
 };
 use crate::makernotes::convert::{
-    compensation_display, exposure_time, integers, numbers, plus_sign, print_fraction, word_string,
+    compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_string,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
@@ -3421,26 +3421,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x009e => {
-            let v = e.value();
-            let printed = integers(&v)
-                .into_iter()
-                .enumerate()
-                .map(|(index, item)| match index {
-                    0 => label(retouch_history(item), item),
-                    1 => label(retouch_history(item), item),
-                    2 => label(retouch_history(item), item),
-                    3 => label(retouch_history(item), item),
-                    4 => label(retouch_history(item), item),
-                    5 => label(retouch_history(item), item),
-                    6 => label(retouch_history(item), item),
-                    7 => label(retouch_history(item), item),
-                    8 => label(retouch_history(item), item),
-                    9 => label(retouch_history(item), item),
-                    _ => item.to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join("; ");
-            out.add("RetouchHistory", e.value()).set_print(printed);
+            out.add("RetouchHistory", e.value());
         }
         0x00a0 => {
             let v = e.text();
@@ -4412,7 +4393,7 @@ pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ReleaseMode
     if let Some(v) = r.u8(6221).map(|v| v & 255) {
-        let printed = label(release_mode_(v), v);
+        let printed = label(release_mode(v), v);
         out.add("ReleaseMode", v).set_print(printed);
     }
     // CustomSettingsD4S
@@ -10015,55 +9996,6 @@ fn date_stamp_mode(value: i64) -> Option<&'static str> {
     })
 }
 
-fn retouch_history(value: i64) -> Option<&'static str> {
-    Some(match value {
-        0 => "None",
-        3 => "B & W",
-        4 => "Sepia",
-        5 => "Trim",
-        6 => "Small Picture",
-        7 => "D-Lighting",
-        8 => "Red Eye",
-        9 => "Cyanotype",
-        10 => "Sky Light",
-        11 => "Warm Tone",
-        12 => "Color Custom",
-        13 => "Image Overlay",
-        14 => "Red Intensifier",
-        15 => "Green Intensifier",
-        16 => "Blue Intensifier",
-        17 => "Cross Screen",
-        18 => "Quick Retouch",
-        19 => "NEF Processing",
-        23 => "Distortion Control",
-        25 => "Fisheye",
-        26 => "Straighten",
-        29 => "Perspective Control",
-        30 => "Color Outline",
-        31 => "Soft Filter",
-        32 => "Resize",
-        33 => "Miniature Effect",
-        34 => "Skin Softening",
-        35 => "Selected Frame",
-        37 => "Color Sketch",
-        38 => "Selective Color",
-        39 => "Glamour",
-        40 => "Drawing",
-        44 => "Pop",
-        45 => "Toy Camera Effect 1",
-        46 => "Toy Camera Effect 2",
-        47 => "Cross Process (red)",
-        48 => "Cross Process (blue)",
-        49 => "Cross Process (green)",
-        50 => "Cross Process (yellow)",
-        51 => "Super Vivid",
-        52 => "High-contrast Monochrome",
-        53 => "High Key",
-        54 => "Low Key",
-        _ => return None,
-    })
-}
-
 fn high_iso_noise_reduction(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
@@ -10437,7 +10369,7 @@ fn image_area__(value: i64) -> Option<&'static str> {
     })
 }
 
-fn release_mode_(value: i64) -> Option<&'static str> {
+fn release_mode(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Single Frame",
         1 => "Continuous High Speed",
