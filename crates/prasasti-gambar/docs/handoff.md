@@ -57,7 +57,7 @@ At Stage 4 closeout, the full differential suite matched 620 cases, including
 Brotli and the MSF3 read and refusal cases. All 286 crate tests, five harness
 unit tests, Clippy, Ruff and Pyrefly passed.
 
-## milestone 5 in progress
+## milestone 5 complete
 
 All 15 applicable extensions have readers and differential cases. The
 extension inventory records the revised scope, including the exclusions for
@@ -68,13 +68,31 @@ The fixtures also cover an undefined-length sequence, binary extraction and
 write refusal. Regenerate the pinned tag and UID tables with
 `tools/gen_dicom.pl` and the synthetic fixtures with `tools/mk_dicom_fixtures.py`.
 
-Path reads can opt into filesystem pseudo-tags. Numeric and display values
-were compared with ExifTool for seven tags on macOS using a fixed file mode,
-access time and modification time. In-place Python edits preserve access
-permissions and keep the file's identity when the edit reports no change.
-The revised format suite matched 665 cases, including Brotli. The remaining
-workflow gate covers composite and enrichment gaps, selection, writable
-filesystem pseudo-tags, and batch behavior.
+Workflow gate completion covers:
+
+- **Composites & geolocation enrichment.** Removed the last `DEFERRED` list
+  from `jpeg_suite.py`, preserved unreduced XMP `Rational` raw fractions
+  alongside float conversions, aligned XMP/XML composite fallbacks
+  (`Aperture`, `ShutterSpeed`, `ImageSize`, case-exact `ISO` for `LightValue`),
+  and added ExifTool `LensID-2` fallback and pure-Rust `Geolocation.dat`
+  (v1.02/v1.03) city enrichment (`ReadOptions::geolocation_database`).
+- **Selection & precedence.** Aligned `Metadata::get` tie-breaking with
+  ExifTool's `FoundTag` `supersedes` rule, added location and document-path
+  filters on `TagSelector`, and added `select_group`, `select_by_id`,
+  `get_by_id`, and `unique_tags` on `Metadata`.
+- **Writable filesystem pseudo-tags & policies.** Added writable
+  `System:FileModifyDate` (set, shift, `"now"`, rejecting deletion) and Unix
+  `System:FilePermissions` in `rewrite_path*`, along with `PathOptions`
+  (`BackupPolicy::Original`, `DestinationPolicy::CreateOnly`,
+  `SymlinkPolicy::{Follow, Refuse}`), `read_batch`, `rewrite_batch`, and
+  `jixelli.metadata` parity (`read_batch`, `rewrite_batch`, `strip_batch`,
+  `BatchResult`, `MetadataGroup.{POST_SCRIPT,PDF,PDF_UPDATE}`, selection
+  methods, and `geolocation_database`).
+
+At Milestone 5 closeout, the full differential suite matched all 665 cases
+with Brotli enabled, `DEFERRED` empty, and zero mismatches; all five harness
+unit tests, `metagambar` Rust tests, `jixelli` pytest tests, Clippy, Ruff, and
+Pyrefly checks passed.
 
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
 including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and
