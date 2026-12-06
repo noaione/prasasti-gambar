@@ -465,6 +465,13 @@ pub(super) fn af_info_k3_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("AFFrameSize", v.clone());
     }
+    // AFAreaSize
+    if cx.state.num_af_points > 0.0
+        && !BYTES_2.is_match(r.rest(22).data())
+        && let Some(v) = r.values(22, 2, 2, Block::u16)
+    {
+        out.add("AFAreaSize", v.clone());
+    }
 }
 
 pub(super) fn af_point_info(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -521,35 +528,35 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("PowerAvailable", v).set_print(printed);
     }
     // BodyBatteryState, BodyBatteryState
-    if MODEL_3.is_match(cx.model) {
+    if MODEL_4.is_match(cx.model) {
         if let Some(v) = r.u8(1).map(|v| (v & 240) >> 4) {
             let printed = label(body_battery_state(v), v);
             out.add("BodyBatteryState", v).set_print(printed);
         }
-    } else if !MODEL_4.is_match(cx.model)
+    } else if !MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(1).map(|v| (v & 240) >> 4)
     {
         let printed = label(body_battery_state_(v), v);
         out.add("BodyBatteryState", v).set_print(printed);
     }
     // GripBatteryState
-    if MODEL_5.is_match(cx.model)
+    if MODEL_6.is_match(cx.model)
         && let Some(v) = r.u8(1).map(|v| v & 15)
     {
         let printed = label(body_battery_state(v), v);
         out.add("GripBatteryState", v).set_print(printed);
     }
     // BodyBatteryADNoLoad, BodyBatteryADNoLoad, BodyBatteryVoltage1, BodyBatteryState
-    if MODEL_5.is_match(cx.model) {
+    if MODEL_6.is_match(cx.model) {
         if let Some(v) = r.u8(2) {
             let printed = battery_display(v, 155.0, 35.0);
             out.add("BodyBatteryADNoLoad", v).set_print(printed);
         }
-    } else if MODEL_6.is_match(cx.model) {
+    } else if MODEL_7.is_match(cx.model) {
         if let Some(v) = r.u8(2) {
             out.add("BodyBatteryADNoLoad", v);
         }
-    } else if MODEL_7.is_match(cx.model) && !MODEL_8.is_match(cx.model) {
+    } else if MODEL_8.is_match(cx.model) && !MODEL_9.is_match(cx.model) {
         if let Some(v) = r.u16(2) {
             let value = v as f64 / 100.0;
             let printed = format!("{:.2} V", value);
@@ -564,12 +571,12 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("BodyBatteryState", v).set_print(printed);
     }
     // BodyBatteryADLoad, BodyBatteryADLoad, BodyBatteryPercent
-    if MODEL_5.is_match(cx.model) {
+    if MODEL_6.is_match(cx.model) {
         if let Some(v) = r.u8(3) {
             let printed = battery_display(v, 152.0, 34.0);
             out.add("BodyBatteryADLoad", v).set_print(printed);
         }
-    } else if MODEL_9.is_match(cx.model) {
+    } else if MODEL_10.is_match(cx.model) {
         if let Some(v) = r.u8(3) {
             out.add("BodyBatteryADLoad", v);
         }
@@ -579,11 +586,11 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("BodyBatteryPercent", v);
     }
     // GripBatteryADNoLoad, BodyBatteryVoltage2, BodyBatteryVoltage
-    if MODEL_10.is_match(cx.model) {
+    if MODEL_11.is_match(cx.model) {
         if let Some(v) = r.u8(4) {
             out.add("GripBatteryADNoLoad", v);
         }
-    } else if MODEL_7.is_match(cx.model) && !MODEL_8.is_match(cx.model) {
+    } else if MODEL_8.is_match(cx.model) && !MODEL_9.is_match(cx.model) {
         if let Some(v) = r.u16(4) {
             let value = v as f64 / 100.0;
             let printed = format!("{:.2} V", value);
@@ -601,13 +608,13 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // GripBatteryADLoad
-    if MODEL_11.is_match(cx.model)
+    if MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(5)
     {
         out.add("GripBatteryADLoad", v);
     }
     // BodyBatteryVoltage3
-    if MODEL_12.is_match(cx.model)
+    if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u16(6)
     {
         let value = v as f64 / 100.0;
@@ -617,7 +624,7 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // BodyBatteryVoltage4
-    if MODEL_13.is_match(cx.model)
+    if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u16(8)
     {
         let value = v as f64 / 100.0;
@@ -832,7 +839,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // RawAndJpgRecording
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(13)
     {
         let printed = label(raw_and_jpg_recording(v), v);
@@ -841,7 +848,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // JpgRecordedPixels
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| v & 3)
     {
         let printed = label(jpg_recorded_pixels(v), v);
@@ -850,7 +857,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // LinkAEToAFPoint
-    if MODEL_15.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| v & 1)
     {
         let printed = label(live_view(v), v);
@@ -859,7 +866,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SensitivitySteps
-    if MODEL_15.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| (v & 2) >> 1)
     {
         let printed = label(sensitivity_steps(v), v);
@@ -868,14 +875,14 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // ISOAuto
-    if MODEL_15.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| (v & 4) >> 2)
     {
         let printed = label(live_view(v), v);
         out.add("ISOAuto", v).set_priority(0).set_print(printed);
     }
     // FlashOptions2
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(16).map(|v| (v & 240) >> 4)
     {
         let printed = label(flash_options(v), v);
@@ -884,7 +891,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // MeteringMode3
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(16).map(|v| v & 15)
     {
         let printed = ae_metering_mode(v).map_or_else(
@@ -896,28 +903,28 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SRActive
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 128) >> 7)
     {
         let printed = label(sr_active(v), v);
         out.add("SRActive", v).set_priority(0).set_print(printed);
     }
     // Rotation
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 96) >> 5)
     {
         let printed = label(rotation(v), v);
         out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ISOSetting
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 4) >> 2)
     {
         let printed = label(iso_setting(v), v);
         out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // SensitivitySteps
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 2) >> 1)
     {
         let printed = label(sensitivity_steps(v), v);
@@ -926,7 +933,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // TvExposureTimeSetting
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(18)
     {
         let value = (-pentax_ev(v - 68) * std::f64::consts::LN_2).exp();
@@ -937,7 +944,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // AvApertureSetting
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(19)
     {
         let value = (pentax_ev(v - 68) * std::f64::consts::LN_2 / 2.0).exp();
@@ -948,14 +955,14 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SvISOSetting
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(20)
     {
         let value = (100.0 * (pentax_ev(v - 32) * std::f64::consts::LN_2).exp() + 0.5) as i64;
         out.add("SvISOSetting", v).set_priority(0).set_value(value);
     }
     // BaseExposureCompensation
-    if MODEL_14.is_match(cx.model)
+    if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(21)
     {
         let value = pentax_ev(64 - v);
@@ -2280,7 +2287,7 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("LC7", v).set_print(printed);
     }
     // LensFocalLength, LC8
-    if !MODEL_16.is_match(cx.model) {
+    if !MODEL_17.is_match(cx.model) {
         if let Some(v) = r.u8(9) {
             let value = 10.0 * (v >> 2) as f64 * 4.0_f64.powi(((v & 3) - 2) as i32);
             let printed = format!("{:.1} mm", value);
@@ -2581,7 +2588,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("FlashMode", e.value()).set_print(printed);
         }
         0x000d => {
-            if !MODEL_17.is_match(out.make) {
+            if !MODEL_18.is_match(out.make) {
                 if let Some(v) = e.int() {
                     let printed = label(focus_mode(v), v);
                     out.add("FocusMode", e.value()).set_print(printed);
@@ -2594,7 +2601,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x000e => {
-            if MODEL_18.is_match(cx.model) {
+            if MODEL_19.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = {
                         v.to_string()
@@ -2611,7 +2618,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     };
                     out.add("AFPointSelected", e.value()).set_print(printed);
                 }
-            } else if MODEL_19.is_match(cx.model) {
+            } else if MODEL_20.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = {
                         v.to_string()
@@ -2652,7 +2659,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x000f => {
-            if MODEL_20.is_match(cx.model) {
+            if MODEL_21.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let printed = af_points_in_focus_(v).map_or_else(
                         || {
@@ -2793,7 +2800,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x001d => {
-            if MODEL_21.is_match(cx.model) {
+            if MODEL_22.is_match(cx.model) {
                 if let Some(v) = e.int() {
                     let value = v as f64 / 10.0;
                     let printed = format!("{:.1} mm", value);
@@ -3110,7 +3117,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             face_info(e.block, cx, out);
         }
         0x0062 => {
-            if MODEL_22.is_match(out.make) {
+            if MODEL_23.is_match(out.make) {
                 if let Some(v) = e.int() {
                     let printed = label(raw_development_process(v), v);
                     out.add("RawDevelopmentProcess", e.value())
@@ -3389,8 +3396,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0207 => {
-            if MODEL_23.is_match(cx.model)
-                || (MODEL_24.is_match(cx.model) && BYTES_25.is_match(e.block.data()))
+            if MODEL_24.is_match(cx.model)
+                || (MODEL_25.is_match(cx.model) && BYTES_26.is_match(e.block.data()))
             {
                 lens_info(e.block, cx, out);
             } else if e.count != 90
@@ -3526,7 +3533,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("SerialNumber", v.as_str());
         }
         0x022a => {
-            if MODEL_26.is_match(out.make) {
+            if MODEL_27.is_match(out.make) {
                 filter_info(e.block.with_order(ByteOrder::Little), cx, out);
             } else {
                 filter_info(e.block.with_order(ByteOrder::Big), cx, out);
@@ -3590,7 +3597,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("DataDump", e.value());
         }
         0x03ff => {
-            if MODEL_27.is_match(cx.model) {
+            if MODEL_28.is_match(cx.model) {
                 temp_info(e.block, cx, out);
             } else {
                 unknown_info(e.block, cx, out);
@@ -3679,7 +3686,7 @@ pub(super) fn sr_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // CameraOrientation
-    if MODEL_28.is_match(cx.model)
+    if MODEL_29.is_match(cx.model)
         && let Some(v) = r.u8(1)
     {
         let printed = label(camera_orientation_(v), v);
@@ -3716,14 +3723,14 @@ pub(super) fn temp_info(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // CameraTemperature4
-    if MODEL_15.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.i16(20)
     {
         let printed = format!("{} C", v);
         out.add("CameraTemperature4", v).set_print(printed);
     }
     // CameraTemperature5
-    if MODEL_15.is_match(cx.model)
+    if MODEL_16.is_match(cx.model)
         && let Some(v) = r.i16(22)
     {
         let printed = format!("{} C", v);
@@ -6407,7 +6414,10 @@ fn color_filter(value: i64) -> Option<&'static str> {
     })
 }
 
-static BYTES_25: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+static BYTES_2: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
+    regex::bytes::Regex::new(r#"(?s-u)^\x00\x00\x00\x00"#).expect("generated pattern")
+});
+static BYTES_26: LazyLock<regex::bytes::Regex> = LazyLock::new(|| {
     regex::bytes::Regex::new(r#"(?s-u)^.{20}(\xff|\x00\x00)"#).expect("generated pattern")
 });
 static MODEL_0: LazyLock<regex::Regex> =
@@ -6415,71 +6425,72 @@ static MODEL_0: LazyLock<regex::Regex> =
 static MODEL_1: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(K-(1|3|70|S1|S2)|KF|KP)\b"#).expect("generated pattern")
 });
-static MODEL_10: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_10: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"(\*ist|K100D|K200D)\b"#).expect("generated pattern"));
+static MODEL_11: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(\*ist|K10D|GX10|K20D|GX20|GX-1[LS]?)\b"#).expect("generated pattern")
 });
-static MODEL_11: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_12: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(\*ist|K10D|GX10|K20D|GX20)\b"#).expect("generated pattern")
 });
-static MODEL_12: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(K-5|K-r|645D)\b"#).expect("generated pattern"));
 static MODEL_13: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(K-5|K-r)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"(K-5|K-r|645D)\b"#).expect("generated pattern"));
 static MODEL_14: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(K10D|GX10)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"(K-5|K-r)\b"#).expect("generated pattern"));
 static MODEL_15: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"K-5\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"(K10D|GX10)\b"#).expect("generated pattern"));
 static MODEL_16: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("645Z").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"K-5\b"#).expect("generated pattern"));
 static MODEL_17: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^Asahi").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("645Z").expect("generated pattern"));
 static MODEL_18: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(K-1|645Z)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^Asahi").expect("generated pattern"));
 static MODEL_19: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(K-3|KP)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"(K-1|645Z)\b"#).expect("generated pattern"));
 static MODEL_20: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"(K-3|KP)\b"#).expect("generated pattern"));
+static MODEL_21: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"K-(3|S1|S2)\b"#).expect("generated pattern"));
-static MODEL_21: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_22: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^PENTAX Optio (30|33WR|43WR|450|550|555|750Z|X)\b"#)
         .expect("generated pattern")
 });
-static MODEL_22: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(PENTAX|RICOH)").expect("generated pattern"));
 static MODEL_23: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(\*ist|GX-1[LS])"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(PENTAX|RICOH)").expect("generated pattern"));
 static MODEL_24: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"(\*ist|GX-1[LS])"#).expect("generated pattern"));
+static MODEL_25: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("(K100D|K110D)").expect("generated pattern"));
-static MODEL_26: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^RICOH").expect("generated pattern"));
 static MODEL_27: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"K-(01|3|30|5|50|500)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^RICOH").expect("generated pattern"));
 static MODEL_28: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"K-(01|3|30|5|50|500)\b"#).expect("generated pattern"));
+static MODEL_29: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"K-(5|7|r|x)\b"#).expect("generated pattern"));
-static MODEL_3: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_4: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(\*ist|K100D|K200D|K10D|GX10|K20D|GX20|GX-1[LS]?)\b"#)
         .expect("generated pattern")
 });
-static MODEL_4: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_5: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(K110D|K2000|K-m|K-3 Mark III)\b"#).expect("generated pattern")
 });
-static MODEL_5: LazyLock<regex::Regex> =
+static MODEL_6: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"(K10D|GX10|K20D|GX20)\b"#).expect("generated pattern"));
-static MODEL_6: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_7: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(\*ist|K100D|K200D|GX-1[LS]?)\b"#).expect("generated pattern")
 });
-static MODEL_7: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_8: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(645D|645Z|K-(1|01|3|5|7|30|50|70|500|r|x|S[12])|KF|KP)\b"#)
         .expect("generated pattern")
 });
-static MODEL_8: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("III").expect("generated pattern"));
 static MODEL_9: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(\*ist|K100D|K200D)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("III").expect("generated pattern"));
 
 #[cfg(test)]
 #[test]
 fn patterns_compile() {
-    LazyLock::force(&BYTES_25);
+    LazyLock::force(&BYTES_2);
+    LazyLock::force(&BYTES_26);
     LazyLock::force(&MODEL_0);
     LazyLock::force(&MODEL_1);
     LazyLock::force(&MODEL_10);
@@ -6497,10 +6508,10 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_22);
     LazyLock::force(&MODEL_23);
     LazyLock::force(&MODEL_24);
-    LazyLock::force(&MODEL_26);
+    LazyLock::force(&MODEL_25);
     LazyLock::force(&MODEL_27);
     LazyLock::force(&MODEL_28);
-    LazyLock::force(&MODEL_3);
+    LazyLock::force(&MODEL_29);
     LazyLock::force(&MODEL_4);
     LazyLock::force(&MODEL_5);
     LazyLock::force(&MODEL_6);

@@ -1330,9 +1330,9 @@ class Generator:
             name = self.pattern(("(?i)" if m[4] else "") + m[3], "model")
             field = "cx.model" if m[1] == "Model" else "out.make"
             return name and f"{'' if m[2] == '=~' else '!'}{name}.is_match({field})"
-        if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
-            name = self.pattern("(?s-u)" + m[1], "bytes")
-            return name and f"{name}.is_match({data})"
+        if m := re.fullmatch(r"\$\$valPt ?(=~|!~) ?/((?:\\.|[^/])*)/s?", code):
+            name = self.pattern("(?s-u)" + m[2], "bytes")
+            return name and f"{'' if m[1] == '=~' else '!'}{name}.is_match({data})"
         if m := re.fullmatch(
             r"\$\$self\{Software\} ?(=~|!~) ?m?/((?:\\.|[^/])*)/(i?)", code
         ):
@@ -2338,7 +2338,8 @@ class Generator:
                     break
             lines += [
                 f"// {', '.join(info['name'] for info in infos)}",
-                *chain(branches, ["return;"]),
+                # the last entry has nothing after it to skip
+                *chain(branches, [] if index == last else ["return;"]),
             ]
             index += 1
         return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
