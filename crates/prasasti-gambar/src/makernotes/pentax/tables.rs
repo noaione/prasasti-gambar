@@ -3,9 +3,10 @@
 use std::sync::LazyLock;
 
 use super::{
-    battery_display, bracket_display, bracket_values, date_display, exposure_display, guide_number,
-    half_press_time, lens_code, manufacture_date, metering_display, pentax_date_code, pentax_ev,
-    pentax_firmware, pentax_time_code, relist, shutter_count, time_display,
+    battery_display, bracket_display, bracket_values, color_temperature, date_display,
+    exposure_display, guide_number, half_press_time, kelvin_gains, lens_code, manufacture_date,
+    metering_display, pentax_date_code, pentax_ev, pentax_firmware, pentax_time_code,
+    print_color_temperature, relist, shutter_count, time_display,
 };
 use crate::makernotes::convert::{compensation_display, exposure_time, integers, word_string};
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
@@ -2113,71 +2114,88 @@ pub(super) fn image_control(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn kelvin_wb(r: Block, _cx: &mut Context, out: &mut Tags) {
     // KelvinWB_Daylight
     if let Some(v) = r.values(2, 4, 2, Block::u16) {
-        out.add("KelvinWB_Daylight", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_Daylight", v.clone()).set_value(value);
     }
     // KelvinWB_01
     if let Some(v) = r.values(10, 4, 2, Block::u16) {
-        out.add("KelvinWB_01", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_01", v.clone()).set_value(value);
     }
     // KelvinWB_02
     if let Some(v) = r.values(18, 4, 2, Block::u16) {
-        out.add("KelvinWB_02", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_02", v.clone()).set_value(value);
     }
     // KelvinWB_03
     if let Some(v) = r.values(26, 4, 2, Block::u16) {
-        out.add("KelvinWB_03", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_03", v.clone()).set_value(value);
     }
     // KelvinWB_04
     if let Some(v) = r.values(34, 4, 2, Block::u16) {
-        out.add("KelvinWB_04", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_04", v.clone()).set_value(value);
     }
     // KelvinWB_05
     if let Some(v) = r.values(42, 4, 2, Block::u16) {
-        out.add("KelvinWB_05", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_05", v.clone()).set_value(value);
     }
     // KelvinWB_06
     if let Some(v) = r.values(50, 4, 2, Block::u16) {
-        out.add("KelvinWB_06", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_06", v.clone()).set_value(value);
     }
     // KelvinWB_07
     if let Some(v) = r.values(58, 4, 2, Block::u16) {
-        out.add("KelvinWB_07", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_07", v.clone()).set_value(value);
     }
     // KelvinWB_08
     if let Some(v) = r.values(66, 4, 2, Block::u16) {
-        out.add("KelvinWB_08", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_08", v.clone()).set_value(value);
     }
     // KelvinWB_09
     if let Some(v) = r.values(74, 4, 2, Block::u16) {
-        out.add("KelvinWB_09", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_09", v.clone()).set_value(value);
     }
     // KelvinWB_10
     if let Some(v) = r.values(82, 4, 2, Block::u16) {
-        out.add("KelvinWB_10", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_10", v.clone()).set_value(value);
     }
     // KelvinWB_11
     if let Some(v) = r.values(90, 4, 2, Block::u16) {
-        out.add("KelvinWB_11", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_11", v.clone()).set_value(value);
     }
     // KelvinWB_12
     if let Some(v) = r.values(98, 4, 2, Block::u16) {
-        out.add("KelvinWB_12", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_12", v.clone()).set_value(value);
     }
     // KelvinWB_13
     if let Some(v) = r.values(106, 4, 2, Block::u16) {
-        out.add("KelvinWB_13", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_13", v.clone()).set_value(value);
     }
     // KelvinWB_14
     if let Some(v) = r.values(114, 4, 2, Block::u16) {
-        out.add("KelvinWB_14", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_14", v.clone()).set_value(value);
     }
     // KelvinWB_15
     if let Some(v) = r.values(122, 4, 2, Block::u16) {
-        out.add("KelvinWB_15", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_15", v.clone()).set_value(value);
     }
     // KelvinWB_16
     if let Some(v) = r.values(130, 4, 2, Block::u16) {
-        out.add("KelvinWB_16", v.clone());
+        let value = kelvin_gains(&v);
+        out.add("KelvinWB_16", v.clone()).set_value(value);
     }
 }
 
@@ -2989,7 +3007,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x0035 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 2, 2, Block::u16) {
-                out.add("SensorSize", v.clone());
+                let value = v
+                    .iter()
+                    .map(|&size| size as f64 / 500.0)
+                    .collect::<Vec<_>>();
+                let printed = format!(
+                    "{:.3} x {:.3} mm",
+                    value.first().copied().unwrap_or(0.0),
+                    value.get(1).copied().unwrap_or(0.0)
+                );
+                out.add("SensorSize", v.clone())
+                    .set_value(value)
+                    .set_print(printed);
             }
         }
         0x0037 => {
@@ -3002,7 +3031,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("ImageAreaOffset", e.value());
         }
         0x0039 => {
-            out.add("RawImageSize", e.value());
+            let v = e.value();
+            let printed = v.to_string().replacen(' ', "x", 1);
+            out.add("RawImageSize", e.value()).set_print(printed);
         }
         0x003c => {
             let r = e.block;
@@ -3076,28 +3107,60 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0053 => {
-            out.add("ColorTempDaylight", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempDaylight", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0054 => {
-            out.add("ColorTempShade", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempShade", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0055 => {
-            out.add("ColorTempCloudy", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempCloudy", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0056 => {
-            out.add("ColorTempTungsten", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempTungsten", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0057 => {
-            out.add("ColorTempFluorescentD", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempFluorescentD", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0058 => {
-            out.add("ColorTempFluorescentN", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempFluorescentN", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0059 => {
-            out.add("ColorTempFluorescentW", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempFluorescentW", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x005a => {
-            out.add("ColorTempFlash", e.value());
+            let value = color_temperature(e.block.data());
+            let printed = print_color_temperature(&value);
+            out.add("ColorTempFlash", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x005c => {
             if e.count == 4 {

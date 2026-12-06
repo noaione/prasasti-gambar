@@ -9,6 +9,40 @@ use super::convert::{integers, word_string};
 use crate::Value;
 use crate::number::perl;
 
+fn color_temperature(bytes: &[u8]) -> String {
+    let &[high, low, _, shift] = bytes else {
+        return String::from_utf8_lossy(bytes).into_owned();
+    };
+    let temperature = 53190 - i32::from(u16::from_be_bytes([high, low]));
+    let amber_blue = (shift as i8) << 4 >> 4;
+    let green_magenta = (shift as i8) >> 4;
+    format!("{temperature} {amber_blue} {green_magenta}")
+}
+
+fn print_color_temperature(value: &str) -> String {
+    let mut fields = value.split_whitespace();
+    let (Some(temperature), Some(ab), Some(gm)) = (fields.next(), fields.next(), fields.next())
+    else {
+        return value.to_owned();
+    };
+    let signed = |shift: &str| match shift.parse::<i8>() {
+        Ok(0) => " 0".into(),
+        Ok(number) => format!("{number:+}"),
+        Err(_) => shift.to_owned(),
+    };
+    format!("{temperature} {} {}", signed(ab), signed(gm))
+}
+
+fn kelvin_gains(words: &[i64]) -> String {
+    let &[temperature, unknown, red, blue] = words else {
+        return word_string(words);
+    };
+    let temperature = 53190 - temperature;
+    let red = perl(red as f64 / 8192.0);
+    let blue = perl(blue as f64 / 8192.0);
+    format!("{temperature} {unknown} {red} {blue}")
+}
+
 fn pentax_date_code(bytes: &[u8]) -> Option<u32> {
     Some(u32::from_be_bytes(bytes.try_into().ok()?))
 }

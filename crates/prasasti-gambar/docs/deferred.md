@@ -180,7 +180,7 @@ Status of the last run (38 of 68 cases match):
 | `7795.mrw` | match | none |
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
 | `2102.cr2` | match | none |
-| `2239.pef` | 26 differences | Pentax conversions |
+| `2239.pef` | match | none |
 | `3381.nrw` | 7 missing, 5 extra, 12 differences | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
 | `3918.raf` | match | none |

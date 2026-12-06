@@ -136,6 +136,15 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    'my @a=split(" ",$val); $_/=500 foreach @a; join(" ",@a)': (
+        "$V.iter().map(|&size| size as f64 / 500.0).collect::<Vec<_>>()",
+        "nums",
+    ),
+    'sprintf("%.3f x %.3f mm", split(" ",$val))': (
+        'format!("{:.3} x {:.3} mm", $V.first().copied().unwrap_or(0.0), $V.get(1).copied().unwrap_or(0.0))',
+        "text",
+    ),
+    "$_=$val;s/ /x/;$_": ("$V.to_string().replacen(' ', \"x\", 1)", "text"),
     "my $on = ((($val >> 8) & 0x0f) == 1) ? 'On' : 'Off'; return sprintf('%s (0x%.4x)', $on, $val);": (
         'format!("{} (0x{:04x})", if ($I >> 8) & 0xf == 1 { "On" } else { "Off" }, $I)',
         "text",
@@ -554,6 +563,30 @@ OTHER_PORTS = {
     ),
 }
 ANONYMOUS_PORTS = {
+    **{
+        ("sub Image::ExifTool::Pentax::__ANON__", name, phase): port
+        for name in (
+            "ColorTempDaylight",
+            "ColorTempShade",
+            "ColorTempCloudy",
+            "ColorTempTungsten",
+            "ColorTempFluorescentD",
+            "ColorTempFluorescentN",
+            "ColorTempFluorescentW",
+            "ColorTempFlash",
+        )
+        for phase, port in (
+            ("Value", ("color_temperature(e.block.data())", "text")),
+            ("Print", ("print_color_temperature(&$V)", "text")),
+        )
+    },
+    **{
+        ("sub Image::ExifTool::Pentax::__ANON__", f"KelvinWB_{suffix}", "Value"): (
+            "kelvin_gains(&$V)",
+            "text",
+        )
+        for suffix in ("Daylight", *(f"{index:02d}" for index in range(1, 17)))
+    },
     ("sub Image::ExifTool::Sony::__ANON__", "TiffMeteringImage", "Value"): (
         "metering_image($V)",
         "value",
