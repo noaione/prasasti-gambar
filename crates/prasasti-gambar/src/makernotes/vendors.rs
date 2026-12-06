@@ -163,6 +163,7 @@ pub(super) fn read(
             model,
             &mut Tags::new(output, "Sony", &parent.make, unknown),
         ),
+        Table::SonySRF => sony::read_srf(data, at, layout, &parent.make, output, unknown),
         Table::PhaseOneMain => phaseone::read(
             table,
             data,

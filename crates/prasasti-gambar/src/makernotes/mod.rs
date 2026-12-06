@@ -811,6 +811,11 @@ pub(super) struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    /// The entry's TIFF type.
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
     /// Reads a sub-IFD referenced by an offset instead of by its bytes.
     pub fn pointed_ifd(&self) -> Vec<Entry<'a>> {
         if self.count != 1 || !matches!(self.kind, Kind::Ifd | Kind::Long) {

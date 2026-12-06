@@ -150,6 +150,132 @@ pub(super) fn decrypt(data: &mut [u8], mut key: u32) {
     }
 }
 
+/// The family 1 groups of the SRF IFD chain.
+const SRF_GROUPS: [&str; 7] = ["SRF0", "SRF1", "SRF2", "SRF3", "SRF4", "SRF5", "SRF6"];
+
+/// Sony::SRF2, the tags of SRF2 to SRF5; SRFDataOffset is an unknown tag.
+const SRF2_TAGS: &[(u16, &str)] = &[
+    (0x0002, "SRF6Offset"),
+    (0x0003, "SRFDataOffset"),
+    (0x0004, "RawDataOffset"),
+    (0x0005, "RawDataLength"),
+    (0x0043, "MaxApertureAtMaxFocal"),
+    (0x0044, "MaxApertureAtMinFocal"),
+    (0x0045, "MinFocalLength"),
+    (0x0046, "MaxFocalLength"),
+    (0x00c0, "WBRedDaylight"),
+    (0x00c1, "WBGreenDaylight"),
+    (0x00c2, "WBBlueDaylight"),
+    (0x00c3, "WBRedCloudy"),
+    (0x00c4, "WBGreenCloudy"),
+    (0x00c5, "WBBlueCloudy"),
+    (0x00c6, "WBRedFluorescent"),
+    (0x00c7, "WBGreenFluorescent"),
+    (0x00c8, "WBBlueFluorescent"),
+    (0x00c9, "WBRedTungsten"),
+    (0x00ca, "WBGreenTungsten"),
+    (0x00cb, "WBBlueTungsten"),
+    (0x00cc, "WBRedFlash"),
+    (0x00cd, "WBGreenFlash"),
+    (0x00ce, "WBBlueFlash"),
+    (0x00d0, "WBRedAsShot"),
+    (0x00d1, "WBGreenAsShot"),
+    (0x00d2, "WBBlueAsShot"),
+];
+
+/// The reference's ProcessSRF: the IFD chain of an SRF maker note. SRF1 and
+/// everything from SRF2 on are encrypted; SRF6 holds EXIF tags.
+// shortcut: the chain stops after SRF6, which every SRF file ends with
+pub(super) fn read_srf(
+    data: &[u8],
+    at: u64,
+    layout: &Layout,
+    make: &str,
+    output: &mut crate::Metadata,
+    unknown: bool,
+) {
+    let mut data = data.to_vec();
+    let order = layout.order;
+    // where TIFF offset 0 lands in `data`
+    let origin = layout.base - at as i64;
+    let mut start = layout.start;
+    let mut srf2_key = None;
+    for (ifd, group) in SRF_GROUPS.into_iter().enumerate() {
+        let Some(count) = data
+            .get(start..start + 2)
+            .map(|count| usize::from(order.u16(count)))
+        else {
+            break;
+        };
+        let entries = super::entries(&data, at, Layout { start, ..*layout });
+        if ifd == 6 {
+            output.tags.extend(entries.iter().filter_map(|entry| {
+                crate::exif::ifd0_tag(entry.id, entry.kind(), entry.block.data(), order, group)
+            }));
+            break;
+        }
+        let mut out = Tags::new(output, group, make, unknown);
+        for entry in &entries {
+            let name = match (ifd, entry.id) {
+                (0 | 1, 0) => "SRF2Key",
+                (0 | 1, 1) => "DataKey",
+                (2.., 0x0003) if !unknown => continue,
+                (2.., id) => match SRF2_TAGS.iter().find(|(tag, _)| *tag == id) {
+                    Some((_, name)) => name,
+                    None => {
+                        out.unknown(entry);
+                        continue;
+                    }
+                },
+                _ => {
+                    out.unknown(entry);
+                    continue;
+                }
+            };
+            let tag = out.add(name, entry.value());
+            if name == "SRF2Key" {
+                srf2_key = entry.int().and_then(|key| u32::try_from(key).ok());
+            }
+            if matches!(name, "MinFocalLength" | "MaxFocalLength") {
+                let shown = format!("{} mm", tag.raw_value());
+                tag.set_print(shown);
+            }
+        }
+        drop(out);
+        let end = start + 2 + count * 12;
+        let Some(next) = data.get(end..end + 4).map(|next| order.u32(next)) else {
+            break;
+        };
+        let Ok(next) = usize::try_from(i64::from(next) + origin) else {
+            break;
+        };
+        if next == 0 || next >= data.len() {
+            break;
+        }
+        // SRF1's key sits at a fixed place in the note, SRF2's in SRF1
+        let (key, length) = match ifd + 1 {
+            1 => {
+                let cp = layout.start + 0x8ddc;
+                let Some(&index) = data.get(cp) else {
+                    break;
+                };
+                let ip = cp + 4 * usize::from(index);
+                let Some(key) = data.get(ip..ip + 4) else {
+                    break;
+                };
+                (Some(ByteOrder::Big.u32(key)), cp + next)
+            }
+            2 => (srf2_key, data.len() - next),
+            _ => (None, 0),
+        };
+        if let Some(key) = key {
+            let end = (next + length / 4 * 4).min(data.len());
+            decrypt(&mut data[next..end], key);
+        }
+        start = next;
+    }
+}
+
 /// The reference's ConvLensSpec: flags, focal lengths and f-numbers
 /// unpacked as `H2H4H4H2H2H2`, in LensInfo's order.
 fn conv_lens_spec(bytes: &[u8]) -> String {
@@ -410,6 +536,67 @@ mod tests {
             decipher(&[0, 1, 82, 165, 248, 255]),
             [0, 1, 82, 165, 248, 255]
         );
+    }
+
+    #[test]
+    fn reads_the_encrypted_srf_chain() {
+        // little-endian IFDs: SRF0 at 0, SRF1 at 20, SRF2 at 100, empty
+        // SRF3-5, then SRF6 with an EXIF ImageWidth
+        let (key1, key2) = (0x1122_3344, 0x5566_7788);
+        let mut note = vec![0u8; 0x8e00];
+        let ifd = |note: &mut Vec<u8>, at: usize, entries: &[[u16; 3]], next: u32| {
+            note[at..at + 2].copy_from_slice(&(entries.len() as u16).to_le_bytes());
+            for (index, [id, kind, value]) in entries.iter().enumerate() {
+                let field = at + 2 + index * 12;
+                note[field..field + 2].copy_from_slice(&id.to_le_bytes());
+                note[field + 2..field + 4].copy_from_slice(&kind.to_le_bytes());
+                note[field + 4..field + 8].copy_from_slice(&1u32.to_le_bytes());
+                note[field + 8..field + 10].copy_from_slice(&value.to_le_bytes());
+            }
+            let end = at + 2 + entries.len() * 12;
+            note[end..end + 4].copy_from_slice(&next.to_le_bytes());
+        };
+        ifd(&mut note, 0, &[[3, 3, 7]], 20);
+        // SRF2Key as two shorts' worth of a long: 0x7788 low, 0x5566 high
+        ifd(&mut note, 20, &[[0, 4, 0x7788], [1, 4, 9]], 100);
+        note[20 + 2 + 10..20 + 2 + 12].copy_from_slice(&0x5566u16.to_le_bytes());
+        ifd(&mut note, 100, &[[0x45, 3, 51]], 300);
+        ifd(&mut note, 300, &[], 320);
+        ifd(&mut note, 320, &[], 340);
+        ifd(&mut note, 340, &[], 360);
+        ifd(&mut note, 360, &[[0x100, 3, 672]], 0);
+        // the camera's order, undone in reverse: SRF2 on with key2, then SRF1
+        let len = note.len();
+        decrypt(&mut note[100..len / 4 * 4], key2);
+        let cp = 0x8ddc;
+        decrypt(&mut note[20..(20 + (cp + 20) / 4 * 4).min(len)], key1);
+        // SRF1's key, read before decrypting: index 1 at cp, the key after it
+        note[cp] = 1;
+        note[cp + 4..cp + 8].copy_from_slice(&key1.to_be_bytes());
+        let layout = Layout {
+            start: 0,
+            base: 0,
+            order: ByteOrder::Little,
+            file: 0,
+            entry_based: false,
+            block: None,
+            tiff_type: "",
+            software: "",
+        };
+        let mut output = crate::Metadata::default();
+        read_srf(&note, 0, &layout, "SONY", &mut output, false);
+        let found = |group: &str, name: &str| {
+            output
+                .tags
+                .iter()
+                .find(|tag| tag.location() == group && tag.name() == name)
+                .map(|tag| (tag.display_value(), tag.priority()))
+        };
+        assert_eq!(found("SRF1", "SRF2Key"), Some((key2.to_string(), 1)));
+        assert_eq!(found("SRF2", "MinFocalLength"), Some(("51 mm".into(), 1)));
+        // ImageWidth stays IFD0's: priority zero outside it
+        assert_eq!(found("SRF6", "ImageWidth"), Some(("672".into(), 0)));
+        assert_eq!(found("SRF0", "SRF2Key"), None);
     }
 
     #[test]

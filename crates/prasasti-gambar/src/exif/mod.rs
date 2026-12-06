@@ -1123,6 +1123,36 @@ impl Exif<'_> {
 
 /// Whether the EXIF block has a maker note, whose own offsets may point
 /// anywhere in the file.
+/// The Exif::Main tags the reference reads at priority zero outside its
+/// priority directory (IFD0), so a later copy does not replace IFD0's.
+const LOW_PRIORITY_TAGS: [u16; 19] = [
+    0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x010e, 0x0112, 0x0115, 0x0116, 0x011a, 0x011b, 0x011c,
+    0x0128, 0x013f, 0x0211, 0x0212, 0x0213, 0x0214, 0xa403,
+];
+
+/// An entry of an IFD another reader walks, named and converted as the IFD0
+/// tag with its id under `location`; `None` when IFD0 has no such tag.
+// shortcut: unknown ids are dropped even with unknown tags asked for, list
+// them once a file needs it
+pub(crate) fn ifd0_tag(
+    id: u16,
+    kind: Kind,
+    data: &[u8],
+    order: ByteOrder,
+    location: &str,
+) -> Option<Tag> {
+    let name = catalog::by_id(Group::Ifd0, id)?;
+    let mut tag = Tag::new(Group::Ifd0, name, kind.decode(data, order));
+    tag.id = TagId::Tiff(id);
+    tag.location = Some(location.into());
+    tag.stored = Some(data.to_vec());
+    if LOW_PRIORITY_TAGS.contains(&id) {
+        tag.priority = 0;
+    }
+    interpret::convert(&mut tag, order);
+    Some(tag)
+}
+
 /// The reference's ProcessPrintIM: a `PrintIM` header, the version, then
 /// numbered 32-bit values, in the EXIF byte order or, when the count does
 /// not fit, the other one.

@@ -171,8 +171,7 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-The full run matched 52 of 68 grouped reads. Targeted Kodak checks bring the
-verified total to 56 of 68. The binary cases for CinemaDNG, Nikon NRW, Canon 1D
+The full run matched 60 of 68 grouped reads. The binary cases for CinemaDNG, Nikon NRW, Canon 1D
 RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 
 | File | Status | Remaining gaps |
@@ -186,7 +185,7 @@ RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 | `3381.nrw` | match | grouped reads and both extracted image payloads match |
 | `2338.kdc`, `1347.dcr` | match | grouped reads and the DCR `ImageExpansionTable` digest match |
 | `3918.raf` | match | none |
-| `1351.srf` | 111 missing | SRF directories (SRF0 and the encrypted SRF1/SRF2 chain) |
+| `1351.srf` | match | SRF0 to SRF6, with SRF1 and SRF2 on decrypted; SRF6's EXIF tags keep IFD0's priority |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
 | `3196.mos` | 113 missing | Leaf tables |
 | `1640.fff` | 236 missing | Hasselblad PLIST XML, IFD1, IPTC |
