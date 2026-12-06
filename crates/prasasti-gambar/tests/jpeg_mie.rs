@@ -177,13 +177,20 @@ fn reads_every_mie_group_with_units_locales_and_formats() {
         ("FlashExposureComp", Value::Float(-0.3333333333)),
         ("ISO", Value::Unsigned(400)),
         ("Brightness", Value::Signed(-1)),
-        ("Duration", Value::Float(95.0)),
+        ("Duration", Value::Float(100000.0)),
     ] {
         let tag = metadata
             .get(&TagSelector::qualified(Group::Mie, name))
             .unwrap();
         assert_eq!(tag.value(), &value, "{name}");
     }
+    assert_eq!(
+        metadata
+            .get(&TagSelector::qualified(Group::Mie, "Duration").in_location("MIE-Audio"))
+            .unwrap()
+            .value(),
+        &Value::Float(95.0)
+    );
     let keywords = metadata
         .get(&TagSelector::qualified(Group::Mie, "Keywords"))
         .unwrap();

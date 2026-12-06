@@ -227,6 +227,8 @@ impl Group {
 pub struct TagSelector {
     pub(crate) group: Option<Group>,
     pub(crate) name: String,
+    pub(crate) location: Option<String>,
+    pub(crate) document: Option<Vec<usize>>,
 }
 
 impl TagSelector {
@@ -234,6 +236,8 @@ impl TagSelector {
         Self {
             group: None,
             name: name.into(),
+            location: None,
+            document: None,
         }
     }
 
@@ -241,13 +245,61 @@ impl TagSelector {
         Self {
             group: Some(group),
             name: name.into(),
+            location: None,
+            document: None,
         }
+    }
+
+    /// Restricts the selector to tags whose family 1 location matches (e.g. `XMP-dc`).
+    pub fn in_location(mut self, location: impl Into<String>) -> Self {
+        self.location = Some(location.into());
+        self
+    }
+
+    /// Restricts the selector to tags from a specific embedded document path.
+    pub fn in_document(mut self, path: impl Into<Vec<usize>>) -> Self {
+        self.document = Some(path.into());
+        self
+    }
+
+    /// Restricts the selector to tags from the top-level subdocument `number` (1-based).
+    pub fn document_number(self, number: usize) -> Self {
+        self.in_document(vec![number])
+    }
+
+    /// Restricts the selector to tags from the main document (excluding subdocuments).
+    pub fn main_document(self) -> Self {
+        self.in_document(Vec::new())
+    }
+
+    pub fn group(&self) -> Option<Group> {
+        self.group
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn location(&self) -> Option<&str> {
+        self.location.as_deref()
+    }
+
+    pub fn document_path(&self) -> Option<&[usize]> {
+        self.document.as_deref()
     }
 
     pub(crate) fn matches(&self, tag: &Tag) -> bool {
         // a group matches its own tags and those of the family it names
         self.group
             .is_none_or(|group| group == tag.group || group.name() == tag.group.family())
+            && self
+                .location
+                .as_deref()
+                .is_none_or(|location| location.eq_ignore_ascii_case(tag.location()))
+            && self
+                .document
+                .as_deref()
+                .is_none_or(|document| document == tag.document_path())
             && self.name.eq_ignore_ascii_case(tag.name())
     }
 }
@@ -256,6 +308,13 @@ impl fmt::Display for TagSelector {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(group) = self.group {
             write!(f, "{}:", group.name())?;
+        }
+        if let Some(location) = &self.location
+            && self
+                .group
+                .is_none_or(|group| !location.eq_ignore_ascii_case(group.name()))
+        {
+            write!(f, "{location}:")?;
         }
         f.write_str(&self.name)
     }
@@ -550,99 +609,176 @@ impl Metadata {
         &self.diagnostics
     }
 
-    pub fn select<'a>(&'a self, selector: &'a TagSelector) -> impl Iterator<Item = &'a Tag> + 'a {
-        self.tags.iter().filter(|tag| selector.matches(tag))
+    pub fn select<'s, 'q>(
+        &'s self,
+        selector: &'q TagSelector,
+    ) -> impl Iterator<Item = &'s Tag> + use<'s, 'q> {
+        self.tags.iter().filter(move |tag| selector.matches(tag))
+    }
+
+    /// Selects every tag occurrence matching a native `TagId`.
+    pub fn select_by_id<'s, 'q>(
+        &'s self,
+        id: &'q TagId,
+    ) -> impl Iterator<Item = &'s Tag> + use<'s, 'q> {
+        self.tags.iter().filter(move |tag| &tag.id == id)
+    }
+
+    /// Returns the winning tag occurrence for a native `TagId` using ExifTool precedence.
+    pub fn get_by_id(&self, id: &TagId) -> Option<&Tag> {
+        best_occurrence(self.select_by_id(id))
+    }
+
+    /// Returns every tag matching a group (including members of the family it names).
+    pub fn select_group(&self, group: Group) -> impl Iterator<Item = &Tag> + '_ {
+        self.tags
+            .iter()
+            .filter(move |tag| group == tag.group || group.name() == tag.group.family())
+    }
+
+    /// Returns one winning occurrence per tag name, in original discovery order.
+    pub fn unique_tags(&self) -> Vec<&Tag> {
+        let mut by_name: std::collections::HashMap<String, &Tag> = std::collections::HashMap::new();
+        for tag in &self.tags {
+            let key = tag.name().to_ascii_lowercase();
+            by_name
+                .entry(key)
+                .and_modify(|prev| {
+                    if supersedes(tag, prev) {
+                        *prev = tag;
+                    }
+                })
+                .or_insert(tag);
+        }
+        self.tags
+            .iter()
+            .filter(|tag| {
+                by_name
+                    .get(&tag.name().to_ascii_lowercase())
+                    .is_some_and(|winner| std::ptr::eq(*tag, *winner))
+            })
+            .collect()
+    }
+
+    /// Enriches GPS coordinates in this metadata with `Geolocation` tags.
+    pub fn enrich_geolocation(&mut self, database: &crate::GeolocationDatabase) {
+        crate::geolocation::enrich(self, database);
     }
 
     pub fn get(&self, selector: &TagSelector) -> Option<&Tag> {
-        self.tags
-            .iter()
-            .filter(|tag| selector.matches(tag))
-            .min_by_key(|tag| {
-                (
-                    tag.document_path(),
-                    match tag.group {
-                        Group::Composite
-                            if matches!(
-                                tag.name(),
-                                "GPSLatitude" | "GPSLongitude" | "GPSAltitude"
-                            ) =>
-                        {
-                            0
-                        }
-                        Group::File
-                        | Group::System
-                        | Group::Riff
-                        | Group::Svg
-                        | Group::Png
-                        | Group::Mng
-                        | Group::Radiance
-                        | Group::OpenExr
-                        | Group::Json
-                        | Group::Itc
-                        | Group::Fits
-                        | Group::Dicom
-                        | Group::Gimp
-                        | Group::Miff
-                        | Group::Gif
-                        | Group::Jpeg2000
-                        | Group::Sony
-                        | Group::FlashPix
-                        | Group::ExifTool
-                        | Group::QuickTime
-                        | Group::Mini => 0,
-                        // IPTC outside APP13 has the reference's low priority
-                        Group::Iptc if tag.location.is_some() => 3,
-                        Group::Ifd0
-                        | Group::ExifIfd
-                        | Group::PrintIm
-                        | Group::Gps
-                        | Group::InteropIfd
-                        | Group::Iptc
-                        | Group::PanasonicRaw
-                        | Group::Raf => 1,
-                        Group::Trailer
-                        | Group::Afcp
-                        | Group::FotoStation
-                        | Group::PhotoMechanic
-                        | Group::Vivo
-                        | Group::Samsung => 3,
-                        Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
-                        Group::Avi1
-                        | Group::Ocad
-                        | Group::App2
-                        | Group::Jps
-                        | Group::Scalado
-                        | Group::Nitf
-                        | Group::Spiff
-                        | Group::Arot
-                        | Group::JpegHdr
-                        | Group::AdobeCm
-                        | Group::Adobe
-                        | Group::GraphConv
-                        | Group::Stim => 1,
-                        // read last at the default priority, so the reference keeps it
-                        Group::Mie => 0,
-                        // the reference reads Ducky at priority zero
-                        Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
-                        // EXIF tags of the same name win over the maker note's
-                        Group::MakerNotes => 2,
-                        // the reference reads these at priority zero, so the first one found wins
-                        Group::Ifd1 | Group::SubIfd | Group::Photoshop | Group::SigmaRaw => 3,
-                        Group::IccProfile
-                        | Group::IccHeader
-                        | Group::IccView
-                        | Group::IccMeas
-                        | Group::IccChrm
-                        | Group::IccCicp
-                        | Group::IccClrt
-                        | Group::IccMeta => 1,
-                        Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
-                        // JFIF density has priority -1 and yields to every other location
-                        Group::Jfif => 4,
-                    },
-                    std::cmp::Reverse(tag.priority),
-                )
-            })
+        best_occurrence(self.select(selector))
     }
+}
+
+fn group_bucket(tag: &Tag) -> u8 {
+    match tag.group {
+        Group::Composite
+            if matches!(tag.name(), "GPSLatitude" | "GPSLongitude" | "GPSAltitude") =>
+        {
+            0
+        }
+        Group::File
+        | Group::System
+        | Group::Riff
+        | Group::Svg
+        | Group::Png
+        | Group::Mng
+        | Group::Radiance
+        | Group::OpenExr
+        | Group::Json
+        | Group::Itc
+        | Group::Fits
+        | Group::Dicom
+        | Group::Gimp
+        | Group::Miff
+        | Group::Gif
+        | Group::Jpeg2000
+        | Group::Sony
+        | Group::FlashPix
+        | Group::ExifTool
+        | Group::QuickTime
+        | Group::Mini => 0,
+        // IPTC outside APP13 has the reference's low priority
+        Group::Iptc if tag.location.is_some() => 3,
+        Group::Ifd0
+        | Group::ExifIfd
+        | Group::PrintIm
+        | Group::Gps
+        | Group::InteropIfd
+        | Group::Iptc
+        | Group::PanasonicRaw
+        | Group::Raf => 1,
+        Group::Trailer
+        | Group::Afcp
+        | Group::FotoStation
+        | Group::PhotoMechanic
+        | Group::Vivo
+        | Group::Samsung => 3,
+        Group::Jfxx | Group::Composite | Group::Psp | Group::PhotoCd => 2,
+        Group::Avi1
+        | Group::Ocad
+        | Group::App2
+        | Group::Jps
+        | Group::Scalado
+        | Group::Nitf
+        | Group::Spiff
+        | Group::Arot
+        | Group::JpegHdr
+        | Group::AdobeCm
+        | Group::Adobe
+        | Group::GraphConv
+        | Group::Stim => 1,
+        // read last at the default priority, so the reference keeps it
+        Group::Mie => 0,
+        // the reference reads Ducky at priority zero
+        Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
+        // EXIF tags of the same name win over the maker note's
+        Group::MakerNotes => 2,
+        // the reference reads these at priority zero, so the first one found wins
+        Group::Ifd1 | Group::SubIfd | Group::Photoshop | Group::SigmaRaw => 3,
+        Group::IccProfile
+        | Group::IccHeader
+        | Group::IccView
+        | Group::IccMeas
+        | Group::IccChrm
+        | Group::IccCicp
+        | Group::IccClrt
+        | Group::IccMeta => 1,
+        Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
+        // JFIF density has priority -1 and yields to every other location
+        Group::Jfif => 4,
+    }
+}
+
+/// Whether `candidate` replaces `current` under ExifTool's `FoundTag` rules:
+/// earlier subdocument path and lower group bucket win; on ties, an existing
+/// zero priority promotes to 1 and later tags with `priority >= current` win.
+fn supersedes(candidate: &Tag, current: &Tag) -> bool {
+    match candidate.document_path().cmp(current.document_path()) {
+        std::cmp::Ordering::Less => true,
+        std::cmp::Ordering::Greater => false,
+        std::cmp::Ordering::Equal => match group_bucket(candidate).cmp(&group_bucket(current)) {
+            std::cmp::Ordering::Less => true,
+            std::cmp::Ordering::Greater => false,
+            std::cmp::Ordering::Equal => {
+                let effective = match current.priority {
+                    0 => 1,
+                    priority => priority,
+                };
+                candidate.priority >= effective
+            }
+        },
+    }
+}
+
+fn best_occurrence<'a>(tags: impl Iterator<Item = &'a Tag>) -> Option<&'a Tag> {
+    let mut best: Option<&'a Tag> = None;
+    for tag in tags {
+        best = Some(match best {
+            None => tag,
+            Some(current) if supersedes(tag, current) => tag,
+            Some(current) => current,
+        });
+    }
+    best
 }

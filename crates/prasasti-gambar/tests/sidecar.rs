@@ -765,4 +765,157 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
             .display_value(),
         "8.6 mm"
     );
+    assert_eq!(
+        xml_info
+            .get(&TagSelector::qualified(Group::Composite, "ImageSize"))
+            .unwrap()
+            .display_value(),
+        "8x8"
+    );
+    assert_eq!(
+        xml_info
+            .get(&TagSelector::qualified(Group::Composite, "ShutterSpeed"))
+            .unwrap()
+            .display_value(),
+        "1/213"
+    );
+    assert!(
+        xml_info
+            .get(&TagSelector::qualified(Group::Composite, "LightValue"))
+            .is_none()
+    );
+
+    let xmp_info = read_bytes(
+        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP.xmp"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        xmp_info
+            .get(&TagSelector::qualified(
+                Group::Composite,
+                "FocalLength35efl"
+            ))
+            .unwrap()
+            .display_value(),
+        "5.8 mm (35 mm equivalent: 35.3 mm)"
+    );
+    assert_eq!(
+        xmp_info
+            .get(&TagSelector::qualified(Group::Composite, "Aperture"))
+            .unwrap()
+            .display_value(),
+        "2.8"
+    );
+    assert_eq!(
+        xmp_info
+            .get(&TagSelector::qualified(Group::Composite, "ShutterSpeed"))
+            .unwrap()
+            .display_value(),
+        "0.4"
+    );
+    assert_eq!(
+        xmp_info
+            .get(&TagSelector::qualified(Group::Composite, "ImageSize"))
+            .unwrap()
+            .display_value(),
+        "1136x852"
+    );
+
+    let xmp2_info = read_bytes(
+        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP2.xmp"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        xmp2_info
+            .get(&TagSelector::qualified(Group::Composite, "LensID"))
+            .unwrap()
+            .display_value(),
+        "18.0-55.0mm"
+    );
+}
+
+#[test]
+fn selection_helpers_filter_location_document_id_and_priority() {
+    use metagambar::{
+        Edit, EditPlan, Group, Metadata, ReadOptions, TagSelector, WriteOptions, read_bytes,
+        rewrite,
+    };
+
+    // Location & unique_tags / group selection / ID lookup on XMP + EXIF JPEG.
+    let mut out = Vec::new();
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::qualified(Group::Iptc, "City"), "Old Town"),
+        Edit::set(TagSelector::qualified(Group::Xmp, "City"), "New Town"),
+        Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Ada"),
+    ]);
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    rewrite(
+        &mut std::io::Cursor::new(jpeg.as_slice()),
+        &mut out,
+        &plan,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    let meta: Metadata = read_bytes(&out, &ReadOptions::default()).unwrap();
+
+    // IPTC appears before XMP and both have equal priority: ExifTool picks later XMP tag.
+    assert_eq!(
+        meta.get(&TagSelector::named("City"))
+            .unwrap()
+            .display_value(),
+        "New Town"
+    );
+    assert_eq!(
+        meta.get(&TagSelector::named("City").in_location("IPTC"))
+            .unwrap()
+            .display_value(),
+        "Old Town"
+    );
+    assert_eq!(
+        meta.get(&TagSelector::named("City").in_location("XMP-photoshop"))
+            .unwrap()
+            .display_value(),
+        "New Town"
+    );
+    assert!(meta.select_group(Group::Ifd0).any(|t| t.name() == "Artist"));
+
+    let artist = meta
+        .get(&TagSelector::qualified(Group::Ifd0, "Artist"))
+        .unwrap();
+    assert_eq!(meta.select_by_id(artist.id()).count(), 1);
+    assert_eq!(meta.get_by_id(artist.id()).unwrap().display_value(), "Ada");
+
+    // unique_tags yields one entry per case-insensitive tag name matching get().
+    let unique = meta.unique_tags();
+    let cities: Vec<_> = unique.iter().filter(|t| t.name() == "City").collect();
+    assert_eq!(cities.len(), 1);
+    assert_eq!(cities[0].display_value(), "New Town");
+
+    // Document filtering against main document and HEIC subdocuments.
+    assert_eq!(
+        meta.get(&TagSelector::named("Artist").main_document())
+            .unwrap()
+            .display_value(),
+        "Ada"
+    );
+    let heic = read_bytes(
+        include_bytes!("data/heic-multiple-images.heic"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    let aux_sel = TagSelector::qualified(Group::QuickTime, "AuxiliaryImageType");
+    assert!(heic.get(&aux_sel.clone().main_document()).is_none());
+    assert!(heic.get(&aux_sel.clone().document_number(1)).is_none());
+    assert_eq!(
+        heic.get(&aux_sel.clone().document_number(2))
+            .unwrap()
+            .display_value(),
+        "urn:mpeg:hevc:2015:auxid:1"
+    );
+    assert_eq!(
+        heic.get(&aux_sel.in_document([2])).unwrap().display_value(),
+        "urn:mpeg:hevc:2015:auxid:1"
+    );
 }

@@ -3,6 +3,7 @@
 mod exif;
 mod filesystem;
 mod formats;
+mod geolocation;
 mod icc;
 mod iptc;
 mod makernotes;
@@ -19,8 +20,14 @@ use formats::{
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Cursor, Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+pub use filesystem::{
+    BackupPolicy, BatchItem, DestinationPolicy, PathOptions, SymlinkPolicy, read_batch,
+    rewrite_batch, rewrite_batch_with, rewrite_path, rewrite_path_options, rewrite_path_with,
+    rewrite_path_with_options,
+};
+pub use geolocation::{GeolocationDatabase, GeolocationMatch};
 pub use metadata::{
     ByteOrder, Diagnostic, Group, Metadata, Rational, Tag, TagId, TagSelector, Value,
 };
@@ -95,6 +102,8 @@ pub struct ReadOptions {
     pub extract_mrc_frames: bool,
     /// Include structured XISF tags alongside their flattened properties.
     pub extract_xisf_structures: bool,
+    /// Optional path to an ExifTool `Geolocation.dat` database for GPS lookup.
+    pub geolocation_database: Option<PathBuf>,
     /// Maximum metadata bytes read, including decoded compressed metadata.
     pub max_metadata_bytes: u64,
 }
@@ -110,6 +119,7 @@ impl Default for ReadOptions {
             extract_exr_parts: false,
             extract_mrc_frames: false,
             extract_xisf_structures: false,
+            geolocation_database: None,
             max_metadata_bytes: 16 * 1024 * 1024,
         }
     }
@@ -142,6 +152,10 @@ fn read_with_extension(
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let mut metadata = read_format(input, options, extension)?;
+    if let Some(db_path) = &options.geolocation_database {
+        let database = GeolocationDatabase::from_path(db_path)?;
+        geolocation::enrich(&mut metadata, &database);
+    }
     fold_warnings(&mut metadata);
     Ok(metadata)
 }
@@ -461,6 +475,14 @@ pub fn rewrite(
     plan: &EditPlan,
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
+    if let Some(selector) = plan
+        .0
+        .iter()
+        .filter_map(Edit::selector)
+        .find(|selector| filesystem::is_pseudo(selector))
+    {
+        return Err(Error::UnsupportedTag(selector.clone()));
+    }
     let expanded;
     let edits: &[Edit] = if has_tag_exceptions(&plan.0) {
         let metadata = read(input, &ReadOptions::default())?;
