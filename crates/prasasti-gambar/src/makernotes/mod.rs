@@ -241,6 +241,88 @@ pub(crate) fn minolta_raw(
     );
 }
 
+/// The reference's ProcessSR2 for an ARW or SR2 file: the SR2Private IFD
+/// IFD0's DNGPrivateData points at, then the SR2SubIFD it locates, read
+/// after Decrypt with the key it holds.
+pub(crate) fn sony_sr2(
+    offset: u32,
+    order: ByteOrder,
+    parent: &Parent<'_>,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    let Some(file) = parent.block else {
+        return;
+    };
+    let start = offset as usize;
+    let Some(count) = file
+        .get(start, 2)
+        .map(|count| usize::from(order.u16(count)))
+    else {
+        return;
+    };
+    let Some(ifd) = file.get(start + 2, count * 12) else {
+        return;
+    };
+    let (mut sub, mut length, mut key) = (None, None, None);
+    let mut tags = Tags::new(output, "SR2", &parent.make, options.unknown_tags);
+    for entry in ifd.as_chunks::<12>().0 {
+        let value = match (order.u16(&entry[2..]), order.u32(&entry[4..])) {
+            (3, 1) => order.u32(&entry[8..]) & 0xffff,
+            // SR2SubIFDKey is often stored as undefined[4], read as int32u
+            (4, 1) | (7, 4) => order.u32(&entry[8..]),
+            // shortcut: lists and the other SR2Private entries (IDC_IFD,
+            // MRWInfo and more) are skipped, add them with a file that holds them
+            _ => continue,
+        };
+        match order.u16(entry) {
+            0x7200 => sub = Some(tags.add("SR2SubIFDOffset", value).raw_value().clone()),
+            0x7201 => length = Some(tags.add("SR2SubIFDLength", value).raw_value().clone()),
+            0x7221 => {
+                tags.add("SR2SubIFDKey", value)
+                    .set_print(format!("0x{value:08x}"));
+                key = Some(value);
+            }
+            _ => {}
+        }
+    }
+    drop(tags);
+    let (Some(sub), Some(length), Some(key)) = (
+        sub.and_then(|sub| sub.as_u64()),
+        length.and_then(|length| length.as_u64()),
+        key,
+    ) else {
+        return;
+    };
+    let (Ok(sub), Ok(length)) = (usize::try_from(sub), usize::try_from(length)) else {
+        return;
+    };
+    let Some(data) = file.get(sub, length).filter(|_| sub != 0 && length != 0) else {
+        return;
+    };
+    let mut data = data.to_vec();
+    sony::decrypt(&mut data, key);
+    let layout = Layout {
+        start: 0,
+        base: 0,
+        order,
+        file: 0,
+        entry_based: false,
+        block: None,
+        tiff_type: parent.tiff_type,
+        software: &parent.software,
+    };
+    vendors::read(
+        detect::Table::SonySR2SubIFD,
+        &data,
+        sub as u64,
+        &layout,
+        parent,
+        output,
+        options.unknown_tags,
+    );
+}
+
 /// The maker-note composites, with the reference's composite table keys.
 pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static str, Tag)> {
     let find = |group: &str, name: &str| {
@@ -630,6 +712,30 @@ impl<'a> Entry<'a> {
                 ..self.layout
             },
         )
+    }
+
+    /// The IFDs a list of offsets points at, as the reference reads a
+    /// SubIFD entry with MaxSubdirs: at most `max`, in order.
+    pub fn pointed_ifds(&self, max: usize) -> Vec<Vec<Entry<'a>>> {
+        if !matches!(self.kind, Kind::Ifd | Kind::Long) {
+            return Vec::new();
+        }
+        (0..self.count.min(max))
+            .filter_map(|index| {
+                let offset = self.block.u32(index * 4)?;
+                let start =
+                    usize::try_from(self.layout.base + offset - self.source_at as i64).ok()?;
+                Some(entries(
+                    self.source,
+                    self.source_at,
+                    Layout {
+                        start,
+                        entry_based: false,
+                        ..self.layout
+                    },
+                ))
+            })
+            .collect()
     }
 
     /// Older Olympus notes can omit the two-byte entry count from the field size.

@@ -171,19 +171,20 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-Status of the last run (30 of 68 cases match):
+Status of the last run (34 of 68 cases match):
 
 | File | Status | Remaining gaps |
 | --- | --- | --- |
-| `1116.x3f`, `1230.cr2`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
+| `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3221.sr2`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
 | `7317.dng`, `2908.gpr`, `7795.mrw` | 2-3 differences | GPR and MRW `ImageSize`, MRW PrintIM |
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
-| `2102.cr2` | 13 missing | sRAW Canon tags |
+| `2102.cr2` | 2 differences | Canon `TimeStamp`, `RawMeasuredRGGB` |
 | `2239.pef` | 26 differences | Pentax conversions |
-| `3381.nrw` | 7 missing, 8 extra | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
+| `3381.nrw` | 7 missing, 5 extra, 12 differences | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
 | `3918.raf` | 17 missing | FujiIFD |
-| `1582.arw`, `3221.sr2`, `1351.srf`, `3255.arq` | missing | Sony SR2/SRF private IFDs; Sony maker notes are deciphered (`Decipher`); hidden `-U -U` tags are dropped; about 70 Sony conversion snippets and some model-conditioned variants remain |
+| `3255.arq` | 3 differences | Sony `TiffMeteringImage` (anonymous ValueConv), `FocusDistance2` composite |
+| `1351.srf` | 111 missing | SRF directories (SRF0 and the encrypted SRF1/SRF2 chain) |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
 | `3196.mos` | 113 missing | Leaf tables |
 | `1640.fff` | 236 missing | Hasselblad PLIST XML, IFD1, IPTC |
@@ -213,7 +214,12 @@ and several Canon tables. Sony Shutter, SequenceNumber, PixelShiftInfo and
 WBShiftAB_GM_Precise print as the reference; an OTHER print port applies to
 any value kind. Binary-table subdirectories marked Unknown (Sony
 MeterInfo) are skipped as IFD ones already were; the reference reads them
-only with `-u`.
+only with `-u`. ARW and SR2 files read the SR2Private IFD at IFD0's
+DNGPrivateData and the SR2SubIFD it locates, decrypted with a port of the
+reference's Decrypt; a SubIFD list with MaxSubdirs reads each directory
+under a numbered group (`SR2DataIFD`, `SR2DataIFD1`, ...). A streamed TIFF
+loads outside ranges in up to four rounds, since each SR2 step learns its
+range from the last.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

@@ -21,6 +21,12 @@ pub(super) fn read(
     model: &str,
     out: &mut Tags,
 ) {
+    if table == Table::SonySR2SubIFD {
+        out.with_group("SR2SubIFD", |out| {
+            tables::read(table, data, at, layout, model, out);
+        });
+        return;
+    }
     if table != Table::SonyPIC {
         tables::read(table, data, at, layout, model, out);
         return;
@@ -120,6 +126,27 @@ fn read_text(data: &[u8], out: &mut Tags) {
                 }
             }
         }
+    }
+}
+
+/// The reference's Decrypt for the SR2SubIFD: big-endian words XORed with
+/// a pad grown from `key`; trailing bytes past the last word are kept.
+pub(super) fn decrypt(data: &mut [u8], mut key: u32) {
+    let mut pad = [0u32; 128];
+    for slot in pad.iter_mut().take(4) {
+        let lo = (key & 0xffff) * 0x0edd + 1;
+        let hi = (key >> 16) * 0x0edd + (key & 0xffff) * 0x02e9 + (lo >> 16);
+        key = ((hi & 0xffff) << 16) | (lo & 0xffff);
+        *slot = key;
+    }
+    pad[3] = (pad[3] << 1) | ((pad[0] ^ pad[2]) >> 31);
+    for i in 4..0x7f {
+        pad[i] = ((pad[i - 4] ^ pad[i - 2]) << 1) | ((pad[i - 3] ^ pad[i - 1]) >> 31);
+    }
+    for (index, word) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let i = 0x7f + index;
+        pad[i & 0x7f] = pad[(i + 1) & 0x7f] ^ pad[(i + 65) & 0x7f];
+        *word = (u32::from_be_bytes(*word) ^ pad[i & 0x7f]).to_be_bytes();
     }
 }
 
@@ -358,6 +385,20 @@ mod tests {
             decipher(&[0, 1, 82, 165, 248, 255]),
             [0, 1, 82, 165, 248, 255]
         );
+    }
+
+    #[test]
+    fn decrypts_as_the_reference() {
+        // the reference's Decrypt of bytes 0..18 over 16 bytes, key 0x44331211
+        let mut data: Vec<u8> = (0..18).collect();
+        decrypt(&mut data[..16], 0x4433_1211);
+        let expected = [
+            0x12, 0x5e, 0x32, 0xf6, 0x92, 0x3d, 0x61, 0x60, 0x65, 0xa7, 0x57, 0xea, 0x1c, 0xfe,
+            0xa8, 0xf1, 0x10, 0x11,
+        ];
+        assert_eq!(data, expected);
+        decrypt(&mut data[..16], 0x4433_1211);
+        assert_eq!(data, (0..18).collect::<Vec<u8>>());
     }
 
     #[test]

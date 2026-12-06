@@ -72,6 +72,7 @@ pub(crate) enum Table {
     SonyPIC,
     SonyEricsson,
     SonySRF,
+    SonySR2SubIFD,
     CanonRawMain,
     MinoltaRawPRD,
     MinoltaRawWBG,

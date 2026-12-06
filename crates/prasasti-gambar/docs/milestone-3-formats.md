@@ -46,7 +46,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `3FR` | `R--` | TIFF (`RAW_TYPES`) | Hasselblad RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2851.3fr` matches. |
-| `ARW` | `RW-` | TIFF (`RAW_TYPES`) | Sony Alpha RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; Sony RAW writes and `1582.arw` open. |
+| `ARW` | `RW-` | TIFF (`RAW_TYPES`) | Sony Alpha RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; SR2Private and the decrypted SR2SubIFD read; `1582.arw` matches; Sony RAW writes open. |
 | `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `1347.dcr` conformance open. |
 | `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2680.erf` matches; Epson RAW writes open. |
 | `FFF` | `RW-` | TIFF (`RAW_TYPES`) / FLIR | Hasselblad Flexible File Format (TIFF) / FLIR thermal (FLIR) | `formats/tiff.rs` | `partial` | `applicable` | Hasselblad TIFF mode typed in `RAW_TYPES` (`1640.fff` open); standalone FLIR `FFF` thermal mode and writes unimplemented. |
@@ -58,7 +58,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `PEF` | `RW-` | TIFF (`RAW_TYPES`) | Pentax (RAW) Electronic Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Pentax RAW writes and `2239.pef` open. |
 | `RAW` | `RW-` | Kyocera (`ARECOYK`) / Panasonic TIFF | Panasonic RAW (TIFF) / Kyocera Contax N Digital RAW (RAW) | `formats/kyocera.rs` | `partial` | `applicable` | Kyocera Contax N Digital read tested (`KyoceraRaw.raw`); Panasonic TIFF-based `RAW` (`RW-`, `2282.raw`) is typed from its header and matches; writes refused. |
 | `RWL` | `RW-` | Panasonic TIFF (`IIU\0`) | Leica RAW | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Typed in `RAW_TYPES`, `IIU\0` Leica branch handled, writes refused; `2811.rwl` matches. |
-| `SR2` | `RW-` | TIFF (`RAW_TYPES`) | Sony RAW Format 2 | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; Sony writes and `3221.sr2` open. |
+| `SR2` | `RW-` | TIFF (`RAW_TYPES`) | Sony RAW Format 2 | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; SR2Private and the decrypted SR2SubIFD read; `3221.sr2` matches; Sony writes open. |
 | `SRF` | `R--` | TIFF (`RAW_TYPES`) | Sony RAW Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Sony `1351.srf` conformance open. |
 | `SRW` | `RW-` | TIFF (`RAW_TYPES`) | Samsung RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Samsung RAW writes and `3668.srw` open. |
 

@@ -155,7 +155,7 @@ pub(super) fn read(
             model,
             &mut Tags::new(output, "Nikon", &parent.make, unknown),
         ),
-        Table::SonyMain | Table::SonyPIC => sony::read(
+        Table::SonyMain | Table::SonySR2SubIFD | Table::SonyPIC => sony::read(
             table,
             data,
             at,

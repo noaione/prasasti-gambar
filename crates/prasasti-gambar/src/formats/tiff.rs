@@ -115,10 +115,12 @@ pub(crate) fn read(
     let (kept_tags, kept_diagnostics) = (output.tags.len(), output.diagnostics.len());
     let mut pieces = crate::makernotes::Pieces::default();
     let mut embedded = tiff.tags(0, &mut output, options, Some(&pieces));
-    // a maker note's values outside the note: load them and read again
-    let wanted = pieces.wanted();
-    if !wanted.is_empty() {
-        for (start, end) in wanted {
+    // values outside the directories (maker note data, the SR2 chain, which
+    // learns each range from the last): load them and read again, a few
+    // rounds at most
+    for _ in 0..4 {
+        let mut loaded = false;
+        for (start, end) in pieces.wanted() {
             let size = (end - start) as u64;
             if end as u64 > len || size > budget {
                 continue;
@@ -128,6 +130,10 @@ pub(crate) fn read(
             let mut bytes = vec![0; end - start];
             input.read_exact(&mut bytes)?;
             pieces.load(start, bytes);
+            loaded = true;
+        }
+        if !loaded {
+            break;
         }
         output.tags.truncate(kept_tags);
         output.diagnostics.truncate(kept_diagnostics);

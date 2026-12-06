@@ -1173,6 +1173,15 @@ fn collect_tags(
         // shortcut: only Adobe MakN records are read; the CRW, MRW, SR2 and RAF
         // records and the Pentax and Ricoh notes stored here are skipped, add
         // them with fixtures that hold them
+        if directory.group == Group::Ifd0
+            && entry.id == 0xc634
+            && matches!(parent.tiff_type, "ARW" | "SR2")
+        {
+            if let Some(offset) = entry.data.get(..4) {
+                crate::makernotes::sony_sr2(order.u32(offset), order, parent, output, options);
+            }
+            continue;
+        }
         if directory.group == Group::Ifd0 && entry.id == 0xc634 {
             if let Some(note) = dng::maker_note(&entry.data) {
                 // the note is read where it was in the original file, with no

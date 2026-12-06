@@ -67,6 +67,10 @@ pub(in crate::makernotes) fn read(
         for entry in entries(data, at, *layout) {
             main(&entry, &mut cx, out);
         }
+    } else if table == Table::SonySR2SubIFD {
+        for entry in entries(data, at, *layout) {
+            sr2_sub_ifd(&entry, &mut cx, out);
+        }
     }
 }
 
@@ -4338,6 +4342,161 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 let printed = label(white_balance_____(v), v);
                 out.add("WhiteBalance", e.value()).set_print(printed);
             }
+        }
+        _ => out.unknown(e),
+    }
+}
+
+pub(super) fn sr2_data_ifd(e: &Entry, _cx: &mut Context, out: &mut Tags) {
+    match e.id {
+        0x7770 => {
+            out.add("ColorMode", e.value()).set_priority(0);
+        }
+        _ => out.unknown(e),
+    }
+}
+
+pub(super) fn sr2_sub_ifd(e: &Entry, cx: &mut Context, out: &mut Tags) {
+    match e.id {
+        0x7300 => {
+            out.add("BlackLevel", e.value());
+        }
+        0x7302 => {
+            out.add("WB_GRBGLevelsAuto", e.value());
+        }
+        0x7303 => {
+            out.add("WB_GRBGLevels", e.value());
+        }
+        0x7310 => {
+            out.add("BlackLevel", e.value());
+        }
+        0x7312 => {
+            out.add("WB_RGGBLevelsAuto", e.value());
+        }
+        0x7313 => {
+            out.add("WB_RGGBLevels", e.value());
+        }
+        0x7480 => {
+            out.add("WB_RGBLevelsDaylight", e.value());
+        }
+        0x7481 => {
+            out.add("WB_RGBLevelsCloudy", e.value());
+        }
+        0x7482 => {
+            out.add("WB_RGBLevelsTungsten", e.value());
+        }
+        0x7483 => {
+            out.add("WB_RGBLevelsFlash", e.value());
+        }
+        0x7484 => {
+            out.add("WB_RGBLevels4500K", e.value());
+        }
+        0x7486 => {
+            out.add("WB_RGBLevelsFluorescent", e.value());
+        }
+        0x74a0 => {
+            out.add("MaxApertureAtMaxFocal", e.value());
+        }
+        0x74a1 => {
+            out.add("MaxApertureAtMinFocal", e.value());
+        }
+        0x74a2 => {
+            let v = e.value();
+            let printed = format!("{} mm", v);
+            out.add("MaxFocalLength", e.value()).set_print(printed);
+        }
+        0x74a3 => {
+            let v = e.value();
+            let printed = format!("{} mm", v);
+            out.add("MinFocalLength", e.value()).set_print(printed);
+        }
+        0x74c0 => {
+            const GROUPS: [&str; 20] = [
+                "SR2DataIFD",
+                "SR2DataIFD1",
+                "SR2DataIFD2",
+                "SR2DataIFD3",
+                "SR2DataIFD4",
+                "SR2DataIFD5",
+                "SR2DataIFD6",
+                "SR2DataIFD7",
+                "SR2DataIFD8",
+                "SR2DataIFD9",
+                "SR2DataIFD10",
+                "SR2DataIFD11",
+                "SR2DataIFD12",
+                "SR2DataIFD13",
+                "SR2DataIFD14",
+                "SR2DataIFD15",
+                "SR2DataIFD16",
+                "SR2DataIFD17",
+                "SR2DataIFD18",
+                "SR2DataIFD19",
+            ];
+            for (sub, group) in e.pointed_ifds(20).iter().zip(GROUPS) {
+                out.with_group(group, |out| {
+                    for entry in sub {
+                        sr2_data_ifd(entry, cx, out);
+                    }
+                });
+            }
+        }
+        0x7800 => {
+            out.add("ColorMatrix", e.value());
+        }
+        0x7820 => {
+            out.add("WB_RGBLevelsDaylight", e.value());
+        }
+        0x7821 => {
+            out.add("WB_RGBLevelsCloudy", e.value());
+        }
+        0x7822 => {
+            out.add("WB_RGBLevelsTungsten", e.value());
+        }
+        0x7823 => {
+            out.add("WB_RGBLevelsFlash", e.value());
+        }
+        0x7824 => {
+            out.add("WB_RGBLevels4500K", e.value());
+        }
+        0x7825 => {
+            out.add("WB_RGBLevelsShade", e.value());
+        }
+        0x7826 => {
+            out.add("WB_RGBLevelsFluorescent", e.value());
+        }
+        0x7827 => {
+            out.add("WB_RGBLevelsFluorescentP1", e.value());
+        }
+        0x7828 => {
+            out.add("WB_RGBLevelsFluorescentP2", e.value());
+        }
+        0x7829 => {
+            out.add("WB_RGBLevelsFluorescentM1", e.value());
+        }
+        0x782a => {
+            out.add("WB_RGBLevels8500K", e.value());
+        }
+        0x782b => {
+            out.add("WB_RGBLevels6000K", e.value());
+        }
+        0x782c => {
+            out.add("WB_RGBLevels3200K", e.value());
+        }
+        0x782d => {
+            out.add("WB_RGBLevels2500K", e.value());
+        }
+        0x787f => {
+            out.add("WhiteLevel", e.value());
+        }
+        0x797d => {
+            out.add("VignettingCorrParams", e.value());
+        }
+        0x7980 => {
+            out.add("ChromaticAberrationCorrParams", e.value());
+        }
+        0x7982 => {
+            out.add("DistortionCorrParams", e.value());
         }
         _ => out.unknown(e),
     }

@@ -45,7 +45,7 @@ VENDORS = {
     "minolta": ["Minolta::Main"],
     "pentax": ["Pentax::Main", "Pentax::Type2"],
     "nikon": ["Nikon::Main", "Nikon::Type2"],
-    "sony": ["Sony::Main"],
+    "sony": ["Sony::Main", "Sony::SR2SubIFD"],
     "phaseone": ["PhaseOne::Main"],
     # not maker notes: the CIFF heap of a Canon CRW file
     "canonraw": ["CanonRaw::Main"],
@@ -1148,7 +1148,8 @@ def reachable(functions: list[str], roots: list[str]) -> list[str]:
     seen, queue = set(roots), list(roots)
     while queue:
         for called in re.findall(
-            r"\b(\w+)\((?:r\b|e\.|&sub\b|Block::new\(&data\b)", by_name[queue.pop()]
+            r"\b(\w+)\((?:r\b|e\.|&sub\b|entry, cx\b|Block::new\(&data\b)",
+            by_name[queue.pop()],
         ):
             if called in by_name and called not in seen:
                 seen.add(called)
@@ -2040,6 +2041,24 @@ class Generator:
             "Unknown": None,
         }
         base = re.fullmatch(r"\$start ?([+-]) ?(\d+)", sub.get("Base", "$start + 0"))
+        group = self.tables[table].get("groups", {}).get("1")
+        if (
+            block == "e.block"
+            and set(sub) == {"Start", "TagTable", "MaxSubdirs"}
+            and sub["Start"] == "$val"
+            and group
+        ):
+            # the reference numbers each directory after the first
+            most = int(sub["MaxSubdirs"])
+            names = ", ".join(text(group + (str(n) if n else "")) for n in range(most))
+            return [
+                f"const GROUPS: [&str; {most}] = [{names}];",
+                f"for (sub, group) in e.pointed_ifds({most}).iter().zip(GROUPS) {{",
+                "out.with_group(group, |out| {",
+                f"for entry in sub {{ {self.names[table]}(entry, cx, out); }}",
+                "});",
+                "}",
+            ]
         if block == "e.block" and sub == {"Start": "$val", "TagTable": table}:
             entries = "e.pointed_ifd()"
         elif (
