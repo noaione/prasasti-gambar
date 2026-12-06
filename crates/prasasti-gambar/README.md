@@ -146,28 +146,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## quick benchmark
 
-this benchmark use the jixelli python bridge as that is my main use case.
+compares pure-rust `metagambar` (release) and the `jixelli.metadata` python bridge (release) against `exiftool 13.64` (`sandbox/exiftool-13.64/exiftool -config ""`, `stdin=DEVNULL`).
 
-when using pure-rust, the speed reach microsecond range.
+measured on macOS arm64 (`Darwin arm64`, Python `3.15.2`, `jixelli 0.0.5`):
 
-```
-benchmark: jixelli.metadata (release) vs exiftool 13.64 subprocess (stdin=DEVNULL)
+- **exiftool 13.64:** `n=10`, 1 warmup (`-j -G1:3` JSON read; `-o` write)
+- **python bridge (`jixelli.metadata` release):** `n=200` for in-memory / `read_path` (iterating all tags), `n=100` for in-place `rewrite_path` (includes `sync_data` + atomic rename), 3 warmups
+- **pure rust (`metagambar` release):** `n=1000` in-memory, `n=500` `read_path` (iterating all tags), `n=100` in-place `rewrite_path_options`
 
-Measured on macOS arm64 using sandbox/exiftool-13.64/exiftool -config "" (n=10, 1 warmup) vs jixelli.metadata (n=200 for in-memory / reads, n=100 for rewrite_path which includes sync_data + atomic rename, 3 warmups):
+all path rewrites reset the working file before each timed iteration. times below are **mean** latency.
 
-ExifTool.jpg (25 KiB, 293 tags):
-  Read (mem / path iterating all tags vs exiftool -j -G1:3): 0.214 ms / 0.317 ms vs 114.169 ms (532.3x / 360.5x faster)
-  Write multi (IFD0:Artist, XMP:Title, IFD0:Copyright, IPTC:Keywords): 0.215 ms (mem) / 5.611 ms (path) vs 122.915 ms (571.9x / 21.9x faster)
-  Write single (IFD0:Artist): 0.013 ms (mem) / 4.261 ms (path) vs 109.609 ms (8431.4x / 25.7x faster)
-  Clear EXIF (Edit.clear_exif() vs exiftool -EXIF:All=): 0.012 ms (mem) / 4.317 ms (path) vs 85.020 ms (exiftool -All=: 64.832 ms; note metagambar does not implement unqualified All removal yet so Edit.clear_exif() matches -EXIF:All=)
+### `ExifTool.jpg` (25.5 KiB, 293 tags)
 
-large_1080p.jpg (135 KiB, 1920x1080, seeded EXIF + XMP + IPTC):
-  Read (mem / path vs exiftool -j -G1:3): 0.056 ms / 0.113 ms vs 49.206 ms (878.7x / 434.5x faster)
-  Write multi (mem / path vs exiftool): 0.111 ms / 4.719 ms vs 106.308 ms (958.5x / 22.5x faster)
-  Write single (mem / path vs exiftool): 0.041 ms / 4.077 ms vs 93.706 ms (2278.6x / 23.0x faster)
-  Clear EXIF (mem / path vs -EXIF:All=): 0.042 ms / 4.104 ms vs 64.524 ms (1545.5x / 15.7x faster)
-  Clear all seeded tags (Edit.clear_exif() + remove XMP:Title + remove IPTC:Keywords, mem / path vs -All=): 0.105 ms / 4.156 ms vs 65.261 ms
-```
+| Operation | Pure Rust (mem / path) | Python Bridge (mem / path) | ExifTool 13.64 | Python Speedup (mem / path) |
+| --- | --- | --- | --- | --- |
+| Read (all tags) | 0.226 ms (226.3 us) / 0.317 ms | 0.281 ms / 0.388 ms | 123.725 ms | 440x / 319x |
+| Write multi (`IFD0:Artist`, `XMP:Title`, `IFD0:Copyright`, `IPTC:Keywords`) | 0.213 ms (212.7 us) / 5.110 ms | 0.227 ms / 4.351 ms | 131.120 ms | 578x / 30.1x |
+| Write single (`IFD0:Artist`) | 0.023 ms (22.6 us) / 4.378 ms | 0.014 ms / 3.085 ms | 119.920 ms | 8,293x / 38.9x |
+| Clear EXIF (`clear_exif` / `-EXIF:All=`) | 0.020 ms (19.9 us) / 4.529 ms | 0.013 ms / 4.265 ms | 92.242 ms | 6,929x / 21.6x |
+| Clear all (`clear_all` / `-All=`) | 0.007 ms (7.0 us) / 4.497 ms | 0.0045 ms / 3.435 ms | 72.772 ms | 16,134x / 21.2x |
+
+### `large_1080p.jpg` (88.1 KiB, 1920x1080, seeded EXIF + XMP + IPTC, 27 tags)
+
+| Operation | Pure Rust (mem / path) | Python Bridge (mem / path) | ExifTool 13.64 | Python Speedup (mem / path) |
+| --- | --- | --- | --- | --- |
+| Read (all tags) | 0.070 ms (70.1 us) / 0.098 ms | 0.054 ms / 0.107 ms | 59.599 ms | 1,111x / 556x |
+| Write multi (`IFD0:Artist`, `XMP:Title`, `IFD0:Copyright`, `IPTC:Keywords`) | 0.100 ms (99.5 us) / 4.552 ms | 0.109 ms / 4.282 ms | 120.263 ms | 1,105x / 28.1x |
+| Write single (`IFD0:Artist`) | 0.044 ms (44.2 us) / 4.326 ms | 0.031 ms / 2.867 ms | 100.293 ms | 3,256x / 35.0x |
+| Clear EXIF (`clear_exif` / `-EXIF:All=`) | 0.050 ms (50.2 us) / 4.572 ms | 0.030 ms / 3.888 ms | 70.002 ms | 2,346x / 18.0x |
+| Clear all (`clear_all` / `-All=`) | 0.048 ms (48.1 us) / 4.488 ms | 0.029 ms / 3.762 ms | 69.697 ms | 2,443x / 18.5x |
+
+on-disk rewrites include `sync_data` and atomic sibling rename on APFS (~2.9–5.1 ms).
 
 ## license
 
