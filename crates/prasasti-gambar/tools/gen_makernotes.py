@@ -1912,7 +1912,7 @@ class Generator:
                 )
             if phase == "Print" and value.kind in ("value", "ints", "text"):
                 # each value prints with its entry, those past the list as they are
-                hex_flag = "PrintHex" in info.get("flags", [])
+                hex_flag = "PrintHex" in info.get("flags", []) or info.get("printhex") not in (None, "0")
                 arms = []
                 for index, entry in enumerate(collection):
                     if not entry:
@@ -1951,7 +1951,7 @@ class Generator:
             self.note("Conv", f"{phase} list")
             return None
         if "map" in conv:
-            hex_flag = "PrintHex" in info.get("flags", [])
+            hex_flag = "PrintHex" in info.get("flags", []) or info.get("printhex") not in (None, "0")
             expression = self.printed_lookup(
                 conv, value, info["name"], hex_flag, int(info.get("bitsperword", 32))
             )

@@ -730,6 +730,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   file (the reference identifies trailers after all of them, so the TIFF
   trailer scan no longer stops at plain TIFF) and inside MIE `Canon`
   groups; writes copy them unchanged.
+- The generator honours a tag's own `PrintHex` key, not only a `PrintHex`
+  flag, so unknown lookup values print as `Unknown (0x..)`.
 - The [34 native RAW captures](deferred.md#6-native-raw-conformance) are
   compared with `--with-native-raw`; 30 files match in both modes.
 - Composites follow the reference's build passes

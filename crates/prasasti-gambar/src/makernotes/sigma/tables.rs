@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use super::{note_version, strip_field};
 use crate::makernotes::convert::exposure_time;
-use crate::makernotes::{Block, Entry, KeyTable, Tags, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, label, label_hex};
 
 use crate::makernotes::detect::Table;
 use crate::makernotes::{Layout, entries};
@@ -262,7 +262,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 out.add("LensType", e.value());
             } else if cx.state.maker_note_sigma_ver >= 3.0 {
                 if let Some(v) = e.int() {
-                    let printed = label(lens_type(&v.to_string()), v);
+                    let printed = label_hex(lens_type(&v.to_string()), v);
                     out.add("LensType", e.value())
                         .set_print(printed)
                         .set_lens(LENS_TYPE);

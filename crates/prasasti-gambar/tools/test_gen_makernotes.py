@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from gen_makernotes import arithmetic, merge_nested, printf
+from gen_makernotes import Generator, arithmetic, merge_nested, printf
 
 
 class TranslatorTests(unittest.TestCase):
@@ -53,6 +53,31 @@ out.add("Version", v.as_str());
         # a sign on a padded or zero-filled integer is not translated
         self.assertIsNone(printf("%+5d", "v"))
         self.assertIsNone(printf("%+.2d", "v"))
+
+    def test_print_hex_key_prints_unknown_values_in_hex(self) -> None:
+        lookup = {"printconv": {"map": {"13": "C"}}}
+        table = {
+            "groups": {"0": "MakerNotes", "1": "Test"},
+            "process_proc": "sub Image::ExifTool::ProcessBinaryData",
+            "tags": {
+                "0": [{"name": "Units", "printhex": "1", **lookup}],
+                "1": [{"name": "Plain", **lookup}],
+            },
+        }
+        # any vendor folder serves: the generator only reads its ports
+        code = Generator(
+            "ge",
+            {"Image::ExifTool::Test::Main": table},
+            ["Image::ExifTool::Test::Main"],
+        ).generate()
+        printed = [line.strip() for line in code.splitlines() if "let printed" in line]
+        self.assertEqual(
+            printed,
+            [
+                "let printed = label_hex(units(v), v);",
+                "let printed = label(units(v), v);",
+            ],
+        )
 
 
 if __name__ == "__main__":

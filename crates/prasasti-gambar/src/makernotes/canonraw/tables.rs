@@ -372,7 +372,7 @@ pub(super) fn canon_camera_settings(r: Block, cx: &mut Context, out: &mut Tags) 
     }
     // ManualFlashOutput
     if let Some(v) = r.i16(82) {
-        let printed = label(manual_flash_output(v), v);
+        let printed = label_hex(manual_flash_output(v), v);
         out.add("ManualFlashOutput", v).set_print(printed);
     }
     // ColorTone
@@ -1437,7 +1437,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1834 => {
             if let Some(v) = e.int() {
-                let printed = label(canon_model_id(v), v);
+                let printed = label_hex(canon_model_id(v), v);
                 out.add("CanonModelID", e.value()).set_print(printed);
             }
         }
@@ -1446,7 +1446,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x183b => {
             if let Some(v) = e.int() {
-                let printed = label(serial_number_format(v), v);
+                let printed = label_hex(serial_number_format(v), v);
                 out.add("SerialNumberFormat", e.value()).set_print(printed);
             }
         }

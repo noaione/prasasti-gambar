@@ -73,12 +73,12 @@ pub(super) fn af_config(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFTrackingSensitivity
     if let Some(v) = r.i32(8) {
-        let printed = label(af_tracking_sensitivity(v), v);
+        let printed = label_hex(af_tracking_sensitivity(v), v);
         out.add("AFTrackingSensitivity", v).set_print(printed);
     }
     // AFAccelDecelTracking
     if let Some(v) = r.i32(12) {
-        let printed = label(af_tracking_sensitivity(v), v);
+        let printed = label_hex(af_tracking_sensitivity(v), v);
         out.add("AFAccelDecelTracking", v).set_print(printed);
     }
     // AFPointSwitching
@@ -2498,7 +2498,7 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // UserDef1PictureStyle
     if let Some(v) = r.u16(268) {
-        let printed = label(user_def1_picture_style(v), v);
+        let printed = label_hex(user_def1_picture_style(v), v);
         out.add("UserDef1PictureStyle", v)
             .set_priority(0)
             .set_print(printed);
@@ -4085,7 +4085,7 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // CameraPictureStyle
     if let Some(v) = r.u8(175) {
-        let printed = label(camera_picture_style(v), v);
+        let printed = label_hex(camera_picture_style(v), v);
         out.add("CameraPictureStyle", v)
             .set_priority(0)
             .set_print(printed);
@@ -4887,7 +4887,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ManualFlashOutput
     if let Some(v) = r.i16(82) {
-        let printed = label(manual_flash_output(v), v);
+        let printed = label_hex(manual_flash_output(v), v);
         out.add("ManualFlashOutput", v).set_print(printed);
     }
     // ColorTone
@@ -9298,7 +9298,7 @@ pub(super) fn color_info(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn contrast_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // IntelligentContrast
     if let Some(v) = r.u16(8) {
-        let printed = label(intelligent_contrast(v), v);
+        let printed = label_hex(intelligent_contrast(v), v);
         out.add("IntelligentContrast", v).set_print(printed);
     }
 }
@@ -10045,7 +10045,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0010 => {
             if let Some(v) = e.int() {
-                let printed = label(canon_model_id(v), v);
+                let printed = label_hex(canon_model_id(v), v);
                 out.add("CanonModelID", e.value()).set_print(printed);
             }
         }
@@ -10065,7 +10065,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0015 => {
             if let Some(v) = e.int() {
-                let printed = label(serial_number_format(v), v);
+                let printed = label_hex(serial_number_format(v), v);
                 out.add("SerialNumberFormat", e.value()).set_print(printed);
             }
         }
@@ -10326,9 +10326,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 .into_iter()
                 .enumerate()
                 .map(|(index, item)| match index {
-                    0 => label(picture_style(item), item),
-                    1 => label(picture_style(item), item),
-                    2 => label(picture_style(item), item),
+                    0 => label_hex(picture_style(item), item),
+                    1 => label_hex(picture_style(item), item),
+                    2 => label_hex(picture_style(item), item),
                     _ => item.to_string(),
                 })
                 .collect::<Vec<_>>()
@@ -10341,9 +10341,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 .into_iter()
                 .enumerate()
                 .map(|(index, item)| match index {
-                    0 => label(picture_style(item), item),
-                    1 => label(picture_style(item), item),
-                    2 => label(picture_style(item), item),
+                    0 => label_hex(picture_style(item), item),
+                    1 => label_hex(picture_style(item), item),
+                    2 => label_hex(picture_style(item), item),
                     _ => item.to_string(),
                 })
                 .collect::<Vec<_>>()
@@ -10498,7 +10498,7 @@ pub(super) fn modified_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ModifiedPictureStyle
     if let Some(v) = r.i16(20) {
-        let printed = label(picture_style(v), v);
+        let printed = label_hex(picture_style(v), v);
         out.add("ModifiedPictureStyle", v).set_print(printed);
     }
     // ModifiedDigitalGain
@@ -10846,14 +10846,14 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectMonochrome
     if let Some(v) = r.i32(136) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectMonochrome", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectMonochrome
     if let Some(v) = r.i32(140) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -10888,14 +10888,14 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef1
     if let Some(v) = r.i32(160) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef1
     if let Some(v) = r.i32(164) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef1", v)
             .set_priority(0)
             .set_print(printed);
@@ -10930,14 +10930,14 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef2
     if let Some(v) = r.i32(184) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef2
     if let Some(v) = r.i32(188) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef2", v)
             .set_priority(0)
             .set_print(printed);
@@ -10972,14 +10972,14 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef3
     if let Some(v) = r.i32(208) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef3
     if let Some(v) = r.i32(212) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef3", v)
             .set_priority(0)
             .set_print(printed);
@@ -11272,14 +11272,14 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectMonochrome
     if let Some(v) = r.i32(136) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectMonochrome", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectMonochrome
     if let Some(v) = r.i32(140) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectMonochrome", v)
             .set_priority(0)
             .set_print(printed);
@@ -11314,14 +11314,14 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectAuto
     if let Some(v) = r.i32(160) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectAuto", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectAuto
     if let Some(v) = r.i32(164) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectAuto", v)
             .set_priority(0)
             .set_print(printed);
@@ -11356,14 +11356,14 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef1
     if let Some(v) = r.i32(184) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef1", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef1
     if let Some(v) = r.i32(188) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef1", v)
             .set_priority(0)
             .set_print(printed);
@@ -11398,14 +11398,14 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef2
     if let Some(v) = r.i32(208) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef2", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef2
     if let Some(v) = r.i32(212) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef2", v)
             .set_priority(0)
             .set_print(printed);
@@ -11440,14 +11440,14 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffectUserDef3
     if let Some(v) = r.i32(232) {
-        let printed = label(filter_effect_monochrome(v), v);
+        let printed = label_hex(filter_effect_monochrome(v), v);
         out.add("FilterEffectUserDef3", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ToningEffectUserDef3
     if let Some(v) = r.i32(236) {
-        let printed = label(toning_effect_monochrome(v), v);
+        let printed = label_hex(toning_effect_monochrome(v), v);
         out.add("ToningEffectUserDef3", v)
             .set_priority(0)
             .set_print(printed);

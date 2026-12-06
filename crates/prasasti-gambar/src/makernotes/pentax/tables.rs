@@ -9,7 +9,7 @@ use super::{
     print_color_temperature, relist, shutter_count, time_display,
 };
 use crate::makernotes::convert::{compensation_display, exposure_time, integers, word_string};
-use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, label_hex};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -448,7 +448,7 @@ pub(super) fn af_info_k3_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFSelectionMode
     if let Some(v) = r.u16(2) {
-        let printed = label(af_selection_mode(v), v);
+        let printed = label_hex(af_selection_mode(v), v);
         out.add("AFSelectionMode", v).set_print(printed);
     }
     // MaxNumAFPoints
@@ -674,7 +674,7 @@ pub(super) fn caf_point_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PentaxModelID
     if let Some(v) = r.u32(0) {
-        let printed = label(pentax_model_id(v), v);
+        let printed = label_hex(pentax_model_id(v), v);
         out.add("PentaxModelID", v)
             .set_priority(0)
             .set_print(printed);
@@ -820,7 +820,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // BracketShotNumber
     if let Some(v) = r.u8(9) {
-        let printed = label(bracket_shot_number(v), v);
+        let printed = label_hex(bracket_shot_number(v), v);
         out.add("BracketShotNumber", v)
             .set_priority(0)
             .set_print(printed);
@@ -843,7 +843,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(13)
     {
-        let printed = label(raw_and_jpg_recording(v), v);
+        let printed = label_hex(raw_and_jpg_recording(v), v);
         out.add("RawAndJpgRecording", v)
             .set_priority(0)
             .set_print(printed);
@@ -1943,17 +1943,17 @@ pub(super) fn filter_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn flash_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // FlashStatus
     if let Some(v) = r.u8(0) {
-        let printed = label(flash_status(v), v);
+        let printed = label_hex(flash_status(v), v);
         out.add("FlashStatus", v).set_print(printed);
     }
     // InternalFlashMode
     if let Some(v) = r.u8(1) {
-        let printed = label(internal_flash_mode(v), v);
+        let printed = label_hex(internal_flash_mode(v), v);
         out.add("InternalFlashMode", v).set_print(printed);
     }
     // ExternalFlashMode
     if let Some(v) = r.u8(2) {
-        let printed = label(external_flash_mode(v), v);
+        let printed = label_hex(external_flash_mode(v), v);
         out.add("ExternalFlashMode", v).set_print(printed);
     }
     // InternalFlashStrength
@@ -2559,7 +2559,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0005 => {
             if let Some(v) = e.int() {
-                let printed = label(pentax_model_id(v), v);
+                let printed = label_hex(pentax_model_id(v), v);
                 out.add("PentaxModelID", e.value()).set_print(printed);
             }
         }
@@ -2608,7 +2608,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x000d => {
             if !MODEL_18.is_match(out.make) {
                 if let Some(v) = e.int() {
-                    let printed = label(focus_mode(v), v);
+                    let printed = label_hex(focus_mode(v), v);
                     out.add("FocusMode", e.value()).set_print(printed);
                 }
             } else {
@@ -2720,7 +2720,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 }
             } else {
                 if let Some(v) = e.int() {
-                    let printed = label(af_points_in_focus__(v), v);
+                    let printed = label_hex(af_points_in_focus__(v), v);
                     out.add("AFPointsInFocus", e.value()).set_print(printed);
                 }
             }
@@ -3754,7 +3754,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_29.is_match(cx.model)
         && let Some(v) = r.u8(1)
     {
-        let printed = label(camera_orientation_(v), v);
+        let printed = label_hex(camera_orientation_(v), v);
         out.add("CameraOrientation", v).set_print(printed);
     }
 }

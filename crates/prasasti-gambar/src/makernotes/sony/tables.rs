@@ -10,7 +10,7 @@ use crate::makernotes::convert::{
     compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
     word_bits, word_string,
 };
-use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, whole};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, label_hex, whole};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -1582,7 +1582,7 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // DriveMode
     if let Some(v) = r.u16(8).map(|v| v & 255) {
-        let printed = label(drive_mode___(v), v);
+        let printed = label_hex(drive_mode___(v), v);
         out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // WhiteBalanceSetting
@@ -2373,7 +2373,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // DriveModeSetting
     if let Some(v) = r.u8(4) {
-        let printed = label(drive_mode_setting(v), v);
+        let printed = label_hex(drive_mode_setting(v), v);
         out.add("DriveModeSetting", v)
             .set_priority(0)
             .set_print(printed);
@@ -2462,7 +2462,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u8(22) {
-        let printed = label(white_balance_setting__(v), v);
+        let printed = label_hex(white_balance_setting__(v), v);
         out.add("WhiteBalanceSetting", v)
             .set_priority(0)
             .set_print(printed);
@@ -2592,7 +2592,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(52)
     {
-        let printed = label(drive_mode_____(v), v);
+        let printed = label_hex(drive_mode_____(v), v);
         out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // MultiFrameNoiseReduction
@@ -3113,12 +3113,12 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // DriveMode2, DriveMode2
     if MODEL_19.is_match(cx.model) {
         if let Some(v) = r.u8(14) {
-            let printed = label(drive_mode____(v), v);
+            let printed = label_hex(drive_mode____(v), v);
             out.add("DriveMode2", v).set_priority(0).set_print(printed);
         }
     } else {
         if let Some(v) = r.u8(14) {
-            let printed = label(drive_mode___(v), v);
+            let printed = label_hex(drive_mode___(v), v);
             out.add("DriveMode2", v).set_priority(0).set_print(printed);
         }
     }
@@ -3308,7 +3308,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0105 => {
             if let Some(v) = e.int() {
-                let printed = label(teleconverter(v), v);
+                let printed = label_hex(teleconverter(v), v);
                 out.add("Teleconverter", e.value()).set_print(printed);
             }
         }
@@ -3331,7 +3331,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0115 => {
             if let Some(v) = e.int() {
-                let printed = label(white_balance____(v), v);
+                let printed = label_hex(white_balance____(v), v);
                 out.add("WhiteBalance", e.value())
                     .set_priority(2)
                     .set_print(printed);
@@ -3415,7 +3415,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x2008 => {
             if let Some(v) = e.int() {
-                let printed = label(long_exposure_noise_reduction_(v), v);
+                let printed = label_hex(long_exposure_noise_reduction_(v), v);
                 out.add("LongExposureNoiseReduction", e.value())
                     .set_print(printed);
             }
@@ -3435,8 +3435,8 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                     .into_iter()
                     .enumerate()
                     .map(|(index, item)| match index {
-                        0 => label(hdr(item), item),
-                        1 => label(hdr_(item), item),
+                        0 => label_hex(hdr(item), item),
+                        1 => label_hex(hdr_(item), item),
                         _ => item.to_string(),
                     })
                     .collect::<Vec<_>>()
@@ -3826,7 +3826,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x202c => {
             if let Some(v) = e.int() {
-                let printed = label(metering_mode2(v), v);
+                let printed = label_hex(metering_mode2(v), v);
                 out.add("MeteringMode2", e.value()).set_print(printed);
             }
         }

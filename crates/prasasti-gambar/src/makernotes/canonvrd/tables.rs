@@ -3,7 +3,7 @@
 use super::{
     after_first_word, dotted_version, dr4_value, first_edit_record, gamma_stops, tone_curve_points,
 };
-use crate::makernotes::{Block, Tags, int, label};
+use crate::makernotes::{Block, Tags, int, label, label_hex};
 use crate::{ByteOrder, Value};
 
 use crate::makernotes::Layout;
@@ -196,7 +196,7 @@ pub(super) fn dr4(r: Block, cx: &mut Context, out: &mut Tags) {
             }
             0x20301 => {
                 if let Some(v) = int(&value) {
-                    let printed = label(picture_style(v), v);
+                    let printed = label_hex(picture_style(v), v);
                     out.add("PictureStyle", v).set_print(printed);
                 }
             }
@@ -500,7 +500,7 @@ pub(super) fn dr4(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn dr4_header(r: Block, _cx: &mut Context, out: &mut Tags) {
     // DR4CameraModel
     if let Some(v) = r.u32(12) {
-        let printed = label(dr4_camera_model(v), v);
+        let printed = label_hex(dr4_camera_model(v), v);
         out.add("DR4CameraModel", v).set_print(printed);
     }
 }
@@ -1225,7 +1225,7 @@ pub(super) fn ver2(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     } else {
         if let Some(v) = r.i16(188_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
-            let printed = label(chrominance_noise_reduction_(v), v);
+            let printed = label_hex(chrominance_noise_reduction_(v), v);
             out.add("ChrominanceNoiseReduction", v).set_print(printed);
         }
     }
@@ -1237,7 +1237,7 @@ pub(super) fn ver2(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     } else {
         if let Some(v) = r.i16(190_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
-            let printed = label(luminance_noise_reduction_(v), v);
+            let printed = label_hex(luminance_noise_reduction_(v), v);
             out.add("LuminanceNoiseReduction", v).set_print(printed);
         }
     }
@@ -1249,7 +1249,7 @@ pub(super) fn ver2(r: Block, cx: &mut Context, out: &mut Tags) {
         }
     } else {
         if let Some(v) = r.i16(192_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
-            let printed = label(chrominance_noise_reduction_(v), v);
+            let printed = label_hex(chrominance_noise_reduction_(v), v);
             out.add("ChrominanceNR_TIFF_JPEG", v).set_print(printed);
         }
     }

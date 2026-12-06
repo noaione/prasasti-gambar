@@ -10,7 +10,7 @@ use super::{
 use crate::makernotes::convert::{
     compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_bits, word_string,
 };
-use crate::makernotes::{Block, Entry, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, Tags, bits, int, label, label_hex};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -2325,7 +2325,7 @@ pub(super) fn iso_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISOExpansion
     if let Some(v) = r.u16(4) {
-        let printed = label(iso_expansion(v), v);
+        let printed = label_hex(iso_expansion(v), v);
         out.add("ISOExpansion", v).set_print(printed);
     }
     // ISO2
@@ -2338,7 +2338,7 @@ pub(super) fn iso_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // ISOExpansion2
     if let Some(v) = r.u16(10) {
-        let printed = label(iso_expansion2(v), v);
+        let printed = label_hex(iso_expansion2(v), v);
         out.add("ISOExpansion2", v).set_print(printed);
     }
 }
@@ -3840,12 +3840,12 @@ pub(super) fn picture_control(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffect
     if let Some(v) = r.u8(55) {
-        let printed = label(filter_effect(v), v);
+        let printed = label_hex(filter_effect(v), v);
         out.add("FilterEffect", v).set_print(printed);
     }
     // ToningEffect
     if let Some(v) = r.u8(56) {
-        let printed = label(toning_effect(v), v);
+        let printed = label_hex(toning_effect(v), v);
         out.add("ToningEffect", v).set_print(printed);
     }
     // ToningSaturation
@@ -3931,12 +3931,12 @@ pub(super) fn picture_control2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffect
     if let Some(v) = r.u8(63) {
-        let printed = label(filter_effect(v), v);
+        let printed = label_hex(filter_effect(v), v);
         out.add("FilterEffect", v).set_print(printed);
     }
     // ToningEffect
     if let Some(v) = r.u8(64) {
-        let printed = label(toning_effect(v), v);
+        let printed = label_hex(toning_effect(v), v);
         out.add("ToningEffect", v).set_print(printed);
     }
     // ToningSaturation
@@ -4026,12 +4026,12 @@ pub(super) fn picture_control3(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FilterEffect
     if let Some(v) = r.u8(71) {
-        let printed = label(filter_effect(v), v);
+        let printed = label_hex(filter_effect(v), v);
         out.add("FilterEffect", v).set_print(printed);
     }
     // ToningEffect
     if let Some(v) = r.u8(72) {
-        let printed = label(toning_effect(v), v);
+        let printed = label_hex(toning_effect(v), v);
         out.add("ToningEffect", v).set_print(printed);
     }
     // ToningSaturation
@@ -4258,7 +4258,7 @@ pub(super) fn shot_info_d300a(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFFineTuneAdj
     if let Some(v) = r.u16(721) {
-        let printed = label(af_fine_tune_adj(v), v);
+        let printed = label_hex(af_fine_tune_adj(v), v);
         out.add("AFFineTuneAdj", v).set_print(printed);
     }
     // CustomSettingsD300
@@ -4291,7 +4291,7 @@ pub(super) fn shot_info_d300b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AFFineTuneAdj, AFFineTuneAdj
     if let Some(v) = r.u16(732) {
-        let printed = label(af_fine_tune_adj_(v), v);
+        let printed = label_hex(af_fine_tune_adj_(v), v);
         out.add("AFFineTuneAdj", v).set_print(printed);
     }
     // CustomSettingsD300
@@ -4504,7 +4504,7 @@ pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AEBracketingSteps
     if let Some(v) = r.u8(5964).map(|v| v & 255) {
-        let printed = label(ae_bracketing_steps(v), v);
+        let printed = label_hex(ae_bracketing_steps(v), v);
         out.add("AEBracketingSteps", v).set_print(printed);
     }
     // ReleaseMode
@@ -4532,7 +4532,7 @@ pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ISOAutoHiLimit
     if let Some(v) = r.u8(6379).map(|v| v & 255) {
-        let printed = label(iso_auto_hi_limit(v), v);
+        let printed = label_hex(iso_auto_hi_limit(v), v);
         out.add("ISOAutoHiLimit", v).set_print(printed);
     }
     // CustomSettingsD4S
@@ -5518,7 +5518,7 @@ pub(super) fn nikon_capture_wb_adj_data(r: Block, _cx: &mut Context, out: &mut T
     }
     // WBAdjLighting
     if let Some(v) = r.u16(20) {
-        let printed = label(wb_adj_lighting(v), v);
+        let printed = label_hex(wb_adj_lighting(v), v);
         out.add("WBAdjLighting", v).set_print(printed);
     }
     // WBAdjTemperature

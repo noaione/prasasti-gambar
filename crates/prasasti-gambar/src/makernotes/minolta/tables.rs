@@ -6,7 +6,7 @@ use crate::makernotes::convert::{
     compensation_display, distance_display, exposure_time, minolta_white_balance, packed_date,
     print_fnumber, print_fraction, print_parameter,
 };
-use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, whole};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, label_hex, whole};
 use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
@@ -816,7 +816,7 @@ pub(super) fn camera_settings7_d(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ExposureMode
     if let Some(v) = r.u16(0) {
-        let printed = label(exposure_mode___(v), v);
+        let printed = label_hex(exposure_mode___(v), v);
         out.add("ExposureMode", v)
             .set_priority(0)
             .set_print(printed);
@@ -889,12 +889,12 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     }
     // DriveMode2
     if let Some(v) = r.u16(20) {
-        let printed = label(drive_mode2(v), v);
+        let printed = label_hex(drive_mode2(v), v);
         out.add("DriveMode2", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(22) {
-        let printed = label(white_balance(v), v);
+        let printed = label_hex(white_balance(v), v);
         out.add("WhiteBalance", v)
             .set_priority(0)
             .set_print(printed);
@@ -1025,28 +1025,28 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     }
     // ContinuousBracketing
     if let Some(v) = r.u16(64) {
-        let printed = label(continuous_bracketing(v), v);
+        let printed = label_hex(continuous_bracketing(v), v);
         out.add("ContinuousBracketing", v)
             .set_priority(0)
             .set_print(printed);
     }
     // SingleFrameBracketing
     if let Some(v) = r.u16(66) {
-        let printed = label(single_frame_bracketing(v), v);
+        let printed = label_hex(single_frame_bracketing(v), v);
         out.add("SingleFrameBracketing", v)
             .set_priority(0)
             .set_print(printed);
     }
     // WhiteBalanceBracketing
     if let Some(v) = r.u16(68) {
-        let printed = label(white_balance_bracketing(v), v);
+        let printed = label_hex(white_balance_bracketing(v), v);
         out.add("WhiteBalanceBracketing", v)
             .set_priority(0)
             .set_print(printed);
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u16(70) {
-        let printed = label(white_balance_setting(v), v);
+        let printed = label_hex(white_balance_setting(v), v);
         out.add("WhiteBalanceSetting", v)
             .set_priority(0)
             .set_print(printed);
@@ -1348,7 +1348,7 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
 pub(super) fn is_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ImageStabilization
     if let Some(v) = r.u16(0) {
-        let printed = label(image_stabilization(v), v);
+        let printed = label_hex(image_stabilization(v), v);
         out.add("ImageStabilization", v)
             .set_priority(0)
             .set_print(printed);
@@ -1460,7 +1460,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0105 => {
             if let Some(v) = e.int() {
-                let printed = label(teleconverter(v), v);
+                let printed = label_hex(teleconverter(v), v);
                 out.add("Teleconverter", e.value()).set_print(printed);
             }
         }
@@ -1523,7 +1523,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0115 => {
             if let Some(v) = e.int() {
-                let printed = label(white_balance__(v), v);
+                let printed = label_hex(white_balance__(v), v);
                 out.add("WhiteBalance", e.value()).set_print(printed);
             }
         }
@@ -1586,14 +1586,14 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FlashFunction
     if let Some(v) = r.u16(49) {
-        let printed = label(flash_function(v), v);
+        let printed = label_hex(flash_function(v), v);
         out.add("FlashFunction", v)
             .set_priority(0)
             .set_print(printed);
     }
     // ExposureMode
     if let Some(v) = r.u16(52) {
-        let printed = label(exposure_mode___(v), v);
+        let printed = label_hex(exposure_mode___(v), v);
         out.add("ExposureMode", v)
             .set_priority(0)
             .set_print(printed);

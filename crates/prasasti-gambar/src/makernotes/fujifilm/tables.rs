@@ -33,7 +33,7 @@ pub(in crate::makernotes) fn read(
 pub(super) fn afc_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AF-CSetting
     if let Some(v) = r.u32(0) {
-        let printed = label(af_c_setting(v), v);
+        let printed = label_hex(af_c_setting(v), v);
         out.add("AF-CSetting", v).set_print(printed);
     }
     // AF-CTrackingSensitivity
@@ -171,7 +171,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1010 => {
             if let Some(v) = e.int() {
-                let printed = label(fuji_flash_mode(v), v);
+                let printed = label_hex(fuji_flash_mode(v), v);
                 out.add("FujiFlashMode", e.value()).set_print(printed);
             }
         }
@@ -231,7 +231,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1034 => {
             if let Some(v) = e.int() {
-                let printed = label(exr_mode(v), v);
+                let printed = label_hex(exr_mode(v), v);
                 out.add("EXRMode", e.value()).set_print(printed);
             }
         }
@@ -342,7 +342,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1102 => {
             if let Some(v) = e.int() {
-                let printed = label(white_balance_bracketing(v), v);
+                let printed = label_hex(white_balance_bracketing(v), v);
                 out.add("WhiteBalanceBracketing", e.value())
                     .set_print(printed);
             }
@@ -379,13 +379,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1201 => {
             if let Some(v) = e.int() {
-                let printed = label(advanced_filter(v), v);
+                let printed = label_hex(advanced_filter(v), v);
                 out.add("AdvancedFilter", e.value()).set_print(printed);
             }
         }
         0x1210 => {
             if let Some(v) = e.int() {
-                let printed = label(color_mode(v), v);
+                let printed = label_hex(color_mode(v), v);
                 out.add("ColorMode", e.value()).set_print(printed);
             }
         }
@@ -423,13 +423,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1401 => {
             if let Some(v) = e.int() {
-                let printed = label(film_mode(v), v);
+                let printed = label_hex(film_mode(v), v);
                 out.add("FilmMode", e.value()).set_print(printed);
             }
         }
         0x1402 => {
             if let Some(v) = e.int() {
-                let printed = label(dynamic_range_setting(v), v);
+                let printed = label_hex(dynamic_range_setting(v), v);
                 out.add("DynamicRangeSetting", e.value()).set_print(printed);
             }
         }
@@ -470,7 +470,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x1425 => {
             if let Some(v) = e.int() {
-                let printed = label(scene_recognition(v), v);
+                let printed = label_hex(scene_recognition(v), v);
                 out.add("SceneRecognition", e.value()).set_print(printed);
             }
         }
@@ -539,7 +539,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x3803 => {
             if let Some(v) = e.int() {
-                let printed = label(video_recording_mode(v), v);
+                let printed = label_hex(video_recording_mode(v), v);
                 out.add("VideoRecordingMode", e.value()).set_print(printed);
             }
         }

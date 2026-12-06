@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use super::{crypt, first_number};
 use crate::Value;
 use crate::makernotes::convert::{exposure_time, integers, word_bits};
-use crate::makernotes::{Block, Entry, KeyTable, Tags, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, int, label, label_hex};
 use crate::number::perl;
 
 use crate::makernotes::detect::Table;
@@ -177,13 +177,13 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0002 => {
             if let Some(v) = e.int() {
-                let printed = label(device_type(v), v);
+                let printed = label_hex(device_type(v), v);
                 out.add("DeviceType", e.value()).set_print(printed);
             }
         }
         0x0003 => {
             if let Some(v) = e.int() {
-                let printed = label(samsung_model_id(v), v);
+                let printed = label_hex(samsung_model_id(v), v);
                 out.add("SamsungModelID", e.value()).set_print(printed);
             }
         }

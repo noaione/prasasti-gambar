@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use super::{af_point_position, firmware_date, metres, object_distance};
-use crate::makernotes::{Block, Entry, Tags, label};
+use crate::makernotes::{Block, Entry, Tags, label, label_hex};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -260,7 +260,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x000a => {
             if let Some(v) = e.int() {
-                let printed = label(digital_zoom(v), v);
+                let printed = label_hex(digital_zoom(v), v);
                 out.add("DigitalZoom", e.value()).set_print(printed);
             }
         }

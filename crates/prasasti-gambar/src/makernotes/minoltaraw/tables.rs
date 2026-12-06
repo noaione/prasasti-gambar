@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use super::wb_mode;
-use crate::makernotes::{Block, Tags, label};
+use crate::makernotes::{Block, Tags, label, label_hex};
 use crate::number::perl;
 
 use crate::makernotes::Layout;
@@ -138,7 +138,7 @@ pub(super) fn rif(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if cx.model == "DSLR-A100"
         && let Some(v) = r.u8(7)
     {
-        let printed = label(color_mode_(v), v);
+        let printed = label_hex(color_mode_(v), v);
         out.add("ColorMode", v).set_priority(0).set_print(printed);
     }
     // WB_RBLevelsTungsten

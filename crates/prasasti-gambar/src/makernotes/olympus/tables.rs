@@ -12,7 +12,7 @@ use crate::makernotes::convert::{
     distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
     print_parameter, word_string,
 };
-use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
+use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, label_hex};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
 
@@ -569,7 +569,7 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0403 => {
             if let Some(v) = e.int() {
-                let printed = label(flash_remote_control(v), v);
+                let printed = label_hex(flash_remote_control(v), v);
                 out.add("FlashRemoteControl", e.value()).set_print(printed);
             }
         }
@@ -801,10 +801,10 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 .into_iter()
                 .enumerate()
                 .map(|(index, item)| match index {
-                    0 => label(art_filter(item), item),
+                    0 => label_hex(art_filter(item), item),
                     3 => format!("Partial Color {item}"),
-                    4 => label(art_filter_effect(item), item),
-                    6 => label(art_filter_effect_(item), item),
+                    4 => label_hex(art_filter_effect(item), item),
+                    6 => label_hex(art_filter_effect_(item), item),
                     _ => item.to_string(),
                 })
                 .collect::<Vec<_>>()
@@ -1190,15 +1190,15 @@ pub(super) fn focus_info(e: &Entry, cx: &mut Context, out: &mut Tags) {
                         .into_iter()
                         .enumerate()
                         .map(|(index, item)| match index {
-                            0 => label(af_point_details(item), item),
-                            1 => label(af_point_details_(item), item),
-                            2 => label(af_point_details__(item), item),
-                            3 => label(af_point_details___(item), item),
-                            4 => label(af_point_details____(item), item),
-                            5 => label(af_point_details_____(item), item),
-                            6 => label(af_point_details______(item), item),
-                            7 => label(af_point_details_______(item), item),
-                            8 => label(af_point_details________(item), item),
+                            0 => label_hex(af_point_details(item), item),
+                            1 => label_hex(af_point_details_(item), item),
+                            2 => label_hex(af_point_details__(item), item),
+                            3 => label_hex(af_point_details___(item), item),
+                            4 => label_hex(af_point_details____(item), item),
+                            5 => label_hex(af_point_details_____(item), item),
+                            6 => label_hex(af_point_details______(item), item),
+                            7 => label_hex(af_point_details_______(item), item),
+                            8 => label_hex(af_point_details________(item), item),
                             _ => item.to_string(),
                         })
                         .collect::<Vec<_>>()

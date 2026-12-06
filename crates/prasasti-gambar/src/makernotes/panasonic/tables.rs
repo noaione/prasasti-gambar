@@ -753,7 +753,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x00bb => {
             if let Some(v) = e.int() {
-                let printed = label(video_burst_mode(v), v);
+                let printed = label_hex(video_burst_mode(v), v);
                 out.add("VideoBurstMode", e.value()).set_print(printed);
             }
         }
