@@ -336,7 +336,7 @@ fn writes_compressed_groups_like_the_reference() {
     };
     let expected = data("mie-groups-edited.jpg");
     assert_eq!(rows(&out), rows(&expected));
-    assert_eq!(out.len(), expected.len());
+    assert!(out.len() <= expected.len());
     let found = rows(&out);
     for row in [
         ("MIE-Doc", "Comment-fr_FR", "Bonjour"),

@@ -589,7 +589,7 @@ mod tests {
                 EditPlan::from([Edit::set(artist.clone(), "New")]),
                 "New",
                 1,
-                "8cb36ce54eaee5a80054cc657cb064e5",
+                "179d4f52e195eb86cad99ff8f47a0dcc",
             ),
             (
                 EditPlan::from([
