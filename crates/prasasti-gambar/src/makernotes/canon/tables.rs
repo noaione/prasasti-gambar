@@ -4939,192 +4939,6 @@ pub(super) fn color_balance(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn color_calib(r: Block, _cx: &mut Context, out: &mut Tags) {
-    // CameraColorCalibration01
-    if let Some(v) = r.values(0, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration01", v.clone());
-    }
-    // CameraColorCalibration02
-    if let Some(v) = r.values(8, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration02", v.clone());
-    }
-    // CameraColorCalibration03
-    if let Some(v) = r.values(16, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration03", v.clone());
-    }
-    // CameraColorCalibration04
-    if let Some(v) = r.values(24, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration04", v.clone());
-    }
-    // CameraColorCalibration05
-    if let Some(v) = r.values(32, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration05", v.clone());
-    }
-    // CameraColorCalibration06
-    if let Some(v) = r.values(40, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration06", v.clone());
-    }
-    // CameraColorCalibration07
-    if let Some(v) = r.values(48, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration07", v.clone());
-    }
-    // CameraColorCalibration08
-    if let Some(v) = r.values(56, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration08", v.clone());
-    }
-    // CameraColorCalibration09
-    if let Some(v) = r.values(64, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration09", v.clone());
-    }
-    // CameraColorCalibration10
-    if let Some(v) = r.values(72, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration10", v.clone());
-    }
-    // CameraColorCalibration11
-    if let Some(v) = r.values(80, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration11", v.clone());
-    }
-    // CameraColorCalibration12
-    if let Some(v) = r.values(88, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration12", v.clone());
-    }
-    // CameraColorCalibration13
-    if let Some(v) = r.values(96, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration13", v.clone());
-    }
-    // CameraColorCalibration14
-    if let Some(v) = r.values(104, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration14", v.clone());
-    }
-    // CameraColorCalibration15
-    if let Some(v) = r.values(112, 4, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration15", v.clone());
-    }
-}
-
-pub(super) fn color_calib2(r: Block, _cx: &mut Context, out: &mut Tags) {
-    // CameraColorCalibration01
-    if let Some(v) = r.values(0, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration01", v.clone());
-    }
-    // CameraColorCalibration02
-    if let Some(v) = r.values(10, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration02", v.clone());
-    }
-    // CameraColorCalibration03
-    if let Some(v) = r.values(20, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration03", v.clone());
-    }
-    // CameraColorCalibration04
-    if let Some(v) = r.values(30, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration04", v.clone());
-    }
-    // CameraColorCalibration05
-    if let Some(v) = r.values(40, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration05", v.clone());
-    }
-    // CameraColorCalibration06
-    if let Some(v) = r.values(50, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration06", v.clone());
-    }
-    // CameraColorCalibration07
-    if let Some(v) = r.values(60, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration07", v.clone());
-    }
-    // CameraColorCalibration08
-    if let Some(v) = r.values(70, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration08", v.clone());
-    }
-    // CameraColorCalibration09
-    if let Some(v) = r.values(80, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration09", v.clone());
-    }
-    // CameraColorCalibration10
-    if let Some(v) = r.values(90, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration10", v.clone());
-    }
-    // CameraColorCalibration11
-    if let Some(v) = r.values(100, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration11", v.clone());
-    }
-    // CameraColorCalibration12
-    if let Some(v) = r.values(110, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration12", v.clone());
-    }
-    // CameraColorCalibration13
-    if let Some(v) = r.values(120, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration13", v.clone());
-    }
-    // CameraColorCalibration14
-    if let Some(v) = r.values(130, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration14", v.clone());
-    }
-    // CameraColorCalibration15
-    if let Some(v) = r.values(140, 5, 2, Block::i16)
-        && out.unknown
-    {
-        out.add("CameraColorCalibration15", v.clone());
-    }
-}
-
 pub(super) fn color_coefs(r: Block, _cx: &mut Context, out: &mut Tags) {
     // WB_RGGBLevelsAsShot
     if let Some(v) = r.values(0, 4, 2, Block::i16) {
@@ -5603,7 +5417,7 @@ pub(super) fn color_coefs2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn color_data1(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn color_data1(r: Block, _cx: &mut Context, out: &mut Tags) {
     // WB_RGGBLevelsAsShot
     if let Some(v) = r.values(50, 4, 2, Block::i16) {
         out.add("WB_RGGBLevelsAsShot", v.clone());
@@ -5684,8 +5498,6 @@ pub(super) fn color_data1(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i16(148) {
         out.add("ColorTempCustom2", v);
     }
-    // ColorCalib
-    color_calib(r.rest(150), cx, out);
 }
 
 pub(super) fn color_data10(r: Block, cx: &mut Context, out: &mut Tags) {
@@ -6123,8 +5935,6 @@ pub(super) fn color_data10(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown29", v);
     }
-    // ColorCalib
-    color_calib(r.rest(560), cx, out);
     // PerChannelBlackLevel
     if let Some(v) = r.values(686, 4, 2, Block::u16) {
         out.add("PerChannelBlackLevel", v.clone());
@@ -6593,8 +6403,6 @@ pub(super) fn color_data11(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown28", v);
     }
-    // ColorCalib
-    color_calib(r.rest(600), cx, out);
     // PerChannelBlackLevel
     if let Some(v) = r.values(726, 4, 2, Block::u16) {
         out.add("PerChannelBlackLevel", v.clone());
@@ -7062,8 +6870,6 @@ pub(super) fn color_data12(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown33", v);
     }
-    // ColorCalib
-    color_calib(r.rest(640), cx, out);
     // PerChannelBlackLevel
     if let Some(v) = r.values(766, 4, 2, Block::u16) {
         out.add("PerChannelBlackLevel", v.clone());
@@ -7109,7 +6915,7 @@ pub(super) fn color_data12(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn color_data2(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn color_data2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // WB_RGGBLevelsAuto
     if let Some(v) = r.values(48, 4, 2, Block::i16) {
         out.add("WB_RGGBLevelsAuto", v.clone());
@@ -7398,15 +7204,13 @@ pub(super) fn color_data2(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown16", v);
     }
-    // ColorCalib
-    color_calib(r.rest(328), cx, out);
     // RawMeasuredRGGB
     if let Some(v) = r.values(1236, 4, 4, Block::u32) {
         out.add("RawMeasuredRGGB", v.clone());
     }
 }
 
-pub(super) fn color_data3(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn color_data3(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ColorDataVersion
     if let Some(v) = r.i16(0) {
         let printed = label(color_data_version___(v), v);
@@ -7524,8 +7328,6 @@ pub(super) fn color_data3(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.i16(264) {
         out.add("ColorTempCustom", v);
     }
-    // ColorCalib
-    color_calib(r.rest(266), cx, out);
     // PerChannelBlackLevel
     if let Some(v) = r.values(392, 4, 2, Block::u16) {
         out.add("PerChannelBlackLevel", v.clone());
@@ -7574,8 +7376,6 @@ pub(super) fn color_data4(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ColorCoefs
     color_coefs(r.rest(126), cx, out);
-    // ColorCalib
-    color_calib(r.rest(336), cx, out);
     // AverageBlackLevel
     if let Some(v) = r.values(462, 4, 2, Block::u16) {
         out.add("AverageBlackLevel", v.clone());
@@ -7698,14 +7498,6 @@ pub(super) fn color_data5(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if cx.state.color_data_version == -4.0 {
         color_coefs2(r.rest(142), cx, out);
     }
-    // ColorCalib2
-    if cx.state.color_data_version == -3.0 {
-        color_calib2(r.rest(372), cx, out);
-    }
-    // ColorCalib2
-    if cx.state.color_data_version == -4.0 {
-        color_calib2(r.rest(510), cx, out);
-    }
     // PerChannelBlackLevel
     if cx.state.color_data_version == -3.0
         && let Some(v) = r.values(528, 4, 2, Block::i16)
@@ -7738,7 +7530,7 @@ pub(super) fn color_data5(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn color_data6(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn color_data6(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ColorDataVersion
     if let Some(v) = r.i16(0) {
         let printed = label(color_data_version______(v), v);
@@ -8004,8 +7796,6 @@ pub(super) fn color_data6(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown15", v);
     }
-    // ColorCalib
-    color_calib(r.rest(376), cx, out);
     // AverageBlackLevel
     if let Some(v) = r.values(502, 4, 2, Block::u16) {
         out.add("AverageBlackLevel", v.clone());
@@ -8361,8 +8151,6 @@ pub(super) fn color_data7(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown20", v);
     }
-    // ColorCalib
-    color_calib(r.rest(426), cx, out);
     // AverageBlackLevel
     if let Some(v) = r.values(552, 4, 2, Block::u16) {
         out.add("AverageBlackLevel", v.clone());
@@ -8903,8 +8691,6 @@ pub(super) fn color_data8(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown30", v);
     }
-    // ColorCalib
-    color_calib(r.rest(526), cx, out);
     // AverageBlackLevel
     if let Some(v) = r.values(652, 4, 2, Block::u16) {
         out.add("AverageBlackLevel", v.clone());
@@ -9396,8 +9182,6 @@ pub(super) fn color_data9(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         out.add("ColorTempUnknown29", v);
     }
-    // ColorCalib
-    color_calib(r.rest(532), cx, out);
     // PerChannelBlackLevel
     if let Some(v) = r.values(658, 4, 2, Block::u16) {
         out.add("PerChannelBlackLevel", v.clone());

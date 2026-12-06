@@ -211,7 +211,9 @@ across its words with the tag's BitsPerWord, as DecodeBits does. Negated
 data tests (`$$valPt !~ /^[\x05\xff]/`) translate, which opens Sony Tag9402
 and several Canon tables. Sony Shutter, SequenceNumber, PixelShiftInfo and
 WBShiftAB_GM_Precise print as the reference; an OTHER print port applies to
-any value kind.
+any value kind. Binary-table subdirectories marked Unknown (Sony
+MeterInfo) are skipped as IFD ones already were; the reference reads them
+only with `-u`.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

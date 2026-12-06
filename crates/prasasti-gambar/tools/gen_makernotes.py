@@ -2308,7 +2308,8 @@ class Generator:
             return []
         sub = (info.get("subdirectory") or {}).get("TagTable")
         if sub:
-            return self.call(sub, f"r.rest({offset})")
+            # as in `ifd_tag`: the reference reads it only with -u
+            return [] if info.get("unknown") else self.call(sub, f"r.rest({offset})")
         read = self.read(info.get("format"), default, str(offset))
         if read is None:
             return []

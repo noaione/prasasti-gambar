@@ -4343,188 +4343,6 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn meter_info(r: Block, _cx: &mut Context, out: &mut Tags) {
-    // MeterInfo1Row1
-    if let Some(v) = r.values(0, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row1", v.clone());
-    }
-    // MeterInfo1Row2
-    if let Some(v) = r.values(108, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row2", v.clone());
-    }
-    // MeterInfo1Row3
-    if let Some(v) = r.values(216, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row3", v.clone());
-    }
-    // MeterInfo1Row4
-    if let Some(v) = r.values(324, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row4", v.clone());
-    }
-    // MeterInfo1Row5
-    if let Some(v) = r.values(432, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row5", v.clone());
-    }
-    // MeterInfo1Row6
-    if let Some(v) = r.values(540, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row6", v.clone());
-    }
-    // MeterInfo1Row7
-    if let Some(v) = r.values(648, 27, 4, Block::u32) {
-        out.add("MeterInfo1Row7", v.clone());
-    }
-    // MeterInfo2Row1
-    if let Some(v) = r.values(756, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row1", v.clone());
-    }
-    // MeterInfo2Row2
-    if let Some(v) = r.values(888, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row2", v.clone());
-    }
-    // MeterInfo2Row3
-    if let Some(v) = r.values(1020, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row3", v.clone());
-    }
-    // MeterInfo2Row4
-    if let Some(v) = r.values(1152, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row4", v.clone());
-    }
-    // MeterInfo2Row5
-    if let Some(v) = r.values(1284, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row5", v.clone());
-    }
-    // MeterInfo2Row6
-    if let Some(v) = r.values(1416, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row6", v.clone());
-    }
-    // MeterInfo2Row7
-    if let Some(v) = r.values(1548, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row7", v.clone());
-    }
-    // MeterInfo2Row8
-    if let Some(v) = r.values(1680, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row8", v.clone());
-    }
-    // MeterInfo2Row9
-    if let Some(v) = r.values(1812, 33, 4, Block::u32) {
-        out.add("MeterInfo2Row9", v.clone());
-    }
-}
-
-pub(super) fn meter_info9(r: Block, _cx: &mut Context, out: &mut Tags) {
-    // MeterInfo1Row1
-    if let Some(v) = r.bytes(0, 90) {
-        out.add(
-            "MeterInfo1Row1",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row2
-    if let Some(v) = r.bytes(90, 90) {
-        out.add(
-            "MeterInfo1Row2",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row3
-    if let Some(v) = r.bytes(180, 90) {
-        out.add(
-            "MeterInfo1Row3",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row4
-    if let Some(v) = r.bytes(270, 90) {
-        out.add(
-            "MeterInfo1Row4",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row5
-    if let Some(v) = r.bytes(360, 90) {
-        out.add(
-            "MeterInfo1Row5",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row6
-    if let Some(v) = r.bytes(450, 90) {
-        out.add(
-            "MeterInfo1Row6",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo1Row7
-    if let Some(v) = r.bytes(540, 90) {
-        out.add(
-            "MeterInfo1Row7",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row1
-    if let Some(v) = r.bytes(630, 110) {
-        out.add(
-            "MeterInfo2Row1",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row2
-    if let Some(v) = r.bytes(740, 110) {
-        out.add(
-            "MeterInfo2Row2",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row3
-    if let Some(v) = r.bytes(850, 110) {
-        out.add(
-            "MeterInfo2Row3",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row4
-    if let Some(v) = r.bytes(960, 110) {
-        out.add(
-            "MeterInfo2Row4",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row5
-    if let Some(v) = r.bytes(1070, 110) {
-        out.add(
-            "MeterInfo2Row5",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row6
-    if let Some(v) = r.bytes(1180, 110) {
-        out.add(
-            "MeterInfo2Row6",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row7
-    if let Some(v) = r.bytes(1290, 110) {
-        out.add(
-            "MeterInfo2Row7",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row8
-    if let Some(v) = r.bytes(1400, 110) {
-        out.add(
-            "MeterInfo2Row8",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-    // MeterInfo2Row9
-    if let Some(v) = r.bytes(1510, 110) {
-        out.add(
-            "MeterInfo2Row9",
-            Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
-    }
-}
-
 pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // FaceInfoOffset
     if let Some(v) = r.u16(2) {
@@ -4574,9 +4392,7 @@ pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn tag2010a(r: Block, cx: &mut Context, out: &mut Tags) {
-    // MeterInfo
-    meter_info(r.rest(1200), cx, out);
+pub(super) fn tag2010a(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ReleaseMode3
     if let Some(v) = r.u8(4392) {
         let printed = label(release_mode3(v), v);
@@ -4688,7 +4504,7 @@ pub(super) fn tag2010a(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn tag2010b(r: Block, _cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
@@ -4727,8 +4543,6 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(1204), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4392) {
         let printed = label(release_mode3(v), v);
@@ -4853,7 +4667,7 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn tag2010c(r: Block, _cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
@@ -4899,8 +4713,6 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(1168), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4356) {
         let printed = label(release_mode3(v), v);
@@ -5021,7 +4833,7 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn tag2010d(r: Block, _cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
@@ -5060,8 +4872,6 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(1292), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4480) {
         let printed = label(release_mode3(v), v);
@@ -5214,8 +5024,6 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(1208), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4444) {
         let printed = label(release_mode3(v), v);
@@ -5465,7 +5273,7 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     }
 }
 
-pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
+pub(super) fn tag2010f(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ReleaseMode2
     if let Some(v) = r.u32(4) {
         let printed = label(release_mode2(v), v);
@@ -5480,8 +5288,6 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(480), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4116) {
         let printed = label(release_mode3(v), v);
@@ -5796,8 +5602,6 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_value(value)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info(r.rest(904), cx, out);
     // DistortionCorrParams
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(6300, 16, 2, Block::i16)
@@ -6023,14 +5827,6 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_priority(0)
             .set_value(value)
             .set_print(printed);
-    }
-    // MeterInfo
-    if !MODEL_77.is_match(cx.model) {
-        meter_info(r.rest(904), cx, out);
-    }
-    // MeterInfo
-    if MODEL_77.is_match(cx.model) {
-        meter_info(r.rest(920), cx, out);
     }
     // DistortionCorrParams
     if !MODEL_33.is_match(cx.model)
@@ -6258,8 +6054,6 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_value(value)
             .set_print(printed);
     }
-    // MeterInfo
-    meter_info9(r.rest(877), cx, out);
     // DistortionCorrParams
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(6096, 16, 2, Block::i16)
@@ -12611,9 +12405,6 @@ static MODEL_75: LazyLock<regex::Regex> = LazyLock::new(|| {
 });
 static MODEL_76: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"^(DSC-RX100|Stellar)\b"#).expect("generated pattern"));
-static MODEL_77: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new("^(ILCA-99M2|ILCE-6500|DSC-(RX0|RX100M5))").expect("generated pattern")
-});
 static MODEL_78: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(NEX-|Lunar|ILCE-)").expect("generated pattern"));
 static MODEL_79: LazyLock<regex::Regex> = LazyLock::new(|| {
@@ -12796,7 +12587,6 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_74);
     LazyLock::force(&MODEL_75);
     LazyLock::force(&MODEL_76);
-    LazyLock::force(&MODEL_77);
     LazyLock::force(&MODEL_78);
     LazyLock::force(&MODEL_79);
     LazyLock::force(&MODEL_8);
