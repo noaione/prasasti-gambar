@@ -73,11 +73,11 @@ LOCAL_FIXTURES = {
         "bytes": "281",
     },
 }
-DEFERRED = ("Composite:FocalLength35efl",)
+DEFERRED: tuple[str, ...] = ()
 # the IFD0 thumbnail the reference rebuilds as a TIFF, and the maker-note
 # and lens composites, are not built yet
 DNG_DEFERRED = (
-    *DEFERRED,
+    "Composite:FocalLength35efl",
     *(
         f"Composite:{name}"
         for name in (
@@ -1278,7 +1278,7 @@ def scenarios() -> list[Scenario]:
                     ),
                 ),
                 ("inx", ("File:", "XMP:", "ExifTool:Warning")),
-                ("xml", ("File:", "XMP:XMP-rdf:", "ExifTool:Warning")),
+                ("xml", ("File:", "XMP:XMP-rdf:", "Composite:", "ExifTool:Warning")),
             )
             for mode in ("numeric", "display")
         ],
@@ -1300,7 +1300,7 @@ def scenarios() -> list[Scenario]:
                 f"{stem}.jpg",
                 f"jpeg-grouped-{mode}",
                 include=("XMP:", "ExifTool:Warning"),
-                exclude=(*DEFERRED, "ExifTool:Warning") if stem == "Google" else DEFERRED,
+                exclude=DEFERRED,
                 metadata="XMP",
             )
             for stem in (
@@ -1308,8 +1308,18 @@ def scenarios() -> list[Scenario]:
                 "ExifTool",
                 "ExtendedXMP",
                 "MWG",
-                "Google",
                 "PhotoMechanic",
+            )
+            for mode in ("numeric", "display")
+        ),
+        *(
+            scenario_read(
+                f"jpeg-xmp-google-{mode}",
+                "Google.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("XMP:", "Composite:", "ExifTool:Warning"),
+                exclude=(*DEFERRED, "ExifTool:Warning"),
+                metadata="XMP",
             )
             for mode in ("numeric", "display")
         ),
@@ -1569,7 +1579,7 @@ def scenarios() -> list[Scenario]:
                 f"xmp-sidecar-{stem.lower()}-{mode}",
                 f"{stem}.xmp",
                 f"jpeg-grouped-{mode}",
-                include=("File:", "XMP:", "ExifTool:Warning"),
+                include=("File:", "XMP:", "Composite:", "ExifTool:Warning"),
                 metadata="XMP",
             )
             for stem, mode in SIDECARS

@@ -20,6 +20,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
     let group = match value["group"].as_str() {
         None => return Ok(TagSelector::named(name)),
         Some("File") => Group::File,
+        Some("System") => Group::System,
         Some("DICOM") => Group::Dicom,
         Some("ITC") => Group::Itc,
         Some("XML") => Group::Xml,
