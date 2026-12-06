@@ -128,6 +128,15 @@ pub(super) fn exposure_time(seconds: f64) -> String {
     crate::xmp::print_exposure_time(seconds)
 }
 
+/// `PrintFNumber`: one decimal, two below 1.0; zero and below as they are.
+pub(super) fn print_fnumber(value: f64) -> String {
+    match value {
+        value if value > 0.0 && value < 1.0 => format!("{value:.2}"),
+        value if value > 0.0 => format!("{value:.1}"),
+        value => crate::number::perl(value),
+    }
+}
+
 /// A dash before the last four digits, as `118-1861`.
 pub(super) fn file_number(number: i64) -> String {
     let digits = number.to_string();

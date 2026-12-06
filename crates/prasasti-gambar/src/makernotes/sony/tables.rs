@@ -3,7 +3,9 @@
 use std::sync::LazyLock;
 
 use super::decipher;
-use crate::makernotes::convert::{compensation_display, plus_sign, word_string};
+use crate::makernotes::convert::{
+    compensation_display, exposure_time, plus_sign, print_fnumber, word_string,
+};
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, whole};
 use crate::number::perl;
 use crate::{ByteOrder, Value};
@@ -1405,12 +1407,20 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.u16(2) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("FNumber", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // HighSpeedSync
     if let Some(v) = r.u16(4) {
@@ -1529,7 +1539,12 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("ISOSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.0}", value)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("ISOSetting", v).set_value(value).set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u16(48) {
@@ -1629,12 +1644,22 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ShutterSpeedSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ShutterSpeedSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ApertureSetting
     if let Some(v) = r.u16(96) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("ApertureSetting", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("ApertureSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u16(120) {
@@ -1716,11 +1741,13 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FolderNumber
     if let Some(v) = r.u16(308).map(|v| v & 1023) {
-        out.add("FolderNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
+        out.add("FolderNumber", v).set_print(printed);
     }
     // ImageNumber
     if let Some(v) = r.u16(310).map(|v| v & 16383) {
-        out.add("ImageNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
+        out.add("ImageNumber", v).set_print(printed);
     }
 }
 
@@ -1732,12 +1759,20 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.u16(2) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("FNumber", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // HighSpeedSync
     if let Some(v) = r.u16(4) {
@@ -1850,7 +1885,12 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("ISOSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.0}", value)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("ISOSetting", v).set_value(value).set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u16(44) {
@@ -1911,12 +1951,22 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ShutterSpeedSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ShutterSpeedSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ApertureSetting
     if let Some(v) = r.u16(82) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("ApertureSetting", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("ApertureSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u16(120) {
@@ -2006,12 +2056,22 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ShutterSpeedSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ShutterSpeedSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ApertureSetting
     if let Some(v) = r.u8(1) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("ApertureSetting", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("ApertureSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u8(2) {
@@ -2301,13 +2361,15 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u32(276).map(|v| (v & 16760832) >> 14)
     {
-        out.add("FolderNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
+        out.add("FolderNumber", v).set_print(printed);
     }
     // ImageNumber
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u32(276).map(|v| v & 16383)
     {
-        out.add("ImageNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
+        out.add("ImageNumber", v).set_print(printed);
     }
     // ShotNumberSincePowerUp2
     if !MODEL_8.is_match(cx.model)
@@ -2375,13 +2437,15 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(788).map(|v| v & 16383)
     {
-        out.add("ImageNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
+        out.add("ImageNumber", v).set_print(printed);
     }
     // FolderNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(790).map(|v| v & 1023)
     {
-        out.add("FolderNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
+        out.add("FolderNumber", v).set_print(printed);
     }
     // LensE-mountVersion
     if MODEL_14.is_match(cx.model)
@@ -2409,13 +2473,15 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(1024).map(|v| v & 16383)
     {
-        out.add("ImageNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
+        out.add("ImageNumber", v).set_print(printed);
     }
     // FolderNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(1026).map(|v| v & 1023)
     {
-        out.add("FolderNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
+        out.add("FolderNumber", v).set_print(printed);
     }
 }
 
@@ -2425,7 +2491,10 @@ pub(super) fn extra_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // BatteryTemperature
     if let Some(v) = r.u8(1) {
         let value = ((v as f64) - 32.0) / 1.8;
-        out.add("BatteryTemperature", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("BatteryTemperature", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BatteryUnknown
     if let Some(v) = r.bytes(2, 4)
@@ -2487,7 +2556,10 @@ pub(super) fn extra_info3(r: Block, cx: &mut Context, out: &mut Tags) {
     // BatteryTemperature
     if let Some(v) = r.u8(2) {
         let value = ((v as f64) - 32.0) / 1.8;
-        out.add("BatteryTemperature", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("BatteryTemperature", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BatteryLevel
     if let Some(v) = r.u8(4) {
@@ -2499,14 +2571,20 @@ pub(super) fn extra_info3(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u16(6)
     {
         let value = v as f64 / 128.0;
-        out.add("BatteryVoltage1", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("BatteryVoltage1", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BatteryVoltage2
     if !MODEL_15.is_match(cx.model)
         && let Some(v) = r.u16(8)
     {
         let value = v as f64 / 128.0;
-        out.add("BatteryVoltage2", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("BatteryVoltage2", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ImageStabilization
     if !MODEL_15.is_match(cx.model)
@@ -2725,7 +2803,12 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("ISOSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.0}", value)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("ISOSetting", v).set_value(value).set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(111) {
@@ -2734,7 +2817,12 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("ISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.0}", value)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("ISO", v).set_value(value).set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u8(119) {
@@ -3920,7 +4008,14 @@ pub(super) fn tag2010a(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4414) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4416) {
@@ -4034,7 +4129,14 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4414) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4416) {
@@ -4165,7 +4267,14 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4378) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4380) {
@@ -4285,7 +4394,14 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4502) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4504) {
@@ -4399,7 +4515,14 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4466) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4468) {
@@ -4617,7 +4740,14 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4138) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4140) {
@@ -4747,7 +4877,14 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(546) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(548) {
@@ -4933,7 +5070,14 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(546) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(548) {
@@ -5125,7 +5269,14 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(535) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(537) {
@@ -5438,7 +5589,14 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyFNumber
     if let Some(v) = r.u16(60) {
@@ -5606,7 +5764,14 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyFNumber
     if let Some(v) = r.u16(72) {
@@ -5767,7 +5932,14 @@ pub(super) fn tag9050c(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyFNumber
     if let Some(v) = r.u16(72) {
@@ -5789,7 +5961,14 @@ pub(super) fn tag9050c(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyFNumber
     if let Some(v) = r.u16(104) {
@@ -5832,7 +6011,14 @@ pub(super) fn tag9050d(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyFNumber
     if !MODEL_51.is_match(cx.model)
@@ -5899,11 +6085,20 @@ pub(super) fn tag9400b(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // SonyImageHeight
     if let Some(v) = r.u16(63) {
-        out.add("SonyImageHeight", v);
+        let printed = if (v as f64) > 0.0 {
+            perl(8.0 * (v as f64))
+        } else {
+            "n.a.".to_owned()
+        };
+        out.add("SonyImageHeight", v).set_print(printed);
     }
     // ModelReleaseYear
     if let Some(v) = r.u8(70) {
-        out.add("ModelReleaseYear", v);
+        let printed = format!(
+            "20{}",
+            crate::number::precision_int((v as f64).trunc() as i64, 2)
+        );
+        out.add("ModelReleaseYear", v).set_print(printed);
     }
 }
 
@@ -5955,7 +6150,15 @@ pub(super) fn tag9400c(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_108.is_match(cx.model)
         && let Some(v) = r.u8(83)
     {
-        out.add("ModelReleaseYear", v);
+        let printed = if (v as f64) == 255.0 {
+            "n/a".to_owned()
+        } else {
+            format!(
+                "20{}",
+                crate::number::precision_int((v as f64).trunc() as i64, 2)
+            )
+        };
+        out.add("ModelReleaseYear", v).set_print(printed);
     }
     // ShutterType
     if MODEL_109.is_match(cx.model)
@@ -6046,7 +6249,8 @@ pub(super) fn tag9404a(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_16.is_match(cx.model)
         && let Some(v) = r.u16(25)
     {
-        out.add("LensZoomPosition", v);
+        let printed = format!("{:.0}%", (v as f64) / 10.24);
+        out.add("LensZoomPosition", v).set_print(printed);
     }
 }
 
@@ -6065,7 +6269,8 @@ pub(super) fn tag9404b(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_57.is_match(cx.model)
         && let Some(v) = r.u16(30)
     {
-        out.add("LensZoomPosition", v);
+        let printed = format!("{:.0}%", (v as f64) / 10.24);
+        out.add("LensZoomPosition", v).set_print(printed);
     }
     // FocusPosition2
     if MODEL_57.is_match(cx.model)
@@ -6168,7 +6373,14 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(10) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyExposureTime2
     if let Some(v) = r.u16(14) {
@@ -6177,11 +6389,23 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime2", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime2", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.rational32u(16) {
-        out.add("ExposureTime", v);
+        let printed = if (v.as_f64()) != 0.0 {
+            exposure_time(v.as_f64())
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v).set_print(printed);
     }
     // SonyFNumber
     if !MODEL_113.is_match(cx.model)
@@ -6302,7 +6526,8 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_114.is_match(cx.model)
         && let Some(v) = r.u16(834)
     {
-        out.add("LensZoomPosition", v);
+        let printed = format!("{:.0}%", (v as f64) / 10.24);
+        out.add("LensZoomPosition", v).set_print(printed);
     }
     // VignettingCorrParams
     if MODEL_115.is_match(cx.model)
@@ -6314,7 +6539,8 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_116.is_match(cx.model)
         && let Some(v) = r.u16(846)
     {
-        out.add("LensZoomPosition", v);
+        let printed = format!("{:.0}%", (v as f64) / 10.24);
+        out.add("LensZoomPosition", v).set_print(printed);
     }
     // VignettingCorrParams
     if MODEL_117.is_match(cx.model)
@@ -6326,7 +6552,8 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_118.is_match(cx.model)
         && let Some(v) = r.u16(858)
     {
-        out.add("LensZoomPosition", v);
+        let printed = format!("{:.0}%", (v as f64) / 10.24);
+        out.add("LensZoomPosition", v).set_print(printed);
     }
     // VignettingCorrParams
     if MODEL_119.is_match(cx.model)
@@ -6376,7 +6603,10 @@ pub(super) fn tag9406(r: Block, cx: &mut Context, out: &mut Tags) {
     // BatteryTemperature
     if let Some(v) = r.u8(5) {
         let value = ((v as f64) - 32.0) / 1.8;
-        out.add("BatteryTemperature", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("BatteryTemperature", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BatteryLevelGrip1
     if let Some(v) = r.u8(6)
@@ -6511,7 +6741,14 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
     // StopsAboveBaseISO
     if let Some(v) = r.u16(6) {
         let value = 16.0 - (v as f64) / 256.0;
-        out.add("StopsAboveBaseISO", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:.1}", value)
+        } else {
+            perl(value)
+        };
+        out.add("StopsAboveBaseISO", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyExposureTime2
     if let Some(v) = r.u16(10) {
@@ -6520,11 +6757,23 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("SonyExposureTime2", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("SonyExposureTime2", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.rational32u(12) {
-        out.add("ExposureTime", v);
+        let printed = if (v.as_f64()) != 0.0 {
+            exposure_time(v.as_f64())
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v).set_print(printed);
     }
     // SonyFNumber2
     if let Some(v) = r.u16(16) {

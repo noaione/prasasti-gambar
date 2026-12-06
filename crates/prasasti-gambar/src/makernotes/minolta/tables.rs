@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use crate::makernotes::convert::{
     compensation_display, distance_display, exposure_time, minolta_white_balance, packed_date,
-    print_fraction, print_parameter,
+    print_fnumber, print_fraction, print_parameter,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, whole};
 use crate::number::perl;
@@ -719,12 +719,22 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
         } else {
             0.0
         };
-        out.add("ShutterSpeedSetting", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ShutterSpeedSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ApertureSetting
     if let Some(v) = r.u16(14) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("ApertureSetting", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("ApertureSetting", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u16(16) {
@@ -733,12 +743,20 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
         } else {
             0.0
         };
-        out.add("ExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.u16(18) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
-        out.add("FNumber", v).set_value(value);
+        let printed = print_fnumber(value);
+        out.add("FNumber", v).set_value(value).set_print(printed);
     }
     // DriveMode2
     if let Some(v) = r.u16(20) {
@@ -1518,7 +1536,14 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             0.0
         };
-        out.add("ExposureTime", v).set_value(value);
+        let printed = if value != 0.0 {
+            exposure_time(value)
+        } else {
+            "Bulb".to_owned()
+        };
+        out.add("ExposureTime", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(18874) {
@@ -1531,7 +1556,14 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // FocusDistance
     if let Some(v) = r.u8(18875) {
         let value = 2.0_f64.powf(((v as f64) - 126.0) / 16.0);
-        out.add("FocusDistance", v).set_value(value);
+        let printed = if value > 266.0 {
+            "inf".to_owned()
+        } else {
+            format!("{:.2} m", value)
+        };
+        out.add("FocusDistance", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(18877) {

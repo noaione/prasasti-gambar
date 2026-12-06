@@ -153,6 +153,12 @@ pub(crate) fn numify(text: &str) -> f64 {
     0.0
 }
 
+/// Perl's `%.Nd`: at least `digits` digits, zero-padded after the sign.
+pub(crate) fn precision_int(value: i64, digits: usize) -> String {
+    let sign = if value < 0 { "-" } else { "" };
+    format!("{sign}{:0digits$}", value.unsigned_abs())
+}
+
 #[cfg(test)]
 mod tests {
     use super::perl;

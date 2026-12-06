@@ -548,7 +548,10 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.i16(32)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // LiveViewShooting
     if let Some(v) = r.i16(38) {

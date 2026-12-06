@@ -597,7 +597,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 && v != 65535
             {
                 let value = v as f64 / 10.0;
-                out.add("ManometerPressure", e.value()).set_value(value);
+                let printed = format!("{:.1} kPa", value);
+                out.add("ManometerPressure", e.value())
+                    .set_value(value)
+                    .set_print(printed);
             }
         }
         0x0089 => {

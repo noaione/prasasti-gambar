@@ -286,7 +286,8 @@ pub(super) fn main(r: Block, cx: &mut Context, out: &mut Tags) {
             }
             1026 => {
                 if let Some(v) = r.f32(0) {
-                    out.add("ExposureCompensation", v);
+                    let printed = format!("{:.3}", v);
+                    out.add("ExposureCompensation", v).set_print(printed);
                 }
             }
             1027 => {

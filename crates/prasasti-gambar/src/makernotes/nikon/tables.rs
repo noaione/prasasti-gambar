@@ -753,7 +753,12 @@ pub(super) fn af_tune(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // AFFineTuneIndex
     if let Some(v) = r.u8(1) {
-        out.add("AFFineTuneIndex", v);
+        let printed = if (v as f64) == 255.0 {
+            "n/a".to_owned()
+        } else {
+            v.to_string()
+        };
+        out.add("AFFineTuneIndex", v).set_print(printed);
     }
     // AFFineTuneAdj
     if let Some(v) = r.i8(2) {
@@ -1121,11 +1126,13 @@ pub(super) fn file_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // DirectoryNumber
     if let Some(v) = r.u16(6) {
-        out.add("DirectoryNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
+        out.add("DirectoryNumber", v).set_print(printed);
     }
     // FileNumber
     if let Some(v) = r.u16(8) {
-        out.add("FileNumber", v);
+        let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
+        out.add("FileNumber", v).set_print(printed);
     }
 }
 
@@ -1178,7 +1185,14 @@ pub(super) fn flash_info0100(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(10) {
@@ -1231,7 +1245,14 @@ pub(super) fn flash_info0100(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(17) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(17) {
@@ -1246,7 +1267,14 @@ pub(super) fn flash_info0100(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(18) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(18) {
@@ -1308,7 +1336,14 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(10) {
@@ -1367,7 +1402,14 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(18) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(18) {
@@ -1382,7 +1424,14 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(19) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(19) {
@@ -1397,7 +1446,14 @@ pub(super) fn flash_info0102(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(20) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupCOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupCOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(20) {
@@ -1459,7 +1515,14 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(10) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(10) {
@@ -1517,7 +1580,14 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(19) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(19) {
@@ -1532,7 +1602,14 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(20) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(20) {
@@ -1547,7 +1624,14 @@ pub(super) fn flash_info0103(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(21) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupCOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupCOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(21) {
@@ -1678,7 +1762,14 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_control_mode >= 6.0 {
         if let Some(v) = r.u8(39) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(39) {
@@ -1694,7 +1785,14 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(40) {
@@ -1709,7 +1807,14 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 96.0 {
         if let Some(v) = r.u8(41) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(41) {
@@ -1724,7 +1829,14 @@ pub(super) fn flash_info0106(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupCOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupCOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(42) {
@@ -1818,7 +1930,14 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(40) {
@@ -1833,7 +1952,14 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(41) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(41) {
@@ -1848,7 +1974,14 @@ pub(super) fn flash_info0107(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupCOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupCOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(42) {
@@ -1959,7 +2092,14 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(33)
     {
         let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value > 0.99 {
+            "Full".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashIlluminationPattern
     if let Some(v) = r.u8(37) {
@@ -1975,7 +2115,14 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_a_control_mode >= 6.0 {
         if let Some(v) = r.u8(40) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupAOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupAOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(40) {
@@ -1990,7 +2137,14 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_b_control_mode >= 6.0 {
         if let Some(v) = r.u8(41) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupBOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupBOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(41) {
@@ -2005,7 +2159,14 @@ pub(super) fn flash_info0300(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.flash_group_c_control_mode >= 6.0 {
         if let Some(v) = r.u8(42) {
             let value = 2.0_f64.powf((0.0 - (v as f64)) / 6.0);
-            out.add("FlashGroupCOutput", v).set_value(value);
+            let printed = if value > 0.99 {
+                "Full".to_owned()
+            } else {
+                format!("{:.0}%", value * 100.0)
+            };
+            out.add("FlashGroupCOutput", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else {
         if let Some(v) = r.i8(42) {
@@ -3259,7 +3420,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("DeletedImageCount", e.value());
         }
         0x00a7 => {
-            out.add("ShutterCount", e.value());
+            if let Some(v) = e.int() {
+                let printed = if (v as f64) == 4294965247.0 {
+                    "n/a".to_owned()
+                } else {
+                    v.to_string()
+                };
+                out.add("ShutterCount", e.value()).set_print(printed);
+            }
         }
         0x00a8 => {
             if BYTES_57.is_match(e.block.data()) {
@@ -3593,7 +3761,14 @@ pub(super) fn picture_control(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ToningSaturation
     if let Some(v) = r.u8(57) {
         let value = v as f64 - 128.0;
-        out.add("ToningSaturation", v).set_value(value);
+        let printed = if value == 127.0 {
+            "n/a".to_owned()
+        } else {
+            perl(value)
+        };
+        out.add("ToningSaturation", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -5035,19 +5210,39 @@ pub(super) fn nikon_capture_picture_ctrl(r: Block, _cx: &mut Context, out: &mut 
     }
     // SharpeningAdj
     if let Some(v) = r.u8(43) {
-        out.add("SharpeningAdj", v);
+        let value = if (v as f64) != 0.0 {
+            perl((v as f64) - 128.0)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("SharpeningAdj", v).set_value(value);
     }
     // ContrastAdj
     if let Some(v) = r.u8(44) {
-        out.add("ContrastAdj", v);
+        let value = if (v as f64) != 0.0 {
+            perl((v as f64) - 128.0)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("ContrastAdj", v).set_value(value);
     }
     // BrightnessAdj
     if let Some(v) = r.u8(45) {
-        out.add("BrightnessAdj", v);
+        let value = if (v as f64) != 0.0 {
+            perl((v as f64) - 128.0)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("BrightnessAdj", v).set_value(value);
     }
     // SaturationAdj
     if let Some(v) = r.u8(46) {
-        out.add("SaturationAdj", v);
+        let value = if (v as f64) != 0.0 {
+            perl((v as f64) - 128.0)
+        } else {
+            "Auto".to_owned()
+        };
+        out.add("SaturationAdj", v).set_value(value);
     }
     // HueAdj
     if let Some(v) = r.u8(47) {

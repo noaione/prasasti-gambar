@@ -664,7 +664,7 @@ def rust_float(value: float) -> str:
     return shown if "." in shown or "e" in shown else f"{shown}.0"
 
 
-def arithmetic(source: str, n: str) -> str | None:
+def arithmetic(source: str, n: str, truth: bool = False) -> str | None:
     """A Perl numeric expression of `$val` as a Rust f64 expression, or None.
 
     Covers numbers, `$val`, `+ - * / **`, comparisons, `and`/`&&`, `? :`
@@ -792,9 +792,105 @@ def arithmetic(source: str, n: str) -> str | None:
         node = ternary()
         if peek() is not None:
             return None
-        return bare(as_num(node))
+        return as_bool(node) if truth else bare(as_num(node))
     except ValueError:
         return None
+
+
+def split_ternary(source: str) -> tuple[str, str, str] | None:
+    """`a ? b : c` at the top level, outside quotes and parentheses."""
+    depth, quote, marks = 0, None, []
+    for index, char in enumerate(source):
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and char in "?:" and source[index - 1 : index + 1] != "::":
+            if char == ":" and source[index + 1 : index + 2] == ":":
+                continue
+            marks.append((char, index))
+    if [mark for mark, _ in marks] != ["?", ":"]:
+        return None
+    (_, ask), (_, colon) = marks
+    return (
+        source[:ask].strip(),
+        source[ask + 1 : colon].strip(),
+        source[colon + 1 :].strip(),
+    )
+
+
+def printf(spec: str, argument: str) -> tuple[str, str] | None:
+    """A Perl `%` conversion of an f64 expression as a Rust placeholder
+    and its argument."""
+    m = re.fullmatch(r"%(\d*)(?:\.(\d+))?([dfx])", spec)
+    if m is None:
+        return None
+    width, precision, kind = m[1], m[2], m[3]
+    align = f">{width}" if width else ""
+    if kind == "f":
+        return f"{{:{align}.{precision or 6}}}", argument
+    receiver = argument if re.fullmatch(r"\w+", argument) else f"({argument})"
+    whole = f"{receiver}.trunc() as i64"
+    if kind == "x":
+        return (f"{{:0{precision}x}}" if precision else "{:x}"), whole
+    if precision:
+        whole = f"crate::number::precision_int({whole}, {precision})"
+    return f"{{:{align}}}" if align else "{}", whole
+
+
+def print_text(source: str, var: str, kind: str) -> str | None:
+    """A Perl print expression of `$val` as Rust that makes a String.
+
+    Handles `cond ? a : b` around sprintf with one conversion, `$val`,
+    string literals, interpolated `"... $val ..."` and the EXIF exposure
+    time and F-number printers.
+    """
+    forms = views(var, kind)
+    number_of = forms.get("$N")
+    if parts := split_ternary(source):
+        if number_of is None:
+            return None
+        test = arithmetic(parts[0], number_of, truth=True)
+        yes, no = (print_text(part, var, kind) for part in parts[1:])
+        if None in (test, yes, no):
+            return None
+        return f"if {test} {{ {yes} }} else {{ {no} }}"
+    if source == "$val":
+        value = shown(var, kind)
+        return value if value.startswith("perl(") else f"{value}.to_string()"
+    if m := re.fullmatch(r'"([^"$@\\]*)"', source):
+        return f"{text(m[1])}.to_owned()"
+    if m := re.fullmatch(r'"([^"$@\\{}]*)\$val([^"$@\\{}\[]*)"', source):
+        return f'format!("{m[1]}{{}}{m[2]}", {shown(var, kind)})'
+    if number_of is None:
+        return None
+    if source == "Image::ExifTool::Exif::PrintExposureTime($val)":
+        return f"exposure_time({number_of})"
+    if source == "Image::ExifTool::Exif::PrintFNumber($val)":
+        return f"print_fnumber({number_of})"
+    m = re.fullmatch(r'sprintf\( ?"([^"$@\\]*)" ?, ?(.+)\)', source)
+    if m is None:
+        expression = arithmetic(source, number_of)
+        return expression and f"perl({expression})"
+    fields = re.findall(r"%(?!%)\d*(?:\.\d+)?[a-zA-Z]", m[1])
+    argument = arithmetic(m[2], number_of)
+    if len(fields) != 1 or argument is None:
+        return None
+    converted = printf(fields[0], argument)
+    if converted is None:
+        return None
+    placeholder, argument = converted
+    before, after = (
+        part.replace("%%", "%").replace("{", "{{").replace("}", "}}")
+        for part in m[1].split(fields[0], 1)
+    )
+    if placeholder == "{}" and not before and not after:
+        return argument if argument.startswith("crate::") else f"{argument}.to_string()"
+    return f'format!("{before}{placeholder}{after}", {argument})'
 
 
 def views(var: str, kind: str) -> dict[str, str]:
@@ -1539,6 +1635,8 @@ class Generator:
             and (expression := arithmetic(source, forms["$N"]))
         ):
             return Value(target, "num", lets=[f"let {target} = {expression};"])
+        if expression := print_text(source, value.var, value.kind):
+            return Value(target, "text", lets=[f"let {target} = {expression};"])
         self.note("Conv", f"{phase} {source}")
         return None
 

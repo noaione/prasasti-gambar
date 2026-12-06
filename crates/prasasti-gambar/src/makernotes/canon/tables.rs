@@ -405,7 +405,10 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -818,7 +821,10 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -1166,7 +1172,10 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -1298,7 +1307,10 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(29)
@@ -1815,7 +1827,10 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.i8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.i8(39) {
@@ -2137,7 +2152,10 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(27)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(30)
@@ -5329,11 +5347,23 @@ pub(super) fn color_data10(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
         };
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value == 255.0 {
+            "Strobe or Misfire".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1332) {
-        out.add("FlashBatteryLevel", v);
+        let printed = if (v as f64) != 0.0 {
+            format!("{:.2}V", (v as f64) * 5.0 / 186.0)
+        } else {
+            "n/a".to_owned()
+        };
+        out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // NormalWhiteLevel
     if let Some(v) = r.u16(1620)
@@ -6256,11 +6286,23 @@ pub(super) fn color_data12(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
         };
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value == 255.0 {
+            "Strobe or Misfire".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1032) {
-        out.add("FlashBatteryLevel", v);
+        let printed = if (v as f64) != 0.0 {
+            format!("{:.2}V", (v as f64) * 5.0 / 186.0)
+        } else {
+            "n/a".to_owned()
+        };
+        out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // NormalWhiteLevel
     if let Some(v) = r.u16(1320)
@@ -6706,11 +6748,23 @@ pub(super) fn color_data3(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
         };
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value == 255.0 {
+            "Strobe or Misfire".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1170) {
-        out.add("FlashBatteryLevel", v);
+        let printed = if (v as f64) != 0.0 {
+            format!("{:.2}V", (v as f64) * 5.0 / 186.0)
+        } else {
+            "n/a".to_owned()
+        };
+        out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // ColorTempFlashData
     if let Some(v) = r.i16(1172) {
@@ -6744,11 +6798,23 @@ pub(super) fn color_data4(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
         };
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value == 255.0 {
+            "Strobe or Misfire".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(1240) {
-        out.add("FlashBatteryLevel", v);
+        let printed = if (v as f64) != 0.0 {
+            format!("{:.2}V", (v as f64) * 5.0 / 186.0)
+        } else {
+            "n/a".to_owned()
+        };
+        out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // RawMeasuredRGGB
     if let Some(v) = r.values(1280, 4, 4, Block::u32) {
@@ -7519,11 +7585,23 @@ pub(super) fn color_data7(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (((v as f64) - 200.0) / 16.0 * 2.0_f64.ln()).exp()
         };
-        out.add("FlashOutput", v).set_value(value);
+        let printed = if value == 255.0 {
+            "Strobe or Misfire".to_owned()
+        } else {
+            format!("{:.0}%", value * 100.0)
+        };
+        out.add("FlashOutput", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashBatteryLevel
     if let Some(v) = r.i16(818) {
-        out.add("FlashBatteryLevel", v);
+        let printed = if (v as f64) != 0.0 {
+            format!("{:.2}V", (v as f64) * 5.0 / 186.0)
+        } else {
+            "n/a".to_owned()
+        };
+        out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // RawMeasuredRGGB
     if cx.state.color_data_version == 10.0
@@ -8777,7 +8855,10 @@ pub(super) fn file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.i16(32)
     {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        out.add("MacroMagnification", v).set_value(value);
+        let printed = format!("{:.1}x", value);
+        out.add("MacroMagnification", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // LiveViewShooting
     if let Some(v) = r.i16(38) {
@@ -8866,7 +8947,8 @@ pub(super) fn firmware_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // MPUVersion
     if let Some(v) = r.u32(8) {
-        out.add("MPUVersion", v);
+        let value = format!("{:x}", (v as f64).trunc() as i64);
+        out.add("MPUVersion", v).set_value(value);
     }
     // LensFirmwareVersion
     if let Some(v) = r.u32(20)
@@ -9743,7 +9825,8 @@ pub(super) fn movie_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FrameRate
     if let Some(v) = r.rational32u(12) {
-        out.add("FrameRate", v);
+        let printed = perl(((v.as_f64()) * 1000.0 + 0.5).trunc() / 1000.0);
+        out.add("FrameRate", v).set_print(printed);
     }
     // Duration
     if let Some(v) = r.u32(212) {

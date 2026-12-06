@@ -1668,9 +1668,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x1001 => {
             if let Some(v) = e.rational() {
                 let value = 100.0 * 2.0_f64.powf((v.as_f64()) - 5.0);
+                let printed = perl((value * 100.0 + 0.5).trunc() / 100.0);
                 out.add("ISOValue", e.value())
                     .set_priority(0)
-                    .set_value(value);
+                    .set_value(value)
+                    .set_print(printed);
             }
         }
         0x1002 => {

@@ -107,7 +107,12 @@ pub(super) fn ae_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // AEApertureSteps
     if let Some(v) = r.u8(8) {
-        out.add("AEApertureSteps", v);
+        let printed = if (v as f64) == 255.0 {
+            "n/a".to_owned()
+        } else {
+            v.to_string()
+        };
+        out.add("AEApertureSteps", v).set_print(printed);
     }
     // AEMaxAperture
     if let Some(v) = r.u8(9) {
@@ -165,7 +170,12 @@ pub(super) fn ae_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // LevelIndicator
     if let Some(v) = r.u8(21) {
-        out.add("LevelIndicator", v);
+        let printed = if (v as f64) == 90.0 {
+            "n/a".to_owned()
+        } else {
+            v.to_string()
+        };
+        out.add("LevelIndicator", v).set_print(printed);
     }
 }
 
@@ -209,7 +219,12 @@ pub(super) fn ae_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // AEApertureSteps
     if let Some(v) = r.u8(11) {
-        out.add("AEApertureSteps", v);
+        let printed = if (v as f64) == 255.0 {
+            "n/a".to_owned()
+        } else {
+            v.to_string()
+        };
+        out.add("AEApertureSteps", v).set_print(printed);
     }
     // SceneMode
     if let Some(v) = r.u8(15) {
@@ -455,7 +470,8 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_0.is_match(cx.model)
         && let Some(v) = r.u8(545).map(|v| (v & 112) >> 4)
     {
-        out.add("AFCSensitivity", v);
+        let printed = perl(5.0 - (v as f64));
+        out.add("AFCSensitivity", v).set_print(printed);
     }
     // SubjectRecognition
     if MODEL_0.is_match(cx.model)
@@ -579,7 +595,10 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if MODEL_7.is_match(cx.model) && !MODEL_8.is_match(cx.model) {
         if let Some(v) = r.u16(2) {
             let value = v as f64 / 100.0;
-            out.add("BodyBatteryVoltage1", v).set_value(value);
+            let printed = format!("{:.2} V", value);
+            out.add("BodyBatteryVoltage1", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else if MODEL_0.is_match(cx.model)
         && let Some(v) = r.u8(2)
@@ -610,13 +629,19 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
     } else if MODEL_7.is_match(cx.model) && !MODEL_8.is_match(cx.model) {
         if let Some(v) = r.u16(4) {
             let value = v as f64 / 100.0;
-            out.add("BodyBatteryVoltage2", v).set_value(value);
+            let printed = format!("{:.2} V", value);
+            out.add("BodyBatteryVoltage2", v)
+                .set_value(value)
+                .set_print(printed);
         }
     } else if MODEL_0.is_match(cx.model)
         && let Some(v) = r.u32(4)
     {
         let value = v as f64 * 4e-08 + 0.27219;
-        out.add("BodyBatteryVoltage", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("BodyBatteryVoltage", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // GripBatteryADLoad
     if MODEL_11.is_match(cx.model)
@@ -629,14 +654,20 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u16(6)
     {
         let value = v as f64 / 100.0;
-        out.add("BodyBatteryVoltage3", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("BodyBatteryVoltage3", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // BodyBatteryVoltage4
     if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u16(8)
     {
         let value = v as f64 / 100.0;
-        out.add("BodyBatteryVoltage4", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("BodyBatteryVoltage4", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // GripBatteryState
     if MODEL_0.is_match(cx.model)
@@ -656,7 +687,10 @@ pub(super) fn battery_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u32(18)
     {
         let value = v as f64 * 4e-08 + 0.27219;
-        out.add("GripBatteryVoltage", v).set_value(value);
+        let printed = format!("{:.2} V", value);
+        out.add("GripBatteryVoltage", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -2196,13 +2230,15 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(1)
         && out.unknown
     {
-        out.add("LensKind", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LensKind", v).set_print(printed);
     }
     // LC1
     if let Some(v) = r.u8(2)
         && out.unknown
     {
-        out.add("LC1", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC1", v).set_print(printed);
     }
     // MinFocusDistance
     if let Some(v) = r.u8(3).map(|v| (v & 248) >> 3) {
@@ -2218,31 +2254,36 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(4)
         && out.unknown
     {
-        out.add("LC3", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC3", v).set_print(printed);
     }
     // LC4
     if let Some(v) = r.u8(5)
         && out.unknown
     {
-        out.add("LC4", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC4", v).set_print(printed);
     }
     // LC5
     if let Some(v) = r.u8(6)
         && out.unknown
     {
-        out.add("LC5", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC5", v).set_print(printed);
     }
     // LC6
     if let Some(v) = r.u8(7)
         && out.unknown
     {
-        out.add("LC6", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC6", v).set_print(printed);
     }
     // LC7
     if let Some(v) = r.u8(8)
         && out.unknown
     {
-        out.add("LC7", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC7", v).set_print(printed);
     }
     // LensFocalLength, LC8
     if !MODEL_16.is_match(cx.model) {
@@ -2258,7 +2299,8 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
         if let Some(v) = r.u8(9)
             && out.unknown
         {
-            out.add("LC8", v);
+            let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+            out.add("LC8", v).set_print(printed);
         }
     }
     // NominalMaxAperture
@@ -2281,19 +2323,22 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(11)
         && out.unknown
     {
-        out.add("LC10", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC10", v).set_print(printed);
     }
     // LC11
     if let Some(v) = r.u8(12)
         && out.unknown
     {
-        out.add("LC11", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC11", v).set_print(printed);
     }
     // LC12
     if let Some(v) = r.u8(13)
         && out.unknown
     {
-        out.add("LC12", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC12", v).set_print(printed);
     }
     // MaxAperture
     if cx.model != "K-5"
@@ -2310,13 +2355,15 @@ pub(super) fn lens_data(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(15)
         && out.unknown
     {
-        out.add("LC14", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC14", v).set_print(printed);
     }
     // LC15
     if let Some(v) = r.u8(16)
         && out.unknown
     {
-        out.add("LC15", v);
+        let printed = format!("0x{:02x}", (v as f64).trunc() as i64);
+        out.add("LC15", v).set_print(printed);
     }
 }
 
@@ -3697,14 +3744,20 @@ pub(super) fn temp_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.i16(12)
     {
         let value = v as f64 / 10.0;
-        out.add("SensorTemperature", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("SensorTemperature", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // SensorTemperature2
     if !MODEL_0.is_match(cx.model)
         && let Some(v) = r.i16(14)
     {
         let value = v as f64 / 10.0;
-        out.add("SensorTemperature2", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("SensorTemperature2", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature4
     if MODEL_15.is_match(cx.model)
@@ -3725,7 +3778,10 @@ pub(super) fn temp_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.i16(42)
     {
         let value = v as f64 / 10.0;
-        out.add("SensorTemperature", v).set_value(value);
+        let printed = format!("{:.1} C", value);
+        out.add("SensorTemperature", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
