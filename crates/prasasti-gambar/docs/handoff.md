@@ -57,6 +57,15 @@ At Stage 4 closeout, the full differential suite matched 620 cases, including
 Brotli and the MSF3 read and refusal cases. All 286 crate tests, five harness
 unit tests, Clippy, Ruff and Pyrefly passed.
 
+## milestone 5 in progress
+
+DICOM and ACR-NEMA cover five of the 18 applicable extensions. The differential
+suite checks the upstream DICOM image and synthetic fixtures for preamble-free
+ACR-NEMA, implicit little endian, explicit big endian and deflated DICOM.
+The fixtures also cover an undefined-length sequence, binary extraction and
+write refusal. Regenerate the pinned tag and UID tables with
+`tools/gen_dicom.pl` and the synthetic fixtures with `tools/mk_dicom_fixtures.py`.
+
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
 including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and
 `File:Comment` exclusions removed. All 246 crate tests, 5 harness unit tests,
@@ -421,7 +430,7 @@ Illustrator's PDF form) ports `ReadPDF`, `ProcessDict` and `WritePDF` in
 `src/formats/pdf/`: `object.rs` parses and writes objects, `filter.rs`
 decodes streams, `crypt.rs` is the security handler, and `write.rs` appends
 the incremental update.
-DICOM and FITS remain with medical and scientific formats. Test the ExifTool
+FITS remains with the scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.
 
 ### shared tag coverage still open

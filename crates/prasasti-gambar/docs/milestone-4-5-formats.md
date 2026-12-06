@@ -84,18 +84,20 @@ Milestone 4 inventories all remaining `W` (write) and `C` (create) non-camera ex
 
 Milestone 5 covers all remaining read-only extensions (162 total: 18 `applicable`, 144 `not applicable`), ordered alphabetically inside each applicability section.
 
+The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions.
+
 ### milestone 5 — applicable (18)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Apple Photos edit PLIST. |
-| `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | ACR-NEMA predecessor to DICOM. |
+| `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | Implemented. Reads preamble-free ACR-NEMA using the shared DICOM catalog. |
 | `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Capture One XML settings. |
 | `CZI` | `R--` | `CZI` | Zeiss Integrated Software RAW | microscopy / cryo-EM imaging | `applicable` |  |
-| `DC3` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Alias of DICM. |
-| `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Alias of DICM. |
-| `DIC` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Alias of DICM. |
-| `DICM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` |  |
+| `DC3` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
+| `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
+| `DIC` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
+| `DICM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Grouped numeric and display reads, binary extraction and read-only behavior verified against ExifTool 13.64. |
 | `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
 | `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Astronomical / scientific FITS image & header. |

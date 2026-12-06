@@ -20,6 +20,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
     let group = match value["group"].as_str() {
         None => return Ok(TagSelector::named(name)),
         Some("File") => Group::File,
+        Some("DICOM") => Group::Dicom,
         Some("IFD0") => Group::Ifd0,
         Some("IFD1") => Group::Ifd1,
         Some("ExifIFD") => Group::ExifIfd,
@@ -358,10 +359,18 @@ fn main() -> Result<(), Box<dyn Error>> {
                     let kind = metadata
                         .get(&TagSelector::named("FileType"))
                         .ok_or("missing raster type")?;
-                    eprintln!(
-                        "Error: Writing of {} files is not yet supported - {path}",
-                        kind.display_value()
-                    );
+                    let mut kind = kind.display_value();
+                    if kind == "DICOM" {
+                        kind = std::path::Path::new(path)
+                            .extension()
+                            .and_then(|extension| extension.to_str())
+                            .map(str::to_ascii_uppercase)
+                            .filter(|extension| {
+                                matches!(extension.as_str(), "ACR" | "DC3" | "DCM" | "DIC" | "DICM")
+                            })
+                            .unwrap_or_else(|| "DCM".to_owned());
+                    }
+                    eprintln!("Error: Writing of {kind} files is not yet supported - {path}");
                     serde_json::to_writer(io::stdout().lock(), &json!("rejected"))?;
                     return Ok(());
                 }

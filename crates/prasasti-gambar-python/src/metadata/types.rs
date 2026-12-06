@@ -43,6 +43,7 @@ const GROUPS: &[(&str, Group)] = &[
     ("mng", Group::Mng),
     ("radiance", Group::Radiance),
     ("openexr", Group::OpenExr),
+    ("dicom", Group::Dicom),
     ("gimp", Group::Gimp),
     ("miff", Group::Miff),
     ("psp", Group::Psp),

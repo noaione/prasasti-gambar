@@ -8,6 +8,7 @@ mod blocks;
 mod boxes;
 mod cr3;
 mod crw;
+mod dicom;
 pub(crate) mod flif;
 mod fpx;
 mod fpx_charsets;

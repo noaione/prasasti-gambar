@@ -30,10 +30,27 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
+TEST_DATA = "crates/metagambar/tests/data"
 LOCAL_FIXTURES = {
-    "crates/metagambar/tests/data/picture-sequence.msf3": {
+    f"{TEST_DATA}/picture-sequence.msf3": {
         "sha256": "68922faec1045426f7928d22a702c759da855710df285bb2e619579e726c5432",
         "bytes": "1068",
+    },
+    f"{TEST_DATA}/synthetic.acr": {
+        "sha256": "8821cba1ad38b3c79852a1dd646b90f92d35e97bc803bdfae66430ee3fa4717c",
+        "bytes": "212",
+    },
+    f"{TEST_DATA}/implicit-le.dcm": {
+        "sha256": "52e608f0b68e97cdaf596db266104e2bd10d0481cbb74f9de369123a98c725a4",
+        "bytes": "236",
+    },
+    f"{TEST_DATA}/explicit-be.dcm": {
+        "sha256": "dda6d6419a82ec8cb3a38876ae522da0a7dc8e2747b22a5ae765bb696a849f35",
+        "bytes": "242",
+    },
+    f"{TEST_DATA}/deflated.dcm": {
+        "sha256": "747b4627fa71dcec466c352a112fe3332fe0e90f89d08f1bd4082d6382d227fb",
+        "bytes": "281",
     },
 }
 DEFERRED = ("Composite:FocalLength35efl",)
@@ -340,6 +357,8 @@ def file_kind(filename: str) -> tuple[str, str]:
         "heic": ("HEIC", "HEIF"),
         "avif": ("AVIF", "MIF3"),
         "msf3": ("MSF3", "AVIF"),
+        "acr": ("ACR", "ACR"),
+        "dcm": ("DCM", "DICOM"),
     }.get(suffix, ("JPG", "JPEG"))
 
 
@@ -1028,6 +1047,7 @@ def scenarios() -> list[Scenario]:
     date = "2026:01:02 03:04:05"
     return [
         *msf3_cases(),
+        *dicom_cases(),
         scenario_read(
             "jpeg-bare-default",
             BARE,
@@ -3068,7 +3088,56 @@ def msf3_cases() -> list[Scenario]:
     )
     for scenario in cases:
         scenario.case["metadata"] = "QuickTime"
-        scenario.case["fixtures"] = [f"crates/metagambar/tests/data/{filename}"]
+        scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+    return cases
+
+
+def dicom_cases() -> list[Scenario]:
+    include = ("File:", "DICOM:")
+    cases = []
+    for name, filename in (
+        ("dicom", "DICOM.dcm"),
+        ("acr", "synthetic.acr"),
+        ("dicom-implicit-le", "implicit-le.dcm"),
+        ("dicom-explicit-be", "explicit-be.dcm"),
+        ("dicom-deflated", "deflated.dcm"),
+    ):
+        reads = [
+            scenario_read(
+                f"{name}-{mode}",
+                filename,
+                f"jpeg-grouped-{mode}",
+                include=include,
+                exclude=(),
+                metadata="DICOM",
+            )
+            for mode in ("numeric", "display")
+        ]
+        if name in ("dicom", "acr"):
+            reads.append(
+                scenario_edit(
+                    f"{name}-write-refused",
+                    filename,
+                    ["-XMP:Title=Medical Image"],
+                    [set_tag("Title", "Medical Image", "XMP")],
+                    expected="rejected",
+                    metadata="DICOM",
+                )
+            )
+        if name == "dicom":
+            reads.append(
+                scenario_read(
+                    "dicom-pixel-data",
+                    filename,
+                    "binary",
+                    selector={"name": "PixelData", "group": "DICOM"},
+                    metadata="DICOM",
+                )
+            )
+        else:
+            for scenario in reads:
+                scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+        cases.extend(reads)
     return cases
 
 

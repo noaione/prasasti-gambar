@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f,
-    xcf,
+    cr3, crw, dicom, fpx, kyocera, miff, mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf,
+    wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -36,6 +36,7 @@ pub(crate) enum Format {
     Pict(pict::Header),
     Qtif,
     Fpx,
+    Dicom(dicom::Header),
 }
 
 pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Option<Format>, Error> {
@@ -46,6 +47,9 @@ pub(crate) fn detect(input: &mut (impl Read + Seek), head: &[u8]) -> Result<Opti
     let mut probe = Vec::new();
     input.rewind()?;
     input.take(552).read_to_end(&mut probe)?;
+    if let Some(header) = dicom::detect(&probe) {
+        return Ok(Some(Format::Dicom(header)));
+    }
     if probe.first_chunk().is_some_and(pmp::detect) {
         return Ok(Some(Format::Pmp));
     }
@@ -175,6 +179,7 @@ pub(crate) fn read(
         Format::Pict(header) => pict::read(input, header, options)?,
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,
+        Format::Dicom(header) => dicom::read(input, header, options)?,
     };
     exif::composites(&mut output);
     Ok(output)
