@@ -60,9 +60,8 @@ struct Directory<'a> {
     next: Option<Box<Directory<'a>>>,
     thumbnail: Option<Cow<'a, [u8]>>,
     /// In a TIFF file, a reduced-resolution JPEG image the reference names
-    /// as a preview: its offset, size and offset tag (0x0111 for a strip,
-    /// 0x0201 for a JPEG pointer), and its bytes once loaded.
-    preview: Option<(u64, usize, u16)>,
+    /// as a preview: its offset, size, offset tag and metadata name.
+    preview: Option<(u64, usize, u16, &'static str)>,
     preview_data: Option<Cow<'a, [u8]>>,
     /// An uncompressed reduced-resolution image rebuilt as a TIFF file, and
     /// its name (ThumbnailTIFF or PreviewTIFF).
@@ -88,17 +87,12 @@ impl<'a> Directory<'a> {
 
     /// The reference's name for this directory's JPEG preview.
     fn preview_name(&self) -> Option<&'static str> {
-        let (_, _, tag) = self.preview?;
-        let raw = match tag {
-            0x0111 => self.location.as_deref() == Some("SubIFD2"),
-            _ => self.group == Group::SubIfd || self.location.as_deref() == Some("IFD2"),
-        };
-        Some(if raw { "JpgFromRaw" } else { "PreviewImage" })
+        self.preview.map(|(_, _, _, name)| name)
     }
 
     /// The offset and length tags of the preview.
     fn preview_tags(&self) -> Option<(u16, u16)> {
-        let (_, _, tag) = self.preview?;
+        let (_, _, tag, _) = self.preview?;
         Some(if tag == 0x0111 {
             (0x0111, 0x0117)
         } else {
@@ -112,7 +106,7 @@ impl<'a> Directory<'a> {
         order: ByteOrder,
         thumbnail: &mut bool,
     ) {
-        if let Some((offset, size, _)) = self.preview {
+        if let Some((offset, size, _, _)) = self.preview {
             // a preview that does not fit the budget is skipped, not an error
             self.preview_data = bytes(offset, size).ok();
         }
@@ -581,16 +575,24 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                 Group::Ifd0 => matches!(self.tiff_type, Some("ARW" | "SR2")),
                 _ => false,
             };
-        let pair = if preview {
-            Some((0x0111, 0x0117))
-        } else {
-            pointer.then_some((0x0201, 0x0202))
+        let location = directory.location.as_deref();
+        let pair = match (preview, self.tiff_type, group, location) {
+            (true, _, _, Some("SubIFD2")) => Some((0x0111, 0x0117, "JpgFromRaw")),
+            (true, _, _, _) => Some((0x0111, 0x0117, "PreviewImage")),
+            (false, Some("NRW"), Group::Ifd0, _) => Some((0x0201, 0x0202, "ThumbnailImage")),
+            (false, Some("NRW"), Group::SubIfd, Some("SubIFD1" | "SubIFD2")) => {
+                Some((0x0201, 0x0202, "OtherImage"))
+            }
+            (false, _, Group::SubIfd, _) | (false, _, _, Some("IFD2")) if pointer => {
+                Some((0x0201, 0x0202, "JpgFromRaw"))
+            }
+            _ => pointer.then_some((0x0201, 0x0202, "PreviewImage")),
         };
-        if let Some((start, length)) = pair
+        if let Some((start, length, name)) = pair
             && let (Some(offset), Some(size)) = (integer(start), integer(length))
             && let Ok(size) = usize::try_from(size)
         {
-            directory.preview = Some((offset, size, start));
+            directory.preview = Some((offset, size, start, name));
         }
 
         let next = if linked {
@@ -1337,6 +1339,12 @@ fn collect_tags(
         }
         let tags = directory.preview_tags();
         let name = match (directory.preview_name(), tags) {
+            (Some("ThumbnailImage"), Some((start, _))) if entry.id == start => {
+                Some("ThumbnailOffset".to_owned())
+            }
+            (Some("ThumbnailImage"), Some((_, length))) if entry.id == length => {
+                Some("ThumbnailLength".to_owned())
+            }
             (Some(preview), Some((start, _))) if entry.id == start => {
                 Some(format!("{preview}Start"))
             }

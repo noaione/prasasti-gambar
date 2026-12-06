@@ -136,6 +136,31 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    'my @a=split " ",$val;$a[0]*=2;$a[3]*=2;"@a"': (
+        "nrw_levels(&$V)",
+        "ints",
+    ),
+    "Image::ExifTool::Nikon::PrintPC($val)": (
+        'print_picture_control($I, "Normal", "%+d")',
+        "text",
+    ),
+    'Image::ExifTool::Nikon::PrintPC($val,"None")': (
+        'print_picture_control($I, "None", "%+d")',
+        "text",
+    ),
+    'Image::ExifTool::Nikon::PrintPC($val,"No Sharpening","%d")': (
+        'print_picture_control($I, "No Sharpening", "%d")',
+        "text",
+    ),
+    'Image::ExifTool::Nikon::PrintPC($val,undef,"%.2f",4)': (
+        'print_picture_control($I, "Normal", "%.2f")',
+        "text",
+    ),
+    'Image::ExifTool::Nikon::PrintPC($val,"None","%.2f",4)': (
+        'print_picture_control($I, "None", "%.2f")',
+        "text",
+    ),
+    r"$val=~s/( 0)+$//; $val": ("trim_retouch_history(&$V)", "text"),
     'my @a=split(" ",$val); $_/=500 foreach @a; join(" ",@a)': (
         "$V.iter().map(|&size| size as f64 / 500.0).collect::<Vec<_>>()",
         "nums",
@@ -1452,6 +1477,8 @@ class Generator:
             r"""\$\$self\{MetaVersion\} (eq|ne) ["']([A-Za-z0-9]+)["']""", code
         ):
             return f"cx.state.{self.kept('MetaVersion')} {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
+        if code == '$$self{ColorBalanceVersion} ge "0104"':
+            return 'cx.state.color_balance_version_text.as_str() >= "0104"'
         if code == "$$self{TagB042} = Get16u($valPt, 0)" and data == "e.block.data()":
             field = self.kept("TagB042")
             self.hoisted.append(
@@ -1963,6 +1990,10 @@ class Generator:
             lines.append(f"cx.state.{snake(store)} = {forms['$N']};")
         elif store and value.kind == "text" and store != "MetaVersion":
             lines.append(f"cx.state.{snake(store)}_text.clone_from(&{value.var});")
+        elif store == "ColorBalanceVersion" and value.kind == "bytes":
+            lines.append(
+                f"cx.state.color_balance_version_text.clone_from(&String::from_utf8_lossy({value.var}).into_owned());"
+            )
         if store == "MetaVersion" and value.kind == "text":
             lines.append(f"cx.state.meta_version.clone_from(&{value.var});")
         if store in ("PentaxDate", "PentaxTime"):

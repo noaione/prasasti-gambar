@@ -182,7 +182,7 @@ extraction. The separate `native-raw-7795-mrw-artist` write case also matches.
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
 | `2102.cr2` | match | none |
 | `2239.pef` | match | none |
-| `3381.nrw` | 7 missing, 5 extra, 12 differences | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
+| `3381.nrw` | match | grouped reads and both extracted image payloads match |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
 | `3918.raf` | match | none |
 | `1351.srf` | 111 missing | SRF directories (SRF0 and the encrypted SRF1/SRF2 chain) |

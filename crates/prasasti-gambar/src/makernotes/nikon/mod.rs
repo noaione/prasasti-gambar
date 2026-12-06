@@ -160,6 +160,34 @@ fn format_string(value: &str) -> String {
     RAW.replace_all(&second, "RAW").into_owned()
 }
 
+fn nrw_levels(words: &[i64]) -> Vec<i64> {
+    match *words {
+        [red, g1, g2, blue] => vec![2 * red, g1, g2, 2 * blue],
+        _ => words.to_vec(),
+    }
+}
+
+fn print_picture_control(value: i64, normal: &str, format: &str) -> String {
+    match value {
+        0 => normal.into(),
+        127 => "n/a".into(),
+        -128 => "Auto".into(),
+        -127 => "User".into(),
+        _ if format == "%.2f" => format!("{:.2}", value as f64 / 4.0),
+        _ if format == "%d" => value.to_string(),
+        _ => format!("{value:+}"),
+    }
+}
+
+fn trim_retouch_history(value: &Value) -> String {
+    let history = value.to_string();
+    let mut trimmed = history.as_str();
+    while let Some(history) = trimmed.strip_suffix(" 0") {
+        trimmed = history;
+    }
+    trimmed.to_owned()
+}
+
 fn packed_fraction(bytes: &[u8], signed: bool) -> f64 {
     let [a, b, c, ..] = bytes else { return 0.0 };
     let part = |value: u8| {

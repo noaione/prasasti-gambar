@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 
 use super::{
     decrypt, decrypted_block, decryption_keys, early_color_balance, focus_display, format_string,
-    lens_type, packed_fraction, print_iso_pair, print_lens_info, shooting_mode, version_display,
-    version_value,
+    lens_type, nrw_levels, packed_fraction, print_iso_pair, print_lens_info, print_picture_control,
+    shooting_mode, trim_retouch_history, version_display, version_value,
 };
 use crate::makernotes::convert::{
     compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_bits, word_string,
@@ -35,6 +35,7 @@ pub(super) struct State {
     pub af_coordinates_available: f64,
     pub af_detection_method: f64,
     pub burst_flag: f64,
+    pub color_balance_version_text: String,
     pub faces_detected: f64,
     pub firmware_version_text: String,
     pub flash_control_builtin: f64,
@@ -906,41 +907,53 @@ pub(super) fn color_balance_b(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // WB_RGGBLevels
     if let Some(v) = r.values(5096, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevels", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevels", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsDaylight
     if let Some(v) = r.values(5112, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsDaylight", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsDaylight", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsCloudy
     if let Some(v) = r.values(5128, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsCloudy", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsCloudy", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsTungsten
     if let Some(v) = r.values(5160, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsTungsten", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsTungsten", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsFluorescentW
     if let Some(v) = r.values(5176, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsFluorescentW", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsFluorescentW", v.clone())
+            .set_value(value);
     }
     // WB_RGGBLevelsFlash
     if let Some(v) = r.values(5192, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsFlash", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsFlash", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsCustom
     if let Some(v) = r.values(5224, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsCustom", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsCustom", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsAuto
     if let Some(v) = r.values(5240, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsAuto", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsAuto", v.clone()).set_value(value);
     }
 }
 
-pub(super) fn color_balance_c(r: Block, _cx: &mut Context, out: &mut Tags) {
+pub(super) fn color_balance_c(r: Block, cx: &mut Context, out: &mut Tags) {
     // ColorBalanceVersion
     if let Some(v) = r.bytes(4, 4) {
+        cx.state
+            .color_balance_version_text
+            .clone_from(&String::from_utf8_lossy(v).into_owned());
         out.add(
             "ColorBalanceVersion",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
@@ -952,43 +965,64 @@ pub(super) fn color_balance_c(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // WB_RGGBLevels
     if let Some(v) = r.values(56, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevels", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevels", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsDaylight
     if let Some(v) = r.values(76, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsDaylight", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsDaylight", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsCloudy
     if let Some(v) = r.values(96, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsCloudy", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsCloudy", v.clone()).set_value(value);
+    }
+    // WB_RGGBLevelsShade
+    if cx.state.color_balance_version_text.as_str() >= "0104"
+        && let Some(v) = r.values(116, 4, 4, Block::u32)
+    {
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsShade", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsTungsten
     if let Some(v) = r.values(136, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsTungsten", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsTungsten", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsFluorescentW
     if let Some(v) = r.values(156, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsFluorescentW", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsFluorescentW", v.clone())
+            .set_value(value);
     }
     // WB_RGGBLevelsFluorescentN
     if let Some(v) = r.values(176, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsFluorescentN", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsFluorescentN", v.clone())
+            .set_value(value);
     }
     // WB_RGGBLevelsFluorescentD
     if let Some(v) = r.values(196, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsFluorescentD", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsFluorescentD", v.clone())
+            .set_value(value);
     }
     // WB_RGGBLevelsHTMercury
     if let Some(v) = r.values(216, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsHTMercury", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsHTMercury", v.clone())
+            .set_value(value);
     }
     // WB_RGGBLevelsCustom
     if let Some(v) = r.values(256, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsCustom", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsCustom", v.clone()).set_value(value);
     }
     // WB_RGGBLevelsAuto
     if let Some(v) = r.values(276, 4, 4, Block::u32) {
-        out.add("WB_RGGBLevelsAuto", v.clone());
+        let value = nrw_levels(&v);
+        out.add("WB_RGGBLevelsAuto", v.clone()).set_value(value);
     }
 }
 
@@ -3421,7 +3455,32 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x009e => {
-            out.add("RetouchHistory", e.value());
+            let v = e.value();
+            let value = trim_retouch_history(&v);
+            let printed = value
+                .split_whitespace()
+                .filter_map(|word| word.parse::<i64>().ok())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(retouch_history(item), item),
+                    1 => label(retouch_history(item), item),
+                    2 => label(retouch_history(item), item),
+                    3 => label(retouch_history(item), item),
+                    4 => label(retouch_history(item), item),
+                    5 => label(retouch_history(item), item),
+                    6 => label(retouch_history(item), item),
+                    7 => label(retouch_history(item), item),
+                    8 => label(retouch_history(item), item),
+                    9 => label(retouch_history(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("RetouchHistory", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x00a0 => {
             let v = e.text();
@@ -3742,32 +3801,42 @@ pub(super) fn picture_control(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PictureControlQuickAdjust
     if let Some(v) = r.u8(49) {
         let value = v as f64 - 128.0;
-        out.add("PictureControlQuickAdjust", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("PictureControlQuickAdjust", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u8(50) {
         let value = v as f64 - 128.0;
-        out.add("Sharpness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "No Sharpening", "%d");
+        out.add("Sharpness", v).set_value(value).set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u8(51) {
         let value = v as f64 - 128.0;
-        out.add("Contrast", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("Contrast", v).set_value(value).set_print(printed);
     }
     // Brightness
     if let Some(v) = r.u8(52) {
         let value = v as f64 - 128.0;
-        out.add("Brightness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("Brightness", v).set_value(value).set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u8(53) {
         let value = v as f64 - 128.0;
-        out.add("Saturation", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("Saturation", v).set_value(value).set_print(printed);
     }
     // HueAdjustment
     if let Some(v) = r.u8(54) {
         let value = v as f64 - 128.0;
-        out.add("HueAdjustment", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%+d");
+        out.add("HueAdjustment", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FilterEffect
     if let Some(v) = r.u8(55) {
@@ -3819,37 +3888,46 @@ pub(super) fn picture_control2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PictureControlQuickAdjust
     if let Some(v) = r.u8(49) {
         let value = v as f64 - 128.0;
-        out.add("PictureControlQuickAdjust", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("PictureControlQuickAdjust", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u8(51) {
         let value = v as f64 - 128.0;
-        out.add("Sharpness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Sharpness", v).set_value(value).set_print(printed);
     }
     // Clarity
     if let Some(v) = r.u8(53) {
         let value = v as f64 - 128.0;
-        out.add("Clarity", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Clarity", v).set_value(value).set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u8(55) {
         let value = v as f64 - 128.0;
-        out.add("Contrast", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Contrast", v).set_value(value).set_print(printed);
     }
     // Brightness
     if let Some(v) = r.u8(57) {
         let value = v as f64 - 128.0;
-        out.add("Brightness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%.2f");
+        out.add("Brightness", v).set_value(value).set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u8(59) {
         let value = v as f64 - 128.0;
-        out.add("Saturation", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Saturation", v).set_value(value).set_print(printed);
     }
     // Hue
     if let Some(v) = r.u8(61) {
         let value = v as f64 - 128.0;
-        out.add("Hue", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Hue", v).set_value(value).set_print(printed);
     }
     // FilterEffect
     if let Some(v) = r.u8(63) {
@@ -3864,7 +3942,10 @@ pub(super) fn picture_control2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ToningSaturation
     if let Some(v) = r.u8(65) {
         let value = v as f64 - 128.0;
-        out.add("ToningSaturation", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("ToningSaturation", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -3894,42 +3975,54 @@ pub(super) fn picture_control3(r: Block, _cx: &mut Context, out: &mut Tags) {
     // PictureControlQuickAdjust
     if let Some(v) = r.u8(55) {
         let value = v as f64 - 128.0;
-        out.add("PictureControlQuickAdjust", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%+d");
+        out.add("PictureControlQuickAdjust", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u8(57) {
         let value = v as f64 - 128.0;
-        out.add("Sharpness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Sharpness", v).set_value(value).set_print(printed);
     }
     // MidRangeSharpness
     if let Some(v) = r.u8(59) {
         let value = v as f64 - 128.0;
-        out.add("MidRangeSharpness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("MidRangeSharpness", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // Clarity
     if let Some(v) = r.u8(61) {
         let value = v as f64 - 128.0;
-        out.add("Clarity", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Clarity", v).set_value(value).set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u8(63) {
         let value = v as f64 - 128.0;
-        out.add("Contrast", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Contrast", v).set_value(value).set_print(printed);
     }
     // Brightness
     if let Some(v) = r.u8(65) {
         let value = v as f64 - 128.0;
-        out.add("Brightness", v).set_value(value);
+        let printed = print_picture_control(value as i64, "Normal", "%.2f");
+        out.add("Brightness", v).set_value(value).set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u8(67) {
         let value = v as f64 - 128.0;
-        out.add("Saturation", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Saturation", v).set_value(value).set_print(printed);
     }
     // Hue
     if let Some(v) = r.u8(69) {
         let value = v as f64 - 128.0;
-        out.add("Hue", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("Hue", v).set_value(value).set_print(printed);
     }
     // FilterEffect
     if let Some(v) = r.u8(71) {
@@ -3944,7 +4037,10 @@ pub(super) fn picture_control3(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ToningSaturation
     if let Some(v) = r.u8(73) {
         let value = v as f64 - 128.0;
-        out.add("ToningSaturation", v).set_value(value);
+        let printed = print_picture_control(value as i64, "None", "%.2f");
+        out.add("ToningSaturation", v)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -10012,6 +10108,55 @@ fn date_stamp_mode(value: i64) -> Option<&'static str> {
         1 => "Date & Time",
         2 => "Date",
         3 => "Date Counter",
+        _ => return None,
+    })
+}
+
+fn retouch_history(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "None",
+        3 => "B & W",
+        4 => "Sepia",
+        5 => "Trim",
+        6 => "Small Picture",
+        7 => "D-Lighting",
+        8 => "Red Eye",
+        9 => "Cyanotype",
+        10 => "Sky Light",
+        11 => "Warm Tone",
+        12 => "Color Custom",
+        13 => "Image Overlay",
+        14 => "Red Intensifier",
+        15 => "Green Intensifier",
+        16 => "Blue Intensifier",
+        17 => "Cross Screen",
+        18 => "Quick Retouch",
+        19 => "NEF Processing",
+        23 => "Distortion Control",
+        25 => "Fisheye",
+        26 => "Straighten",
+        29 => "Perspective Control",
+        30 => "Color Outline",
+        31 => "Soft Filter",
+        32 => "Resize",
+        33 => "Miniature Effect",
+        34 => "Skin Softening",
+        35 => "Selected Frame",
+        37 => "Color Sketch",
+        38 => "Selective Color",
+        39 => "Glamour",
+        40 => "Drawing",
+        44 => "Pop",
+        45 => "Toy Camera Effect 1",
+        46 => "Toy Camera Effect 2",
+        47 => "Cross Process (red)",
+        48 => "Cross Process (blue)",
+        49 => "Cross Process (green)",
+        50 => "Cross Process (yellow)",
+        51 => "Super Vivid",
+        52 => "High-contrast Monochrome",
+        53 => "High Key",
+        54 => "Low Key",
         _ => return None,
     })
 }

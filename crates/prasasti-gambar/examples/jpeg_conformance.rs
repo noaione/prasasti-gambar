@@ -26,6 +26,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("XML") => Group::Xml,
         Some("IFD0") => Group::Ifd0,
         Some("IFD1") => Group::Ifd1,
+        Some("SubIFD") => Group::SubIfd,
         Some("ExifIFD") => Group::ExifIfd,
         Some("GPS") => Group::Gps,
         Some("JFXX") => Group::Jfxx,
