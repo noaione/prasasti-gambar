@@ -180,6 +180,23 @@ def test_rewrite_path_and_in_place_atomic(tmp_path: Path) -> None:
     assert metadata.read_path(dst).get("IFD0:Artist") is None
 
 
+def test_in_place_edit_preserves_permissions_and_noop_identity(tmp_path: Path) -> None:
+    path = tmp_path / "image.jpg"
+    path.write_bytes(sample_jpeg())
+    path.chmod(0o640)
+    before = path.stat()
+
+    report = metadata.rewrite_path(path, path, {"XMP:Title": None})
+    assert report.changed is False
+    after = path.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+
+    report = metadata.rewrite_path(path, path, {"IFD0:Artist": "Grace Hopper"})
+    assert report.changed is True
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o777 == 0o640
+
+
 def test_write_options_and_sidecars() -> None:
     xmp = jixelli.create_sidecar(
         {"XMP:Title": "Sidecar Title", "XMP:Creator": ["Alice"]},

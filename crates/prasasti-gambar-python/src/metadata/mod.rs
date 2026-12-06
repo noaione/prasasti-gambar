@@ -228,7 +228,7 @@ fn rewrite_metadata(
     }
 }
 
-fn open_temp_sibling(destination: &Path) -> io::Result<(PathBuf, File)> {
+fn open_temp_sibling(destination: &Path, in_place: bool) -> io::Result<(PathBuf, File)> {
     let parent = destination
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -238,14 +238,19 @@ fn open_temp_sibling(destination: &Path) -> io::Result<(PathBuf, File)> {
         .and_then(|name| name.to_str())
         .unwrap_or("output");
     let pid = std::process::id();
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    if in_place {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+    }
     loop {
         let count = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let candidate = parent.join(format!(".{stem}.jixelli-{pid}-{count}.tmp"));
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
+        match options.open(&candidate) {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error),
@@ -269,12 +274,10 @@ fn rewrite_metadata_path(
 
     let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
         let mut input = File::open(&source)?;
-        let saved_times = if preserve_timestamps {
-            Some(file_times(&input.metadata()?))
-        } else {
-            None
-        };
-        write_atomic(&destination, saved_times, |temp_file| {
+        let stat = input.metadata()?;
+        let saved_times = preserve_timestamps.then(|| file_times(&stat));
+        let permissions = (source == destination).then(|| stat.permissions());
+        write_atomic(&destination, saved_times, permissions, |temp_file| {
             metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
         })
     });
@@ -369,35 +372,42 @@ fn file_times(meta: &std::fs::Metadata) -> FileTimes {
     times
 }
 
-fn write_atomic<T>(
+fn write_atomic(
     destination: &Path,
     times: Option<FileTimes>,
-    write: impl FnOnce(&mut File) -> Result<T, metagambar::Error>,
-) -> Result<T, metagambar::Error> {
-    let (temp_path, mut temp_file) = open_temp_sibling(destination)?;
-    let result = write(&mut temp_file);
-    match result {
-        Ok(report) => {
-            temp_file.sync_data().ok();
-            if let Some(times) = times
-                && let Err(error) = temp_file.set_times(times)
-            {
-                drop(temp_file);
-                let _ = std::fs::remove_file(&temp_path);
-                return Err(error.into());
-            }
-            drop(temp_file);
-            if let Err(error) = std::fs::rename(&temp_path, destination) {
-                let _ = std::fs::remove_file(&temp_path);
-                return Err(error.into());
-            }
-            Ok(report)
+    permissions: Option<std::fs::Permissions>,
+    write: impl FnOnce(&mut File) -> Result<metagambar::WriteReport, metagambar::Error>,
+) -> Result<metagambar::WriteReport, metagambar::Error> {
+    let (temp_path, mut temp_file) = open_temp_sibling(destination, permissions.is_some())?;
+    let staged = (|| {
+        let report = write(&mut temp_file)?;
+        if permissions.is_some() && !report.changed() {
+            return Ok((report, false));
         }
-        Err(error) => {
-            drop(temp_file);
+        if let Some(times) = times {
+            temp_file.set_times(times)?;
+        }
+        if let Some(permissions) = permissions {
+            #[cfg(unix)]
+            let permissions = {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::Permissions::from_mode(permissions.mode() & 0o777)
+            };
+            temp_file.set_permissions(permissions)?;
+        }
+        temp_file.sync_all()?;
+        Ok((report, true))
+    })();
+    drop(temp_file);
+    if let Ok((report, true)) = staged {
+        if let Err(error) = std::fs::rename(&temp_path, destination) {
             let _ = std::fs::remove_file(&temp_path);
-            Err(error)
+            return Err(error.into());
         }
+        Ok(report)
+    } else {
+        let _ = std::fs::remove_file(&temp_path);
+        staged.map(|(report, _)| report)
     }
 }
 
@@ -532,11 +542,9 @@ fn strip_metadata_path(
 
     let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
         let mut input = File::open(&source)?;
-        let saved_times = if preserve_timestamps {
-            Some(file_times(&input.metadata()?))
-        } else {
-            None
-        };
+        let stat = input.metadata()?;
+        let saved_times = preserve_timestamps.then(|| file_times(&stat));
+        let permissions = (source == destination).then(|| stat.permissions());
         let keep_profile = match keep_mode {
             KeepIcc::None => false,
             KeepIcc::All => true,
@@ -547,7 +555,7 @@ fn strip_metadata_path(
             }
         };
         let plan = strip_plan(extra_keep, keep_profile);
-        write_atomic(&destination, saved_times, |temp_file| {
+        write_atomic(&destination, saved_times, permissions, |temp_file| {
             metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
         })
     });

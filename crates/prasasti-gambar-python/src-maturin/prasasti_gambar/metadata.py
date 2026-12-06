@@ -251,7 +251,9 @@ def rewrite_path(
 
     Rewrites through a sibling temporary file and atomically replaces
     ``destination`` when done, so ``source`` and ``destination`` may be the
-    same path. Pass ``preserve_timestamps=True`` to copy access and modified
+    same path. In-place updates preserve file access permissions, and an
+    unchanged in-place edit keeps the original file. Pass
+    ``preserve_timestamps=True`` to copy access and modified
     timestamps from ``source`` (mirroring ExifTool ``-P``).
     """
     resolved = resolve(options, overrides, WriteOptions, "options")

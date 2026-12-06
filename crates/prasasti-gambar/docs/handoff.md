@@ -70,8 +70,11 @@ write refusal. Regenerate the pinned tag and UID tables with
 
 Path reads can opt into filesystem pseudo-tags. Numeric and display values
 were compared with ExifTool for seven tags on macOS using a fixed file mode,
-access time and modification time. The remaining workflow gate covers
-composite and enrichment gaps, selection, filesystem edits, and batch behavior.
+access time and modification time. In-place Python edits preserve access
+permissions and keep the file's identity when the edit reports no change.
+The revised format suite matched 665 cases, including Brotli. The remaining
+workflow gate covers composite and enrichment gaps, selection, writable
+filesystem pseudo-tags, and batch behavior.
 
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
 including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and
