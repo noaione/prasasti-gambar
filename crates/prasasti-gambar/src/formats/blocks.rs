@@ -511,3 +511,26 @@ pub(super) fn unix_date(seconds: u32) -> String {
         day + 1
     )
 }
+
+/// The reference's `ConvertDuration`.
+pub(super) fn duration(time: f64) -> String {
+    if time == 0.0 {
+        return "0 s".into();
+    }
+    let (sign, mut time) = if time > 0.0 { ("", time) } else { ("-", -time) };
+    if time < 30.0 {
+        return format!("{sign}{time:.2} s");
+    }
+    time += 0.5;
+    let mut hours = (time / 3600.0).trunc();
+    time -= hours * 3600.0;
+    let minutes = (time / 60.0).trunc();
+    time -= minutes * 60.0;
+    let mut sign = sign.to_owned();
+    if hours > 24.0 {
+        let days = (hours / 24.0).trunc();
+        hours -= days * 24.0;
+        sign = format!("{sign}{days} days ");
+    }
+    format!("{sign}{hours}:{minutes:02}:{:02}", time.trunc())
+}

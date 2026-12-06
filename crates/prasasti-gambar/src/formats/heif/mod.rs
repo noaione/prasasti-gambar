@@ -2,6 +2,7 @@
 
 mod items;
 mod mini;
+mod tracks;
 
 use std::io::{Read, Seek, SeekFrom, Write};
 
@@ -14,9 +15,11 @@ use crate::{
 };
 
 const BRANDS: &[[u8; 4]] = &[
-    *b"mif1", *b"mif2", *b"mif3", *b"msf1", *b"heic", *b"heix", *b"hevc", *b"hevx", *b"avif",
-    *b"avis",
+    *b"mif1", *b"mif2", *b"mif3", *b"msf1", *b"msf3", *b"heic", *b"heix", *b"hevc", *b"hevx",
+    *b"avif", *b"avis",
 ];
+
+const XMP_UUID: &[u8; 16] = b"\xbe\x7a\xcf\xcb\x97\xa9\x42\xe8\x9c\x71\x99\x94\x91\xe3\xaf\xac";
 
 pub(crate) fn detect(head: &[u8]) -> bool {
     head.get(4..8) == Some(b"ftyp")
@@ -46,6 +49,26 @@ fn file_type(data: &[u8]) -> Result<Metadata, Error> {
     let major = data
         .get(..4)
         .ok_or(Error::InvalidContainer("truncated HEIF brand"))?;
+    if major == b"msf3" {
+        let (kind, mime) = match data.get(4..8) {
+            Some(b"avif" | b"avis" | b"avio" | b"miaf") => ("AVIF", "image/avif"),
+            Some(b"heic") => ("HEIC", "image/heic"),
+            Some(b"hevc") => ("HEICS", "image/heic-sequence"),
+            Some(b"mif1" | b"heix") => ("HEIF", "image/heif"),
+            Some(b"msf1") => ("HEIFS", "image/heif-sequence"),
+            _ => ("MP4", "video/mp4"),
+        };
+        let mut output = blocks::file(kind, kind, mime);
+        quicktime(
+            &mut output,
+            None,
+            "MajorBrand",
+            "msf3",
+            Some("Multi-Sequence Format v3"),
+        );
+        brands(&mut output, data);
+        return Ok(output);
+    }
     let avif = major == b"avif"
         || major == b"avis"
         || (major == b"mif3" && data.get(4..8) == Some(b"avif"));
@@ -123,17 +146,34 @@ pub(crate) fn read(
     let (ftyp, rest) = list.split_first().ok_or(Error::UnsupportedFormat)?;
     let data = blocks::bytes(input, ftyp.data.clone(), &mut budget)?;
     let mut output = file_type(&data)?;
+    let sequence = matches!(
+        data.get(..4),
+        Some(b"msf3" | b"msf1" | b"avis" | b"hevc" | b"hevx")
+    );
     let mut deferred = Vec::new();
     let mut last_mdat = None;
+    let mut media_bytes = 0;
+    let mut seconds = 0.0;
     for item in rest {
         match &item.id {
             b"mini" => mini::read(input, item, &mut output, options, &mut budget)?,
             b"meta" => {
                 let meta = items::Meta::read(input, item, &mut budget)?;
-                meta.extract(&mut output, options)?;
+                meta.extract(&mut output, options, sequence)?;
                 deferred.push(meta);
             }
-            b"mdat" => last_mdat = Some(item),
+            b"moov" if sequence => seconds = tracks::read(input, item, &mut output, &mut budget)?,
+            b"uuid" if sequence && item.data.end - item.data.start >= 16 => {
+                let start = item.data.start + 16;
+                if blocks::bytes(input, item.data.start..start, &mut budget)? == XMP_UUID {
+                    let data = blocks::bytes(input, start..item.data.end, &mut budget)?;
+                    blocks::Family::Xmp.extract(&data, start, &mut output, options);
+                }
+            }
+            b"mdat" => {
+                last_mdat = Some(item);
+                media_bytes += item.data.end - item.data.start;
+            }
             _ => {}
         }
     }
@@ -181,6 +221,7 @@ pub(crate) fn read(
         output.tags.insert(dimensions, order);
     }
     exif::composites(&mut output);
+    tracks::bitrate(&mut output, media_bytes, seconds);
     output.tags.extend(secondary.tags);
     output.diagnostics.extend(secondary.diagnostics);
     Ok(output)
@@ -201,6 +242,13 @@ pub(crate) fn rewrite(
         });
     }
     let mut budget = ReadOptions::default().max_metadata_bytes;
+    if let Some(ftyp) = list
+        .first()
+        .filter(|item| item.data.end - item.data.start >= 4)
+        && blocks::bytes(input, ftyp.data.start..ftyp.data.start + 4, &mut budget)? == b"msf3"
+    {
+        return Err(Error::UnsafeRewrite("Can't currently write msf3 files"));
+    }
     if let Some(item) = list.iter().find(|item| &item.id == b"mini") {
         let (replacement, report) = mini::rewrite(input, item, edits, options, &mut budget)?;
         if let Some(rewrite) = replacement {

@@ -73,6 +73,7 @@ write/strip attempts.
 | Sony PMP | `PMP` | DSC-F1 proprietary camera header tags (make, shutter, aperture, zoom, flash) |
 | Apple PICT | `PICT` | PICT v1/v2 frame headers and QuickTime image preview opcode payloads |
 | QuickTime Image | `QTIF` (`qtif`) | Image description atoms, color profile (`colr`) atoms |
+| Multi-Sequence Format v3 | `MSF3` (`msf3`) | Primary image metadata, picture-track headers and timing. ExifTool 13.64 refuses writes to this brand. |
 | BigTIFF | `BTF` (`II+\0`, `MM\0+`) | 64-bit IFD directory tags and embedded `EXIF`/`XMP`/`IPTC`/`ICC` |
 | Bare JPEG 2000 codestream | `J2C`, `JPC` | Image/codestream dimensions and `CME` comment markers (Latin & binary) |
 | Fragmented JPX | `JPX` | JPX boxes and `Exif`/`XMP`/`IPTC`/`colr`/`jumb` metadata |

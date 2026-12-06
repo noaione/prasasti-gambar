@@ -41,7 +41,7 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `INDD` | `RW-` | `IND` | Adobe InDesign Document | page-layout document | `applicable` | Done. |
 | `INDT` | `RW-` | `IND` | Adobe InDesign Template | page-layout document | `applicable` | Done. The reference reads a template as `INDD`. |
 | `MIE` | `RWC` | `MIE` | Meta Information Encapsulation format | image metadata container | `applicable` | Done: standalone MIE read, write and create; JPEG/TIFF MIE trailers done in M2, ID3 block deferred to M5 audio. |
-| `MSF3` | `RW-` | `MOV` | Multi-Sequence Format v3 | image burst sequence (BMFF) | `applicable` | ISO BMFF multi-sequence image container (`msf3`); still `MIF3` done in M2. |
+| `MSF3` | `RW-` | `MOV` | Multi-Sequence Format v3 | image burst sequence (BMFF) | `applicable` | Reads the sequence brand, primary image metadata and picture-track headers. Verified numeric and display readback on a two-frame AV1 fixture. ExifTool 13.64 refuses edits despite listing the extension as writable. Metagambar matches that refusal and preserves the full payload on a no-op. |
 | `NKSC` | `RWC` | `XMP` | Nikon Sidecar | photo edit XMP sidecar | `applicable` | Done. Nikon Capture NX-D / NX Studio XMP sidecar. |
 | `NXD` | `R-C` | `XMP` | Nikon NX-D Settings | photo edit XMP sidecar | `applicable` | Done. Nikon NX-D XMP sidecar (create via XMP). |
 | `PDF` | `RW-` | `PDF` | Adobe Portable Document Format | page document | `applicable` | Done. Incremental updates, reversible through `PDF-update:All`. |

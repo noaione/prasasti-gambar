@@ -406,6 +406,7 @@ impl Meta {
         &self,
         output: &mut Metadata,
         options: &ReadOptions,
+        sequence: bool,
     ) -> Result<(), Error> {
         if let Some(child) = self.child(b"hdlr") {
             let data = range(&self.data, child.data.clone());
@@ -417,6 +418,9 @@ impl Meta {
                     text(kind),
                     (kind == b"pict").then_some("Picture"),
                 );
+            }
+            if sequence && let Some(name) = super::tracks::description(data) {
+                quicktime(output, None, "HandlerDescription", name, None);
             }
         }
         if let Some(primary) = self.primary {

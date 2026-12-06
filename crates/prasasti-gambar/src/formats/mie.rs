@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use crate::formats::blocks::decompress;
+use crate::formats::blocks::{self, decompress};
 use crate::{Group, Metadata, ReadOptions, Tag, Value, exif, icc, xmp};
 
 /// The reference's MIE tag tables.
@@ -464,7 +464,7 @@ fn print_value(value: &Value, print: Print) -> Option<String> {
         }),
         Print::Duration => {
             let time = value.as_f64().or_else(|| shown.parse().ok())?;
-            Some(duration(time))
+            Some(blocks::duration(time))
         }
         Print::Exposure => {
             let secs = value.as_f64().or_else(|| shown.parse().ok())?;
@@ -496,29 +496,6 @@ fn print_value(value: &Value, print: Print) -> Option<String> {
             )
         }
     }
-}
-
-/// The reference's `ConvertDuration`.
-fn duration(time: f64) -> String {
-    if time == 0.0 {
-        return "0 s".into();
-    }
-    let (sign, mut time) = if time > 0.0 { ("", time) } else { ("-", -time) };
-    if time < 30.0 {
-        return format!("{sign}{time:.2} s");
-    }
-    time += 0.5;
-    let mut hours = (time / 3600.0).trunc();
-    time -= hours * 3600.0;
-    let minutes = (time / 60.0).trunc();
-    time -= minutes * 60.0;
-    let mut sign = sign.to_owned();
-    if hours > 24.0 {
-        let days = (hours / 24.0).trunc();
-        hours -= days * 24.0;
-        sign = format!("{sign}{days} days ");
-    }
-    format!("{sign}{hours}:{minutes:02}:{:02}", time.trunc())
 }
 
 /// The tags of each table that hold values, for writing by name.
@@ -1460,9 +1437,9 @@ mod tests {
 
     #[test]
     fn converts_like_the_reference() {
-        assert_eq!(duration(12.345), "12.35 s");
-        assert_eq!(duration(3725.0), "1:02:05");
-        assert_eq!(duration(-90000.0 * 1.2), "-1 days 6:00:00");
+        assert_eq!(blocks::duration(12.345), "12.35 s");
+        assert_eq!(blocks::duration(3725.0), "1:02:05");
+        assert_eq!(blocks::duration(-90000.0 * 1.2), "-1 days 6:00:00");
         assert_eq!(to_degrees("-40 -30"), Some(-40.5));
         assert_eq!(to_degrees("40 30 0.00 S"), Some(-40.5));
         assert_eq!(language("Comment-en_US"), Some(("Comment", "en_US")));

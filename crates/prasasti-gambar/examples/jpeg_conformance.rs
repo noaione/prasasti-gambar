@@ -367,6 +367,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
                 Err(metagambar::Error::UnsafeRewrite(
                     message @ ("Can't delete all meta information from MIE file"
+                    | "Can't currently write msf3 files"
                     | "File contains no previous ExifTool update"),
                 )) => {
                     eprintln!("Error: {message} - {path}");

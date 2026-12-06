@@ -30,6 +30,12 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
+LOCAL_FIXTURES = {
+    "crates/metagambar/tests/data/picture-sequence.msf3": {
+        "sha256": "68922faec1045426f7928d22a702c759da855710df285bb2e619579e726c5432",
+        "bytes": "1068",
+    },
+}
 DEFERRED = ("Composite:FocalLength35efl",)
 # the IFD0 thumbnail the reference rebuilds as a TIFF, and the maker-note
 # and lens composites, are not built yet
@@ -334,6 +340,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "jxl": ("JXL", "JXL"),
         "heic": ("HEIC", "HEIF"),
         "avif": ("AVIF", "MIF3"),
+        "msf3": ("MSF3", "AVIF"),
     }.get(suffix, ("JPG", "JPEG"))
 
 
@@ -1018,6 +1025,7 @@ def scenarios() -> list[Scenario]:
     longitude = [122, 5, {"rational": [12, 5]}]
     date = "2026:01:02 03:04:05"
     return [
+        *msf3_cases(),
         scenario_read(
             "jpeg-bare-default",
             BARE,
@@ -3038,6 +3046,30 @@ def scenarios() -> list[Scenario]:
     ]
 
 
+def msf3_cases() -> list[Scenario]:
+    filename = "picture-sequence.msf3"
+    include = ("File:", "QuickTime:", "Composite:")
+    cases = [
+        scenario_read(f"msf3-{mode}", filename, f"jpeg-grouped-{mode}", include=include, exclude=())
+        for mode in ("numeric", "display")
+    ]
+    cases.append(
+        scenario_edit(
+            "msf3-write-refused",
+            filename,
+            ["-XMP-dc:Title=Sequence"],
+            [set_tag("Title", "Sequence", "XMP")],
+            expected="rejected",
+            include=include,
+            exclude=(),
+        )
+    )
+    for scenario in cases:
+        scenario.case["metadata"] = "QuickTime"
+        scenario.case["fixtures"] = [f"crates/metagambar/tests/data/{filename}"]
+    return cases
+
+
 def comparison_value(value: Any) -> Any:
     if isinstance(value, dict) and "list" in value:
         return [structure_value(item) for item in value["list"]]
@@ -3611,6 +3643,8 @@ def main() -> int:
                 continue
             if case["fixtures"][0] in corpus_pins:
                 root, selected_pins = options.corpus, corpus_pins
+            elif case["fixtures"][0] in LOCAL_FIXTURES:
+                root, selected_pins = REPO, LOCAL_FIXTURES
             else:
                 root, selected_pins = oracle.root, pins
             case_oracle = (
