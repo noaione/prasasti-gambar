@@ -542,7 +542,7 @@ pub(crate) fn apply(
                 if text.eq_ignore_ascii_case("now")
                     && (is_date(record, id) || is_time(record, id)) =>
             {
-                let now = now.get_or_insert_with(jiff::Zoned::now);
+                let now = now.get_or_insert_with(jiff::ZonedDateTime::now);
                 let format = if is_date(record, id) {
                     "%Y:%m:%d"
                 } else {

@@ -79,7 +79,7 @@ fn date(tags: &mut Vec<Tag>, name: &str, time: SystemTime, zone: &TimeZone) {
 }
 
 fn local_date(time: Timestamp, zone: &TimeZone) -> String {
-    time.to_zoned(zone.clone())
+    time.to_zoned_datetime(zone.clone())
         .strftime("%Y:%m:%d %H:%M:%S%:z")
         .to_string()
 }
@@ -525,9 +525,10 @@ impl PathAttributes {
                 }
                 _ => return Err(invalid("expected a date or date shift")),
             };
+            let timestamp = time.ok_or_else(|| invalid("invalid filesystem timestamp"))?;
             self.modified = Some(
-                time.ok_or_else(|| invalid("invalid filesystem timestamp"))?
-                    .into(),
+                SystemTime::try_from(timestamp)
+                    .map_err(|_| invalid("invalid filesystem timestamp"))?,
             );
             return Ok(());
         }
@@ -581,7 +582,12 @@ fn parse_time(value: &str) -> Option<Timestamp> {
         }
     }
     let value = DateTime::strptime("%Y:%m:%d %H:%M:%S%.f", value).ok()?;
-    Some(value.to_zoned(TimeZone::system()).ok()?.timestamp())
+    Some(
+        value
+            .to_zoned_datetime(TimeZone::system())
+            .ok()?
+            .timestamp(),
+    )
 }
 
 #[cfg(unix)]
