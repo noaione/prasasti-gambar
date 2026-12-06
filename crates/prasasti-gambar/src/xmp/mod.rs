@@ -767,7 +767,7 @@ fn standard_lang(lang: &str) -> String {
 }
 
 /// The reference's `ConvertXMPDate`, which turns ISO 8601 into EXIF form.
-pub(crate) fn convert_date(value: &str, unsure: bool) -> Option<String> {
+fn convert_date(value: &str, unsure: bool) -> Option<String> {
     let bytes = value.as_bytes();
     let digits = |range: std::ops::Range<usize>| {
         bytes

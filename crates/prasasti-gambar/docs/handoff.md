@@ -59,7 +59,7 @@ unit tests, Clippy, Ruff and Pyrefly passed.
 
 ## milestone 5 in progress
 
-DICOM and ACR-NEMA cover five of the 18 applicable extensions. The differential
+DICOM and ACR-NEMA cover five of the 15 applicable extensions. The differential
 suite checks the upstream DICOM image and synthetic fixtures for preamble-free
 ACR-NEMA, implicit little endian, explicit big endian and deflated DICOM.
 The fixtures also cover an undefined-length sequence, binary extraction and

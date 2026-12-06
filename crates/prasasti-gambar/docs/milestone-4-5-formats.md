@@ -11,8 +11,8 @@ Non-image, text-only/markup document, and ZIP-dependent formats remain in the ta
 | Milestones 1–2 (implemented) | 83 | 83 | 0 | Core still images, JXR, JP2/JXL, still HEIF/AVIF/`MIF3`, read-only rasters, FPX/OLE compound documents (`DOC`/`PPT`/`XLS`/`FLA`/`VSD`/`MAX`), and XMP/EXIF/EXV/ICC/JUMBF/C2PA sidecars. (`SVG`/`INX` XMP `CanCreate` and `VNT` VCard mode remain open edges.) |
 | [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 45 | 1 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; `EIP` requires ZIP so it is `not applicable`). |
 | Milestone 4 (writable / creatable) | 43 | 20 | 23 | Non-camera write/create formats: Adobe PDF/PS/EPS/PSD/InDesign, standalone MIE, vendor XMP sidecars (`NKSC`, `NXD`), and ISO BMFF / QuickTime tracks (`MSF3` + video/audio variants). |
-| Milestone 5 (readable only) | 162 | 18 | 144 | Medical/scientific imaging, DjVu/ITC/PFM2, and photo-editor sidecars; ZIP packages (`36`), non-image text/markup/PalmDB docs (`12`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
-| **Total ExifTool 13.64 baseline** | **334** | **166** | **168** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`38` applicable and `167` not applicable inside milestones 4–5). |
+| Milestone 5 (readable only) | 162 | 15 | 147 | Medical/scientific imaging, ITC/PFM2, and photo-editor sidecars; ZIP packages (`36`), non-image text/markup/PalmDB docs (`12`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
+| **Total ExifTool 13.64 baseline** | **334** | **163** | **171** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`35` applicable and `170` not applicable inside milestones 4–5). |
 
 > [!NOTE]
 > A handful of read-only inputs exercised by ExifTool's test fixtures are recognized by content rather than a dedicated entry in `exiftool-13.64-formats.tsv`: generic `XML` is already read by `src/formats/sidecar.rs` (milestone 2), while non-image telemetry/executables (`GPX`, `KML`, `IGC`, `LOG`, `ELF`, `Mach-O`) fall under milestone 5 (`not applicable`).
@@ -21,7 +21,7 @@ Non-image, text-only/markup document, and ZIP-dependent formats remain in the ta
 
 - **`applicable`** covers still and layered raster images, vector graphics, image sequence containers (`MSF3`), medical and scientific imaging formats, image-bearing print/layout documents (`PDF`, `PS*`, `EPS*`, `AI*`, `IND*`), photo-editor adjustment sidecars, and image metadata containers (`MIE`).
 - **`not applicable`** covers anything requiring a ZIP container (`ZIP`, `DOCX`..`XLTX`, OpenDocument `ODB`..`ODT`, iWork `KEY`/`NUMBERS`/`PAGES`/templates, `EPUB`, `IDML`, `VSDX`, `SKETCH`, plus `EIP` in milestone 3), documents without image payloads or handled only as text/markup (`HTM`, `HTML`, `XHTML`, `CHM`, `RTF`, `TXT`, `CSV`, and PalmDB `PDB`/`PRC`/`MOBI`/`AZW`/`AZW3`), audio files, video and broadcast streams, multimedia containers (including `MOV`/`MP4` QuickTime video/audio variants even though full ExifTool parity builds BMFF track machinery in milestone 4), font/typeface binaries and font metrics, archives and disk images, compiled executables and libraries, packet captures, sports/camcorder telemetry, OS shortcuts/resource forks, PIM calendar/contact/email records, and standalone `JSON`/`PLIST` data files.
-- Borderline shared formats: encrypted OLE-wrapped OOXML falls back to `fpx.rs` (already supported without ZIP), whereas normal OOXML requires ZIP (`not applicable`). `JSON`/`PLIST` (`not applicable` as standalone config files) supply low-level decoders needed by photo sidecars (`ONP`, `AAE`). `PFM` collides between Portable FloatMap HDR images (`applicable`) and Printer Font Metrics; `VNT` already supports FPX Scene7 Vignette images in milestone 2, leaving only the `VCard` V-Note mode (`not applicable`) in milestone 5.
+- Borderline shared formats: encrypted OLE-wrapped OOXML falls back to `fpx.rs` (already supported without ZIP), whereas normal OOXML requires ZIP (`not applicable`). `ONP` uses JSON for preset metadata and exposes its embedded property list as opaque bytes. `PFM` collides between Portable FloatMap HDR images (`applicable`) and Printer Font Metrics; `VNT` already supports FPX Scene7 Vignette images in milestone 2, leaving only the `VCard` V-Note mode (`not applicable`) in milestone 5.
 
 ## milestone 4
 
@@ -82,15 +82,14 @@ Milestone 4 inventories all remaining `W` (write) and `C` (create) non-camera ex
 
 ## milestone 5
 
-Milestone 5 covers all remaining read-only extensions (162 total: 18 `applicable`, 144 `not applicable`), ordered alphabetically inside each applicability section.
+Milestone 5 covers all remaining read-only extensions (162 total: 15 `applicable`, 147 `not applicable`), ordered alphabetically inside each applicability section.
 
-The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions.
+The shared DICOM and ACR-NEMA reader covers five of the 15 applicable extensions.
 
-### milestone 5 — applicable (18)
+### milestone 5 — applicable (15)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Implemented. Reads XML and binary Photos property lists and their compressed adjustment data. |
 | `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | Implemented. Reads preamble-free ACR-NEMA using the shared DICOM catalog. |
 | `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Reads Capture One key/value settings and extracts binary color corrections. |
 | `CZI` | `R--` | `CZI` | Zeiss Integrated Software RAW | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads GUIDs, the embedded XML block and flattened microscopy tags. |
@@ -98,18 +97,16 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
 | `DIC` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
 | `DICM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Grouped numeric and display reads, binary extraction and read-only behavior verified against ExifTool 13.64. |
-| `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | Alias of DJVU. |
-| `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `applicable` | IFF-wrapped document image container. |
 | `FITS` | `R--` | `FITS` | Flexible Image Transport System | scientific imaging | `applicable` | Implemented. Reads primary-header cards and continued strings. |
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | Implemented. Reads item metadata and extracts embedded JPEG or PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the UTF-16 XML header, flattened tags and timestamps. |
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the image header and FEI1/FEI2 records, with optional per-frame extraction. |
 | `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Capture One settings with the reference XML file type. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Implemented. Reads the embedded Nikon NX Studio adjustment XML. |
-| `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | Implemented. Reads ON1 JSON settings and embedded property lists. |
+| `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | Implemented. Reads ON1 preset JSON and exposes embedded settings as binary data. |
 | `PFM` | `R--` | `Font,PFM2` | Portable FloatMap HDR image / Printer Font Metrics | HDR raster image (PFM2) / font metric | `applicable` | Implemented for Portable FloatMap HDR raster (`PFM2`). Printer font metrics are outside the inventory scope. |
 
-### milestone 5 — not applicable (144)
+### milestone 5 — not applicable (147)
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -117,6 +114,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `A` | `R--` | `EXE` | Static library | executable / object / library | `not applicable` |  |
 | `AA` | `R--` | `AA` | Audible Audiobook | audio | `not applicable` |  |
 | `AAC` | `R--` | `AAC` | Advanced Audio Coding | audio | `not applicable` |  |
+| `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `not applicable` | Excluded from the milestone 5 format inventory. |
 | `ACFM` | `R--` | `Font` | Adobe Composite Font Metrics | font | `not applicable` |  |
 | `AFM` | `R--` | `Font` | Adobe Font Metrics | font | `not applicable` |  |
 | `AIF` | `R--` | `AIFF` | Audio Interchange File Format | audio | `not applicable` |  |
@@ -133,6 +131,8 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `CSV` | `R--` | `TXT` | Comma-Separated Values | plain text / CSV | `not applicable` | Text-only format without images. |
 | `DFONT` | `R--` | `Font` | Macintosh Data fork Font | font | `not applicable` |  |
 | `DIVX` | `R--` | `ASF` | DivX media format | video / broadcast stream | `not applicable` |  |
+| `DJV` | `R--` | `AIFF` | DjVu image | scanned document image | `not applicable` | Excluded from the milestone 5 format inventory. |
+| `DJVU` | `R--` | `AIFF` | DjVu image | scanned document image | `not applicable` | Excluded from the milestone 5 format inventory. |
 | `DLL` | `R--` | `EXE` | Windows Dynamic Link Library | executable / object / library | `not applicable` |  |
 | `DOCM` | `R--` | `ZIP,FPX` | Office Open XML Word macro-enabled document | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `DOCX` | `R--` | `ZIP,FPX` | Office Open XML Word document | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
@@ -202,7 +202,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `PDB` | `R--` | `PDB` | Palm Database | PalmDB database / e-book | `not applicable` | Palm Database container (`Palm.pm`). |
 | `PFA` | `R--` | `Font` | PostScript Font ASCII | font | `not applicable` |  |
 | `PFB` | `R--` | `Font` | PostScript Font Binary | font | `not applicable` |  |
-| `PLIST` | `R--` | `PLIST` | Apple Property List | config serialization | `not applicable` | Standalone Apple PLIST (`not applicable`); parser shared with `AAE`/`MODD`. |
+| `PLIST` | `R--` | `PLIST` | Apple Property List | config serialization | `not applicable` | Property list structure is outside the supported scope. |
 | `POTM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `POTX` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint template | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |
 | `PPAM` | `R--` | `ZIP,FPX` | Office Open XML PowerPoint macro-enabled add-in | ZIP package (OOXML) | `not applicable` | Requires ZIP (encrypted OLE wrapper already handled without ZIP in `fpx.rs`). |

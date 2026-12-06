@@ -84,8 +84,7 @@ write/strip attempts.
 | Nikon NX Studio Adjustments | `NKA` | Embedded adjustment XML |
 | Medical Research Council image | `MRC` | Image dimensions, cell and density fields, labels and FEI1/FEI2 metadata. `ReadOptions::extract_mrc_frames` reads every extended frame header |
 | Capture One Settings | `COS`, `NEWER` | XML settings and binary color corrections |
-| Apple Photos Edit Information | `AAE` | XML and binary property lists and compressed adjustment data |
-| ON1 Presets | `ONP` | Preset JSON metadata and embedded property lists |
+| ON1 Presets | `ONP` | Preset JSON metadata and opaque embedded settings |
 | FITS | `FITS` | Primary-header cards, commentary and continued strings |
 | Portable FloatMap | `PFM` | Dimensions, color space and byte order |
 | DICOM and ACR-NEMA | `ACR`, `DC3`, `DCM`, `DIC`, `DICM` | DICOM tags and registered UID names. Reads preamble-free ACR-NEMA and explicit, implicit, big-endian and deflated datasets. Pixel data is exposed as a binary tag within the metadata budget |
