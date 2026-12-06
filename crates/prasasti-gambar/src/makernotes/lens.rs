@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::number::numify as num;
 use crate::{Group, Metadata, Tag, TagSelector};
 
 /// A maker-note lens table: (key, lens) sorted by key bytes, with the
@@ -39,37 +40,6 @@ impl fmt::Debug for LensTable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "LensTable({} lenses)", self.0.len())
     }
-}
-
-/// Perl's numeric value of a string: its leading number, or 0.
-fn num(text: &str) -> f64 {
-    let text = text.trim_start();
-    let mut end = 0;
-    let bytes = text.as_bytes();
-    if matches!(bytes.first(), Some(b'+' | b'-')) {
-        end = 1;
-    }
-    let digits = |from: usize| {
-        bytes[from..]
-            .iter()
-            .take_while(|byte| byte.is_ascii_digit())
-            .count()
-    };
-    end += digits(end);
-    if bytes.get(end) == Some(&b'.') {
-        end += 1 + digits(end + 1);
-    }
-    if matches!(bytes.get(end), Some(b'e' | b'E')) {
-        let mut exponent = end + 1;
-        if matches!(bytes.get(exponent), Some(b'+' | b'-')) {
-            exponent += 1;
-        }
-        let count = digits(exponent);
-        if count > 0 {
-            end = exponent + count;
-        }
-    }
-    text[..end].parse().unwrap_or(0.0)
 }
 
 /// Perl truth of a string value.

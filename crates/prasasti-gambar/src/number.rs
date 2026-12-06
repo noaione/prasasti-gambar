@@ -129,6 +129,31 @@ pub(crate) fn is_float(text: &str) -> bool {
         })
 }
 
+
+/// Perl's numeric value of a string: its leading number, or zero.
+pub(crate) fn numify(text: &str) -> f64 {
+    let text = text.trim_start();
+    let end = text
+        .char_indices()
+        .take_while(|&(index, char)| {
+            char.is_ascii_digit()
+                || char == '.'
+                || (index == 0 && matches!(char, '+' | '-'))
+                || (matches!(char, 'e' | 'E') && index > 0)
+        })
+        .last()
+        .map_or(0, |(index, char)| index + char.len_utf8());
+    let mut candidate = &text[..end];
+    // back off to the longest prefix that parses, as "1e" or "1.2.3" end early
+    while !candidate.is_empty() {
+        if let Ok(number) = candidate.parse() {
+            return number;
+        }
+        candidate = &candidate[..candidate.len() - 1];
+    }
+    0.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::perl;

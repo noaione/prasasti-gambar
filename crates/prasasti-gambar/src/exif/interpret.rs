@@ -1097,16 +1097,38 @@ pub(crate) fn composites(output: &mut Metadata) {
         tag.display = Some(format!("{lat_display}, {lon_display}"));
         tags.push((2, "Exif-GPSPosition", tag));
     }
+    let maker = crate::makernotes::composites(output, scale);
+    // a maker note's ISO composite counts when no other ISO is read
+    let maker_iso = maker
+        .iter()
+        .find(|(_, tag)| tag.name() == "ISO")
+        .and_then(|(_, tag)| to_float(&tag.display_value()));
     tags.extend(
-        optics(output, scale, aperture_value, shutter_value)
+        optics(output, scale, aperture_value, shutter_value, maker_iso)
             .into_iter()
             .map(|(key, tag)| (2, key, tag)),
     );
-    tags.extend(
-        crate::makernotes::composites(output)
-            .into_iter()
-            .map(|(key, tag)| (1, key, tag)),
-    );
+    tags.extend(balances(output, &maker));
+    if let (Some(dimensions), Some(pattern)) = (
+        get_any(output, "CFARepeatPatternDim"),
+        get_any(output, "CFAPattern2"),
+    ) {
+        let (a, b) = (dimensions.value().to_string(), pattern.value().to_string());
+        let (a, b): (Vec<&str>, Vec<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+        let size = a
+            .iter()
+            .map(|part| crate::number::numify(part))
+            .product::<f64>();
+        let value = if a.len() == 2 && b.len() as f64 == size {
+            format!("{} {}", a.join(" "), b.join(" "))
+        } else {
+            "?".to_owned()
+        };
+        let mut tag = Tag::new(Group::Composite, "CFAPattern", Value::Text(value.clone()));
+        tag.display = Some(super::print::cfa_pattern(&value));
+        tags.push((1, "Exif-CFAPattern", tag));
+    }
+    tags.extend(maker.into_iter().map(|(key, tag)| (1, key, tag)));
     if let Some(tag) = crate::makernotes::lens_id(output) {
         tags.push((1, "Exif-LensID", tag));
     }
@@ -1230,6 +1252,82 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
         }
     }
     modules
+}
+
+fn get_any<'a>(output: &'a Metadata, name: &str) -> Option<&'a Tag> {
+    output.get(&TagSelector::named(name))
+}
+
+/// The reference's RedBalance and BlueBalance (RedBlueBalance): the red or
+/// blue level over green from the first white balance levels it finds,
+/// a maker note's WB_RGGBLevels composite included.
+fn balances(output: &Metadata, maker: &[(&'static str, Tag)]) -> Vec<(u8, &'static str, Tag)> {
+    // indices of the red, two green and blue levels in each layout
+    const LAYOUTS: [(&str, [usize; 4]); 9] = [
+        ("WB_RGGBLevels", [0, 1, 2, 3]),
+        ("WB_RGBGLevels", [0, 1, 3, 2]),
+        ("WB_RBGGLevels", [0, 2, 3, 1]),
+        ("WB_GRBGLevels", [1, 0, 3, 2]),
+        ("WB_GRGBLevels", [1, 0, 2, 3]),
+        ("WB_GBRGLevels", [2, 3, 0, 1]),
+        ("WB_RGBLevels", [0, 1, 1, 2]),
+        ("WB_GRBLevels", [1, 0, 0, 2]),
+        ("WB_RBLevels", [0, 256, 256, 1]),
+    ];
+    let value = |name: &str| {
+        get_any(output, name)
+            .or_else(|| {
+                maker
+                    .iter()
+                    .find(|(_, tag)| tag.name() == name)
+                    .map(|(_, tag)| tag)
+            })
+            .map(|tag| tag.value().to_string())
+    };
+    let balance = |blue: bool| -> Option<f64> {
+        for (name, lookup) in LAYOUTS {
+            let Some(levels) = value(name).filter(|text| !text.is_empty() && text != "0") else {
+                continue;
+            };
+            let levels: Vec<f64> = levels
+                .split_whitespace()
+                .map(crate::number::numify)
+                .collect();
+            if levels.len() < 2 {
+                continue;
+            }
+            let colour = lookup[if blue { 3 } else { 0 }];
+            let mut green = lookup[1] as f64;
+            if lookup[1] < 4 {
+                if levels.len() < 3 {
+                    continue;
+                }
+                green = (levels[lookup[1]] + levels[lookup[2]]) / 2.0;
+                if green == 0.0 {
+                    continue;
+                }
+            } else if levels.get(colour).copied().unwrap_or(0.0) < 4.0 {
+                // some Nikon cameras scale by 1
+                green = 1.0;
+            }
+            return Some(levels.get(colour).copied().unwrap_or(0.0) / green);
+        }
+        let level = crate::number::numify(&value(if blue { "WBBlueLevel" } else { "WBRedLevel" })?);
+        let green = crate::number::numify(&value("WBGreenLevel")?);
+        (level != 0.0 && green != 0.0).then(|| level / green)
+    };
+    let mut tags = Vec::new();
+    for (key, name, blue) in [
+        ("Exif-BlueBalance", "BlueBalance", true),
+        ("Exif-RedBalance", "RedBalance", false),
+    ] {
+        if let Some(ratio) = balance(blue) {
+            let mut tag = Tag::new(Group::Composite, name, Value::Float(ratio));
+            tag.display = Some(crate::number::perl(((ratio * 1e6 + 0.5).trunc()) * 1e-6));
+            tags.push((1, key, tag));
+        }
+    }
+    tags
 }
 
 /// The reference's XMP composites: the GPS reference letters of XMP-exif
@@ -1565,6 +1663,7 @@ fn optics(
     scale: Option<f64>,
     aperture: Option<f64>,
     shutter: Option<f64>,
+    maker_iso: Option<f64>,
 ) -> Vec<(&'static str, Tag)> {
     let group = Group::Composite;
     let exists = |name| output.get(&TagSelector::named(name)).is_some();
@@ -1690,7 +1789,8 @@ fn optics(
     let iso = output
         .get(&TagSelector::named("ISO"))
         .filter(|tag| tag.name() == "ISO")
-        .and_then(|tag| to_float(&tag.display_value()));
+        .and_then(|tag| to_float(&tag.display_value()))
+        .or(maker_iso);
     if let (Some(aperture), Some(shutter), Some(iso)) = (aperture, shutter, iso)
         && aperture > 0.0
         && shutter > 0.0

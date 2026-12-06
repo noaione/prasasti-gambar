@@ -2,7 +2,7 @@
 //! from tools/gen_exif_print.py; the Perl code they name is ported here.
 
 use super::reference;
-use crate::number::{general, is_float, perl};
+use crate::number::{general, is_float, numify, perl};
 use crate::{ByteOrder, Value};
 
 /// What a lookup table prints for a value it does not list.
@@ -103,30 +103,6 @@ fn text(value: &Value) -> Vec<u8> {
             .into_bytes(),
         other => other.to_string().into_bytes(),
     }
-}
-
-/// Perl's numeric value of a string: its leading number, or zero.
-fn numify(text: &str) -> f64 {
-    let text = text.trim_start();
-    let end = text
-        .char_indices()
-        .take_while(|&(index, char)| {
-            char.is_ascii_digit()
-                || char == '.'
-                || (index == 0 && matches!(char, '+' | '-'))
-                || (matches!(char, 'e' | 'E') && index > 0)
-        })
-        .last()
-        .map_or(0, |(index, char)| index + char.len_utf8());
-    let mut candidate = &text[..end];
-    // back off to the longest prefix that parses, as "1e" or "1.2.3" end early
-    while !candidate.is_empty() {
-        if let Ok(number) = candidate.parse() {
-            return number;
-        }
-        candidate = &candidate[..candidate.len() - 1];
-    }
-    0.0
 }
 
 fn apply(print: &Print, value: &Value, order: ByteOrder) -> Option<String> {
@@ -340,7 +316,7 @@ fn rational(numerator: u32, denominator: u32) -> String {
 }
 
 /// The reference's PrintCFAPattern over "columns rows colours...".
-fn cfa_pattern(value: &str) -> String {
+pub(super) fn cfa_pattern(value: &str) -> String {
     const COLOURS: [&str; 7] = ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"];
     let items: Vec<usize> = value
         .split_whitespace()

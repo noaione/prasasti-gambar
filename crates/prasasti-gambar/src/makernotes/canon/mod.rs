@@ -7,8 +7,8 @@ pub(super) use tables::{LENS_TYPE, read};
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;
 
-use crate::Value;
 use crate::number::perl;
+use crate::{Group, Metadata, Tag, TagSelector, Value};
 
 /// Canon's EV code: 1/32 steps, where 0x0c and 0x14 mean thirds.
 pub(super) fn ev(code: f64) -> f64 {
@@ -92,6 +92,235 @@ pub(super) fn firmware(data: &[u8]) -> Option<String> {
         String::from_utf8_lossy(&found[2]),
         version.start()
     ))
+}
+
+
+/// Perl truth of a value as text.
+fn truthy(text: &str) -> bool {
+    !text.is_empty() && text != "0"
+}
+
+/// The reference's PrintFocalRange.
+fn focal_range(short: f64, long: f64, scale: f64) -> String {
+    if short == long {
+        format!("{:.1} mm", short * scale)
+    } else {
+        format!("{:.1} - {:.1} mm", short * scale, long * scale)
+    }
+}
+
+/// The reference's Canon Composite tags, by their table keys. `scale` is
+/// the ScaleFactor35efl composite's value.
+pub(super) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static str, Tag)> {
+    let any = |name: &str| output.get(&TagSelector::named(name));
+    let canon = |name: &str| output.get(&TagSelector::named(name).in_location("Canon"));
+    let text = |tag: &Tag| tag.value().to_string();
+    let number = |tag: &Tag| crate::number::numify(&tag.value().to_string());
+    let new = |name: &str, value: Value, display: String| {
+        let mut tag = Tag::new(Group::Composite, name, value);
+        tag.display = Some(display);
+        tag
+    };
+    let mut tags = Vec::new();
+    if let (Some(continuous), Some(timer)) = (any("ContinuousDrive"), any("SelfTimer")) {
+        let mode = if truthy(&text(continuous)) {
+            0
+        } else if truthy(&text(timer)) {
+            1
+        } else {
+            2
+        };
+        let display = [
+            "Continuous Shooting",
+            "Self-timer Operation",
+            "Single-frame Shooting",
+        ][mode];
+        tags.push((
+            "Canon-DriveMode",
+            new("DriveMode", Value::Unsigned(mode as u64), display.into()),
+        ));
+    }
+    let (short, long) = (canon("MinFocalLength"), canon("MaxFocalLength"));
+    if let (Some(short), Some(long)) = (short, long) {
+        let (low, high) = (number(short), number(long));
+        let lens_print = focal_range(low, high, 1.0);
+        tags.push((
+            "Canon-Lens",
+            new("Lens", short.value().clone(), lens_print.clone()),
+        ));
+        let scale = scale.filter(|scale| *scale != 0.0);
+        let value = low * scale.unwrap_or(1.0);
+        let display = match scale {
+            Some(scale) => format!(
+                "{lens_print} (35 mm equivalent: {})",
+                focal_range(low, high, scale)
+            ),
+            None => lens_print,
+        };
+        tags.push((
+            "Canon-Lens35efl",
+            new("Lens35efl", Value::Float(value), display),
+        ));
+    }
+    if let (Some(exposure), Some(easy)) = (any("CanonExposureMode"), any("EasyMode")) {
+        let bulb = any("BulbDuration").is_some_and(|tag| truthy(&text(tag)));
+        let mode = text(exposure);
+        let value = if truthy(&mode) {
+            if mode == "4" && bulb {
+                "7".to_owned()
+            } else {
+                mode.clone()
+            }
+        } else {
+            crate::number::perl(number(easy) + 10.0)
+        };
+        let display = if value == "7" {
+            "Bulb".to_owned()
+        } else if truthy(&mode) {
+            exposure.display_value()
+        } else {
+            easy.display_value()
+        };
+        let value = value
+            .parse::<i64>()
+            .map_or_else(|_| Value::Text(value.clone()), Value::Signed);
+        tags.push(("Canon-ShootingMode", new("ShootingMode", value, display)));
+    }
+    let flash_bits = any("FlashBits").filter(|tag| truthy(&text(tag)));
+    if let Some(bits) = flash_bits {
+        let external = (number(bits) as i64) & (1 << 14) != 0;
+        tags.push((
+            "Canon-FlashType",
+            new(
+                "FlashType",
+                Value::Unsigned(u64::from(external)),
+                if external {
+                    "External"
+                } else {
+                    "Built-In Flash"
+                }
+                .into(),
+            ),
+        ));
+        if let Some(mode) = any("CanonFlashMode") {
+            let on = matches!(number(mode) as i64, 3 | 4 | 6);
+            tags.push((
+                "Canon-RedEyeReduction",
+                new(
+                    "RedEyeReduction",
+                    Value::Unsigned(u64::from(on)),
+                    if on { "On" } else { "Off" }.into(),
+                ),
+            ));
+        }
+        if let Some(compensation) = any("FlashExposureComp") {
+            tags.push((
+                "Canon-ConditionalFEC",
+                new(
+                    "ConditionalFEC",
+                    compensation.value().clone(),
+                    compensation.display_value(),
+                ),
+            ));
+        }
+        let second = any("ShutterCurtainSync").is_some_and(|tag| number(tag) == 1.0);
+        tags.push((
+            "Canon-ShutterCurtainHack",
+            new(
+                "ShutterCurtainHack",
+                any("ShutterCurtainSync").map_or(Value::Unsigned(0), |tag| tag.value().clone()),
+                if second {
+                    "2nd-curtain sync"
+                } else {
+                    "1st-curtain sync"
+                }
+                .into(),
+            ),
+        ));
+    }
+    if let Some(balance) = canon("WhiteBalance") {
+        const PRESETS: [Option<&str>; 12] = [
+            None,
+            None,
+            Some("WB_RGGBLevelsAuto"),
+            Some("WB_RGGBLevelsDaylight"),
+            Some("WB_RGGBLevelsCloudy"),
+            Some("WB_RGGBLevelsTungsten"),
+            Some("WB_RGGBLevelsFluorescent"),
+            Some("WB_RGGBLevelsFlash"),
+            Some("WB_RGGBLevelsCustom"),
+            None,
+            Some("WB_RGGBLevelsShade"),
+            Some("WB_RGGBLevelsKelvin"),
+        ];
+        let levels = any("WB_RGGBLevelsAsShot")
+            .filter(|tag| truthy(&text(tag)))
+            .or_else(|| {
+                let index = usize::try_from(number(balance) as i64 + 2).ok()?;
+                any((*PRESETS.get(index)?)?)
+            });
+        if let Some(levels) = levels {
+            let value = text(levels);
+            tags.push((
+                "Canon-WB_RGGBLevels",
+                new("WB_RGGBLevels", Value::Text(value.clone()), value),
+            ));
+        }
+    }
+    let camera_iso = canon("CameraISO").map(text);
+    let iso = match camera_iso {
+        Some(iso) if truthy(&iso) && iso.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(crate::number::numify(&iso))
+        }
+        _ => match (canon("BaseISO"), canon("AutoISO")) {
+            (Some(base), Some(auto)) if truthy(&text(base)) && truthy(&text(auto)) => {
+                Some(number(base) * number(auto) / 100.0)
+            }
+            _ => None,
+        },
+    };
+    if let Some(iso) = iso {
+        let value = if iso.fract() == 0.0 {
+            Value::Signed(iso as i64)
+        } else {
+            Value::Float(iso)
+        };
+        let mut tag = new("ISO", value, format!("{iso:.0}"));
+        tag.priority = -1;
+        tags.push(("Canon-ISO", tag));
+    }
+    if let (Some(source), Some(target), Some(zoom)) = (
+        canon("ZoomSourceWidth"),
+        canon("ZoomTargetWidth"),
+        canon("DigitalZoom"),
+    ) {
+        let (source, target) = (number(source), number(target));
+        if number(zoom) == 3.0 && source != 0.0 && target != 0.0 {
+            let ratio = target / source;
+            tags.push((
+                "Canon-DigitalZoom",
+                new("DigitalZoom", Value::Float(ratio), format!("{ratio:.2}x")),
+            ));
+        }
+    }
+    if let (Some(directory), Some(file)) = (any("DirectoryIndex"), any("FileIndex")) {
+        let (mut directory, mut file) = (number(directory) as i64, number(file) as i64);
+        // the indexes are the previous image's, so a file index of 10000 wraps
+        if file == 10000 {
+            file = 1;
+            directory += 1;
+        }
+        let value = format!("{directory:03}{file:04}");
+        let split = value.len() - 4;
+        let display = format!("{}-{}", &value[..split], &value[split..]);
+        tags.push((
+            "Canon-FileNumber",
+            new("FileNumber", Value::Text(value), display),
+        ));
+    }
+    // shortcut: OriginalDecisionData reads the record at a non-zero
+    // OriginalDecisionDataOffset; no fixture has one, so it is not built
+    tags
 }
 
 #[cfg(test)]

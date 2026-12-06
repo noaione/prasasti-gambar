@@ -171,7 +171,7 @@ pub(crate) fn minolta_raw(
 }
 
 /// The maker-note composites, with the reference's composite table keys.
-pub(crate) fn composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
+pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static str, Tag)> {
     let find = |group: &str, name: &str| {
         output.tags.iter().find(|tag| {
             tag.group == Group::MakerNotes
@@ -179,7 +179,7 @@ pub(crate) fn composites(output: &Metadata) -> Vec<(&'static str, Tag)> {
                 && tag.name() == name
         })
     };
-    let mut tags = Vec::new();
+    let mut tags = canon::composites(output, scale);
     if let Some(mode) = find("Nikon", "FocusMode") {
         let manual = mode
             .value()
