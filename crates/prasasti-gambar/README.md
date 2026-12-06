@@ -3,10 +3,40 @@
 portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
 
-A pure-Rust library for reading, editing, stripping, and creating image and
-sidecar metadata with ExifTool 13.64 parity. It reads and writes EXIF, IPTC,
-Photoshop IRB, XMP, ICC profiles, JUMBF/C2PA manifests, and trailing MIE/soft-edit
-blocks without decoding pixel data or shelling out to external binaries.
+A pure-rust library for reading, writing, stripping, and creating image and sidecar
+metadata with ExifTool 13.64 parity.
+
+It supports EXIF, IPTC, Photoshop IRB, XMP, ICC profiles, JUMBF/C2PA manifests, and
+trailing MIE/soft-edit blocks without decoding pixel data or using external binaries.
+
+## why another one?
+
+there's I think two main one that I will say has the biggest support and pure rust:
+- [`kamadak-exif`](https://crates.io/crates/kamadak-exif)
+- [`nom-exif`](https://crates.io/crates/nom-exif)
+
+sadly both of them:
+- does not support writing
+- makernote left as opaque bytes (not parsed)
+
+one other crates that support writing:
+- [`little_exif`](https://github.com/TechnikTobi/little_exif)
+
+sadly it only support EXIF tags only
+
+and one that advertise as "faithful" rust-port of exiftool:
+- [`exiftool-rs`](https://github.com/Le-Syl21/exiftool-rs)
+
+the author use AI (although I do too), and somehow just let it write
+perl-interpreter bullshit which is just dumb as hell and why even bother.
+
+it's not "Rust"
+
+so with my limited AI subscription usage, I decide to let AI take a look at exiftool code
+and make a similar one in Rust that has close enough parity while covering more subsets compared
+to the other metadata reader.
+
+my main exception is I'm not supporting non-Image related metadata stuff yet.
 
 ## capabilities
 
@@ -113,6 +143,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - [conformance and fixtures](docs/conformance.md)
 - [implementation handoff](docs/handoff.md)
 - [deferred work](docs/deferred.md)
+
+## quick benchmark
+
+this benchmark use the jixelli python bridge as that is my main use case.
+
+when using pure-rust, the speed reach microsecond range.
+
+```
+benchmark: jixelli.metadata (release) vs exiftool 13.64 subprocess (stdin=DEVNULL)
+
+Measured on macOS arm64 using sandbox/exiftool-13.64/exiftool -config "" (n=10, 1 warmup) vs jixelli.metadata (n=200 for in-memory / reads, n=100 for rewrite_path which includes sync_data + atomic rename, 3 warmups):
+
+ExifTool.jpg (25 KiB, 293 tags):
+  Read (mem / path iterating all tags vs exiftool -j -G1:3): 0.214 ms / 0.317 ms vs 114.169 ms (532.3x / 360.5x faster)
+  Write multi (IFD0:Artist, XMP:Title, IFD0:Copyright, IPTC:Keywords): 0.215 ms (mem) / 5.611 ms (path) vs 122.915 ms (571.9x / 21.9x faster)
+  Write single (IFD0:Artist): 0.013 ms (mem) / 4.261 ms (path) vs 109.609 ms (8431.4x / 25.7x faster)
+  Clear EXIF (Edit.clear_exif() vs exiftool -EXIF:All=): 0.012 ms (mem) / 4.317 ms (path) vs 85.020 ms (exiftool -All=: 64.832 ms; note metagambar does not implement unqualified All removal yet so Edit.clear_exif() matches -EXIF:All=)
+
+large_1080p.jpg (135 KiB, 1920x1080, seeded EXIF + XMP + IPTC):
+  Read (mem / path vs exiftool -j -G1:3): 0.056 ms / 0.113 ms vs 49.206 ms (878.7x / 434.5x faster)
+  Write multi (mem / path vs exiftool): 0.111 ms / 4.719 ms vs 106.308 ms (958.5x / 22.5x faster)
+  Write single (mem / path vs exiftool): 0.041 ms / 4.077 ms vs 93.706 ms (2278.6x / 23.0x faster)
+  Clear EXIF (mem / path vs -EXIF:All=): 0.042 ms / 4.104 ms vs 64.524 ms (1545.5x / 15.7x faster)
+  Clear all seeded tags (Edit.clear_exif() + remove XMP:Title + remove IPTC:Keywords, mem / path vs -All=): 0.105 ms / 4.156 ms vs 65.261 ms
+```
 
 ## license
 
