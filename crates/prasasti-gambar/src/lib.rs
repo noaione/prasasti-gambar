@@ -199,7 +199,7 @@ fn read_format(
     } else if let Some(format) = raster::detect(input, &head)? {
         raster::read(format, input, options, extension)
     } else {
-        sidecar::read(input, options)
+        sidecar::read(input, options, extension)
     }
 }
 

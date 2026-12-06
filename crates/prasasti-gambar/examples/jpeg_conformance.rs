@@ -362,6 +362,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                         .get(&TagSelector::named("FileType"))
                         .ok_or("missing raster type")?;
                     let mut kind = kind.display_value();
+                    if kind == "XML" && path.to_ascii_lowercase().ends_with(".newer") {
+                        kind = "NEWER".to_owned();
+                    }
                     if kind == "DICOM" {
                         kind = std::path::Path::new(path)
                             .extension()

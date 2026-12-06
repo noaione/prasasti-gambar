@@ -1482,6 +1482,37 @@ pub(crate) fn extract_named_xml(
     parser.warnings
 }
 
+pub(crate) fn extract_capture_one(data: &[u8], output: &mut Metadata) -> Vec<String> {
+    let data = decode(data);
+    let lookup = lookup();
+    let mut parser = Parser::new(&data, &lookup.uri2ns, &|_| false);
+    parser.capture_one = true;
+    parser.element(0, data.len(), &mut Vec::new());
+    for event in parser.events {
+        if let Event::Property(property) = event
+            && let Some(key) = property.props.last().filter(|key| !key.is_empty())
+        {
+            let value = parse::unescape(&property.value);
+            let value = if key.match_indices("Date").any(|(at, _)| {
+                !key.as_bytes()
+                    .get(at + 4)
+                    .is_some_and(u8::is_ascii_lowercase)
+            }) {
+                convert_date(&value, true).unwrap_or(value)
+            } else {
+                value
+            };
+            let value = if key == "ColorCorrections" {
+                Value::Bytes(value.into_bytes())
+            } else {
+                value.into()
+            };
+            output.tags.push(Tag::new(Group::Xml, key, value));
+        }
+    }
+    parser.warnings
+}
+
 fn extract_generic_xml(
     data: &[u8],
     output: &mut Metadata,

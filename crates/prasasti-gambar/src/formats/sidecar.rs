@@ -12,6 +12,7 @@ enum Document {
     Xmp,
     Svg,
     Inx,
+    Cos,
     Xml,
 }
 
@@ -51,7 +52,9 @@ fn detect(data: &[u8]) -> Option<Document> {
             break;
         }
     }
-    if name_is(head, b"<svg") {
+    if name_is(head, b"<IMG") && find(head, b"<E ").is_some() {
+        Some(Document::Cos)
+    } else if name_is(head, b"<svg") {
         Some(Document::Svg)
     } else if [
         &b"<x:xmpmeta"[..],
@@ -101,6 +104,7 @@ fn contents(input: &mut (impl Read + Seek), limit: u64) -> Result<Vec<u8>, Error
 pub(crate) fn read(
     input: &mut (impl Read + Seek),
     options: &ReadOptions,
+    extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let data = xmp::decode(&contents(input, options.max_metadata_bytes)?);
     let document = detect(&data).ok_or(Error::UnsupportedFormat)?;
@@ -115,11 +119,16 @@ pub(crate) fn read(
         Document::Xmp => ("XMP", "application/rdf+xml"),
         Document::Svg => ("SVG", "image/svg+xml"),
         Document::Inx => ("INX", "application/x-indesign-interchange"),
+        Document::Cos if extension.is_some_and(|ext| ext.eq_ignore_ascii_case("newer")) => {
+            ("XML", "application/xml")
+        }
+        Document::Cos => ("COS", "application/octet-stream"),
         Document::Xml => ("XML", "application/xml"),
     };
     let mut output = super::blocks::file(kind, kind, mime);
     let messages = match document {
         Document::Svg => xmp::extract_svg(&data, &mut output),
+        Document::Cos => xmp::extract_capture_one(&data, &mut output),
         Document::Inx => match inx_packet(&data) {
             Ok(Some(packet)) => xmp::extract(packet, &mut output),
             Ok(None) => Vec::new(),
@@ -167,6 +176,7 @@ pub(crate) fn rewrite(
                 Some(Document::Xmp) => {}
                 Some(Document::Svg) => return Err(Error::UnsafeRewrite("writing SVG metadata")),
                 Some(Document::Inx) => return Err(Error::UnsafeRewrite("writing INX metadata")),
+                Some(Document::Cos) => return Err(Error::UnsafeRewrite("read-only raster image")),
                 Some(Document::Xml) => {
                     return Err(Error::UnsafeRewrite("writing non-RDF XML metadata"));
                 }

@@ -92,7 +92,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | --- | --- | --- | --- | --- | --- | --- |
 | `AAE` | `R--` | `PLIST` | Apple edit information | photo edit sidecar | `applicable` | Apple Photos edit PLIST. |
 | `ACR` | `R--` | `DICOM` | American College of Radiology ACR-NEMA | medical imaging | `applicable` | Implemented. Reads preamble-free ACR-NEMA using the shared DICOM catalog. |
-| `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Capture One XML settings. |
+| `COS` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Reads Capture One key/value settings and extracts binary color corrections. |
 | `CZI` | `R--` | `CZI` | Zeiss Integrated Software RAW | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads GUIDs, the embedded XML block and flattened microscopy tags. |
 | `DC3` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
 | `DCM` | `R--` | `DICOM` | Digital Imaging and Communications in Medicine | medical imaging | `applicable` | Implemented. Alias of DICM. |
@@ -104,7 +104,7 @@ The shared DICOM and ACR-NEMA reader covers five of the 18 applicable extensions
 | `ITC` | `R--` | `ITC` | iTunes Cover Flow | cover artwork container | `applicable` | Implemented. Reads item metadata and extracts embedded JPEG or PNG artwork. |
 | `LIF` | `R--` | `LIF` | Leica Image File | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the UTF-16 XML header, flattened tags and timestamps. |
 | `MRC` | `R--` | `MRC` | Medical Research Council image | microscopy / cryo-EM imaging | `applicable` | Implemented. Reads the image header and FEI1/FEI2 records, with optional per-frame extraction. |
-| `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Alias of COS. |
+| `NEWER` | `R--` | `COS` | Capture One Settings | photo edit sidecar | `applicable` | Implemented. Capture One settings with the reference XML file type. |
 | `NKA` | `R--` | `NKA` | Nikon NX Studio Adjustments | photo edit sidecar | `applicable` | Implemented. Reads the embedded Nikon NX Studio adjustment XML. |
 | `ONP` | `R--` | `JSON` | ON1 Presets | photo edit sidecar | `applicable` | ON1 JSON preset sidecar. |
 | `PFM` | `R--` | `Font,PFM2` | Portable FloatMap HDR image / Printer Font Metrics | HDR raster image (PFM2) / font metric | `applicable` | Implemented for Portable FloatMap HDR raster (`PFM2`). Printer font metrics are outside the inventory scope. |

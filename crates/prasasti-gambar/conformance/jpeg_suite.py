@@ -32,6 +32,14 @@ if TYPE_CHECKING:
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
 TEST_DATA = "crates/metagambar/tests/data"
 LOCAL_FIXTURES = {
+    f"{TEST_DATA}/settings.cos": {
+        "sha256": "95ad870b5352dfb8a34effd4afae3269bda304ffcb8dfeefd312ae9867355cff",
+        "bytes": "3280",
+    },
+    f"{TEST_DATA}/settings.newer": {
+        "sha256": "95ad870b5352dfb8a34effd4afae3269bda304ffcb8dfeefd312ae9867355cff",
+        "bytes": "3280",
+    },
     f"{TEST_DATA}/adjustments.nka": {
         "sha256": "a3392d9329f263d5f4f20cd5550267d82a97e4201dc70f17c8a50fdab46adc3c",
         "bytes": "127",
@@ -373,6 +381,8 @@ def file_kind(filename: str) -> tuple[str, str]:
         "lif": ("LIF", "LIF"),
         "nka": ("NKA", "NKA"),
         "mrc": ("MRC", "MRC"),
+        "cos": ("COS", "COS"),
+        "newer": ("NEWER", "XML"),
         "pfm": ("PFM", "PFM"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -3140,7 +3150,7 @@ def msf3_cases() -> list[Scenario]:
 
 def imaging_xml_cases() -> list[Scenario]:
     cases = []
-    for filename in ("ZISRAW.czi", "microscopy.lif", "adjustments.nka"):
+    for filename in ("ZISRAW.czi", "microscopy.lif", "adjustments.nka", "settings.cos", "settings.newer"):
         name = Path(filename).suffix[1:]
         reads = [
             scenario_read(

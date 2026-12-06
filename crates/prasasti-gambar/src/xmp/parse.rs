@@ -58,6 +58,7 @@ pub(super) struct Parser<'a> {
     pub svg: bool,
     pub xisf: bool,
     pub xisf_structured: bool,
+    pub capture_one: bool,
     /// Prefixes the packet declares and their URIs, first declaration first.
     pub ns_used: Vec<(String, String)>,
     /// The first `rdf:about`, as written.
@@ -200,6 +201,7 @@ impl<'a> Parser<'a> {
             svg: false,
             xisf: false,
             xisf_structured: false,
+            capture_one: false,
             ns_used: Vec::new(),
             about: None,
             error: None,
@@ -474,7 +476,14 @@ impl<'a> Parser<'a> {
                 prop = format!("{new}{}", &prop[prefix.len()..]);
             }
             let mut parse_resource = false;
-            let xisf_value = if self.xisf
+            let attribute_value = if self.capture_one
+                && value_start == value_end
+                && values.contains_key("K")
+                && values.contains_key("V")
+            {
+                prop = values.remove("K").expect("settings key");
+                values.remove("V")
+            } else if self.xisf
                 && (prop == "Property" || (self.xisf_structured && values.contains_key("id")))
             {
                 if let Some(id) = values.remove("id") {
@@ -624,7 +633,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             } else if !nested {
-                let mut value = xisf_value.unwrap_or_else(|| {
+                let mut value = attribute_value.unwrap_or_else(|| {
                     String::from_utf8_lossy(&data[value_start..value_end]).into_owned()
                 });
                 let mut was_empty = false;
