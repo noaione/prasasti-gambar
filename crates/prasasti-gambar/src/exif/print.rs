@@ -217,7 +217,13 @@ fn apply(print: &Print, value: &Value, order: ByteOrder) -> Option<String> {
             _ => shown,
         },
         Print::TimeCodes => match value {
-            Value::Bytes(data) => time_codes(data),
+            Value::Text(codes) => {
+                let data: Vec<_> = codes
+                    .split(['.', ' '])
+                    .filter_map(|byte| u8::from_str_radix(byte, 16).ok())
+                    .collect();
+                time_codes(&data)
+            }
             _ => shown,
         },
     })

@@ -1,5 +1,6 @@
 use super::field::text;
 use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
+use std::fmt::Write;
 
 /// Converts a tag in place. Returns a warning the reference gives while
 /// converting it.
@@ -328,6 +329,19 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.converted = Some(values);
             }
         }
+        (_, 0xc618) => {
+            // ExifTool's binary output is the space-separated decimal table.
+            if let Some(bytes) = &tag.stored {
+                let mut text = String::new();
+                for word in bytes.chunks_exact(2) {
+                    if !text.is_empty() {
+                        text.push(' ');
+                    }
+                    write!(text, "{}", order.u16(word)).expect("writing to a string");
+                }
+                tag.converted = Some(Value::Bytes(text.into_bytes()));
+            }
+        }
         _ => {}
     }
     if tag.converted.is_none() {
@@ -371,6 +385,18 @@ fn reference_values(tag: &mut Tag, id: u16, flags: u8) {
         )),
         0xc719 | 0xc71c | 0xc71d | 0xc7a7 => Some(Value::Text(
             stored.iter().map(|byte| format!("{byte:02x}")).collect(),
+        )),
+        0xc763 => Some(Value::Text(
+            stored
+                .chunks_exact(8)
+                .map(|code| {
+                    code.iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect::<Vec<_>>()
+                        .join(".")
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
         )),
         0xa40d => tag
             .raw

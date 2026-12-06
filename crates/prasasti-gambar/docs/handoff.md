@@ -10,6 +10,10 @@ the per-file state, and the milestone 3 status below. The
 [required closeout list](deferred.md#1-format-variants) records the checks
 for each stage.
 
+The CinemaDNG sample `7317.dng` matches ExifTool 13.64 in both grouped
+reads and in `native-raw-7317-dng-linearization`. The latter checks the
+SHA-256 of the 20,799-byte decimal linearization table.
+
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to
 skip a variant. Add newly found gaps to the active stage and work through

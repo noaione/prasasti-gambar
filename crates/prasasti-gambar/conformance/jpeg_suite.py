@@ -3768,6 +3768,15 @@ def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
             scenario.case["extension"] = Path(path).suffix[1:].upper()
             scenario.case["format"] = NATIVE_RAW_TYPES.get(Path(path).name, scenario.case["extension"])
             cases.append(scenario)
+        if stem == "7317-dng":
+            scenario = scenario_read(
+                "native-raw-7317-dng-linearization",
+                Path(path).name,
+                "binary",
+                selector={"name": "LinearizationTable", "group": "IFD0"},
+            )
+            scenario.case["fixtures"] = [path]
+            cases.append(scenario)
     return cases
 
 
