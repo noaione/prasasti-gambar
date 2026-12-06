@@ -60,6 +60,16 @@ pub(super) fn display(
     order: ByteOrder,
 ) -> Option<String> {
     let table = if gps { reference::GPS } else { reference::EXIF };
+    display_from(table, id, name, value, order)
+}
+
+pub(super) fn display_from(
+    table: &[(u16, &str, Print)],
+    id: u16,
+    name: &str,
+    value: &Value,
+    order: ByteOrder,
+) -> Option<String> {
     let start = table.partition_point(|entry| entry.0 < id);
     let (_, _, print) = table[start..]
         .iter()
@@ -76,6 +86,13 @@ pub(super) fn named(gps: bool, id: u16) -> Option<(&'static str, u8, u16)> {
     } else {
         reference::EXIF_NAMES
     };
+    named_in(table, id)
+}
+
+pub(super) fn named_in(
+    table: &[(u16, &'static str, u8, u16)],
+    id: u16,
+) -> Option<(&'static str, u8, u16)> {
     let index = table.binary_search_by_key(&id, |entry| entry.0).ok()?;
     let (_, name, flags, kind) = table[index];
     Some((name, flags, kind))

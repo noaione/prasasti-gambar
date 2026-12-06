@@ -152,6 +152,7 @@ pub(crate) fn read(
         let mut found = Metadata::default();
         let messages = match id {
             0x02bc => xmp::extract(&block, &mut found),
+            0x83bb if block.is_empty() => vec!["[minor] Empty IPTC-NAA data".into()],
             0x83bb if standard_iptc => {
                 let current = photoshop::hex(&photoshop::md5(&block));
                 found

@@ -50,12 +50,12 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `3FR` | `R--` | TIFF (`RAW_TYPES`) | Hasselblad RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2851.3fr` matches. |
 | `ARW` | `RW-` | TIFF (`RAW_TYPES`) | Sony Alpha RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; SR2Private and the decrypted SR2SubIFD read; `1582.arw` matches; Sony RAW writes open. |
-| `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `1347.dcr` conformance open. |
+| `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs, exif/kodak.rs` | `partial` | `applicable` | The Kodak DCS760C `1347.dcr` matches grouped reads and expansion-table extraction. Other DCR variants remain unverified. |
 | `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2680.erf` matches; Epson RAW writes open. |
 | `FFF` | `RW-` | TIFF (`RAW_TYPES`) / FLIR | Hasselblad Flexible File Format (TIFF) / FLIR thermal (FLIR) | `formats/tiff.rs` | `partial` | `applicable` | Hasselblad TIFF mode typed in `RAW_TYPES` (`1640.fff` open); standalone FLIR `FFF` thermal mode and writes unimplemented. |
 | `INSP` | `RW-` | JPEG | Insta360 Picture | `formats/jpeg/mod.rs` | `partial` | `applicable` | The INSP alias and ordinary EXIF edits match ExifTool. The Insta360 camera trailer remains open. |
 | `K25` | `R--` | TIFF (`RAW_TYPES`) | Kodak DC25 RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; untested against Kodak DC25 fixtures. |
-| `KDC` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `2338.kdc` conformance open. |
+| `KDC` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs, exif/kodak.rs` | `partial` | `applicable` | Grouped reads match on the Kodak DC120 `2338.kdc`. Newer `KDC_IFD` and other KDC layouts remain open. |
 | `MEF` | `RW-` | TIFF (`RAW_TYPES`) | Mamiya (RAW) Electronic Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Mamiya RAW writes and fixtures open. |
 | `MOS` | `RW-` | TIFF (`RAW_TYPES`) | Creo Leaf Mosaic | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Leaf RAW writes and `3196.mos` open. |
 | `MRW` | `RW-` | MRW (`\0MRM`) | Minolta RAW format | `formats/mrw.rs, makernotes/minoltaraw` | `partial` | `applicable` | TTW metadata reads and rewrites match on `Minolta.mrw` and `7795.mrw`. PRD, WBG and RIF edits remain open. |

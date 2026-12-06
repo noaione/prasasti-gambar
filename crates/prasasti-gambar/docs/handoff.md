@@ -41,6 +41,10 @@ Both `native-raw-1958-tif-{numeric,display}` cases match the EOS-1D
 capture, including its full-resolution dimensions and IPTC composite order.
 The three corresponding binary cases check the tone curve table, white
 balance table and tone curve matching data by SHA-256.
+`native-raw-2338-kdc-{numeric,display}` and
+`native-raw-1347-dcr-{numeric,display}` match KodakIFD and its textual camera
+settings. `native-raw-1347-dcr-image-expansion-table` verifies the binary
+digest and the empty IPTC warning.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to

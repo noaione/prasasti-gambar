@@ -157,7 +157,22 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
             }
         }
         (Group::Gps, 7) => {
-            if let Some([hours, minutes, seconds]) = triple(&tag.raw) {
+            let time = match &tag.raw {
+                Value::List(values) => <&[Value; 3]>::try_from(values.as_slice()).ok(),
+                _ => None,
+            };
+            let time = time.and_then(|[h, m, s]| {
+                let number = |value: &Value| {
+                    let value = value.as_f64()?;
+                    if value.is_nan() {
+                        Some(0.0)
+                    } else {
+                        value.is_finite().then(|| rational_number(value))
+                    }
+                };
+                Some([number(h)?, number(m)?, number(s)?])
+            });
+            if let Some([hours, minutes, seconds]) = time {
                 let seconds = if seconds.fract() == 0.0 {
                     format!("{seconds:02.0}")
                 } else {
@@ -216,7 +231,7 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
                 tag.display = Some(display);
             }
         }
-        (Group::ExifIfd, 0x9201 | 0x9202 | 0x9205) => {
+        (Group::Ifd0 | Group::ExifIfd, 0x9201 | 0x9202 | 0x9205) => {
             if let Some(raw) = tag.raw.as_f64().map(rational_number) {
                 let raw = if raw.is_finite() {
                     raw
@@ -440,7 +455,7 @@ fn rational_number(value: f64) -> f64 {
     }
 }
 
-fn rational_values(raw: &Value) -> Option<Value> {
+pub(super) fn rational_values(raw: &Value) -> Option<Value> {
     match raw {
         // the reference's ReadValue spells a zero denominator out
         Value::Rational(value) if value.as_f64().is_nan() => Some(Value::Text("undef".into())),
@@ -825,6 +840,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     // an MIE trailer is read last at the same priority, so its value wins
     let aperture = get(Group::Mie, "FNumber")
         .or_else(|| get(Group::ExifIfd, "FNumber"))
+        .or_else(|| get(Group::Ifd0, "FNumber"))
         .or_else(|| get(Group::SigmaRaw, "FNumber"))
         .or_else(|| get(Group::Lytro, "FNumber"))
         .or_else(|| get(Group::MakerNotes, "FNumber"))
@@ -915,6 +931,7 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or_else(|| dimension("ImageWidth").zip(dimension("ImageHeight")));
     let shutter = get(Group::Mie, "ExposureTime")
         .or_else(|| get(Group::ExifIfd, "ExposureTime"))
+        .or_else(|| get(Group::Ifd0, "ExposureTime"))
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"))
         .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
@@ -1089,16 +1106,41 @@ pub(crate) fn composites(output: &mut Metadata) {
         };
         (1, key, tag)
     }));
-    for (key, name, coordinate) in [
-        ("GPS-GPSLatitude", "GPSLatitude", &latitude),
-        ("GPS-GPSLongitude", "GPSLongitude", &longitude),
-        ("GPS-GPSDestLatitude", "GPSDestLatitude", &destination.0),
-        ("GPS-GPSDestLongitude", "GPSDestLongitude", &destination.1),
+    for (key, name, reference, coordinate) in [
+        (
+            "GPS-GPSLatitude",
+            "GPSLatitude",
+            "GPSLatitudeRef",
+            &latitude,
+        ),
+        (
+            "GPS-GPSLongitude",
+            "GPSLongitude",
+            "GPSLongitudeRef",
+            &longitude,
+        ),
+        (
+            "GPS-GPSDestLatitude",
+            "GPSDestLatitude",
+            "GPSDestLatitudeRef",
+            &destination.0,
+        ),
+        (
+            "GPS-GPSDestLongitude",
+            "GPSDestLongitude",
+            "GPSDestLongitudeRef",
+            &destination.1,
+        ),
     ] {
         if let Some((value, display)) = coordinate {
             let mut tag = Tag::new(group, name, Value::Float(*value));
             tag.display = Some(display.clone());
             tags.push((1, key, tag));
+        } else if get(Group::Gps, name)
+            .is_some_and(|tag| matches!(tag.value(), Value::Text(text) if text.is_empty()))
+            && get(Group::Gps, reference).is_some()
+        {
+            tags.push((1, key, Tag::new(group, name, "".into())));
         }
     }
     if let Some(tag) = gps_altitude(output) {

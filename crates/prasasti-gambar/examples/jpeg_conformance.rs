@@ -321,6 +321,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     .as_str()
                     .is_some_and(|name| name.starts_with("GeoTiff"));
                 let image = read_path(path, &options)?;
+                for diagnostic in image.diagnostics() {
+                    eprintln!("Warning: {} - {path}", diagnostic.message);
+                }
                 let tags: Vec<_> = if xml {
                     image.select(&selected).collect()
                 } else {

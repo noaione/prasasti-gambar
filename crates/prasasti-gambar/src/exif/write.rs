@@ -1180,6 +1180,10 @@ fn write_directory(
                     0x0111 | 0x0120 | 0x0144 | 0x014a | 0x0207..=0x0209 | 0xbcc0 | 0xbcc2
                 )
                 | (Group::Ifd0 | Group::Ifd1 | Group::SubIfd, 0xc6f5)
+                | (
+                    Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd,
+                    0x8290
+                )
         ) || (matches!(entry.kind, Kind::Ifd) && entry.child.is_none())
         {
             return Err(Error::UnsafeRewrite(

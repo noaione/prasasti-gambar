@@ -6,6 +6,7 @@ mod geotiff;
 mod geotiff_catalog;
 mod interpret;
 mod jis;
+mod kodak;
 mod panasonic_raw;
 mod print;
 mod rebuild;
@@ -226,6 +227,9 @@ fn subdirectory(group: Group, id: u16) -> Option<Group> {
         // the reference reads every IFD with one table, so an interop pointer
         // works wherever a camera puts it
         (Group::Ifd0 | Group::Ifd1 | Group::ExifIfd, 0xa005) => Some(Group::InteropIfd),
+        (Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd, 0x8290) => {
+            Some(Group::MakerNotes)
+        }
         (Group::Raf, 0xf000) => Some(Group::Raf),
         _ => None,
     }
@@ -388,8 +392,12 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                         Error::InvalidExif("offset outside the TIFF block"),
                     )?;
                 } else {
-                    entry.child =
-                        Some(Box::new(self.directory(child_group, child_offset, None)?));
+                    let location = (child_group == Group::MakerNotes).then(|| "KodakIFD".into());
+                    entry.child = Some(Box::new(self.directory(
+                        child_group,
+                        child_offset,
+                        location,
+                    )?));
                 }
             }
         }
@@ -1240,15 +1248,19 @@ fn collect_tags(
         }
         if subdirectory(directory.group, entry.id).is_some() {
             if let Some(child) = &entry.child {
-                collect_tags(
-                    child,
-                    order,
-                    base,
-                    parent,
-                    output,
-                    options,
-                    (embedded, nested),
-                );
+                if child.group == Group::MakerNotes {
+                    kodak::collect(child, order, output, options);
+                } else {
+                    collect_tags(
+                        child,
+                        order,
+                        base,
+                        parent,
+                        output,
+                        options,
+                        (embedded, nested),
+                    );
+                }
             }
             continue;
         }
