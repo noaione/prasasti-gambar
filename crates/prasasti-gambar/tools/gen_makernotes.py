@@ -538,6 +538,10 @@ OTHER_PORTS = {
     ),
 }
 ANONYMOUS_PORTS = {
+    ("sub Image::ExifTool::Sony::__ANON__", "TiffMeteringImage", "Value"): (
+        "metering_image($V)",
+        "value",
+    ),
     ("sub Image::ExifTool::Pentax::__ANON__", "AEMeteringSegments", "Print"): (
         "metering_display(&$V)",
         "text",
@@ -581,7 +585,8 @@ FORMATS = {
     "int16uRev": (2, "int", "u16_rev"),
     "int32u": (4, "int", "u32"),
     "int32s": (4, "int", "i32"),
-    "rational32u": (4, "rat", "rational32u"),
+    # read as a number: the reference rounds it to 7 digits
+    "rational32u": (4, "num", "rational32u"),
     "rational64u": (8, "rat", "rational64u"),
     "rational64s": (8, "rat", "rational64s"),
     "fixed32u": (4, "num", "fixed32u"),

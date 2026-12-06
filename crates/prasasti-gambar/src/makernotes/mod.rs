@@ -395,6 +395,30 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
         tag.display = Some(["Not attached", "Attached", "Removed"][status as usize].into());
         tags.push(("Olympus-ExtenderStatus", tag));
     }
+    // the reference's formula from Minolta's WBInfoA100, which it notes may
+    // read a magnification rather than a distance
+    if let (Some(position), Some(focal)) = (
+        find("Sony", "FocusPosition2"),
+        any("FocalLengthIn35mmFormat"),
+    ) && let Some(position) = position
+        .value()
+        .as_f64()
+        .filter(|position| *position != 0.0)
+    {
+        let (value, display) = if position >= 255.0 {
+            (Value::Text("inf".into()), "inf".to_owned())
+        } else {
+            let focal = focal.value().as_f64().unwrap_or(0.0);
+            let distance = (2f64.powf(position / 16.0 - 5.0) + 1.0) * focal / 1000.0;
+            (
+                Value::Float(distance),
+                format!("{} m", crate::number::general(distance, 4)),
+            )
+        };
+        let mut tag = Tag::new(Group::Composite, "FocusDistance2", value);
+        tag.display = Some(display);
+        tags.push(("Sony-FocusDistance2", tag));
+    }
     if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
         let mut tag = Tag::new(
             Group::Composite,
@@ -632,8 +656,15 @@ impl<'a> Block<'a> {
             .map(|bytes| f64::from_bits(self.order.u64(bytes)))
     }
 
-    pub fn rational32u(&self, at: usize) -> Option<Rational> {
-        Some(Rational::new(self.u16(at)?, self.u16(at + 2)?))
+    /// The reference's GetRational32u: rounded to 7 significant digits.
+    pub fn rational32u(&self, at: usize) -> Option<f64> {
+        let (numerator, denominator) = (self.u16(at)?, self.u16(at + 2)?);
+        // shortcut: a zero denominator reads as no value where the reference
+        // shows inf or undef; upgrade if a note stores one
+        (denominator != 0).then(|| {
+            let value = numerator as f64 / denominator as f64;
+            crate::number::general(value, 7).parse().unwrap_or(value)
+        })
     }
 
     pub fn rational64s(&self, at: usize) -> Option<Rational> {

@@ -129,6 +129,50 @@ pub(super) fn exposure_time(seconds: f64) -> String {
 }
 
 /// A value as the words of the reference's `split " ", $val`.
+/// The reference's MakeTiffHeader without a colour map: a little-endian
+/// TIFF of one uncompressed strip, whose `width * height * colours`
+/// samples of `bits` follow the 0xcc-byte header.
+pub(super) fn make_tiff_header(
+    width: u32,
+    height: u32,
+    colours: u16,
+    bits: u16,
+    resolution: u32,
+) -> Vec<u8> {
+    let mut header = b"II\x2a\0\x08\0\0\0\x0e\0".to_vec();
+    let mut entry = |tag: u16, kind: u16, count: u32, value: u32| {
+        header.extend(tag.to_le_bytes());
+        header.extend(kind.to_le_bytes());
+        header.extend(count.to_le_bytes());
+        header.extend(value.to_le_bytes());
+    };
+    let samples = width * height * u32::from(colours) * u32::from(bits).div_ceil(8);
+    entry(0x00fe, 4, 1, 0);
+    entry(0x0100, 4, 1, width);
+    entry(0x0101, 4, 1, height);
+    let per_sample = if colours == 1 { u32::from(bits) } else { 0xb6 };
+    entry(0x0102, 3, u32::from(colours), per_sample);
+    entry(0x0103, 3, 1, 1);
+    entry(0x0106, 3, 1, if colours == 1 { 1 } else { 2 });
+    entry(0x0111, 4, 1, 0xcc);
+    entry(0x0115, 3, 1, u32::from(colours));
+    entry(0x0116, 4, 1, height);
+    entry(0x0117, 4, 1, samples);
+    entry(0x011a, 5, 1, 0xbc);
+    entry(0x011b, 5, 1, 0xc4);
+    entry(0x011c, 3, 1, 1);
+    entry(0x0128, 3, 1, 2);
+    header.extend([0; 4]);
+    for _ in 0..3 {
+        header.extend(bits.to_le_bytes());
+    }
+    for _ in 0..2 {
+        header.extend(resolution.to_le_bytes());
+        header.extend(1u32.to_le_bytes());
+    }
+    header
+}
+
 /// The reference's DecodeBits over a list: bit `i` of word `w` is number
 /// `w * per_word + i`, named from `names` or shown as `[n]`.
 pub(super) fn word_bits(value: &impl Words, per_word: u32, names: &[(u32, &str)]) -> String {
@@ -333,6 +377,16 @@ mod tests {
         assert_eq!(decode_bits(&[5, 1], 16), "0,2,16");
         assert_eq!(print_parameter(1), "+1");
         assert_eq!(print_parameter(0xffff), "-1");
+    }
+
+    #[test]
+    fn makes_the_reference_tiff_header() {
+        let header = make_tiff_header(40, 30, 3, 16, 10);
+        assert_eq!(header.len(), 0xcc);
+        assert_eq!(&header[..10], b"II\x2a\0\x08\0\0\0\x0e\0");
+        // StripByteCounts, then the BitsPerSample values at 0xb6
+        assert_eq!(&header[0x76 + 8..0x76 + 12], 7200u32.to_le_bytes());
+        assert_eq!(&header[0xb6..0xbc], [16, 0, 16, 0, 16, 0]);
     }
 
     #[test]

@@ -3,8 +3,8 @@
 use std::sync::LazyLock;
 
 use super::{
-    conv_lens_spec, decipher, hex_pair, hour_minute, pixel_shift_value, print_lens_spec,
-    print_pixel_shift, short_date, thousandths, year_date,
+    conv_lens_spec, decipher, hex_pair, hour_minute, metering_image, pixel_shift_value,
+    print_lens_spec, print_pixel_shift, short_date, thousandths, year_date,
 };
 use crate::makernotes::convert::{
     compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
@@ -3240,11 +3240,13 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // TiffMeteringImage
     if let Some(v) = r.bytes(4368, 9600) {
+        let value = metering_image(v);
         out.add(
             "TiffMeteringImage",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
-        .set_priority(0);
+        .set_priority(0)
+        .set_value(value);
     }
 }
 
@@ -7506,8 +7508,8 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ExposureTime
     if let Some(v) = r.rational32u(16) {
-        let printed = if (v.as_f64()) != 0.0 {
-            exposure_time(v.as_f64())
+        let printed = if v != 0.0 {
+            exposure_time(v)
         } else {
             "Bulb".to_owned()
         };
@@ -7903,10 +7905,12 @@ pub(super) fn tag940e(r: Block, cx: &mut Context, out: &mut Tags) {
         && !MODEL_88.is_match(cx.software)
         && let Some(v) = r.bytes(6664, 2640)
     {
+        let value = metering_image(v);
         out.add(
             "TiffMeteringImage",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_value(value);
     }
 }
 
@@ -7956,8 +7960,8 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // ExposureTime
     if let Some(v) = r.rational32u(12_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
-        let printed = if (v.as_f64()) != 0.0 {
-            exposure_time(v.as_f64())
+        let printed = if v != 0.0 {
+            exposure_time(v)
         } else {
             "Bulb".to_owned()
         };

@@ -66,7 +66,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ARQ` | `RW-` | TIFF | Sony Alpha Pixel-Shift RAW format | `—` | `not implemented` | `applicable` | Read as ARW once SetARW names it, as the reference does; Sony maker-note gaps in `3255.arq` open. |
+| `ARQ` | `RW-` | TIFF | Sony Alpha Pixel-Shift RAW format | `—` | `not implemented` | `applicable` | Read as ARW once SetARW names it, as the reference does; `3255.arq` matches; writes follow the ARW policy. |
 | `CS1` | `RW-` | PSD | Sinar CaptureShop 1-Shot RAW | `—` | `not implemented` | `applicable` | Sinar CaptureShop 1-shot RAW uses PSD container (waits for M4 PSD + Sinar support). |
 | `DCP` | `RW-` | TIFF | DNG Camera Profile | `—` | `not implemented` | `applicable` | Typed from the `IIRC`/`MMCR` header and read as TIFF; `DCP` profile tables open, writes refused. |
 | `DR4` | `RWC` | DR4 | Canon VRD version 4 Recipe | `—` | `not implemented` | `applicable` | Canon DPP v4 recipe format (`RWC`). |

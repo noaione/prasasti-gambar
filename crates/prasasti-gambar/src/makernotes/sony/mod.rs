@@ -305,6 +305,31 @@ fn thousandths(value: &impl Words) -> String {
     format!("{:.2} {:.2}", number(0), number(1))
 }
 
+/// TiffMeteringImage's ValueConv: FocusInfo's 9600 bytes become a 16-bit
+/// RGB TIFF of 40x30 pixels from three big-endian planes, as the
+/// reference's -b output; AFInfo's 2640 bytes stay as read.
+fn metering_image(bytes: &[u8]) -> Value {
+    // shortcut: AFInfo's 44x30 log-scaled image is kept raw, which is what
+    // the reference's placeholder without -b counts; port its TIFF for -b
+    if bytes.len() < 9600 {
+        return Value::Bytes(bytes.to_vec());
+    }
+    let words: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|word| u16::from_be_bytes(*word))
+        .collect();
+    let mut image = super::convert::make_tiff_header(40, 30, 3, 16, 10);
+    for pixel in 0..1200 {
+        for plane in 0..3 {
+            // 10-bit data shifted to fill 16 bits; Perl's pack keeps the low 16
+            image.extend((words[pixel + plane * 1200] << 6).to_le_bytes());
+        }
+    }
+    Value::Bytes(image)
+}
+
 /// `join " ", unpack "H2H2", $val`: the first two bytes in hex.
 fn hex_pair(bytes: &[u8]) -> String {
     bytes

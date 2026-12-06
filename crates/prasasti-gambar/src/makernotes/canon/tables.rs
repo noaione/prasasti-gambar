@@ -10454,7 +10454,7 @@ pub(super) fn movie_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // FrameRate
     if let Some(v) = r.rational32u(12) {
-        let printed = perl(((v.as_f64()) * 1000.0 + 0.5).trunc() / 1000.0);
+        let printed = perl((v * 1000.0 + 0.5).trunc() / 1000.0);
         out.add("FrameRate", v).set_print(printed);
     }
     // Duration

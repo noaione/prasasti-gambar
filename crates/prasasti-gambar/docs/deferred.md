@@ -171,11 +171,11 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-Status of the last run (34 of 68 cases match):
+Status of the last run (36 of 68 cases match):
 
 | File | Status | Remaining gaps |
 | --- | --- | --- |
-| `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3221.sr2`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
+| `1116.x3f`, `1230.cr2`, `1582.arw`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3221.sr2`, `3255.arq`, `3978.dng`, `5227.nef`, `7010.rw2`, `8010.iiq` | match | none |
 | `7317.dng`, `2908.gpr`, `7795.mrw` | 2-3 differences | GPR and MRW `ImageSize`, MRW PrintIM |
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
 | `2102.cr2` | 2 differences | Canon `TimeStamp`, `RawMeasuredRGGB` |
@@ -183,7 +183,6 @@ Status of the last run (34 of 68 cases match):
 | `3381.nrw` | 7 missing, 5 extra, 12 differences | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
 | `3918.raf` | 17 missing | FujiIFD |
-| `3255.arq` | 3 differences | Sony `TiffMeteringImage` (anonymous ValueConv), `FocusDistance2` composite |
 | `1351.srf` | 111 missing | SRF directories (SRF0 and the encrypted SRF1/SRF2 chain) |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
 | `3196.mos` | 113 missing | Leaf tables |
@@ -224,7 +223,12 @@ range from the last. A RawConv that stores the value and then filters it
 stores before the test; filter tests may read stored members, camera names
 and `or`. The translators have unit checks in
 [tools/test_gen_makernotes.py](../tools/test_gen_makernotes.py)
-(`python -m unittest test_gen_makernotes` from `tools/`).
+(`python -m unittest test_gen_makernotes` from `tools/`). Maker-note
+16-bit rationals round to 7 digits as GetRational32u does. Sony
+TiffMeteringImage from FocusInfo is the reference's 16-bit TIFF (a port of
+MakeTiffHeader); AFInfo's 44x30 image stays raw, which is what the
+reference's placeholder counts without `-b` (its `-b` TIFF is a shortcut).
+The Sony FocusDistance2 composite is built.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which
