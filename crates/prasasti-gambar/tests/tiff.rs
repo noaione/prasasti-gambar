@@ -1435,3 +1435,25 @@ fn relocates_tiled_and_big_endian_tiff_preserving_geotiff_and_strips() {
     assert_eq!(md5_hex(&out_mm), "53527ed15a6eb36a357188d18a7734e2");
     assert!(out_mm.ends_with(b"BIGEND12"));
 }
+
+#[test]
+fn names_olympus_raw_from_the_header_and_refuses_to_rewrite_it() {
+    // an Olympus ORF header: "IIRO", then an IFD0 with one Make entry
+    let mut orf = b"IIRO\x08\0\0\0".to_vec();
+    orf.extend(b"\x01\0\x0f\x01\x02\0\x08\0\0\0\x1a\0\0\0\0\0\0\0OLYMPUS\0");
+    let info = read_bytes(&orf, &ReadOptions::default()).unwrap();
+    let file_type = info.get(&TagSelector::named("FileType")).unwrap();
+    assert_eq!(file_type.value(), &Value::Text("ORF".into()));
+    let plan =
+        metagambar::EditPlan::from([metagambar::Edit::set(TagSelector::named("Artist"), "A")]);
+    let result = metagambar::rewrite(
+        &mut std::io::Cursor::new(&orf),
+        &mut Vec::new(),
+        &plan,
+        &Default::default(),
+    );
+    assert!(
+        matches!(result, Err(metagambar::Error::UnsafeRewrite(_))),
+        "{result:?}"
+    );
+}

@@ -255,6 +255,13 @@ pub(crate) fn rewrite_forced(
             "Panasonic RAW files are not rewritten yet",
         ));
     }
+    // shortcut: the writer emits a plain TIFF header, which would turn these
+    // into TIFF files; port their headers and write policies to rewrite them
+    if matches!(tiff.tiff_type, Some("ORF" | "DCP" | "Canon 1D RAW")) {
+        return Err(Error::UnsafeRewrite(
+            "Olympus ORF, DNG profile and Canon 1D RAW files are not rewritten yet",
+        ));
+    }
     let clear_pos = edits.iter().rposition(Edit::is_clear_all);
     let active_offset = clear_pos.map_or(0, |pos| pos + 1);
     let mut exif_edits = Vec::new();
