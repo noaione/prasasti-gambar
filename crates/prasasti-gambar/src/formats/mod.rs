@@ -27,7 +27,7 @@ pub(crate) mod mie;
 mod miff;
 mod mime_types;
 mod mrc;
-mod mrw;
+pub(crate) mod mrw;
 pub(crate) mod netpbm;
 mod onp;
 mod openexr;

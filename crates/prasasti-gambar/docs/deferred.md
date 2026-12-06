@@ -139,7 +139,7 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
 | Sigma X3F writes are refused | `src/formats/x3f.rs`, `src/makernotes/mod.rs` | The DP2 rewrite moves the embedded JPEG, footer entries and the preview outside the Sigma MakerNote itself. SD9 and SD10 have no writable EXIF-bearing JPEG | Match Artist, XMP and IPTC edits on `SigmaDP2.x3f`, check that sensor sections and JPEG scan bytes are unchanged, add the carrier matrix, and exercise the unchanged SD10 |
 | Canon CR3 writes are refused | `src/formats/raster.rs` | CR3 is read as a read-only format; writing rewrites the CMT boxes inside the QuickTime structure | An EXIF edit on `CanonRaw.cr3` matches the reference |
 | Canon CRW writes are refused | `src/formats/raster.rs` | CRW is read as a read-only format; the reference's `WriteCRW` rewrites the CIFF heap | An edit on `CanonRaw.crw` matches the reference |
-| Minolta MRW writes are refused | `src/formats/raster.rs` | MRW is read as a read-only format; the reference's `WriteMRW` rewrites the TTW TIFF and the segment list | An EXIF edit on `Minolta.mrw` matches the reference |
+| MRW camera-setting segments | `src/formats/mrw.rs` | The TTW writer preserves PRD, WBG and RIF byte for byte | Verify edits to the writable MinoltaRaw settings in these segments |
 | FujiFilm RAF writes are refused | `src/formats/raster.rs` | RAF is read as a read-only format; the reference's `WriteRAF` rewrites the JPEG preview and the header offsets | An EXIF edit on `FujiFilm.raf` matches the reference |
 | Panasonic RW2 and RWL writes are refused | `src/formats/tiff.rs` `rewrite` | The `IIU` header, the fixed raw data offset and the full EXIF in JpgFromRaw need `WriteJpgFromRaw` and `PatchRawDataOffset` | An IFD0 edit on `Panasonic.rw2` matches the reference |
 | DNG private data other than Adobe maker notes is refused | `src/exif/write.rs:104` | Original RAW data and other records may point into the file | A DNG with `CRW `, `MRW ` or `SR2 ` records matches an edit |
@@ -171,7 +171,8 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-Status of the last run (38 of 68 cases match):
+The last full run matched 48 of 68 grouped reads and the CinemaDNG binary
+extraction. The separate `native-raw-7795-mrw-artist` write case also matches.
 
 | File | Status | Remaining gaps |
 | --- | --- | --- |

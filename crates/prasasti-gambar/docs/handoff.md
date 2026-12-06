@@ -26,6 +26,11 @@ the pinned `Writer.jpg` fixture, matches ExifTool 13.64's Artist rewrite,
 and verifies the unchanged JPEG scan and repeated assignment.
 The upstream `FLIR.fpf` fixture matches grouped reads and the reference's
 write refusal in `fpf-numeric`, `fpf-display` and `fpf-write-refused`.
+The MRW carrier matrix matches EXIF, XMP, IPTC and ICC creation, replacement
+and deletion, an absent delete, and `mrw-copy-artist` on `Minolta.mrw`.
+`native-raw-7795-mrw-artist` also matches the full rewrite after moving the
+DiMAGE 5 preview into its MakerNote. The harness checks the sensor data and
+every segment outside the edited TTW independently of the rewrite digest.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to

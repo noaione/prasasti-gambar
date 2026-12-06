@@ -143,6 +143,7 @@ pub(crate) fn apply_file(
     raw: &[RawEntry],
     changed_blocks: bool,
     options: &WriteOptions,
+    source: Option<&[u8]>,
 ) -> Result<(Option<TiffFile>, WriteReport), Error> {
     if (tiff.tiff_type != Some("TIFF")
         || tiff.big
@@ -194,6 +195,7 @@ pub(crate) fn apply_file(
         image: Some(Vec::new()),
         webp: false,
         last_ifd: 0,
+        source,
     };
     let bytes = serialize(tiff, &mut layout)?;
     Ok((
@@ -1067,7 +1069,7 @@ fn directory_mut<'d, 'a>(
 
 /// How a TIFF structure is laid out: in a JPEG segment, or as a file whose
 /// IFD0 image data the caller appends.
-struct Layout {
+struct Layout<'a> {
     order: ByteOrder,
     /// IFD0 Make and Model, which say how the maker note moves.
     make: String,
@@ -1077,9 +1079,10 @@ struct Layout {
     webp: bool,
     /// Where the last IFD of the main chain was written.
     last_ifd: u32,
+    source: Option<&'a [u8]>,
 }
 
-impl Layout {
+impl Layout<'_> {
     fn segment(order: ByteOrder) -> Self {
         Self {
             order,
@@ -1089,6 +1092,7 @@ impl Layout {
             image: None,
             webp: false,
             last_ifd: 0,
+            source: None,
         }
     }
 }
@@ -1145,7 +1149,7 @@ fn serialize(mut tiff: Exif<'_>, layout: &mut Layout) -> Result<Vec<u8>, Error> 
 
 fn write_directory(
     directory: &mut Directory<'_>,
-    layout: &mut Layout,
+    layout: &mut Layout<'_>,
     bytes: &mut Vec<u8>,
 ) -> Result<u32, Error> {
     let order = layout.order;
@@ -1211,6 +1215,7 @@ fn write_directory(
                     order,
                     &layout.make,
                     &layout.model,
+                    layout.source,
                 )
                 .ok_or(Error::UnsafeRewrite(
                     "EXIF contains offsets in an unsupported image or MakerNote block",

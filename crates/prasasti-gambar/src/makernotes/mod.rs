@@ -523,9 +523,12 @@ pub(crate) fn relocate(
     order: ByteOrder,
     make: &str,
     model: &str,
+    source: Option<&[u8]>,
 ) -> Option<Vec<u8>> {
     if !make.starts_with("Canon") {
-        return None;
+        let layout = detect::detect(data, make, model)?;
+        return (layout.table == Some(detect::Table::MinoltaMain))
+            .then(|| relocate_minolta(data, from, to, order, source))?;
     }
     let mut note = data.to_vec();
     // a footer from an earlier write points at the old start
@@ -585,6 +588,90 @@ pub(crate) fn relocate(
         note[raw + 8..raw + 12].copy_from_slice(&order.put32(moved));
     }
     note.extend(footer(to)?);
+    Some(note)
+}
+
+/// Minolta's original IFD keeps offsets relative to the containing TIFF,
+/// including the preview pointer when the preview is stored inside the note.
+fn relocate_minolta(
+    data: &[u8],
+    from: u64,
+    to: u64,
+    order: ByteOrder,
+    source: Option<&[u8]>,
+) -> Option<Vec<u8>> {
+    let order = layout::guess_order(data, order)?;
+    let count = usize::from(order.u16(data.get(..2)?));
+    let end = 2 + 12 * count;
+    if order.u32(data.get(end..end + 4)?) != 0 {
+        return None;
+    }
+    let fields = data[2..end].as_chunks::<12>().0;
+    // Older DiMAGE files store the preview value outside the MakerNote.
+    // ExifTool writes it among the other out-of-line values in tag order.
+    let repack = fields.iter().any(|field| {
+        order.u16(field) == 0x0081
+            && order.u16(&field[2..]) == Kind::Undefined as u16
+            && order.u32(&field[4..]) > 4
+            && u64::from(order.u32(&field[8..])) >= from + data.len() as u64
+    });
+    let mut note = if repack {
+        data[..end + 4].to_vec()
+    } else {
+        data.to_vec()
+    };
+    let preview_length = fields
+        .iter()
+        .find(|&field| order.u16(field) == 0x0089)
+        .filter(|field| order.u16(&field[2..]) == Kind::Long as u16 && order.u32(&field[4..]) == 1)
+        .map(|field| order.u32(&field[8..]));
+    for (index, field) in fields.iter().enumerate() {
+        let id = order.u16(field);
+        let kind = Kind::from_id(order.u16(&field[2..]))?;
+        let count = order.u32(&field[4..]);
+        if kind == Kind::Ifd {
+            return None;
+        }
+        let size = if id == 0x0088 {
+            if kind != Kind::Long || count != 1 || repack {
+                return None;
+            }
+            u64::from(preview_length?)
+        } else {
+            let size = u64::from(count) * kind.width() as u64;
+            if size <= 4 {
+                continue;
+            }
+            size
+        };
+        let offset = u64::from(order.u32(&field[8..]));
+        if id == 0x0088 && size == 0 && offset == 0 {
+            continue;
+        }
+        let original_at = usize::try_from(offset.checked_sub(from)?).ok()?;
+        let size = usize::try_from(size).ok()?;
+        let original_end = original_at.checked_add(size)?;
+        let inside = if repack {
+            let value = if id == 0x0081 && original_at >= data.len() {
+                let start = usize::try_from(offset).ok()?;
+                source?.get(start..start.checked_add(size)?)?
+            } else {
+                data.get(original_at..original_end)?
+            };
+            let at = note.len();
+            note.extend_from_slice(value);
+            if !note.len().is_multiple_of(2) {
+                note.push(0);
+            }
+            at
+        } else {
+            data.get(original_at..original_end)?;
+            original_at
+        };
+        let moved = u32::try_from(to.checked_add(inside as u64)?).ok()?;
+        let at = 10 + index * 12;
+        note[at..at + 4].copy_from_slice(&order.put32(moved));
+    }
     Some(note)
 }
 
@@ -1150,11 +1237,11 @@ mod tests {
     #[test]
     fn relocates_canon_offsets_and_footer() {
         let order = ByteOrder::Little;
-        let moved = relocate(&note(100), 100, 136, order, "Canon", "").unwrap();
+        let moved = relocate(&note(100), 100, 136, order, "Canon", "", None).unwrap();
         assert_eq!(order.u32(&moved[10..]), 154);
         assert_eq!(&moved[26..], b"II\x2a\0\x88\0\0\0");
         // moving again replaces the footer instead of adding one
-        let again = relocate(&moved, 136, 140, order, "Canon", "").unwrap();
+        let again = relocate(&moved, 136, 140, order, "Canon", "", None).unwrap();
         assert_eq!(again.len(), moved.len());
         assert_eq!(order.u32(&again[10..]), 158);
         assert_eq!(&again[30..], &order.put32(140));
@@ -1171,6 +1258,7 @@ mod tests {
             order,
             "Canon",
             "Canon EOS 350D DIGITAL",
+            None,
         )
         .unwrap();
         assert_eq!(order.u32(&moved[10..]), 156);
@@ -1264,8 +1352,8 @@ mod tests {
     #[test]
     fn refuses_what_cannot_move() {
         let order = ByteOrder::Little;
-        assert!(relocate(&note(100), 100, 136, order, "NIKON", "").is_none());
+        assert!(relocate(&note(100), 100, 136, order, "NIKON", "", None).is_none());
         // a value before the note would stay where it is
-        assert!(relocate(&note(50), 100, 136, order, "Canon", "").is_none());
+        assert!(relocate(&note(50), 100, 136, order, "Canon", "", None).is_none());
     }
 }

@@ -2,11 +2,18 @@
 //! TIFF with the EXIF, and `PRD`, `WBG` and `RIF` raw image settings
 //! (`MinoltaRaw::ProcessMRW`).
 
-use std::io::{Read, Seek};
+use std::io::{self, Cursor, Read, Seek, Write};
 
-use super::blocks;
+use super::{blocks, tiff};
 use crate::makernotes::{self, Parent};
-use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Value, exif};
+use crate::{
+    ByteOrder, Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Value,
+    WriteOptions, WriteReport,
+};
+
+pub(crate) fn detect(head: &[u8]) -> bool {
+    head.starts_with(b"\0MRM")
+}
 
 pub(super) fn read(
     input: &mut (impl Read + Seek),
@@ -29,16 +36,27 @@ pub(super) fn read(
                 break;
             };
             if segment == b"\0TTW" {
-                // the reference gives the TIFF no base, so offsets in it
-                // stay relative to the segment
-                // shortcut: XMP, IPTC and other blocks in IFD0 are not read;
-                // no MRW fixture holds them
-                if let Err(error) = exif::extract(&data, 0, &mut output, options) {
-                    output.diagnostics.push(Diagnostic {
+                // TTW uses offsets relative to the segment.
+                match tiff::read(&mut Cursor::new(data), options, None) {
+                    Ok(tiff) => {
+                        output.tags.extend(tiff.tags.into_iter().filter(|tag| {
+                            tag.group != Group::Composite
+                                && !(tag.group == Group::File
+                                    && matches!(
+                                        tag.name(),
+                                        "FileType"
+                                            | "FileTypeExtension"
+                                            | "MIMEType"
+                                            | "CurrentIPTCDigest"
+                                    ))
+                        }));
+                        output.diagnostics.extend(tiff.diagnostics);
+                    }
+                    Err(error) => output.diagnostics.push(Diagnostic {
                         location: None,
                         offset: position,
                         message: error.to_string(),
-                    });
+                    }),
                 }
             } else {
                 let text = |name: &str| {
@@ -73,4 +91,69 @@ pub(super) fn read(
         });
     }
     Ok(output)
+}
+
+pub(crate) fn rewrite(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    let mut budget = ReadOptions::default().max_metadata_bytes;
+    let header = blocks::bytes(input, 0..8, &mut budget)?;
+    let end = 8 + u64::from(ByteOrder::Big.u32(&header[4..]));
+    let mut report = WriteReport {
+        outcomes: vec![EditOutcome::Absent; edits.len()],
+        warnings: Vec::new(),
+    };
+    let mut segments = Vec::new();
+    let mut position = 8;
+    let mut has_tiff = false;
+    while position < end {
+        let head = blocks::bytes(input, position..position + 8, &mut budget)?;
+        let kind = &head[..4];
+        position += 8;
+        let next = position + u64::from(ByteOrder::Big.u32(&head[4..]));
+        if next > end {
+            return Err(Error::InvalidContainer(
+                "MRW segment exceeds the metadata area",
+            ));
+        }
+        let original = blocks::bytes(input, position..next, &mut budget)?;
+        if kind == b"\0TTW" {
+            has_tiff = true;
+            let mut encoded = Vec::new();
+            let result = tiff::rewrite_ttw(&original, &mut encoded, edits, options)?;
+            let changed = result.changed();
+            for (outcome, edit) in report.outcomes.iter_mut().zip(result.outcomes) {
+                if edit == EditOutcome::Applied {
+                    *outcome = edit;
+                }
+            }
+            report.warnings.extend(result.warnings);
+            if changed {
+                encoded.resize(encoded.len().next_multiple_of(4), 0);
+                let size = u32::try_from(encoded.len())
+                    .map_err(|_| Error::LimitExceeded("MRW segment size"))?;
+                segments.extend_from_slice(kind);
+                segments.extend_from_slice(&size.to_be_bytes());
+                segments.extend_from_slice(&encoded);
+                position = next;
+                continue;
+            }
+        }
+        segments.extend_from_slice(&head);
+        segments.extend_from_slice(&original);
+        position = next;
+    }
+    if !has_tiff && !edits.is_empty() {
+        return Err(Error::UnsafeRewrite("MRW has no TTW segment"));
+    }
+    let size =
+        u32::try_from(segments.len()).map_err(|_| Error::LimitExceeded("MRW metadata size"))?;
+    output.write_all(&header[..4])?;
+    output.write_all(&size.to_be_bytes())?;
+    output.write_all(&segments)?;
+    io::copy(input, output)?;
+    Ok(report)
 }

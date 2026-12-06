@@ -9,8 +9,8 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | Implementation status | Extensions | Applicable | Not applicable | Scope |
 | --- | ---: | ---: | ---: | --- |
 | `implemented (read + write)` | 3 | 3 | 0 | Conformance-tested reads and metadata rewrites (`CR2`, `DNG`, `THM`), with MakerNote/optics composites (`DNG_DEFERRED`) and [native-raw.tsv](native-raw.tsv) variants remaining. |
-| `implemented (read-only)` | 11 | 11 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `FPF`, `IIQ`, `MRW`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
-| `partial` | 22 | 22 | 0 | `INSP`, `RAW`, the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`. Camera trailers, RAW write policies and the `FFF` FLIR thermal mode remain open. |
+| `implemented (read-only)` | 10 | 10 | 0 | Dedicated parsers and conformance read coverage (`CR3`, `CRW`/`CIFF`, `FPF`, `IIQ`, `NEF`, `PMP`, `RAF`, `RW2`, `X3F`); RAW writes refused or unverified. |
+| `partial` | 23 | 23 | 0 | `INSP`, `MRW`, `RAW`, the `RAW_TYPES` TIFF aliases and the header-typed `ARQ`, `DCP`, `GPR`, `ORF` and `ORI`. Camera trailers, RAW write policies and the `FFF` FLIR thermal mode remain open. |
 | `not implemented` | 10 | 9 | 1 | Unhandled RAW/thermal/recipe containers (`CS1`, `DR4`, `FLIR`, `LFP`/`LFR`, `RWZ`, `SEQ`, `VRD`, `KVAR`), plus ZIP-packaged `EIP` (`not applicable`). |
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
@@ -27,7 +27,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `DNG` | `RW-` | TIFF (`0xc612` tag) | Digital Negative | `formats/tiff.rs, exif/write.rs` | `implemented (read + write)` | `applicable` | Read (`DNG.dng`, `ThumbnailTIFF`/`PreviewTIFF`, `MakN`) and writes pass for self-contained private data; non-self-contained `0xc634`, `DNG_DEFERRED`, and `3978.dng`/`7317.dng` open. |
 | `THM` | `RW-` | JPEG | DCF thumbnail | `formats/jpeg/mod.rs` | `implemented (read + write)` | `applicable` | JPEG metadata editing matches ExifTool under the THM alias and preserves the scan. |
 
-### implemented — read-only (11)
+### implemented — read-only (10)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -36,14 +36,13 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `CRW` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Canon RAW format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | CIFF heap, `canonraw` table, and CanonVRD XMP trailer tested (`CanonRaw.crw`); writes refused; `2073.crw` matches. |
 | `FPF` | `R--` | FPF | FLIR Public Image Format | `formats/fpf.rs` | `implemented (read-only)` | `applicable` | Thermal image headers and write refusal match on `FLIR.fpf`. |
 | `IIQ` | `RW-` | TIFF (`RAW_TYPES`) | Phase One Intelligent Image Quality RAW | `formats/tiff.rs, makernotes/phaseone` | `implemented (read-only)` | `applicable` | Phase One header, `phaseone` vendor, `ThumbnailTIFF`/`PreviewTIFF` tested (`PhaseOne.iiq`); Phase One write policy unimplemented/untested; `8010.iiq` matches. |
-| `MRW` | `RW-` | MRW (`\0MRM`) | Minolta RAW format | `formats/mrw.rs, makernotes/minoltaraw` | `implemented (read-only)` | `applicable` | `TTW`, `PRD`, `WBG`, `RIF` tested (`Minolta.mrw`); writes refused; IFD0 XMP/IPTC skipped; `7795.mrw` open. |
 | `NEF` | `RW-` | TIFF (`RAW_TYPES`) | Nikon (RAW) Electronic Format | `formats/tiff.rs, makernotes/nikon` | `implemented (read-only)` | `applicable` | Nikon Capture offsets, `PreviewIFD`, `JpgFromRaw`/`PreviewImage` tested (`Nikon.nef`); dynamic encrypted layouts and NEF writes open; `5227.nef` matches. |
 | `PMP` | `R--` | PMP (`0x7c` + JPEG) | Sony DSC-F1 Cyber-Shot PMP | `formats/pmp.rs` | `implemented (read-only)` | `applicable` | Sony DSC-F1 header and embedded JPEG tested (`Sony.pmp`); read-only in ExifTool too. |
 | `RAF` | `RW-` | RAF (`FUJIFILMCCD-RAW `) | FujiFilm RAW Format | `formats/raf.rs, makernotes/fujifilm` | `implemented (read-only)` | `applicable` | Header, JPEG EXIF/preview, `RAF`/`RAF2`, FujiIFD and RAFData reads match on `FujiFilm.raf`, `2726.raf` and `3918.raf`. M-RAW and writes remain open. |
 | `RW2` | `RW-` | Panasonic TIFF (`IIU\0`) | Panasonic RAW 2 | `formats/tiff.rs, exif/panasonic_raw.rs` | `implemented (read-only)` | `applicable` | `PanasonicRaw` IFD0, `WBInfo`/`DistortionInfo`, `JpgFromRaw` read tested (`Panasonic.rw2`); writes refused (`WriteJpgFromRaw`/`PatchRawDataOffset` pending); `7010.rw2` matches; `CameraIFD` open. |
 | `X3F` | `RW-` | X3F (`FOVb`) | Sigma RAW format | `formats/x3f.rs, makernotes/sigma` | `implemented (read-only)` | `applicable` | Properties, embedded JPEG EXIF/MakerNotes, `JpgFromRaw`/`PreviewImage` tested (`Sigma.x3f`, `SigmaDP2.x3f`); writes deferred; `1116.x3f` matches. |
 
-### partial — extension typing or single-variant read (17)
+### partial (18)
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -57,6 +56,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `KDC` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `2338.kdc` conformance open. |
 | `MEF` | `RW-` | TIFF (`RAW_TYPES`) | Mamiya (RAW) Electronic Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Mamiya RAW writes and fixtures open. |
 | `MOS` | `RW-` | TIFF (`RAW_TYPES`) | Creo Leaf Mosaic | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Leaf RAW writes and `3196.mos` open. |
+| `MRW` | `RW-` | MRW (`\0MRM`) | Minolta RAW format | `formats/mrw.rs, makernotes/minoltaraw` | `partial` | `applicable` | TTW metadata reads and rewrites match on `Minolta.mrw` and `7795.mrw`. PRD, WBG and RIF edits remain open. |
 | `NRW` | `RW-` | TIFF (`RAW_TYPES`) | Nikon RAW (2) | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Nikon Coolpix RAW writes and `3381.nrw` open. |
 | `PEF` | `RW-` | TIFF (`RAW_TYPES`) | Pentax (RAW) Electronic Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Pentax RAW writes and `2239.pef` open. |
 | `RAW` | `RW-` | Kyocera (`ARECOYK`) / Panasonic TIFF | Panasonic RAW (TIFF) / Kyocera Contax N Digital RAW (RAW) | `formats/kyocera.rs` | `partial` | `applicable` | Kyocera Contax N Digital read tested (`KyoceraRaw.raw`); Panasonic TIFF-based `RAW` (`RW-`, `2282.raw`) is typed from its header and matches; writes refused. |

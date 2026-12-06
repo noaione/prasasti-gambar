@@ -91,7 +91,7 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     if head.starts_with(b"FUJIFILMCCD-RAW ") {
         return Some(Format::Raf);
     }
-    if head.starts_with(b"\0MRM") {
+    if mrw::detect(head) {
         return Some(Format::Mrw);
     }
     if crw::detect(head) {

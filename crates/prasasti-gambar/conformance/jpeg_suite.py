@@ -916,6 +916,15 @@ CARRIERS: tuple[
         ("exif", "xmp", "iptc", "icc"),
         (),
     ),
+    (
+        "mrw",
+        "Minolta.mrw",
+        "MRW",
+        ("File:", "EXIF:IFD0:Artist", "XMP:", "IPTC:", "ICC_Profile:"),
+        (),
+        ("exif", "xmp", "iptc", "icc"),
+        (),
+    ),
 )
 
 # per family: arguments that add it, remove all of it, set it, and delete what the setup added
@@ -977,7 +986,7 @@ def carrier_matrix() -> list[Scenario]:
     for name, fixture, label, include, exclude, families, present in CARRIERS:
         for family in families:
             add, strip, change, delete = FAMILIES[family]
-            if name in ("dng", "cr2") and family == "exif":
+            if name in ("dng", "cr2", "mrw") and family == "exif":
                 # The image IFDs are mandatory. Exercise the writable Artist field.
                 strip = ["-IFD0:Artist="]
                 delete = (strip, [remove_tag("Artist", "IFD0")])
@@ -3142,6 +3151,23 @@ def scenarios() -> list[Scenario]:
             source=GPS,
         ),
         scenario_edit(
+            "mrw-copy-artist",
+            "Minolta.mrw",
+            ["-IFD0:Artist"],
+            [
+                {
+                    "edit": "copy",
+                    "source": GPS,
+                    "source_tag": {"group": "IFD0", "name": "Artist"},
+                    "group": "IFD0",
+                    "name": "Artist",
+                }
+            ],
+            source=GPS,
+            metadata="MRW",
+            include=("EXIF:IFD0:Artist",),
+        ),
+        scenario_edit(
             "makernotes-canon-copy-artist",
             "Canon.jpg",
             ["-IFD0:Artist"],
@@ -3451,6 +3477,23 @@ def tiff_payload(data: bytes) -> tuple[bytes, ...]:
     return tuple(payload)
 
 
+def mrw_payload(data: bytes) -> tuple[bytes, ...]:
+    """Verify the sensor bytes and every non-TTW segment independently."""
+    end = 8 + int.from_bytes(data[4:8], "big")
+    position = 8
+    payload = []
+    while position < end:
+        size = int.from_bytes(data[position + 4 : position + 8], "big")
+        next_position = position + 8 + size
+        if next_position > end or end > len(data):
+            raise ValueError("MRW segment extends outside the metadata area")
+        if data[position : position + 4] != b"\0TTW":
+            payload.append(data[position:next_position])
+        position = next_position
+    payload.append(data[end:])
+    return tuple(payload)
+
+
 def bmff_boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
     position = 0
     while position + 8 <= len(data):
@@ -3721,6 +3764,8 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
         raise ValueError("native writer changed an unrelated segment or scan bytes")
     if case["format"] in ("TIFF", "DNG") and tiff_payload(original) != tiff_payload(result):
         raise ValueError("native writer changed a TIFF image strip or tile")
+    if case["format"] == "MRW" and mrw_payload(original) != mrw_payload(result):
+        raise ValueError("native writer changed MRW sensor data or an unrelated segment")
     if case["extension"] == "WEBP" and webp_payload(original) != webp_payload(result):
         raise ValueError("native writer changed an unrelated WebP chunk")
     if case["extension"] == "PNG" and png_payload(original) != png_payload(result):
@@ -3794,6 +3839,17 @@ def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
                 Path(path).name,
                 "binary",
                 selector={"name": "LinearizationTable", "group": "IFD0"},
+            )
+            scenario.case["fixtures"] = [path]
+            cases.append(scenario)
+        if stem == "7795-mrw":
+            scenario = scenario_edit(
+                "native-raw-7795-mrw-artist",
+                Path(path).name,
+                ["-IFD0:Artist=MRW"],
+                [set_tag("Artist", "MRW", "IFD0")],
+                metadata="MRW",
+                include=("EXIF:IFD0:Artist",),
             )
             scenario.case["fixtures"] = [path]
             cases.append(scenario)

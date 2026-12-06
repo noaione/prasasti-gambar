@@ -14,7 +14,7 @@ mod shift;
 mod xmp;
 
 use formats::{
-    flif, gif, heif, indesign, jpeg, jpeg2000, mie, netpbm, pdf, png, postscript, psd, raster,
+    flif, gif, heif, indesign, jpeg, jpeg2000, mie, mrw, netpbm, pdf, png, postscript, psd, raster,
     sidecar, tiff, webp,
 };
 use std::fmt;
@@ -496,6 +496,8 @@ pub fn rewrite(
     let head = head(input)?;
     let report = if jpeg::detect(&head) {
         jpeg::rewrite(input, output, edits, options)
+    } else if mrw::detect(&head) {
+        mrw::rewrite(input, output, edits, options)
     } else if sidecar::detect_exif(&head) {
         sidecar::rewrite_exif(Some(input), output, edits, options)
     } else if sidecar::detect_icc(&head) {

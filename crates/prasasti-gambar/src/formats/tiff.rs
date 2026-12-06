@@ -273,6 +273,34 @@ pub(crate) fn rewrite_forced(
     options: &WriteOptions,
     force: bool,
 ) -> Result<WriteReport, Error> {
+    rewrite_source(input, output, edits, options, force, None)
+}
+
+/// The MRW TIFF segment is already buffered, including out-of-note previews.
+pub(super) fn rewrite_ttw(
+    source: &[u8],
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+) -> Result<WriteReport, Error> {
+    rewrite_source(
+        &mut io::Cursor::new(source),
+        output,
+        edits,
+        options,
+        false,
+        Some(source),
+    )
+}
+
+fn rewrite_source(
+    input: &mut (impl Read + Seek),
+    output: &mut impl Write,
+    edits: &[Edit],
+    options: &WriteOptions,
+    force: bool,
+    source: Option<&[u8]>,
+) -> Result<WriteReport, Error> {
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let (mut tiff, len, mut tiff_end) = exif::open_tiff(input, &mut budget, "TIFF", false)?;
     // shortcut: a Panasonic RAW file keeps its own header, fixed raw data
@@ -594,7 +622,8 @@ pub(crate) fn rewrite_forced(
         .is_some_and(|pos| !edits[pos].keeps_block(crate::KeepBlock::Trailer))
         || edits.iter().any(is_clear_trailer);
     let mut has_image_end = false;
-    let (trailers, blocked_oneplus) = if tiff.tiff_type == Some("TIFF")
+    let (trailers, blocked_oneplus) = if source.is_none()
+        && tiff.tiff_type == Some("TIFF")
         && !tiff.big
         && tiff.hdp_version.is_none()
         && tiff.ifd0_entry(0xc612).is_none()
@@ -742,8 +771,14 @@ pub(crate) fn rewrite_forced(
     {
         outcomes[pos] = EditOutcome::Applied;
     }
-    let (file, exif_report) =
-        exif::apply_file(tiff, &exif_edits, &raw, nested_changed || force, options)?;
+    let (file, exif_report) = exif::apply_file(
+        tiff,
+        &exif_edits,
+        &raw,
+        nested_changed || force,
+        options,
+        source,
+    )?;
     for (index, outcome) in exif_positions.into_iter().zip(exif_report.outcomes()) {
         // the edit may already have applied to the XMP copy
         if *outcome == EditOutcome::Applied {
@@ -821,7 +856,9 @@ pub(crate) fn rewrite_forced(
         }
         header = Some(bytes);
     }
-    let prefix = if deleting_trailer {
+    // MRW TTW has no TIFF trailer. Its referenced preview is written
+    // with the maker note and any leftover bytes in the old TTW are dropped.
+    let prefix = if deleting_trailer || source.is_some() {
         len..len
     } else {
         trailer_prefix(input, tiff_end, first)?
