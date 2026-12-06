@@ -59,12 +59,19 @@ unit tests, Clippy, Ruff and Pyrefly passed.
 
 ## milestone 5 in progress
 
-DICOM and ACR-NEMA cover five of the 15 applicable extensions. The differential
-suite checks the upstream DICOM image and synthetic fixtures for preamble-free
+All 15 applicable extensions have readers and differential cases. The
+extension inventory records the revised scope, including the exclusions for
+DjVu and property-list sidecars. The differential suite checks the upstream
+DICOM image and synthetic fixtures for preamble-free
 ACR-NEMA, implicit little endian, explicit big endian and deflated DICOM.
 The fixtures also cover an undefined-length sequence, binary extraction and
 write refusal. Regenerate the pinned tag and UID tables with
 `tools/gen_dicom.pl` and the synthetic fixtures with `tools/mk_dicom_fixtures.py`.
+
+Path reads can opt into filesystem pseudo-tags. Numeric and display values
+were compared with ExifTool for seven tags on macOS using a fixed file mode,
+access time and modification time. The remaining workflow gate covers
+composite and enrichment gaps, selection, filesystem edits, and batch behavior.
 
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
 including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and

@@ -11,6 +11,7 @@ pub enum ByteOrder {
 #[non_exhaustive]
 pub enum Group {
     File,
+    System,
     Jfif,
     Jfxx,
     Ifd0,
@@ -107,6 +108,7 @@ impl Group {
     pub fn name(self) -> &'static str {
         match self {
             Self::File => "File",
+            Self::System => "System",
             Self::Jfif => "JFIF",
             Self::Jfxx => "JFXX",
             Self::Ifd0 => "IFD0",
@@ -186,6 +188,7 @@ impl Group {
 
     pub fn family(self) -> &'static str {
         match self {
+            Self::System => "File",
             Self::Ifd0
             | Self::Ifd1
             | Self::SubIfd
@@ -568,6 +571,7 @@ impl Metadata {
                             0
                         }
                         Group::File
+                        | Group::System
                         | Group::Riff
                         | Group::Svg
                         | Group::Png

@@ -98,6 +98,7 @@ class ReadOptions:
     """Every option accepted when reading metadata."""
 
     unknown_tags: bool = False
+    filesystem_tags: bool = False
     """Expose unrecognized tags and extract previews from PICT opcodes."""
     extract_xml_blocks: bool = False
     """Return complete XML boxes in JPEG 2000 metadata."""

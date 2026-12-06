@@ -306,6 +306,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let profile = text(&request, "profile")?;
             let mut options = metagambar::ReadOptions::default();
             options.unknown_tags = request["unknown_tags"].as_bool().unwrap_or_default();
+            options.filesystem_tags = request["filesystem_tags"].as_bool().unwrap_or_default();
             options.extract_xisf_structures = profile.starts_with("xisf-structured-");
             if profile == "binary" {
                 let selected = selector(&request["selector"])?;

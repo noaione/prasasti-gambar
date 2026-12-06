@@ -1,6 +1,7 @@
 //! Native still-image and sidecar metadata reading and editing.
 
 mod exif;
+mod filesystem;
 mod formats;
 mod icc;
 mod iptc;
@@ -80,6 +81,8 @@ impl From<io::Error> for Error {
 pub struct ReadOptions {
     /// Expose unrecognized tags and extract previews from PICT opcodes.
     pub unknown_tags: bool,
+    /// Include filesystem pseudo-tags when reading from a path.
+    pub filesystem_tags: bool,
     /// Return complete XML boxes in JPEG 2000 metadata.
     pub extract_xml_blocks: bool,
     /// Include the raw JUMBF box from JPEG, GIF, PNG and WebP.
@@ -100,6 +103,7 @@ impl Default for ReadOptions {
     fn default() -> Self {
         Self {
             unknown_tags: false,
+            filesystem_tags: false,
             extract_xml_blocks: false,
             extract_jumbf_blocks: false,
             extract_geo_tiff_blocks: false,
@@ -210,13 +214,21 @@ pub fn read_bytes(bytes: &[u8], options: &ReadOptions) -> Result<Metadata, Error
 pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metadata, Error> {
     let path = path.as_ref();
     let extension = path.extension().and_then(|extension| extension.to_str());
-    let mut metadata = read_with_extension(&mut File::open(path)?, options, extension)?;
+    let mut file = File::open(path)?;
+    let stat = options
+        .filesystem_tags
+        .then(|| file.metadata())
+        .transpose()?;
+    let mut metadata = read_with_extension(&mut file, options, extension)?;
     if let Some(extension) = extension {
         tiff::photo_alias(&mut metadata, extension);
         jpeg::photo_alias(&mut metadata, extension);
         psd::template_alias(&mut metadata, extension);
         sidecar::nikon_alias(&mut metadata, extension);
         pdf::illustrator_alias(&mut metadata, extension);
+    }
+    if let Some(stat) = stat {
+        filesystem::add_tags(&mut metadata, path, &stat);
     }
     Ok(metadata)
 }

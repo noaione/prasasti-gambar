@@ -9,6 +9,7 @@ use crate::options;
 
 const READ_KEYS: &[&str] = &[
     "unknown_tags",
+    "filesystem_tags",
     "extract_xml_blocks",
     "extract_jumbf_blocks",
     "extract_geo_tiff_blocks",
@@ -78,6 +79,9 @@ fn i16_opt(dict: &Bound<'_, PyDict>, key: &str) -> PyResult<Option<i16>> {
 pub(crate) fn parse_read_options(options_dict: &Bound<'_, PyDict>) -> PyResult<ReadOptions> {
     options::check_unknown(options_dict, READ_KEYS, "metadata reader")?;
     let mut parsed = ReadOptions::default();
+    if let Some(value) = options::bool_opt(options_dict, "filesystem_tags")? {
+        parsed.filesystem_tags = value;
+    }
     if let Some(value) = options::bool_opt(options_dict, "unknown_tags")? {
         parsed.unknown_tags = value;
     }

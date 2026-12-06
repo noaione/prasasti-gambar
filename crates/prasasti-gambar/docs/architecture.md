@@ -8,6 +8,12 @@ recoverable metadata diagnostics. `rewrite` takes an ordered `EditPlan` and
 reports which operations applied. A successful assignment of an existing
 value can report an update with identical output bytes.
 
+`ReadOptions::filesystem_tags` includes filesystem pseudo-tags in `read_path`.
+The reader captures them from the open file before reading the metadata.
+The result includes the path name and directory, size, modification and access
+times, and platform-specific inode or creation time and permissions where
+implemented. Tags belong to the `File:System` group.
+
 ### design through later milestones
 
 - Accept seekable input through `Read + Seek`, with slice and path entry points.

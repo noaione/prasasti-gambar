@@ -16,6 +16,7 @@ use crate::errors;
 
 const GROUPS: &[(&str, Group)] = &[
     ("file", Group::File),
+    ("system", Group::System),
     ("jfif", Group::Jfif),
     ("jfxx", Group::Jfxx),
     ("ifd0", Group::Ifd0),
