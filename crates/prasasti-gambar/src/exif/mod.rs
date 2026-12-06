@@ -340,6 +340,20 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
             let shown = || tag_name().map_or_else(|| format!("tag 0x{id:04x}"), str::to_owned);
             let data = match (self.bytes)(offset, size) {
                 Ok(data) => data,
+                // the reference's TruncateOK: the Hasselblad X2D writes a
+                // wrong HasselbladXML size, so a short value is only minor
+                // shortcut: the partial value is dropped, as there is no PLIST
+                // reader for it; read it when the PLIST XML reader exists
+                Err(_) if self.tiff_type.is_some() && id == 0xc519 => {
+                    let message = format!(
+                        "[minor] Error reading value for {name} entry {index}, ID 0x{id:04x} HasselbladXML"
+                    );
+                    self.tolerate(
+                        || message,
+                        Error::InvalidExif("offset outside the TIFF file"),
+                    )?;
+                    return Ok(Step::Skip);
+                }
                 // a TIFF file stops the directory at a value it cannot read
                 Err(_) if self.tiff_type.is_some() => {
                     let message = format!(
@@ -1328,7 +1342,7 @@ fn collect_tags(
             continue;
         }
         if (directory.group == Group::Ifd0 || nested)
-            && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773)
+            && matches!(entry.id, 0x02bc | 0x83bb | 0x8568 | 0x8649 | 0x8773)
         {
             embedded.push((
                 entry.id,

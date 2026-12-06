@@ -919,3 +919,24 @@ fn selection_helpers_filter_location_document_id_and_priority() {
         "urn:mpeg:hevc:2015:auxid:1"
     );
 }
+
+#[test]
+fn a_list_iso_gives_no_light_value() {
+    // the structured reference sees XMP's ISO Seq as an array, which its
+    // CalculateLV reads as 0
+    let xmp = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF \
+        xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description \
+        rdf:about='' xmlns:exif='http://ns.adobe.com/exif/1.0/'>\
+        <exif:FNumber>8/1</exif:FNumber><exif:ExposureTime>1/100</exif:ExposureTime>\
+        <exif:ISOSpeedRatings><rdf:Seq><rdf:li>200</rdf:li></rdf:Seq></exif:ISOSpeedRatings>\
+        </rdf:Description></rdf:RDF></x:xmpmeta>";
+    let info = metagambar::read_bytes(xmp.as_bytes(), &metagambar::ReadOptions::default()).unwrap();
+    assert!(
+        info.get(&metagambar::TagSelector::named("ShutterSpeed"))
+            .is_some()
+    );
+    assert!(
+        info.get(&metagambar::TagSelector::named("LightValue"))
+            .is_none()
+    );
+}

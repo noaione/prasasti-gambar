@@ -1523,3 +1523,43 @@ fn keeps_the_gopro_type_of_a_dng_based_gpr_file() {
     assert_eq!(file_type("sample.tif"), "DNG");
     std::fs::remove_dir(&folder).unwrap();
 }
+
+#[test]
+fn reads_past_a_truncated_hasselblad_xml_value() {
+    let entry = |tag: u16, kind: u16, count: u32, value: u32| {
+        [
+            tag.to_le_bytes().as_slice(),
+            &kind.to_le_bytes(),
+            &count.to_le_bytes(),
+            &value.to_le_bytes(),
+        ]
+        .concat()
+    };
+    // IFD0: ImageWidth, AFCP_IPTC (8 bytes at 62), then a HasselbladXML
+    // value that runs past the end and an Artist after it
+    let iptc = iptc_record(2, 0, &[0, 4]);
+    let mut data = b"II\x2a\0\x08\0\0\0".to_vec();
+    data.extend(4u16.to_le_bytes());
+    data.extend(entry(0x0100, 3, 1, 2));
+    data.extend(entry(0x8568, 7, 7, 62));
+    data.extend(entry(0xc519, 7, 1000, 62));
+    data.extend(entry(0x013b, 2, 2, u32::from(b'A')));
+    data.extend(0u32.to_le_bytes());
+    data.extend(&iptc);
+    let info = read_bytes(&data, &ReadOptions::default()).unwrap();
+    let get = |name: &str| {
+        info.get(&TagSelector::named(name))
+            .map(|tag| tag.display_value())
+    };
+    assert_eq!(get("Artist").as_deref(), Some("A"));
+    assert_eq!(get("ApplicationRecordVersion").as_deref(), Some("4"));
+    let warnings: Vec<_> = info
+        .diagnostics()
+        .iter()
+        .map(|item| item.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        ["[minor] Error reading value for IFD0 entry 2, ID 0xc519 HasselbladXML"]
+    );
+}

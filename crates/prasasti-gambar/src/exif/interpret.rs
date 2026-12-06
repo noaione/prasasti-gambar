@@ -1911,12 +1911,17 @@ fn optics(
         });
         tags.push(("Exif-HyperfocalDistance", tag));
     }
-    // LightValue = log2(N^2 * 100 / (t * ISO)), each a positive number
-    let iso = output
+    // LightValue = log2(N^2 * 100 / (t * ISO)), each a positive number. A
+    // list ISO (XMP's Seq) is an array to the structured reference, whose
+    // CalculateLV then reads the 0 of `ARRAY(0x...)` and gives no value
+    let iso = match output
         .get(&TagSelector::named("ISO"))
         .filter(|tag| tag.name() == "ISO")
-        .and_then(|tag| to_float(&tag.display_value()))
-        .or(maker_iso);
+    {
+        Some(tag) if matches!(tag.value(), Value::List(_)) => None,
+        Some(tag) => to_float(&tag.display_value()).or(maker_iso),
+        None => maker_iso,
+    };
     if let (Some(aperture), Some(shutter), Some(iso)) = (aperture, shutter, iso)
         && aperture > 0.0
         && shutter > 0.0

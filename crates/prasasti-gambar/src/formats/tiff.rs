@@ -141,6 +141,8 @@ pub(crate) fn read(
         output.diagnostics.truncate(kept_diagnostics);
         embedded = tiff.tags(0, &mut output, options, Some(&pieces));
     }
+    // the entries the tolerant walk skipped
+    exif::warn(&tiff, 0, &mut output);
     let mut warnings = Vec::new();
     let mut iptc_count = 0;
     let mut icc_count = 0;
@@ -160,7 +162,8 @@ pub(crate) fn read(
                     .push(Tag::new(Group::File, "CurrentIPTCDigest", current.into()));
                 iptc::extract(&block, &mut found, options.unknown_tags)
             }
-            0x83bb => {
+            // AFCP_IPTC, which Hasselblad writes as well as IPTC-NAA
+            0x83bb | 0x8568 => {
                 iptc::extract_numbered(&block, &mut found, &mut iptc_count, options.unknown_tags)
             }
             0x8649 => photoshop::extract_tiff(
