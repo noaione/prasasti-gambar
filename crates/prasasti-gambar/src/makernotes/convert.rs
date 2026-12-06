@@ -129,6 +129,29 @@ pub(super) fn exposure_time(seconds: f64) -> String {
 }
 
 /// A value as the words of the reference's `split " ", $val`.
+/// The reference's DecodeBits over a list: bit `i` of word `w` is number
+/// `w * per_word + i`, named from `names` or shown as `[n]`.
+pub(super) fn word_bits(value: &impl Words, per_word: u32, names: &[(u32, &str)]) -> String {
+    let mut set = Vec::new();
+    for (index, word) in value.words().iter().enumerate() {
+        let word = word.parse::<i64>().unwrap_or(0);
+        for bit in (0..per_word).filter(|bit| word >> bit & 1 != 0) {
+            let number = index as u32 * per_word + bit;
+            set.push(
+                names
+                    .iter()
+                    .find(|(known, _)| *known == number)
+                    .map_or_else(|| format!("[{number}]"), |(_, name)| (*name).to_owned()),
+            );
+        }
+    }
+    if set.is_empty() {
+        "(none)".into()
+    } else {
+        set.join(", ")
+    }
+}
+
 pub(super) trait Words {
     fn words(&self) -> Vec<String>;
 }
@@ -310,5 +333,13 @@ mod tests {
         assert_eq!(decode_bits(&[5, 1], 16), "0,2,16");
         assert_eq!(print_parameter(1), "+1");
         assert_eq!(print_parameter(0xffff), "-1");
+    }
+
+    #[test]
+    fn decodes_bits_across_words_as_the_reference() {
+        let names = [(0, "A"), (9, "B")];
+        assert_eq!(word_bits(&"0 0 0".to_string(), 8, &names), "(none)");
+        // word 1 holds 6: bits 1 and 2, numbers 9 and 10
+        assert_eq!(word_bits(&"1 6".to_string(), 8, &names), "A, B, [10]");
     }
 }

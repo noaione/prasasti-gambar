@@ -206,7 +206,8 @@ still skip their tag. A print conversion is dropped when the value
 conversion before it is not translated (an anonymous sub, such as the A700
 byte-swapped LensSpec), so the tag keeps its raw value rather than a print
 of the wrong input. Sony LensSpec and LensSpecFeatures use ports of
-ConvLensSpec and PrintLensSpec.
+ConvLensSpec and PrintLensSpec. A BITMASK print over a list counts bits
+across its words with the tag's BitsPerWord, as DecodeBits does.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

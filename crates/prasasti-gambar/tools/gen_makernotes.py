@@ -1457,7 +1457,12 @@ class Generator:
         return self.lens_lookup(conv["map"], info["name"]).upper()
 
     def printed_lookup(
-        self, conv: dict[str, Any], value: Value, name: str, hex_flag: bool
+        self,
+        conv: dict[str, Any],
+        value: Value,
+        name: str,
+        hex_flag: bool,
+        per_word: int = 32,
     ) -> str | None:
         function, numeric = self.lookup(conv["map"], name)
         extra = conv.get("extra", {})
@@ -1468,6 +1473,8 @@ class Generator:
                 "num": f"whole({var}).and_then({function})",
                 "text": f"{var}.parse().ok().and_then({function})",
                 "value": f"int(&{var}).and_then({function})",
+                # the reference looks up the joined words, so only one matches
+                "ints": f"match {var}[..] {{ [word] => {function}(word), _ => None }}",
             }.get(kind)
         else:
             found = {
@@ -1494,6 +1501,15 @@ class Generator:
                 )
             )
             return f"{found}.map_or_else(|| bits({var}, &[{names}]), str::to_owned)"
+        if "BITMASK" in extra and kind in ("value", "ints", "text"):
+            # a list: DecodeBits counts bits across its words
+            names = ", ".join(
+                f"({int(bit)}, {text(label)})"
+                for bit, label in sorted(
+                    extra["BITMASK"].items(), key=lambda item: int(item[0])
+                )
+            )
+            return f"{found}.map_or_else(|| word_bits(&{var}, {per_word}, &[{names}]), str::to_owned)"
         if (hex_flag or extra.get("PrintHex")) and kind == "int":
             return f"label_hex({found}, {var})"
         fallback = {"text": f"&{var}", "ints": f"word_string(&{var})"}.get(
@@ -1694,7 +1710,9 @@ class Generator:
             return None
         if "map" in conv:
             hex_flag = "PrintHex" in info.get("flags", [])
-            expression = self.printed_lookup(conv, value, info["name"], hex_flag)
+            expression = self.printed_lookup(
+                conv, value, info["name"], hex_flag, int(info.get("bitsperword", 32))
+            )
             if expression is None:
                 self.note("Conv", f"{phase} lookup on {value.kind}")
                 return None

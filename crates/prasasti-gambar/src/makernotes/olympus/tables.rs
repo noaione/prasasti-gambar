@@ -10,7 +10,7 @@ use super::{
 };
 use crate::makernotes::convert::{
     distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
-    print_parameter,
+    print_parameter, word_string,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label};
 use crate::number::perl;
@@ -1522,7 +1522,14 @@ pub(super) fn image_processing(e: &Entry, _cx: &mut Context, out: &mut Tags) {
         0x2110 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len(), 1, Block::u8) {
-                out.add("GNDFilterType", v.clone());
+                let printed = label(
+                    match v[..] {
+                        [word] => gnd_filter_type(word),
+                        _ => None,
+                    },
+                    word_string(&v),
+                );
+                out.add("GNDFilterType", v.clone()).set_print(printed);
             }
         }
         _ => out.unknown(e),
@@ -3997,6 +4004,15 @@ fn keystone_direction(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Vertical",
         1 => "Horizontal",
+        _ => return None,
+    })
+}
+
+fn gnd_filter_type(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "High",
+        1 => "Medium",
+        2 => "Soft",
         _ => return None,
     })
 }

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::makernotes::convert::{
     compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
-    word_string,
+    word_bits, word_string,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, int, label, whole};
 use crate::number::perl;
@@ -153,7 +153,103 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.values(16, 10, 1, Block::u8)
     {
-        out.add("AFPointsUsed", v.clone()).set_priority(0);
+        let printed = match v[..] {
+            [word] => af_points(word),
+            _ => None,
+        }
+        .map_or_else(
+            || {
+                word_bits(
+                    &v,
+                    8,
+                    &[
+                        (0, "A5"),
+                        (1, "A6"),
+                        (2, "A7"),
+                        (3, "B2"),
+                        (4, "B3"),
+                        (5, "B4"),
+                        (6, "B5"),
+                        (7, "B6"),
+                        (8, "B7"),
+                        (9, "B8"),
+                        (10, "B9"),
+                        (11, "B10"),
+                        (12, "C1"),
+                        (13, "C2"),
+                        (14, "C3"),
+                        (15, "C4"),
+                        (16, "C5"),
+                        (17, "C6"),
+                        (18, "C7"),
+                        (19, "C8"),
+                        (20, "C9"),
+                        (21, "C10"),
+                        (22, "C11"),
+                        (23, "D1"),
+                        (24, "D2"),
+                        (25, "D3"),
+                        (26, "D4"),
+                        (27, "D5"),
+                        (28, "D6"),
+                        (29, "D7"),
+                        (30, "D8"),
+                        (31, "D9"),
+                        (32, "D10"),
+                        (33, "D11"),
+                        (34, "E1"),
+                        (35, "E2"),
+                        (36, "E3"),
+                        (37, "E4"),
+                        (38, "E5"),
+                        (39, "E6"),
+                        (40, "E7"),
+                        (41, "E8"),
+                        (42, "E9"),
+                        (43, "E10"),
+                        (44, "E11"),
+                        (45, "F1"),
+                        (46, "F2"),
+                        (47, "F3"),
+                        (48, "F4"),
+                        (49, "F5"),
+                        (50, "F6"),
+                        (51, "F7"),
+                        (52, "F8"),
+                        (53, "F9"),
+                        (54, "F10"),
+                        (55, "F11"),
+                        (56, "G1"),
+                        (57, "G2"),
+                        (58, "G3"),
+                        (59, "G4"),
+                        (60, "G5"),
+                        (61, "G6"),
+                        (62, "G7"),
+                        (63, "G8"),
+                        (64, "G9"),
+                        (65, "G10"),
+                        (66, "G11"),
+                        (67, "H2"),
+                        (68, "H3"),
+                        (69, "H4"),
+                        (70, "H5"),
+                        (71, "H6"),
+                        (72, "H7"),
+                        (73, "H8"),
+                        (74, "H9"),
+                        (75, "H10"),
+                        (76, "I5"),
+                        (77, "I6"),
+                        (78, "I7"),
+                    ],
+                )
+            },
+            str::to_owned,
+        );
+        out.add("AFPointsUsed", v.clone())
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatus15, AFStatus19
     if cx.state.af_type == 1.0 {
@@ -3247,7 +3343,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if e.format() == "undef" {
                 let r = e.block;
                 if let Some(v) = r.values(0, r.len(), 1, Block::u8) {
-                    out.add("MultiBurstMode", v.clone());
+                    let printed = label(
+                        match v[..] {
+                            [word] => macro_mode(word),
+                            _ => None,
+                        },
+                        word_string(&v),
+                    );
+                    out.add("MultiBurstMode", v.clone()).set_print(printed);
                 }
             } else {
                 out.unknown(e);
@@ -3519,9 +3622,131 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x2020 => {
-            if !MODEL_41.is_match(cx.model) || MODEL_38.is_match(cx.model) {
+            if !MODEL_41.is_match(cx.model) {
                 let v = e.value();
-                let printed = label(int(&v).and_then(af_points), &v);
+                let printed = int(&v).and_then(af_points).map_or_else(
+                    || {
+                        word_bits(
+                            &v,
+                            8,
+                            &[
+                                (0, "Center"),
+                                (1, "Top"),
+                                (2, "Upper-right"),
+                                (3, "Right"),
+                                (4, "Lower-right"),
+                                (5, "Bottom"),
+                                (6, "Lower-left"),
+                                (7, "Left"),
+                                (8, "Upper-left"),
+                                (9, "Far Right"),
+                                (10, "Far Left"),
+                                (11, "Upper-middle"),
+                                (12, "Near Right"),
+                                (13, "Lower-middle"),
+                                (14, "Near Left"),
+                                (15, "Upper Far Right"),
+                                (16, "Lower Far Right"),
+                                (17, "Lower Far Left"),
+                                (18, "Upper Far Left"),
+                            ],
+                        )
+                    },
+                    str::to_owned,
+                );
+                out.add("AFPointsUsed", e.value()).set_print(printed);
+            } else if MODEL_38.is_match(cx.model) {
+                let v = e.value();
+                let printed = int(&v).and_then(af_points).map_or_else(
+                    || {
+                        word_bits(
+                            &v,
+                            8,
+                            &[
+                                (0, "A5"),
+                                (1, "A6"),
+                                (2, "A7"),
+                                (3, "B2"),
+                                (4, "B3"),
+                                (5, "B4"),
+                                (6, "B5"),
+                                (7, "B6"),
+                                (8, "B7"),
+                                (9, "B8"),
+                                (10, "B9"),
+                                (11, "B10"),
+                                (12, "C1"),
+                                (13, "C2"),
+                                (14, "C3"),
+                                (15, "C4"),
+                                (16, "C5"),
+                                (17, "C6"),
+                                (18, "C7"),
+                                (19, "C8"),
+                                (20, "C9"),
+                                (21, "C10"),
+                                (22, "C11"),
+                                (23, "D1"),
+                                (24, "D2"),
+                                (25, "D3"),
+                                (26, "D4"),
+                                (27, "D5"),
+                                (28, "D6"),
+                                (29, "D7"),
+                                (30, "D8"),
+                                (31, "D9"),
+                                (32, "D10"),
+                                (33, "D11"),
+                                (34, "E1"),
+                                (35, "E2"),
+                                (36, "E3"),
+                                (37, "E4"),
+                                (38, "E5"),
+                                (39, "E6"),
+                                (40, "E7"),
+                                (41, "E8"),
+                                (42, "E9"),
+                                (43, "E10"),
+                                (44, "E11"),
+                                (45, "F1"),
+                                (46, "F2"),
+                                (47, "F3"),
+                                (48, "F4"),
+                                (49, "F5"),
+                                (50, "F6"),
+                                (51, "F7"),
+                                (52, "F8"),
+                                (53, "F9"),
+                                (54, "F10"),
+                                (55, "F11"),
+                                (56, "G1"),
+                                (57, "G2"),
+                                (58, "G3"),
+                                (59, "G4"),
+                                (60, "G5"),
+                                (61, "G6"),
+                                (62, "G7"),
+                                (63, "G8"),
+                                (64, "G9"),
+                                (65, "G10"),
+                                (66, "G11"),
+                                (67, "H2"),
+                                (68, "H3"),
+                                (69, "H4"),
+                                (70, "H5"),
+                                (71, "H6"),
+                                (72, "H7"),
+                                (73, "H8"),
+                                (74, "H9"),
+                                (75, "H10"),
+                                (76, "I5"),
+                                (77, "I6"),
+                                (78, "I7"),
+                            ],
+                        )
+                    },
+                    str::to_owned,
+                );
                 out.add("AFPointsUsed", e.value()).set_print(printed);
             } else {
                 out.unknown(e);
@@ -3540,7 +3765,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x2022 => {
             if MODEL_42.is_match(cx.model) || MODEL_43.is_match(cx.model) {
                 let v = e.value();
-                let printed = label(int(&v).and_then(af_points), &v);
+                let printed = int(&v)
+                    .and_then(af_points)
+                    .map_or_else(|| word_bits(&v, 8, &[]), str::to_owned);
                 out.add("FocalPlaneAFPointsUsed", e.value())
                     .set_print(printed);
             } else {

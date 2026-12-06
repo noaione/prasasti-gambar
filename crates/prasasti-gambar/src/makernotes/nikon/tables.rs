@@ -8,7 +8,7 @@ use super::{
     version_value,
 };
 use crate::makernotes::convert::{
-    compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_string,
+    compensation_display, exposure_time, numbers, plus_sign, print_fraction, word_bits, word_string,
 };
 use crate::makernotes::{Block, Entry, Tags, bits, int, label};
 use crate::number::perl;
@@ -3959,7 +3959,22 @@ pub(super) fn preview_ifd(e: &Entry, cx: &mut Context, out: &mut Tags) {
     match e.id {
         0x00fe => {
             let v = e.value();
-            let printed = label(int(&v).and_then(subfile_type), &v);
+            let printed = int(&v).and_then(subfile_type).map_or_else(
+                || {
+                    word_bits(
+                        &v,
+                        32,
+                        &[
+                            (0, "Reduced resolution"),
+                            (1, "Single page"),
+                            (2, "Transparency mask"),
+                            (3, "TIFF/IT final page"),
+                            (4, "TIFF-FX mixed raster content"),
+                        ],
+                    )
+                },
+                str::to_owned,
+            );
             out.add("SubfileType", e.value()).set_print(printed);
         }
         0x0103 => {
