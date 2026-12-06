@@ -84,7 +84,16 @@ pub(super) fn read(
             model,
             &mut Tags::new(output, "GE", &parent.make, unknown),
         ),
-        Table::FLIRMain => flir::read(
+        Table::FLIRMain
+        | Table::FLIRHeader
+        | Table::FLIREmbeddedImage
+        | Table::FLIRCameraInfo
+        | Table::FLIRPaletteInfo
+        | Table::FLIRPiP
+        | Table::FLIRGPSInfo
+        | Table::FLIRMeterLink
+        | Table::FLIRAFF1
+        | Table::FLIRAFF5 => flir::read(
             table,
             data,
             at,

@@ -36,7 +36,19 @@ VENDORS = {
     "ricoh": ["Ricoh::Main"],
     "motorola": ["Motorola::Main"],
     "ge": ["GE::Main"],
-    "flir": ["FLIR::Main"],
+    # with the binary records of FLIR FFF data, read by hand in flir/mod.rs
+    "flir": [
+        "FLIR::Main",
+        "FLIR::Header",
+        "FLIR::EmbeddedImage",
+        "FLIR::CameraInfo",
+        "FLIR::PaletteInfo",
+        "FLIR::PiP",
+        "FLIR::GPSInfo",
+        "FLIR::MeterLink",
+        "FLIR::AFF1",
+        "FLIR::AFF5",
+    ],
     "apple": ["Apple::Main"],
     "olympus": ["Olympus::Main"],
     "panasonic": ["Panasonic::Main"],
@@ -593,6 +605,42 @@ PORTS: dict[str, tuple[str, str]] = {
         "serial_number(&$V.to_string())",
         "text",
     ),
+    # FLIR FFF records
+    "length($val) ? $val : undef": ("!$V.is_empty()", "filter"),
+    # the byte order is toggled before the table runs (see flir/mod.rs)
+    "ToggleByteOrder() if $val >= 0x0100; undef": ("false", "filter"),
+    r"$val =~ s/\0.*//; $val =~ /^[\x20-\x7e]{3,31}$/ ? $val : undef;": (
+        "palette_name(&$V)",
+        "filter",
+    ),
+    r"my $tm = Get32u(\$val, 0); my $ss = Get32u(\$val, 4) & 0xffff; my $tz = Get16s(\$val, 8); "
+    "ConvertUnixTime($tm - $tz * 60) . sprintf('.%.3d', $ss) . TimeZoneString(-$tz);": (
+        "flir_time($V, r.order)",
+        "opt-text",
+    ),
+    r'$val =~ /^\x89PNG/s ? "PNG" : ($val =~ /^\xff\xd8\xff/ ? "JPG" : "DAT")': (
+        "embedded_image_type($V)",
+        "opt-text",
+    ),
+    r'$val eq "\0\0\0\0" ? undef : $val': ('$V != b"\\0\\0\\0\\0"', "filter"),
+    'join ".", split //, $val': ("dotted_chars($V)", "text"),
+    'Image::ExifTool::GPS::ToDMS($self, $val, 1, "N")': (
+        "gps_dms($N, 'N', 'S')",
+        "text",
+    ),
+    'Image::ExifTool::GPS::ToDMS($self, $val, 1, "E")': (
+        "gps_dms($N, 'E', 'W')",
+        "text",
+    ),
+    **{
+        f"return $val - 273.15 if $$self{{Reading{n}Units}} == 0x0d and "
+        f"$$self{{Reading{n}Description}} != 11; return $val *= 1000 if "
+        f"$$self{{Reading{n}Units}} == 0x24; return $val;": (
+            f"meter_reading($N, cx.state.reading{n}_units, cx.state.reading{n}_description)",
+            "num",
+        )
+        for n in range(1, 5)
+    },
 }
 
 # The dumper gives anonymous subs in a package the same name.
@@ -1427,12 +1475,14 @@ class Generator:
     def __init__(self, vendor: str, tables: dict[str, Any], roots: list[str]) -> None:
         self.vendor = vendor
         self.roots = roots
-        # the tables of the roots' family 0 group, as CanonVRD's own
-        family = tables[roots[0]].get("groups", {}).get("0", "MakerNotes")
+        # the tables of the roots' family 0 groups, as CanonVRD's own
+        families = {
+            tables[root].get("groups", {}).get("0", "MakerNotes") for root in roots
+        }
         self.tables = {
             name: table
             for name, table in tables.items()
-            if table.get("groups", {}).get("0", "MakerNotes") == family
+            if table.get("groups", {}).get("0", "MakerNotes") in families
         }
         self.skipped = set(tables) - set(self.tables)
         self.group = tables[roots[0]]["groups"]["1"]
@@ -1834,6 +1884,9 @@ class Generator:
         ):
             value.conds.append(test if parts[1] == "$val" else f"!({test})")
             return
+        if source == r'$val eq "\0\0\0\0" ? undef : $val' and value.kind != "bytes":
+            # a number list never prints as four NULs, so the tag stays
+            return
         if source in PORTS:
             template, out = PORTS[source]
             expression = self.port(template, value)
@@ -1912,7 +1965,9 @@ class Generator:
                 )
             if phase == "Print" and value.kind in ("value", "ints", "text"):
                 # each value prints with its entry, those past the list as they are
-                hex_flag = "PrintHex" in info.get("flags", []) or info.get("printhex") not in (None, "0")
+                hex_flag = "PrintHex" in info.get("flags", []) or info.get(
+                    "printhex"
+                ) not in (None, "0")
                 arms = []
                 for index, entry in enumerate(collection):
                     if not entry:
@@ -1951,7 +2006,9 @@ class Generator:
             self.note("Conv", f"{phase} list")
             return None
         if "map" in conv:
-            hex_flag = "PrintHex" in info.get("flags", []) or info.get("printhex") not in (None, "0")
+            hex_flag = "PrintHex" in info.get("flags", []) or info.get(
+                "printhex"
+            ) not in (None, "0")
             expression = self.printed_lookup(
                 conv, value, info["name"], hex_flag, int(info.get("bitsperword", 32))
             )
@@ -2170,6 +2227,11 @@ class Generator:
             return str(int(expression, 0))
         if expression == "$size":
             return f"r.len().saturating_sub({offset})"
+        # the reference's `$size` is the whole block
+        if m := re.fullmatch(r"\$size ?- ?(0x[0-9a-fA-F]+|\d+)", expression):
+            return f"r.len().saturating_sub({int(m[1], 0)})"
+        if m := re.fullmatch(r"(\d+) ?\* ?\$\$self\{(\w+)\}", expression):
+            return f"{m[1]} * cx.state.{snake(m[2])} as usize"
         if m := re.fullmatch(r"\$val\{(\d+)\}", expression):
             return f"usize::try_from(v{m[1]}).unwrap_or(0)"
         if m := re.fullmatch(r"\$\$self\{(\w+)\}", expression):

@@ -56,6 +56,14 @@ LOCAL_FIXTURES = {
         "sha256": "68922faec1045426f7928d22a702c759da855710df285bb2e619579e726c5432",
         "bytes": "1068",
     },
+    f"{TEST_DATA}/thermal.fff": {
+        "sha256": "2a6731b1e7836bca8a183be613b18c797c18765f2d458d296913c8968217300f",
+        "bytes": "2661",
+    },
+    f"{TEST_DATA}/thermal.seq": {
+        "sha256": "b61172a0910cff489b7dda001e4d63626878fd311d8694c66d8cc6b24010c6d0",
+        "bytes": "352",
+    },
     f"{TEST_DATA}/synthetic.acr": {
         "sha256": "8821cba1ad38b3c79852a1dd646b90f92d35e97bc803bdfae66430ee3fa4717c",
         "bytes": "212",
@@ -391,6 +399,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "pfm": ("PFM", "PFM"),
         "fpf": ("FPF", "FPF"),
         "vrd": ("VRD", "VRD"),
+        "seq": ("SEQ", "SEQ"),
         "dr4": ("DR4", "DR4"),
         "lfp": ("LFP", "LFP"),
     }.get(suffix, ("JPG", "JPEG"))
@@ -1091,6 +1100,7 @@ def scenarios() -> list[Scenario]:
     return [
         *msf3_cases(),
         *dicom_cases(),
+        *flir_cases(),
         *imaging_xml_cases(),
         *onp_cases(),
         *[
@@ -1116,6 +1126,29 @@ def scenarios() -> list[Scenario]:
             for kind in ("vrd", "dr4")
             for mode in ("numeric", "display")
         ],
+        # FLIR FFF records joined from APP1 segments
+        *[
+            scenario_read(
+                f"flir-app1-{mode}",
+                "FLIR.jpg",
+                f"jpeg-grouped-{mode}",
+                include=("File:", "APP1:", "Composite:"),
+                exclude=(),
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_read(
+            "flir-app1-raw-thermal-image",
+            "FLIR.jpg",
+            "binary",
+            selector={"name": "RawThermalImage", "group": "FLIR"},
+        ),
+        scenario_read(
+            "flir-app1-embedded-image",
+            "FLIR.jpg",
+            "binary",
+            selector={"name": "EmbeddedImage", "group": "FLIR"},
+        ),
         scenario_edit(
             "fpf-write-refused",
             "FLIR.fpf",
@@ -3308,6 +3341,50 @@ def imaging_xml_cases() -> list[Scenario]:
     cases.append(
         scenario_read("czi-xml", "ZISRAW.czi", "binary", selector={"name": "XML", "group": "XML"}, metadata="CZI")
     )
+    return cases
+
+
+def flir_cases() -> list[Scenario]:
+    """The synthetic FLIR files of tools/mk_flir_fixtures.py. The reference
+    prints a Perl reference address for PaintImage, so it is skipped."""
+    cases = [
+        scenario_read(
+            f"flir-{kind}-{mode}",
+            f"thermal.{kind}",
+            f"jpeg-grouped-{mode}",
+            include=("File:", "FLIR:", "Composite:"),
+            exclude=("FLIR:PaintImage",),
+            metadata=kind.upper(),
+        )
+        for kind in ("fff", "seq")
+        for mode in ("numeric", "display")
+    ]
+    cases.append(
+        scenario_read(
+            "flir-fff-raw-thermal-image",
+            "thermal.fff",
+            "binary",
+            selector={"name": "RawThermalImage", "group": "FLIR"},
+            metadata="FFF",
+        )
+    )
+    cases.append(
+        scenario_edit(
+            "flir-fff-write-refused",
+            "thermal.fff",
+            ["-XMP:Title=Thermal"],
+            [set_tag("Title", "Thermal", "XMP")],
+            expected="rejected",
+            metadata="FFF",
+        )
+    )
+    for scenario in cases:
+        filename = scenario.case["args"][-1]
+        scenario.case["fixtures"] = [f"{TEST_DATA}/{filename}"]
+        # an FFF thermal image is FileType FLIR, unlike Hasselblad FFF
+        scenario.case["extension"], scenario.case["format"] = (
+            ("FFF", "FLIR") if filename.endswith(".fff") else ("SEQ", "SEQ")
+        )
     return cases
 
 

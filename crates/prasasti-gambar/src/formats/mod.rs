@@ -12,6 +12,7 @@ mod crw;
 mod dicom;
 mod fits;
 pub(crate) mod flif;
+mod flir;
 mod fpf;
 mod fpx;
 mod fpx_charsets;

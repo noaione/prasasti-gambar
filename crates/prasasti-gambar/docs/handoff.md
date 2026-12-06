@@ -26,6 +26,13 @@ the pinned `Writer.jpg` fixture, matches ExifTool 13.64's Artist rewrite,
 and verifies the unchanged JPEG scan and repeated assignment.
 The upstream `FLIR.fpf` fixture matches grouped reads and the reference's
 write refusal in `fpf-numeric`, `fpf-display` and `fpf-write-refused`.
+FLIR FFF data reads through `makernotes/flir` (`fff`, a port of
+ProcessFLIR): the binary records are generated as extra roots of the
+`flir` vendor, and the image, text, measurement and audio records are
+ported by hand. Standalone files go through `formats/flir.rs`, JPEG APP1
+chunks are joined by `flir::Chunks`. `flir-{fff,seq}-{numeric,display}`
+pin the synthetic files of `tools/mk_flir_fixtures.py`, and
+`flir-app1-{numeric,display}` with the binary cases pin `FLIR.jpg`.
 The MRW carrier matrix matches EXIF, XMP, IPTC and ICC creation, replacement
 and deletion, an absent delete, and `mrw-copy-artist` on `Minolta.mrw`.
 `native-raw-7795-mrw-artist` also matches the full rewrite after moving the

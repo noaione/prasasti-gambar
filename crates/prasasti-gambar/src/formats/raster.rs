@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    canon_vrd, cr3, crw, dicom, fits, fpf, fpx, imaging_xml, itc, kyocera, lytro, miff, mrc, mrw,
-    openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
+    canon_vrd, cr3, crw, dicom, fits, flir, fpf, fpx, imaging_xml, itc, kyocera, lytro, miff, mrc,
+    mrw, openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -39,6 +39,7 @@ pub(crate) enum Format {
     Fpf,
     Vrd,
     Dr4,
+    Flir,
     Lytro,
     Dicom(dicom::Header),
     Fits,
@@ -126,6 +127,9 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if canon_vrd::detect_dr4(head) {
         return Some(Format::Dr4);
+    }
+    if flir::detect(head) {
+        return Some(Format::Flir);
     }
     if lytro::detect(head) {
         return Some(Format::Lytro);
@@ -218,6 +222,7 @@ pub(crate) fn read(
         Format::Fpf => fpf::read(input, &mut budget)?,
         Format::Vrd => canon_vrd::read_vrd(input, options, &mut budget)?,
         Format::Dr4 => canon_vrd::read_dr4(input, options, &mut budget)?,
+        Format::Flir => flir::read(input, options, &mut budget, extension("seq"))?,
         Format::Lytro => lytro::read(input, &mut budget)?,
         Format::Dicom(header) => dicom::read(input, header, options)?,
         Format::Fits => fits::read(input, options)?,

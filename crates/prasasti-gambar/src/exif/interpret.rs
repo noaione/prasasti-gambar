@@ -1165,9 +1165,9 @@ pub(crate) fn composites(output: &mut Metadata) {
         ));
     }
     // without EXIF coordinates the reference takes another group's, such as
-    // an MIE trailer's
+    // an MIE trailer's or a FLIR GPS record's
     let other = |name| {
-        let tag = get(Group::Mie, name)?;
+        let tag = get(Group::Mie, name).or_else(|| get(Group::Flir, name))?;
         Some((tag.value().as_f64()?, tag.display_value()))
     };
     if let (Some((lat, lat_display)), Some((lon, lon_display))) = (
@@ -1234,6 +1234,19 @@ pub(crate) fn composites(output: &mut Metadata) {
             .into_iter()
             .map(|(key, tag)| (1, key, tag)),
     );
+    if let Some(planck) = output.get(&TagSelector::qualified(Group::Flir, "PlanckB"))
+        && let Some(planck) = planck.value().as_f64()
+    {
+        let peak = 14387.6515 / planck;
+        let mut tag = Tag::new(
+            Group::Composite,
+            "PeakSpectralSensitivity",
+            Value::Float(peak),
+        );
+        tag.location = Some("FLIR".into());
+        tag.display = Some(format!("{peak:.1} um"));
+        tags.push((1, "FLIR-PeakSpectralSensitivity", tag));
+    }
     // FlashPix's PreviewImage: the JPEG inside ScreenNail, in its group
     if let Some(nail) = output.get(&TagSelector::named("ScreenNail"))
         && let Value::Bytes(bytes) = nail.value()
@@ -1353,6 +1366,8 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
             any(&|tag| tag.group == Group::MakerNotes && tag.location().starts_with(prefix));
         let raw = match module {
             "Canon" => matches!(file_type.as_str(), "CRW" | "CR3"),
+            // FLIR records outside maker notes load the same module
+            "FLIR" => any(&|tag| tag.group == Group::Flir),
             "Nikon" if file_type == "SRW" => {
                 any(&|tag| tag.group == Group::MakerNotes && tag.location() == "PreviewIFD")
             }

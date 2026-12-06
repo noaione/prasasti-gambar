@@ -11,7 +11,7 @@ mod convert;
 pub(crate) use convert::print_fraction;
 mod composite_tables;
 mod detect;
-mod flir;
+pub(crate) mod flir;
 mod fujifilm;
 mod ge;
 mod jvc;

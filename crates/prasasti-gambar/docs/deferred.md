@@ -131,6 +131,12 @@ covers camera-specific work listed under other milestones, including DJI
 thermal APP data, Insta360 and NikonApp trailers, Canon VRD writes, Sony PMP
 buffering and camera-derived composite gaps in fixtures such as BPG.
 
+### reads that differ from the reference
+
+| Item | Where | Why | Upgrade when |
+| --- | --- | --- | --- |
+| FLIR GainDeadMapImage, CoarseMapImage and PaintImage hold the image bytes | `src/makernotes/flir/mod.rs` `image` | The reference's RawConv returns a reference to a reference, so it prints a Perl address (`REF(0x...)`) that changes on every run | ExifTool fixes the RawConv; `flir-fff-*` exclude `FLIR:PaintImage` until then |
+
 ### writes that differ from the reference
 
 | Item | Where | Why it waited | Done when |

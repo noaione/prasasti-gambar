@@ -24,6 +24,7 @@ fn selector(value: &Json) -> Result<TagSelector, Box<dyn Error>> {
         Some("DICOM") => Group::Dicom,
         Some("ITC") => Group::Itc,
         Some("Lytro") => Group::Lytro,
+        Some("FLIR") => Group::Flir,
         Some("XML") => Group::Xml,
         Some("IFD0") => Group::Ifd0,
         Some("IFD1") => Group::Ifd1,
@@ -285,7 +286,14 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     }
     // the reference reports read warnings as tags of its own group, which
     // comes first in grouped output
-    let warning = if grouped {
+    // while it reads a FLIR or SEQ file, the reference sets family 0 of
+    // everything it finds to FLIR, its warnings included
+    let flir = image
+        .get(&TagSelector::named("FileType"))
+        .is_some_and(|tag| matches!(tag.display_value().as_str(), "FLIR" | "SEQ"));
+    let warning = if grouped && flir {
+        "FLIR:ExifTool:Warning"
+    } else if grouped {
         "ExifTool:Warning"
     } else {
         "Warning"
@@ -295,7 +303,14 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         Some(location) if grouped => json!([format!("ExifTool:{location}:Warning"), item.message]),
         _ => json!([warning, item.message]),
     });
-    if grouped {
+    if grouped && flir {
+        // with the FLIR group, after its last tag
+        let at = tags
+            .iter()
+            .rposition(|tag| tag[0].as_str().is_some_and(|key| key.starts_with("FLIR:")))
+            .map_or(0, |at| at + 1);
+        tags.splice(at..at, warnings);
+    } else if grouped {
         tags.splice(0..0, warnings);
     } else {
         tags.extend(warnings);
@@ -373,6 +388,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                     let mut kind = kind.display_value();
                     if kind == "XML" && path.to_ascii_lowercase().ends_with(".newer") {
                         kind = "NEWER".to_owned();
+                    }
+                    // the reference names the type the extension gives
+                    if kind == "FLIR" && path.to_ascii_lowercase().ends_with(".fff") {
+                        kind = "FFF".to_owned();
                     }
                     if kind == "DICOM" {
                         kind = std::path::Path::new(path)

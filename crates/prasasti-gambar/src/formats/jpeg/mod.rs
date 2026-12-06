@@ -353,6 +353,7 @@ pub(crate) fn read(
     let mut app_state = app::State::default();
     let mut jumbf = jumbf::App11::default();
     let mut jps = false;
+    let mut flir = crate::makernotes::flir::Chunks::default();
     let warn = |output: &mut Metadata, offset: u64, message: String| {
         output.diagnostics.push(Diagnostic {
             location: None,
@@ -378,6 +379,15 @@ pub(crate) fn read(
                 if let Some(packet) = bytes.strip_prefix(XMP_ID) {
                     for message in xmp::extract(packet, &mut output) {
                         warn(&mut output, part.start, message);
+                    }
+                } else if bytes.starts_with(b"FLIR\0") && bytes.len() >= 8 {
+                    if let Some(data) = flir.add(&bytes, &mut output) {
+                        crate::makernotes::flir::fff(
+                            &data,
+                            "APP1",
+                            options.unknown_tags,
+                            &mut output,
+                        );
                     }
                 } else if let Some(chunk) = bytes.strip_prefix(XMP_EXTENSION_ID) {
                     // GUID, total size and offset, then the data

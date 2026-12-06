@@ -79,6 +79,19 @@ out.add("Version", v.as_str());
             ],
         )
 
+    def test_counts_from_the_block_size_and_stored_members(self) -> None:
+        table = {"groups": {"0": "MakerNotes", "1": "Test"}, "tags": {}}
+        root = "Image::ExifTool::Test::Main"
+        generator = Generator("ge", {root: table}, [root])
+        # the reference's `$size` is the whole block, not what is left
+        self.assertEqual(
+            generator.count("$size-0x20", "32"), "r.len().saturating_sub(32)"
+        )
+        self.assertEqual(
+            generator.count("3*$$self{PaletteColors}", "112"),
+            "3 * cx.state.palette_colors as usize",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

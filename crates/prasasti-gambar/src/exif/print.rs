@@ -509,7 +509,7 @@ fn time_codes(data: &[u8]) -> String {
 }
 
 /// The reference's TimeZoneString for an offset in minutes.
-fn zone_string(minutes: f64) -> String {
+pub(crate) fn zone_string(minutes: f64) -> String {
     let sign = if minutes < 0.0 { '-' } else { '+' };
     let minutes = minutes.abs();
     let hours = (minutes / 60.0).trunc();

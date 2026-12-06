@@ -5,6 +5,7 @@ mod field;
 mod geotiff;
 mod geotiff_catalog;
 mod interpret;
+pub(crate) use print::zone_string;
 mod jis;
 mod kodak;
 mod panasonic_raw;
