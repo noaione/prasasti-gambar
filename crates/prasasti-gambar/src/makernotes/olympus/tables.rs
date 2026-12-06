@@ -60,43 +60,54 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     // ExposureMode
     if let Some(v) = r.u32(4) {
         let printed = label(exposure_mode(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u32(8) {
         let printed = label(flash_mode(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u32(12) {
         let printed = minolta_white_balance(v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaImageSize
     if let Some(v) = r.u32(16) {
         let printed = label(minolta_image_size(v), v);
-        out.add("MinoltaImageSize", v).set_print(printed);
+        out.add("MinoltaImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaQuality
     if let Some(v) = r.u32(20) {
         let printed = label(minolta_quality(v), v);
-        out.add("MinoltaQuality", v).set_print(printed);
+        out.add("MinoltaQuality", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode
     if let Some(v) = r.u32(24) {
         let printed = label(drive_mode(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u32(28) {
         let printed = label(metering_mode(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u32(32) {
         let value = 2.0_f64.powf((v as f64 - 48.0) / 8.0) * 100.0;
         let printed = (value + 0.5) as i64;
         out.add("ISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed.to_string());
     }
@@ -105,6 +116,7 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
         let value = 2.0_f64.powf((48.0 - v as f64) / 8.0);
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -112,44 +124,49 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
     if let Some(v) = r.u32(40) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MacroMode
     if let Some(v) = r.u32(44) {
         let printed = label(macro_mode(v), v);
-        out.add("MacroMode", v).set_print(printed);
+        out.add("MacroMode", v).set_priority(0).set_print(printed);
     }
     // DigitalZoom
     if let Some(v) = r.u32(48) {
         let printed = label(digital_zoom(v), v);
-        out.add("DigitalZoom", v).set_print(printed);
+        out.add("DigitalZoom", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.u32(52) {
         let value = v as f64 / 3.0 - 2.0;
         let printed = print_fraction(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BracketStep
     if let Some(v) = r.u32(56) {
         let printed = label(bracket_step(v), v);
-        out.add("BracketStep", v).set_print(printed);
+        out.add("BracketStep", v).set_priority(0).set_print(printed);
     }
     // IntervalLength
     if let Some(v) = r.u32(64) {
-        out.add("IntervalLength", v);
+        out.add("IntervalLength", v).set_priority(0);
     }
     // IntervalNumber
     if let Some(v) = r.u32(68) {
-        out.add("IntervalNumber", v);
+        out.add("IntervalNumber", v).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u32(72) {
         let value = v as f64 / 256.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -158,176 +175,207 @@ pub(super) fn minolta_camera_settings(r: Block, cx: &mut Context, out: &mut Tags
         let value = v as f64 / 1000.0;
         let printed = distance_display(value);
         out.add("FocusDistance", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FlashFired
     if let Some(v) = r.u32(80) {
         let printed = label(flash_fired(v), v);
-        out.add("FlashFired", v).set_print(printed);
+        out.add("FlashFired", v).set_priority(0).set_print(printed);
     }
     // MinoltaDate
     if let Some(v) = r.u32(84) {
         let value = packed_date(v, 4);
-        out.add("MinoltaDate", v).set_value(value);
+        out.add("MinoltaDate", v).set_priority(0).set_value(value);
     }
     // MinoltaTime
     if let Some(v) = r.u32(88) {
         let value = packed_date(v, 2);
-        out.add("MinoltaTime", v).set_value(value);
+        out.add("MinoltaTime", v).set_priority(0).set_value(value);
     }
     // MaxAperture
     if let Some(v) = r.u32(92) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
         out.add("MaxAperture", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FileNumberMemory
     if let Some(v) = r.u32(104) {
         let printed = label(macro_mode(v), v);
-        out.add("FileNumberMemory", v).set_print(printed);
+        out.add("FileNumberMemory", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LastFileNumber
     if let Some(v) = r.u32(108) {
-        out.add("LastFileNumber", v);
+        out.add("LastFileNumber", v).set_priority(0);
     }
     // ColorBalanceRed
     if let Some(v) = r.u32(112) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceRed", v).set_value(value);
+        out.add("ColorBalanceRed", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorBalanceGreen
     if let Some(v) = r.u32(116) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceGreen", v).set_value(value);
+        out.add("ColorBalanceGreen", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorBalanceBlue
     if let Some(v) = r.u32(120) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceBlue", v).set_value(value);
+        out.add("ColorBalanceBlue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // Saturation
     if let Some(v) = r.u32(124) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
         let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
-        out.add("Saturation", v).set_value(value).set_print(printed);
+        out.add("Saturation", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u32(128) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
         let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
-        out.add("Contrast", v).set_value(value).set_print(printed);
+        out.add("Contrast", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u32(132) {
         let printed = label(sharpness(v), v);
-        out.add("Sharpness", v).set_print(printed);
+        out.add("Sharpness", v).set_priority(0).set_print(printed);
     }
     // SubjectProgram
     if let Some(v) = r.u32(136) {
         let printed = label(subject_program(v), v);
-        out.add("SubjectProgram", v).set_print(printed);
+        out.add("SubjectProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureComp
     if let Some(v) = r.u32(140) {
         let value = (v as f64 - 6.0) / 3.0;
         let printed = print_fraction(value);
         out.add("FlashExposureComp", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u32(144) {
         let printed = label(iso_setting(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // MinoltaModelID
     if let Some(v) = r.u32(148) {
         let printed = label(minolta_model_id(v), v);
-        out.add("MinoltaModelID", v).set_print(printed);
+        out.add("MinoltaModelID", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // IntervalMode
     if let Some(v) = r.u32(152) {
         let printed = label(interval_mode(v), v);
-        out.add("IntervalMode", v).set_print(printed);
+        out.add("IntervalMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FolderName
     if let Some(v) = r.u32(156) {
         let printed = label(folder_name(v), v);
-        out.add("FolderName", v).set_print(printed);
+        out.add("FolderName", v).set_priority(0).set_print(printed);
     }
     // ColorMode
     if let Some(v) = r.u32(160) {
         let printed = label(color_mode(v), v);
-        out.add("ColorMode", v).set_print(printed);
+        out.add("ColorMode", v).set_priority(0).set_print(printed);
     }
     // ColorFilter
     if let Some(v) = r.u32(164) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
-        out.add("ColorFilter", v).set_value(value);
+        out.add("ColorFilter", v).set_priority(0).set_value(value);
     }
     // BWFilter
     if let Some(v) = r.u32(168) {
-        out.add("BWFilter", v);
+        out.add("BWFilter", v).set_priority(0);
     }
     // InternalFlash
     if let Some(v) = r.u32(172) {
         let printed = label(internal_flash(v), v);
-        out.add("InternalFlash", v).set_print(printed);
+        out.add("InternalFlash", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Brightness
     if let Some(v) = r.u32(176) {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("Brightness", v).set_value(value);
+        out.add("Brightness", v).set_priority(0).set_value(value);
     }
     // SpotFocusPointX
     if let Some(v) = r.u32(180) {
-        out.add("SpotFocusPointX", v);
+        out.add("SpotFocusPointX", v).set_priority(0);
     }
     // SpotFocusPointY
     if let Some(v) = r.u32(184) {
-        out.add("SpotFocusPointY", v);
+        out.add("SpotFocusPointY", v).set_priority(0);
     }
     // WideFocusZone
     if let Some(v) = r.u32(188) {
         let printed = label(wide_focus_zone(v), v);
-        out.add("WideFocusZone", v).set_print(printed);
+        out.add("WideFocusZone", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u32(192) {
         let printed = label(focus_mode(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // FocusArea
     if let Some(v) = r.u32(196) {
         let printed = label(focus_area(v), v);
-        out.add("FocusArea", v).set_print(printed);
+        out.add("FocusArea", v).set_priority(0).set_print(printed);
     }
     // DECPosition
     if let Some(v) = r.u32(200) {
         let printed = label(dec_position(v), v);
-        out.add("DECPosition", v).set_print(printed);
+        out.add("DECPosition", v).set_priority(0).set_print(printed);
     }
     // ColorProfile
     if cx.model == "DiMAGE 7Hi"
         && let Some(v) = r.u32(204)
     {
         let printed = label(color_profile(v), v);
-        out.add("ColorProfile", v).set_print(printed);
+        out.add("ColorProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DataImprint
     if cx.model == "DiMAGE 7Hi"
         && let Some(v) = r.u32(208)
     {
         let printed = label(data_imprint(v), v);
-        out.add("DataImprint", v).set_print(printed);
+        out.add("DataImprint", v).set_priority(0).set_print(printed);
     }
     // FlashMetering
     if let Some(v) = r.u32(252) {
         let printed = label(flash_metering(v), v);
-        out.add("FlashMetering", v).set_print(printed);
+        out.add("FlashMetering", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 

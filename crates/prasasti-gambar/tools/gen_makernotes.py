@@ -1228,6 +1228,7 @@ class Generator:
         self.lookup_code: list[str] = []
         self.patterns: dict[tuple[str, str], str] = {}
         self.state: set[str] = set()
+        self.table_priority: str | None = None
         self.hoisted: list[str] = []
         self.ciff = False
         prefix = roots[0].split("::")[2] + "::"
@@ -1828,7 +1829,9 @@ class Generator:
             else:
                 raw = f"Value::Bytes(Value::from({raw}).to_string().into_bytes())"
         add = f"out.add({text(info['name'])}, {raw})"
-        if priority := info.get("priority"):
+        # a tag's own Priority, else its table's PRIORITY
+        priority = info.get("priority", self.table_priority)
+        if priority is not None and priority != "1":
             add += f".set_priority({int(priority)})"
         if converted:
             clone = (
@@ -2060,6 +2063,7 @@ class Generator:
     # tables
 
     def ifd(self, name: str, table: dict[str, Any]) -> str:
+        self.table_priority = table.get("priority")
         # a CIFF value stored in its entry is one value of its format
         self.ciff = process(table) == "ciff"
         arms = []
@@ -2184,14 +2188,21 @@ class Generator:
                 return ["let v = e.value();", *lines]
 
     def binary(self, name: str, table: dict[str, Any]) -> str:
+        self.table_priority = table.get("priority")
         default = table.get("format", "int8u")
         step = FORMATS[default][0]
         referenced = set(re.findall(r"\$val\{(\d+)\}", json.dumps(table["tags"])))
         lines = []
+        # the reference's $varSize: a Hook shifts the offsets of later tags
+        shifted = False
         for tag_id in sorted(table["tags"], key=float):
             if not re.fullmatch(r"\d+(?:\.\d+)?", tag_id):
                 continue
-            offset = int(tag_id.split(".")[0]) * step
+            offset: int | str = int(tag_id.split(".")[0]) * step
+            if shifted:
+                offset = (
+                    f"{offset}_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)"
+                )
             infos = table["tags"][tag_id]
             if tag_id in referenced:
                 reader = FORMATS[
@@ -2210,6 +2221,12 @@ class Generator:
             body = chain(branches, [])
             if body:
                 lines += [f"// {', '.join(info['name'] for info in infos)}", *body]
+            for info in infos:
+                if (hook := info.get("hook")) and (shift := self.hook(hook)):
+                    if not shifted:
+                        lines.insert(0, "let mut var_size: isize = 0;")
+                    shifted = True
+                    lines.append(shift)
         code = "\n".join(lines)
         code = re.sub(
             r"^let (v\d+) = r\..*?;\n",
@@ -2220,9 +2237,27 @@ class Generator:
         self.hoisted = []
         return "\n".join([f"@signature {self.names[name]}", code, "}\n"])
 
-    def binary_tag(self, info: dict[str, Any], default: str, offset: int) -> list[str]:
-        if hook := info.get("hook"):
-            self.note("Hook", hook)
+    def hook(self, code: str) -> str | None:
+        """A Hook of the form `$varSize += N if condition`, as a statement
+        run after its tag is read; other hooks are noted."""
+        m = re.fullmatch(r"\$varSize ([+-])= (\d+) if (.+)", squash(code))
+        # shortcut: only camera-name conditions; CanonFirm needs FindFirmVer
+        # and FirmwareVersion string comparisons, port them with those
+        members = set(re.findall(r"\$\$self\{(\w+)\}", m[3])) if m else set()
+        amount = m and members <= {"Model", "Make", "Software"} and m[2]
+        condition = amount and self.translate(m[3], "r.data()", "1")
+        if not (amount and condition):
+            self.note("Hook", code)
+            return None
+        return f"if {condition} {{ var_size {m[1]}= {amount}; }}"
+
+    def binary_tag(
+        self, info: dict[str, Any], default: str, offset: int | str
+    ) -> list[str]:
+        # a hooked tag reads right only once its hook is translated (`binary`)
+        if (hook := info.get("hook")) and self.hook(hook) is None:
+            return []
+        if squash((info.get("rawconv") or {}).get("code", "")) == "undef":
             return []
         sub = (info.get("subdirectory") or {}).get("TagTable")
         if sub:
@@ -2243,6 +2278,7 @@ class Generator:
         )
 
     def serial(self, name: str, table: dict[str, Any]) -> str:
+        self.table_priority = table.get("priority")
         default = table.get("format", "int8u")
         lines = ["let mut at = 0;"]
         last = max(int(key) for key in table["tags"] if re.fullmatch(r"\d+", key))

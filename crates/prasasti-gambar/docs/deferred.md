@@ -198,7 +198,11 @@ inside an optional `cond ? a : b`, several fields allowed), Perl's integer
 operators (`>> << & |`), and RawConv filters of the form `cond ? $val : undef`.
 Conditions may test the members a note stores (`$$self{Ver9401} =~ /^(185)/`,
 `($$self{FlashFired} & 1) != 1`, `defined $$self{LensModel}`; text members
-are kept as text) and IFD0 Software.
+are kept as text) and IFD0 Software. A table's `PRIORITY` applies to its
+tags, and a binary table Hook `$varSize += N if <camera name test>` shifts
+the offsets of the tags after it. Hooks on `CanonFirm` (FindFirmVer's
+firmware lookup, not ported) and on Nikon `FirmwareVersion` comparisons
+still skip their tag.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

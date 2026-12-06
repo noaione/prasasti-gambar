@@ -43,87 +43,111 @@ pub(super) fn camera_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // AFSensorActive
     if let Some(v) = r.u8(1) {
         let printed = label(af_sensor_active(v), v);
-        out.add("AFSensorActive", v).set_print(printed);
+        out.add("AFSensorActive", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusActiveSensor
     if let Some(v) = r.i16(2) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusActiveSensor", v).set_print(printed);
+        out.add("AFStatusActiveSensor", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusTop-right
     if let Some(v) = r.i16(4) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusTop-right", v).set_print(printed);
+        out.add("AFStatusTop-right", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusBottom-right
     if let Some(v) = r.i16(6) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusBottom-right", v).set_print(printed);
+        out.add("AFStatusBottom-right", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusBottom
     if let Some(v) = r.i16(8) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusBottom", v).set_print(printed);
+        out.add("AFStatusBottom", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusMiddleHorizontal
     if let Some(v) = r.i16(10) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusMiddleHorizontal", v).set_print(printed);
+        out.add("AFStatusMiddleHorizontal", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusCenterVertical
     if let Some(v) = r.i16(12) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusCenterVertical", v).set_print(printed);
+        out.add("AFStatusCenterVertical", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusTop
     if let Some(v) = r.i16(14) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusTop", v).set_print(printed);
+        out.add("AFStatusTop", v).set_priority(0).set_print(printed);
     }
     // AFStatusTop-left
     if let Some(v) = r.i16(16) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusTop-left", v).set_print(printed);
+        out.add("AFStatusTop-left", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusBottom-left
     if let Some(v) = r.i16(18) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusBottom-left", v).set_print(printed);
+        out.add("AFStatusBottom-left", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusLocked
     if let Some(v) = r.u8(20) {
         let printed = label(focus_locked(v), v);
-        out.add("FocusLocked", v).set_print(printed);
+        out.add("FocusLocked", v).set_priority(0).set_print(printed);
     }
     // AFPoint
     if let Some(v) = r.u8(21) {
         let printed = label(af_point(v), v);
-        out.add("AFPoint", v).set_print(printed);
+        out.add("AFPoint", v).set_priority(0).set_print(printed);
     }
     // AFMode
     if let Some(v) = r.u8(22) {
         let printed = label(af_mode(v), v);
-        out.add("AFMode", v).set_print(printed);
+        out.add("AFMode", v).set_priority(0).set_print(printed);
     }
     // AFStatusLeft
     if let Some(v) = r.i16(45) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusLeft", v).set_print(printed);
+        out.add("AFStatusLeft", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusCenterHorizontal
     if let Some(v) = r.i16(47) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusCenterHorizontal", v).set_print(printed);
+        out.add("AFStatusCenterHorizontal", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFStatusRight
     if let Some(v) = r.i16(49) {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusRight", v).set_print(printed);
+        out.add("AFStatusRight", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if let Some(v) = r.u8(51) {
         let printed = label(af_area_mode(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -131,43 +155,54 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     // ExposureMode
     if let Some(v) = r.u32(4) {
         let printed = label(exposure_mode(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u32(8) {
         let printed = label(flash_mode(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u32(12) {
         let printed = minolta_white_balance(v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaImageSize
     if let Some(v) = r.u32(16) {
         let printed = label(minolta_image_size(v), v);
-        out.add("MinoltaImageSize", v).set_print(printed);
+        out.add("MinoltaImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaQuality
     if let Some(v) = r.u32(20) {
         let printed = label(minolta_quality(v), v);
-        out.add("MinoltaQuality", v).set_print(printed);
+        out.add("MinoltaQuality", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode
     if let Some(v) = r.u32(24) {
         let printed = label(drive_mode(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u32(28) {
         let printed = label(metering_mode(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u32(32) {
         let value = 2.0_f64.powf((v as f64 - 48.0) / 8.0) * 100.0;
         let printed = (value + 0.5) as i64;
         out.add("ISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed.to_string());
     }
@@ -176,6 +211,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf((48.0 - v as f64) / 8.0);
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -183,44 +219,49 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u32(40) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MacroMode
     if let Some(v) = r.u32(44) {
         let printed = label(macro_mode(v), v);
-        out.add("MacroMode", v).set_print(printed);
+        out.add("MacroMode", v).set_priority(0).set_print(printed);
     }
     // DigitalZoom
     if let Some(v) = r.u32(48) {
         let printed = label(digital_zoom(v), v);
-        out.add("DigitalZoom", v).set_print(printed);
+        out.add("DigitalZoom", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.u32(52) {
         let value = v as f64 / 3.0 - 2.0;
         let printed = print_fraction(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BracketStep
     if let Some(v) = r.u32(56) {
         let printed = label(bracket_step(v), v);
-        out.add("BracketStep", v).set_print(printed);
+        out.add("BracketStep", v).set_priority(0).set_print(printed);
     }
     // IntervalLength
     if let Some(v) = r.u32(64) {
-        out.add("IntervalLength", v);
+        out.add("IntervalLength", v).set_priority(0);
     }
     // IntervalNumber
     if let Some(v) = r.u32(68) {
-        out.add("IntervalNumber", v);
+        out.add("IntervalNumber", v).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u32(72) {
         let value = v as f64 / 256.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -229,176 +270,207 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 1000.0;
         let printed = distance_display(value);
         out.add("FocusDistance", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FlashFired
     if let Some(v) = r.u32(80) {
         let printed = label(flash_fired(v), v);
-        out.add("FlashFired", v).set_print(printed);
+        out.add("FlashFired", v).set_priority(0).set_print(printed);
     }
     // MinoltaDate
     if let Some(v) = r.u32(84) {
         let value = packed_date(v, 4);
-        out.add("MinoltaDate", v).set_value(value);
+        out.add("MinoltaDate", v).set_priority(0).set_value(value);
     }
     // MinoltaTime
     if let Some(v) = r.u32(88) {
         let value = packed_date(v, 2);
-        out.add("MinoltaTime", v).set_value(value);
+        out.add("MinoltaTime", v).set_priority(0).set_value(value);
     }
     // MaxAperture
     if let Some(v) = r.u32(92) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
         out.add("MaxAperture", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FileNumberMemory
     if let Some(v) = r.u32(104) {
         let printed = label(macro_mode(v), v);
-        out.add("FileNumberMemory", v).set_print(printed);
+        out.add("FileNumberMemory", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LastFileNumber
     if let Some(v) = r.u32(108) {
-        out.add("LastFileNumber", v);
+        out.add("LastFileNumber", v).set_priority(0);
     }
     // ColorBalanceRed
     if let Some(v) = r.u32(112) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceRed", v).set_value(value);
+        out.add("ColorBalanceRed", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorBalanceGreen
     if let Some(v) = r.u32(116) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceGreen", v).set_value(value);
+        out.add("ColorBalanceGreen", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorBalanceBlue
     if let Some(v) = r.u32(120) {
         let value = v as f64 / 256.0;
-        out.add("ColorBalanceBlue", v).set_value(value);
+        out.add("ColorBalanceBlue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // Saturation
     if let Some(v) = r.u32(124) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
         let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
-        out.add("Saturation", v).set_value(value).set_print(printed);
+        out.add("Saturation", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u32(128) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
         let printed = saturation(value).map_or_else(|| print_parameter(value), str::to_owned);
-        out.add("Contrast", v).set_value(value).set_print(printed);
+        out.add("Contrast", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u32(132) {
         let printed = label(sharpness(v), v);
-        out.add("Sharpness", v).set_print(printed);
+        out.add("Sharpness", v).set_priority(0).set_print(printed);
     }
     // SubjectProgram
     if let Some(v) = r.u32(136) {
         let printed = label(subject_program(v), v);
-        out.add("SubjectProgram", v).set_print(printed);
+        out.add("SubjectProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureComp
     if let Some(v) = r.u32(140) {
         let value = (v as f64 - 6.0) / 3.0;
         let printed = print_fraction(value);
         out.add("FlashExposureComp", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u32(144) {
         let printed = label(iso_setting(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // MinoltaModelID
     if let Some(v) = r.u32(148) {
         let printed = label(minolta_model_id(v), v);
-        out.add("MinoltaModelID", v).set_print(printed);
+        out.add("MinoltaModelID", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // IntervalMode
     if let Some(v) = r.u32(152) {
         let printed = label(interval_mode(v), v);
-        out.add("IntervalMode", v).set_print(printed);
+        out.add("IntervalMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FolderName
     if let Some(v) = r.u32(156) {
         let printed = label(folder_name(v), v);
-        out.add("FolderName", v).set_print(printed);
+        out.add("FolderName", v).set_priority(0).set_print(printed);
     }
     // ColorMode
     if let Some(v) = r.u32(160) {
         let printed = label(color_mode(v), v);
-        out.add("ColorMode", v).set_print(printed);
+        out.add("ColorMode", v).set_priority(0).set_print(printed);
     }
     // ColorFilter
     if let Some(v) = r.u32(164) {
         let value = v - if cx.model.contains("DiMAGE A2") { 5 } else { 3 };
-        out.add("ColorFilter", v).set_value(value);
+        out.add("ColorFilter", v).set_priority(0).set_value(value);
     }
     // BWFilter
     if let Some(v) = r.u32(168) {
-        out.add("BWFilter", v);
+        out.add("BWFilter", v).set_priority(0);
     }
     // InternalFlash
     if let Some(v) = r.u32(172) {
         let printed = label(internal_flash(v), v);
-        out.add("InternalFlash", v).set_print(printed);
+        out.add("InternalFlash", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Brightness
     if let Some(v) = r.u32(176) {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("Brightness", v).set_value(value);
+        out.add("Brightness", v).set_priority(0).set_value(value);
     }
     // SpotFocusPointX
     if let Some(v) = r.u32(180) {
-        out.add("SpotFocusPointX", v);
+        out.add("SpotFocusPointX", v).set_priority(0);
     }
     // SpotFocusPointY
     if let Some(v) = r.u32(184) {
-        out.add("SpotFocusPointY", v);
+        out.add("SpotFocusPointY", v).set_priority(0);
     }
     // WideFocusZone
     if let Some(v) = r.u32(188) {
         let printed = label(wide_focus_zone(v), v);
-        out.add("WideFocusZone", v).set_print(printed);
+        out.add("WideFocusZone", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u32(192) {
         let printed = label(focus_mode(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // FocusArea
     if let Some(v) = r.u32(196) {
         let printed = label(focus_area(v), v);
-        out.add("FocusArea", v).set_print(printed);
+        out.add("FocusArea", v).set_priority(0).set_print(printed);
     }
     // DECPosition
     if let Some(v) = r.u32(200) {
         let printed = label(dec_position(v), v);
-        out.add("DECPosition", v).set_print(printed);
+        out.add("DECPosition", v).set_priority(0).set_print(printed);
     }
     // ColorProfile
     if cx.model == "DiMAGE 7Hi"
         && let Some(v) = r.u32(204)
     {
         let printed = label(color_profile(v), v);
-        out.add("ColorProfile", v).set_print(printed);
+        out.add("ColorProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DataImprint
     if cx.model == "DiMAGE 7Hi"
         && let Some(v) = r.u32(208)
     {
         let printed = label(data_imprint(v), v);
-        out.add("DataImprint", v).set_print(printed);
+        out.add("DataImprint", v).set_priority(0).set_print(printed);
     }
     // FlashMetering
     if let Some(v) = r.u32(252) {
         let printed = label(flash_metering(v), v);
-        out.add("FlashMetering", v).set_print(printed);
+        out.add("FlashMetering", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -406,68 +478,79 @@ pub(super) fn camera_settings5_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ExposureMode
     if let Some(v) = r.u16(20) {
         let printed = label(exposure_mode_(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaImageSize
     if let Some(v) = r.u16(24) {
         let printed = label(minolta_image_size_(v), v);
-        out.add("MinoltaImageSize", v).set_print(printed);
+        out.add("MinoltaImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaQuality
     if let Some(v) = r.u16(26) {
         let printed = label(minolta_quality_(v), v);
-        out.add("MinoltaQuality", v).set_print(printed);
+        out.add("MinoltaQuality", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(28) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Flash
     if let Some(v) = r.u16(62) {
         let printed = label(flash(v), v);
-        out.add("Flash", v).set_print(printed);
+        out.add("Flash", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u16(64) {
         let printed = label(flash_mode_(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u16(74) {
         let printed = label(metering_mode(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u16(76) {
         let printed = label(iso_setting_(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u16(94) {
         let printed = label(color_space(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u16(96) {
         let value = v as f64 - 10.0;
-        out.add("Sharpness", v).set_value(value);
+        out.add("Sharpness", v).set_priority(0).set_value(value);
     }
     // Contrast
     if let Some(v) = r.u16(98) {
         let value = v as f64 - 10.0;
-        out.add("Contrast", v).set_value(value);
+        out.add("Contrast", v).set_priority(0).set_value(value);
     }
     // Saturation
     if let Some(v) = r.u16(100) {
         let value = v as f64 - 10.0;
-        out.add("Saturation", v).set_value(value);
+        out.add("Saturation", v).set_priority(0).set_value(value);
     }
     // ExposureTime
     if let Some(v) = r.u16(106) {
         let value = 2.0_f64.powf((48.0 - v as f64) / 8.0);
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -475,68 +558,82 @@ pub(super) fn camera_settings5_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(108) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FreeMemoryCardImages
     if let Some(v) = r.u16(110) {
-        out.add("FreeMemoryCardImages", v);
+        out.add("FreeMemoryCardImages", v).set_priority(0);
     }
     // ColorTemperature
     if let Some(v) = r.i16(146) {
         let value = v as f64 * 100.0;
-        out.add("ColorTemperature", v).set_value(value);
+        out.add("ColorTemperature", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // HueAdjustment
     if let Some(v) = r.u16(148) {
         let value = v as f64 - 10.0;
-        out.add("HueAdjustment", v).set_value(value);
+        out.add("HueAdjustment", v).set_priority(0).set_value(value);
     }
     // Rotation
     if let Some(v) = r.u16(160) {
         let printed = label(rotation(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.u16(166) {
         let value = v as f64 / 100.0 - 3.0;
         let printed = print_fraction(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FreeMemoryCardImages
     if let Some(v) = r.u16(168) {
-        out.add("FreeMemoryCardImages", v);
+        out.add("FreeMemoryCardImages", v).set_priority(0);
     }
     // Rotation
     if let Some(v) = r.u16(202) {
         let printed = label(rotation_(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.i16(220) {
         let value = v as f64 * 100.0;
-        out.add("ColorTemperature", v).set_value(value);
+        out.add("ColorTemperature", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureFinish
     if let Some(v) = r.u16(226) {
         let printed = label(picture_finish(v), v);
-        out.add("PictureFinish", v).set_print(printed);
+        out.add("PictureFinish", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageNumber
     if let Some(v) = r.u16(348) {
         let value = v as f64 + 1.0;
-        out.add("ImageNumber", v).set_value(value);
+        out.add("ImageNumber", v).set_priority(0).set_value(value);
     }
     // NoiseReduction
     if let Some(v) = r.u16(352) {
         let printed = label(macro_mode(v), v);
-        out.add("NoiseReduction", v).set_print(printed);
+        out.add("NoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStabilization
     if let Some(v) = r.u16(378) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilization", v).set_print(printed);
+        out.add("ImageStabilization", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -544,27 +641,35 @@ pub(super) fn camera_settings7_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ExposureMode
     if let Some(v) = r.u16(0) {
         let printed = label(exposure_mode__(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaImageSize
     if let Some(v) = r.u16(4) {
         let printed = label(minolta_image_size_(v), v);
-        out.add("MinoltaImageSize", v).set_print(printed);
+        out.add("MinoltaImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinoltaQuality
     if let Some(v) = r.u16(6) {
         let printed = label(minolta_quality_(v), v);
-        out.add("MinoltaQuality", v).set_print(printed);
+        out.add("MinoltaQuality", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(8) {
         let printed = label(white_balance_(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u16(28) {
         let printed = label(focus_mode_(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // AFPoints
     if let Some(v) = r.u16(32) {
@@ -587,112 +692,125 @@ pub(super) fn camera_settings7_d(r: Block, _cx: &mut Context, out: &mut Tags) {
             },
             str::to_owned,
         );
-        out.add("AFPoints", v).set_print(printed);
+        out.add("AFPoints", v).set_priority(0).set_print(printed);
     }
     // Flash
     if let Some(v) = r.u16(42) {
         let printed = label(macro_mode(v), v);
-        out.add("Flash", v).set_print(printed);
+        out.add("Flash", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u16(44) {
         let printed = label(flash_mode_(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u16(56) {
         let printed = label(iso_setting__(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(60) {
         let value = v as f64 / 24.0;
         let printed = print_fraction(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u16(74) {
         let printed = label(color_space_(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u16(76) {
         let value = v as f64 - 10.0;
-        out.add("Sharpness", v).set_value(value);
+        out.add("Sharpness", v).set_priority(0).set_value(value);
     }
     // Contrast
     if let Some(v) = r.u16(78) {
         let value = v as f64 - 10.0;
-        out.add("Contrast", v).set_value(value);
+        out.add("Contrast", v).set_priority(0).set_value(value);
     }
     // Saturation
     if let Some(v) = r.u16(80) {
         let value = v as f64 - 10.0;
-        out.add("Saturation", v).set_value(value);
+        out.add("Saturation", v).set_priority(0).set_value(value);
     }
     // FreeMemoryCardImages
     if let Some(v) = r.u16(90) {
-        out.add("FreeMemoryCardImages", v);
+        out.add("FreeMemoryCardImages", v).set_priority(0);
     }
     // ColorTemperature
     if let Some(v) = r.i16(126) {
         let value = v as f64 * 100.0;
-        out.add("ColorTemperature", v).set_value(value);
+        out.add("ColorTemperature", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // HueAdjustment
     if let Some(v) = r.u16(128) {
         let value = v as f64 - 10.0;
-        out.add("HueAdjustment", v).set_value(value);
+        out.add("HueAdjustment", v).set_priority(0).set_value(value);
     }
     // Rotation
     if let Some(v) = r.u16(140) {
         let printed = label(rotation(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // FNumber
     if let Some(v) = r.u16(142) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u16(144) {
         let value = 2.0_f64.powf((48.0 - v as f64) / 8.0);
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // FreeMemoryCardImages
     if let Some(v) = r.u16(148) {
-        out.add("FreeMemoryCardImages", v);
+        out.add("FreeMemoryCardImages", v).set_priority(0);
     }
     // ImageNumber
     if let Some(v) = r.u16(188) {
         let value = v as f64 + 1.0;
-        out.add("ImageNumber", v).set_value(value);
+        out.add("ImageNumber", v).set_priority(0).set_value(value);
     }
     // NoiseReduction
     if let Some(v) = r.u16(192) {
         let printed = label(macro_mode(v), v);
-        out.add("NoiseReduction", v).set_print(printed);
+        out.add("NoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageNumber2
     if let Some(v) = r.u16(196) {
         let value = v as f64 + 1.0;
-        out.add("ImageNumber2", v).set_value(value);
+        out.add("ImageNumber2", v).set_priority(0).set_value(value);
     }
     // ImageStabilization
     if let Some(v) = r.u16(226) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilization", v).set_print(printed);
+        out.add("ImageStabilization", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ZoneMatchingOn
     if let Some(v) = r.u16(234) {
         let printed = label(macro_mode(v), v);
-        out.add("ZoneMatchingOn", v).set_print(printed);
+        out.add("ZoneMatchingOn", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -700,17 +818,23 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     // ExposureMode
     if let Some(v) = r.u16(0) {
         let printed = label(exposure_mode___(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureCompensationSetting
     if let Some(v) = r.u16(2) {
         let value = v as f64 / 100.0 - 3.0;
-        out.add("ExposureCompensationSetting", v).set_value(value);
+        out.add("ExposureCompensationSetting", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // HighSpeedSync
     if let Some(v) = r.u16(10) {
         let printed = label(macro_mode(v), v);
-        out.add("HighSpeedSync", v).set_print(printed);
+        out.add("HighSpeedSync", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ShutterSpeedSetting
     if let Some(v) = r.u16(12) {
@@ -725,6 +849,7 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
             "Bulb".to_owned()
         };
         out.add("ShutterSpeedSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -733,6 +858,7 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
         out.add("ApertureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -749,6 +875,7 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
             "Bulb".to_owned()
         };
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -756,360 +883,460 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     if let Some(v) = r.u16(18) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DriveMode2
     if let Some(v) = r.u16(20) {
         let printed = label(drive_mode2(v), v);
-        out.add("DriveMode2", v).set_print(printed);
+        out.add("DriveMode2", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(22) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u16(24) {
         let printed = label(focus_mode__(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // AFPointSelected
     if let Some(v) = r.u16(26) {
         let printed = label(af_point_selected(v), v);
-        out.add("AFPointSelected", v).set_print(printed);
+        out.add("AFPointSelected", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if let Some(v) = r.u16(28) {
         let printed = label(af_area_mode(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u16(30) {
         let printed = label(flash_mode__(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // FlashExposureCompSet
     if let Some(v) = r.u16(32) {
         let value = v as f64 / 100.0 - 3.0;
-        out.add("FlashExposureCompSet", v).set_value(value);
+        out.add("FlashExposureCompSet", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // MeteringMode
     if let Some(v) = r.u16(36) {
         let printed = label(metering_mode(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u16(38) {
         let printed = label(iso_setting___(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // ZoneMatchingMode
     if let Some(v) = r.u16(40) {
         let printed = label(zone_matching_mode(v), v);
-        out.add("ZoneMatchingMode", v).set_print(printed);
+        out.add("ZoneMatchingMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u16(42) {
         let printed = label(zone_matching_mode(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorMode
     if let Some(v) = r.u16(44) {
         let printed = label(color_mode_(v), v);
-        out.add("ColorMode", v).set_print(printed);
+        out.add("ColorMode", v).set_priority(0).set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u16(46) {
         let printed = label(color_space__(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u16(48) {
         let value = v as f64 - 10.0;
         let printed = label(whole(value).and_then(saturation), perl(value));
-        out.add("Sharpness", v).set_value(value).set_print(printed);
+        out.add("Sharpness", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u16(50) {
         let value = v as f64 - 10.0;
         let printed = label(whole(value).and_then(saturation), perl(value));
-        out.add("Contrast", v).set_value(value).set_print(printed);
+        out.add("Contrast", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u16(52) {
         let value = v as f64 - 10.0;
         let printed = label(whole(value).and_then(saturation), perl(value));
-        out.add("Saturation", v).set_value(value).set_print(printed);
+        out.add("Saturation", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashMetering
     if let Some(v) = r.u16(56) {
         let printed = label(flash_metering_(v), v);
-        out.add("FlashMetering", v).set_print(printed);
+        out.add("FlashMetering", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PrioritySetupShutterRelease
     if let Some(v) = r.u16(58) {
         let printed = label(priority_setup_shutter_release(v), v);
-        out.add("PrioritySetupShutterRelease", v).set_print(printed);
+        out.add("PrioritySetupShutterRelease", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode
     if let Some(v) = r.u16(60) {
         let printed = label(drive_mode_(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // SelfTimerTime
     if let Some(v) = r.u16(62) {
         let printed = label(self_timer_time(v), v);
-        out.add("SelfTimerTime", v).set_print(printed);
+        out.add("SelfTimerTime", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContinuousBracketing
     if let Some(v) = r.u16(64) {
         let printed = label(continuous_bracketing(v), v);
-        out.add("ContinuousBracketing", v).set_print(printed);
+        out.add("ContinuousBracketing", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SingleFrameBracketing
     if let Some(v) = r.u16(66) {
         let printed = label(single_frame_bracketing(v), v);
-        out.add("SingleFrameBracketing", v).set_print(printed);
+        out.add("SingleFrameBracketing", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceBracketing
     if let Some(v) = r.u16(68) {
         let printed = label(white_balance_bracketing(v), v);
-        out.add("WhiteBalanceBracketing", v).set_print(printed);
+        out.add("WhiteBalanceBracketing", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u16(70) {
         let printed = label(white_balance_setting(v), v);
-        out.add("WhiteBalanceSetting", v).set_print(printed);
+        out.add("WhiteBalanceSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PresetWhiteBalance
     if let Some(v) = r.u16(72) {
         let printed = label(preset_white_balance(v), v);
-        out.add("PresetWhiteBalance", v).set_print(printed);
+        out.add("PresetWhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperatureSetting
     if let Some(v) = r.u16(74) {
         let printed = label(color_temperature_setting(v), v);
-        out.add("ColorTemperatureSetting", v).set_print(printed);
+        out.add("ColorTemperatureSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CustomWBSetting
     if let Some(v) = r.u16(76) {
         let printed = label(custom_wb_setting(v), v);
-        out.add("CustomWBSetting", v).set_print(printed);
+        out.add("CustomWBSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerSetting
     if let Some(v) = r.u16(78) {
         let printed = label(zone_matching_mode(v), v);
         out.add("DynamicRangeOptimizerSetting", v)
+            .set_priority(0)
             .set_print(printed);
     }
     // FreeMemoryCardImages
     if let Some(v) = r.u16(100) {
-        out.add("FreeMemoryCardImages", v);
+        out.add("FreeMemoryCardImages", v).set_priority(0);
     }
     // CustomWBRedLevel
     if let Some(v) = r.u16(104) {
-        out.add("CustomWBRedLevel", v);
+        out.add("CustomWBRedLevel", v).set_priority(0);
     }
     // CustomWBGreenLevel
     if let Some(v) = r.u16(106) {
-        out.add("CustomWBGreenLevel", v);
+        out.add("CustomWBGreenLevel", v).set_priority(0);
     }
     // CustomWBBlueLevel
     if let Some(v) = r.u16(108) {
-        out.add("CustomWBBlueLevel", v);
+        out.add("CustomWBBlueLevel", v).set_priority(0);
     }
     // CustomWBError
     if let Some(v) = r.u16(110) {
         let printed = label(custom_wb_error(v), v);
-        out.add("CustomWBError", v).set_print(printed);
+        out.add("CustomWBError", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceFineTune
     if let Some(v) = r.i16(112) {
-        out.add("WhiteBalanceFineTune", v);
+        out.add("WhiteBalanceFineTune", v).set_priority(0);
     }
     // ColorTemperature
     if let Some(v) = r.u16(114) {
         let value = v as f64 * 100.0;
-        out.add("ColorTemperature", v).set_value(value);
+        out.add("ColorTemperature", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorCompensationFilter
     if let Some(v) = r.i16(116) {
-        out.add("ColorCompensationFilter", v);
+        out.add("ColorCompensationFilter", v).set_priority(0);
     }
     // SonyImageSize
     if let Some(v) = r.u16(118) {
         let printed = label(sony_image_size(v), v);
-        out.add("SonyImageSize", v).set_print(printed);
+        out.add("SonyImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyQuality
     if let Some(v) = r.u16(120) {
         let printed = label(sony_quality(v), v);
-        out.add("SonyQuality", v).set_print(printed);
+        out.add("SonyQuality", v).set_priority(0).set_print(printed);
     }
     // InstantPlaybackTime
     if let Some(v) = r.u16(122) {
         let printed = format!("{} s", v);
-        out.add("InstantPlaybackTime", v).set_print(printed);
+        out.add("InstantPlaybackTime", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // InstantPlaybackSetup
     if let Some(v) = r.u16(124) {
         let printed = label(instant_playback_setup(v), v);
-        out.add("InstantPlaybackSetup", v).set_print(printed);
+        out.add("InstantPlaybackSetup", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // NoiseReduction
     if let Some(v) = r.u16(126) {
         let printed = label(macro_mode(v), v);
-        out.add("NoiseReduction", v).set_print(printed);
+        out.add("NoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // EyeStartAF
     if let Some(v) = r.u16(128) {
         let printed = label(eye_start_af(v), v);
-        out.add("EyeStartAF", v).set_print(printed);
+        out.add("EyeStartAF", v).set_priority(0).set_print(printed);
     }
     // RedEyeReduction
     if let Some(v) = r.u16(130) {
         let printed = label(macro_mode(v), v);
-        out.add("RedEyeReduction", v).set_print(printed);
+        out.add("RedEyeReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashDefault
     if let Some(v) = r.u16(132) {
         let printed = label(flash_default(v), v);
-        out.add("FlashDefault", v).set_print(printed);
+        out.add("FlashDefault", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AutoBracketOrder
     if let Some(v) = r.u16(134) {
         let printed = label(auto_bracket_order(v), v);
-        out.add("AutoBracketOrder", v).set_print(printed);
+        out.add("AutoBracketOrder", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusHoldButton
     if let Some(v) = r.u16(136) {
         let printed = label(focus_hold_button(v), v);
-        out.add("FocusHoldButton", v).set_print(printed);
+        out.add("FocusHoldButton", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AELButton
     if let Some(v) = r.u16(138) {
         let printed = label(ael_button(v), v);
-        out.add("AELButton", v).set_print(printed);
+        out.add("AELButton", v).set_priority(0).set_print(printed);
     }
     // ControlDialSet
     if let Some(v) = r.u16(140) {
         let printed = label(control_dial_set(v), v);
-        out.add("ControlDialSet", v).set_print(printed);
+        out.add("ControlDialSet", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureCompensationMode
     if let Some(v) = r.u16(142) {
         let printed = label(exposure_compensation_mode(v), v);
-        out.add("ExposureCompensationMode", v).set_print(printed);
+        out.add("ExposureCompensationMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAssist
     if let Some(v) = r.u16(144) {
         let printed = label(eye_start_af(v), v);
-        out.add("AFAssist", v).set_print(printed);
+        out.add("AFAssist", v).set_priority(0).set_print(printed);
     }
     // CardShutterLock
     if let Some(v) = r.u16(146) {
         let printed = label(eye_start_af(v), v);
-        out.add("CardShutterLock", v).set_print(printed);
+        out.add("CardShutterLock", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensShutterLock
     if let Some(v) = r.u16(148) {
         let printed = label(eye_start_af(v), v);
-        out.add("LensShutterLock", v).set_print(printed);
+        out.add("LensShutterLock", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaIllumination
     if let Some(v) = r.u16(150) {
         let printed = label(af_area_illumination(v), v);
-        out.add("AFAreaIllumination", v).set_print(printed);
+        out.add("AFAreaIllumination", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MonitorDisplayOff
     if let Some(v) = r.u16(152) {
         let printed = label(monitor_display_off(v), v);
-        out.add("MonitorDisplayOff", v).set_print(printed);
+        out.add("MonitorDisplayOff", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // RecordDisplay
     if let Some(v) = r.u16(154) {
         let printed = label(record_display(v), v);
-        out.add("RecordDisplay", v).set_print(printed);
+        out.add("RecordDisplay", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PlayDisplay
     if let Some(v) = r.u16(156) {
         let printed = label(play_display(v), v);
-        out.add("PlayDisplay", v).set_print(printed);
+        out.add("PlayDisplay", v).set_priority(0).set_print(printed);
     }
     // ExposureIndicator
     if let Some(v) = r.u16(160) {
         let printed = label(exposure_indicator(v), v);
-        out.add("ExposureIndicator", v).set_print(printed);
+        out.add("ExposureIndicator", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AELExposureIndicator
     if let Some(v) = r.u16(162) {
         let printed = label(exposure_indicator(v), v);
-        out.add("AELExposureIndicator", v).set_print(printed);
+        out.add("AELExposureIndicator", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureBracketingIndicatorLast
     if let Some(v) = r.u16(164) {
         let printed = label(exposure_indicator(v), v);
         out.add("ExposureBracketingIndicatorLast", v)
+            .set_priority(0)
             .set_print(printed);
     }
     // MeteringOffScaleIndicator
     if let Some(v) = r.u16(166) {
         let printed = label(metering_off_scale_indicator(v), v);
-        out.add("MeteringOffScaleIndicator", v).set_print(printed);
+        out.add("MeteringOffScaleIndicator", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureIndicator
     if let Some(v) = r.u16(168) {
         let printed = label(exposure_indicator(v), v);
-        out.add("FlashExposureIndicator", v).set_print(printed);
+        out.add("FlashExposureIndicator", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureIndicatorNext
     if let Some(v) = r.u16(170) {
         let printed = label(exposure_indicator(v), v);
-        out.add("FlashExposureIndicatorNext", v).set_print(printed);
+        out.add("FlashExposureIndicatorNext", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureIndicatorLast
     if let Some(v) = r.u16(172) {
         let printed = label(exposure_indicator(v), v);
-        out.add("FlashExposureIndicatorLast", v).set_print(printed);
+        out.add("FlashExposureIndicatorLast", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStabilization
     if let Some(v) = r.u16(174) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilization", v).set_print(printed);
+        out.add("ImageStabilization", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusModeSwitch
     if let Some(v) = r.u16(176) {
         let printed = label(focus_mode(v), v);
-        out.add("FocusModeSwitch", v).set_print(printed);
+        out.add("FocusModeSwitch", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashType
     if let Some(v) = r.u16(178) {
         let printed = label(flash_type(v), v);
-        out.add("FlashType", v).set_print(printed);
+        out.add("FlashType", v).set_priority(0).set_print(printed);
     }
     // Rotation
     if let Some(v) = r.u16(180) {
         let printed = label(rotation__(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // AELock
     if let Some(v) = r.u16(182) {
         let printed = label(macro_mode(v), v);
-        out.add("AELock", v).set_print(printed);
+        out.add("AELock", v).set_priority(0).set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(188) {
         let value = v as f64 * 100.0;
-        out.add("ColorTemperature", v).set_value(value);
+        out.add("ColorTemperature", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorCompensationFilter
     if let Some(v) = r.i16(190) {
-        out.add("ColorCompensationFilter", v);
+        out.add("ColorCompensationFilter", v).set_priority(0);
     }
     // BatteryState
     if let Some(v) = r.u16(192) {
         let printed = label(battery_state(v), v);
-        out.add("BatteryState", v).set_print(printed);
+        out.add("BatteryState", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -1117,7 +1344,9 @@ pub(super) fn is_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ImageStabilization
     if let Some(v) = r.u16(0) {
         let printed = label(image_stabilization(v), v);
-        out.add("ImageStabilization", v).set_print(printed);
+        out.add("ImageStabilization", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -1305,229 +1534,248 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // DriveMode
     if let Some(v) = r.u8(14) {
         let printed = label(drive_mode__(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // Rotation
     if let Some(v) = r.u8(16) {
         let printed = label(rotation__(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ImageStabilizationSetting
     if let Some(v) = r.u8(20) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilizationSetting", v).set_print(printed);
+        out.add("ImageStabilizationSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u8(21) {
         let printed = label(zone_matching_mode(v), v);
-        out.add("DynamicRangeOptimizerMode", v).set_print(printed);
+        out.add("DynamicRangeOptimizerMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureCompensationMode
     if let Some(v) = r.u8(42) {
         let printed = label(exposure_compensation_mode(v), v);
-        out.add("ExposureCompensationMode", v).set_print(printed);
+        out.add("ExposureCompensationMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WBBracketShotNumber
     if let Some(v) = r.u8(43) {
-        out.add("WBBracketShotNumber", v);
+        out.add("WBBracketShotNumber", v).set_priority(0);
     }
     // WhiteBalanceBracketing
     if let Some(v) = r.u8(44) {
         let printed = label(white_balance_bracketing_(v), v);
-        out.add("WhiteBalanceBracketing", v).set_print(printed);
+        out.add("WhiteBalanceBracketing", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureBracketShotNumber
     if let Some(v) = r.u8(45) {
-        out.add("ExposureBracketShotNumber", v);
+        out.add("ExposureBracketShotNumber", v).set_priority(0);
     }
     // FlashFunction
     if let Some(v) = r.u16(49) {
         let printed = label(flash_function(v), v);
-        out.add("FlashFunction", v).set_print(printed);
+        out.add("FlashFunction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureMode
     if let Some(v) = r.u16(52) {
         let printed = label(exposure_mode___(v), v);
-        out.add("ExposureMode", v).set_print(printed);
+        out.add("ExposureMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorMode
     if let Some(v) = r.u16(54) {
         let printed = label(color_mode____(v), v);
-        out.add("ColorMode", v).set_print(printed);
+        out.add("ColorMode", v).set_priority(0).set_print(printed);
     }
     // AverageLV
     if let Some(v) = r.u16(56) {
         let value = ((v as f64) - 106.0) / 8.0;
-        out.add("AverageLV", v).set_value(value);
+        out.add("AverageLV", v).set_priority(0).set_value(value);
     }
     // FrameNumber
     if let Some(v) = r.u8(60) {
-        out.add("FrameNumber", v);
+        out.add("FrameNumber", v).set_priority(0);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(150, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // WB_GBRGLevels
     if let Some(v) = r.values(174, 4, 2, Block::u16) {
-        out.add("WB_GBRGLevels", v.clone());
+        out.add("WB_GBRGLevels", v.clone()).set_priority(0);
     }
     // WB_RedLevelsTungsten
     if let Some(v) = r.values(192, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsTungsten", v.clone());
+        out.add("WB_RedLevelsTungsten", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsTungsten
     if let Some(v) = r.values(206, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsTungsten", v.clone());
+        out.add("WB_BlueLevelsTungsten", v.clone()).set_priority(0);
     }
     // WB_RedLevelsDaylight
     if let Some(v) = r.values(220, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsDaylight", v.clone());
+        out.add("WB_RedLevelsDaylight", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsDaylight
     if let Some(v) = r.values(234, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsDaylight", v.clone());
+        out.add("WB_BlueLevelsDaylight", v.clone()).set_priority(0);
     }
     // WB_RedLevelsCloudy
     if let Some(v) = r.values(248, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsCloudy", v.clone());
+        out.add("WB_RedLevelsCloudy", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsCloudy
     if let Some(v) = r.values(262, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsCloudy", v.clone());
+        out.add("WB_BlueLevelsCloudy", v.clone()).set_priority(0);
     }
     // WB_RedLevelsFlash
     if let Some(v) = r.values(276, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsFlash", v.clone());
+        out.add("WB_RedLevelsFlash", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsFlash
     if let Some(v) = r.values(290, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsFlash", v.clone());
+        out.add("WB_BlueLevelsFlash", v.clone()).set_priority(0);
     }
     // WB_RedLevelsFluorescent
     if let Some(v) = r.values(332, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsFluorescent", v.clone());
+        out.add("WB_RedLevelsFluorescent", v.clone())
+            .set_priority(0);
     }
     // WB_BlueLevelsFluorescent
     if let Some(v) = r.values(346, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsFluorescent", v.clone());
+        out.add("WB_BlueLevelsFluorescent", v.clone())
+            .set_priority(0);
     }
     // WB_RedLevelsShade
     if let Some(v) = r.values(360, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsShade", v.clone());
+        out.add("WB_RedLevelsShade", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsShade
     if let Some(v) = r.values(374, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsShade", v.clone());
+        out.add("WB_BlueLevelsShade", v.clone()).set_priority(0);
     }
     // WB_RedLevel6500K
     if let Some(v) = r.u16(392) {
-        out.add("WB_RedLevel6500K", v);
+        out.add("WB_RedLevel6500K", v).set_priority(0);
     }
     // WB_BlueLevel6500K
     if let Some(v) = r.u16(394) {
-        out.add("WB_BlueLevel6500K", v);
+        out.add("WB_BlueLevel6500K", v).set_priority(0);
     }
     // WB_RedLevelCustom
     if let Some(v) = r.u16(396) {
-        out.add("WB_RedLevelCustom", v);
+        out.add("WB_RedLevelCustom", v).set_priority(0);
     }
     // WB_BlueLevelCustom
     if let Some(v) = r.u16(398) {
-        out.add("WB_BlueLevelCustom", v);
+        out.add("WB_BlueLevelCustom", v).set_priority(0);
     }
     // WB_RedLevel3500K
     if let Some(v) = r.u16(408) {
-        out.add("WB_RedLevel3500K", v);
+        out.add("WB_RedLevel3500K", v).set_priority(0);
     }
     // WB_BlueLevel3500K
     if let Some(v) = r.u16(410) {
-        out.add("WB_BlueLevel3500K", v);
+        out.add("WB_BlueLevel3500K", v).set_priority(0);
     }
     // WB_RedLevelsKelvin
     if let Some(v) = r.values(446, 75, 2, Block::u16) {
-        out.add("WB_RedLevelsKelvin", v.clone());
+        out.add("WB_RedLevelsKelvin", v.clone()).set_priority(0);
     }
     // WB_BlueLevelsKelvin
     if let Some(v) = r.values(596, 75, 2, Block::u16) {
-        out.add("WB_BlueLevelsKelvin", v.clone());
+        out.add("WB_BlueLevelsKelvin", v.clone()).set_priority(0);
     }
     // WB_RBLevelsFlash
     if let Some(v) = r.values(772, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsFlash", v.clone());
+        out.add("WB_RBLevelsFlash", v.clone()).set_priority(0);
     }
     // WB_RBLevelsCoolWhiteF
     if let Some(v) = r.values(776, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsCoolWhiteF", v.clone());
+        out.add("WB_RBLevelsCoolWhiteF", v.clone()).set_priority(0);
     }
     // WB_RBLevelsTungsten
     if let Some(v) = r.values(1000, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsTungsten", v.clone());
+        out.add("WB_RBLevelsTungsten", v.clone()).set_priority(0);
     }
     // WB_RBLevelsDaylight
     if let Some(v) = r.values(1004, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsDaylight", v.clone());
+        out.add("WB_RBLevelsDaylight", v.clone()).set_priority(0);
     }
     // WB_RBLevelsCloudy
     if let Some(v) = r.values(1008, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsCloudy", v.clone());
+        out.add("WB_RBLevelsCloudy", v.clone()).set_priority(0);
     }
     // WB_RBLevelsFlash
     if let Some(v) = r.values(1012, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsFlash", v.clone());
+        out.add("WB_RBLevelsFlash", v.clone()).set_priority(0);
     }
     // WB_RedLevelsFluorescent
     if let Some(v) = r.values(1020, 7, 2, Block::u16) {
-        out.add("WB_RedLevelsFluorescent", v.clone());
+        out.add("WB_RedLevelsFluorescent", v.clone())
+            .set_priority(0);
     }
     // WB_BlueLevelsFluorescent
     if let Some(v) = r.values(1034, 7, 2, Block::u16) {
-        out.add("WB_BlueLevelsFluorescent", v.clone());
+        out.add("WB_BlueLevelsFluorescent", v.clone())
+            .set_priority(0);
     }
     // WB_RBLevelsShade
     if let Some(v) = r.values(1048, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsShade", v.clone());
+        out.add("WB_RBLevelsShade", v.clone()).set_priority(0);
     }
     // WB_RBLevels6500K
     if let Some(v) = r.values(1056, 2, 2, Block::u16) {
-        out.add("WB_RBLevels6500K", v.clone());
+        out.add("WB_RBLevels6500K", v.clone()).set_priority(0);
     }
     // WB_RBLevelsCustom
     if let Some(v) = r.values(1060, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsCustom", v.clone());
+        out.add("WB_RBLevelsCustom", v.clone()).set_priority(0);
     }
     // WB_RBLevels3500K
     if let Some(v) = r.values(1072, 2, 2, Block::u16) {
-        out.add("WB_RBLevels3500K", v.clone());
+        out.add("WB_RBLevels3500K", v.clone()).set_priority(0);
     }
     // WB_RBLevelsDaylight
     if let Some(v) = r.values(1320, 2, 2, Block::u16) {
-        out.add("WB_RBLevelsDaylight", v.clone());
+        out.add("WB_RBLevelsDaylight", v.clone()).set_priority(0);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(1350, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // AEMeteringSegments
     if let Some(v) = r.values(1576, 40, 1, Block::u8) {
-        out.add("AEMeteringSegments", v.clone());
+        out.add("AEMeteringSegments", v.clone()).set_priority(0);
     }
     // MeasuredLV
     if let Some(v) = r.u8(1680) {
         let value = ((v as f64) - 106.0) / 8.0;
-        out.add("MeasuredLV", v).set_value(value);
+        out.add("MeasuredLV", v).set_priority(0).set_value(value);
     }
     // BrightnessValue
     if let Some(v) = r.u8(1681) {
         let value = ((v as f64) - 106.0) / 8.0;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // TiffMeteringImage
     if let Some(v) = r.bytes(4172, 9600) {
         out.add(
             "TiffMeteringImage",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // ExposureTime
     if let Some(v) = r.u8(18872) {
@@ -1542,6 +1790,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1550,6 +1799,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf((v as f64 - 48.0) / 8.0) * 100.0;
         let printed = (value + 0.5) as i64;
         out.add("ISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed.to_string());
     }
@@ -1562,6 +1812,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
             format!("{:.2} m", value)
         };
         out.add("FocusDistance", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1569,6 +1820,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16_rev(18877) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
@@ -1577,6 +1829,7 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 8.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1585,24 +1838,30 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 8.0;
         let printed = compensation_display(value);
         out.add("FlashExposureComp", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ImageStabilization
     if let Some(v) = r.u8(18882) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilization", v).set_print(printed);
+        out.add("ImageStabilization", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u8(18883) {
         let value = ((v as f64) - 106.0) / 8.0;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // MaxAperture
     if let Some(v) = r.u8(18885) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
         out.add("MaxAperture", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1610,11 +1869,14 @@ pub(super) fn wb_info_a100(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(18887) {
         let value = 2.0_f64.powf((v as f64 - 8.0) / 16.0);
         let printed = format!("{:.1}", value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // InternalSerialNumber
     if let Some(v) = r.text(18908, 12) {
-        out.add("InternalSerialNumber", v.as_str());
+        out.add("InternalSerialNumber", v.as_str()).set_priority(0);
     }
 }
 

@@ -30,19 +30,21 @@ pub(super) fn main(e: &Entry, _cx: &mut Context, out: &mut Tags) {
         0x0001 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 8, 8, Block::rational64s) {
-                out.add("ImageTemperatureMax", v.clone());
+                out.add("ImageTemperatureMax", v.clone()).set_priority(0);
             }
         }
         0x0002 => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 8, 8, Block::rational64s) {
-                out.add("ImageTemperatureMin", v.clone());
+                out.add("ImageTemperatureMin", v.clone()).set_priority(0);
             }
         }
         0x0003 => {
             if let Some(v) = e.rational() {
                 let printed = format!("{:.2}", v.as_f64());
-                out.add("Emissivity", e.value()).set_print(printed);
+                out.add("Emissivity", e.value())
+                    .set_priority(0)
+                    .set_print(printed);
             }
         }
         0x0004 => {
@@ -50,7 +52,7 @@ pub(super) fn main(e: &Entry, _cx: &mut Context, out: &mut Tags) {
             if let Some(v) = r.values(0, r.len() / 8, 8, Block::rational64s)
                 && out.unknown
             {
-                out.add("UnknownTemperature", v.clone());
+                out.add("UnknownTemperature", v.clone()).set_priority(0);
             }
         }
         0x0005 => {
@@ -58,7 +60,8 @@ pub(super) fn main(e: &Entry, _cx: &mut Context, out: &mut Tags) {
             if let Some(v) = r.values(0, r.len() / 8, 8, Block::rational64s)
                 && out.unknown
             {
-                out.add("CameraTemperatureRangeMax", v.clone());
+                out.add("CameraTemperatureRangeMax", v.clone())
+                    .set_priority(0);
             }
         }
         0x0006 => {
@@ -66,7 +69,8 @@ pub(super) fn main(e: &Entry, _cx: &mut Context, out: &mut Tags) {
             if let Some(v) = r.values(0, r.len() / 8, 8, Block::rational64s)
                 && out.unknown
             {
-                out.add("CameraTemperatureRangeMin", v.clone());
+                out.add("CameraTemperatureRangeMin", v.clone())
+                    .set_priority(0);
             }
         }
         _ => out.unknown(e),

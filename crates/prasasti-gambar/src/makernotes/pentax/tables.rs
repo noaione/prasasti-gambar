@@ -735,32 +735,40 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
     // PictureMode2
     if let Some(v) = r.u8(0) {
         let printed = label(picture_mode2(v), v);
-        out.add("PictureMode2", v).set_print(printed);
+        out.add("PictureMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ProgramLine
     if let Some(v) = r.u8(1).map(|v| v & 3) {
         let printed = label(program_line(v), v);
-        out.add("ProgramLine", v).set_print(printed);
+        out.add("ProgramLine", v).set_priority(0).set_print(printed);
     }
     // EVSteps
     if let Some(v) = r.u8(1).map(|v| (v & 32) >> 5) {
         let printed = label(ev_steps(v), v);
-        out.add("EVSteps", v).set_print(printed);
+        out.add("EVSteps", v).set_priority(0).set_print(printed);
     }
     // E-DialInProgram
     if let Some(v) = r.u8(1).map(|v| (v & 64) >> 6) {
         let printed = label(e_dial_in_program(v), v);
-        out.add("E-DialInProgram", v).set_print(printed);
+        out.add("E-DialInProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ApertureRingUse
     if let Some(v) = r.u8(1).map(|v| (v & 128) >> 7) {
         let printed = label(aperture_ring_use(v), v);
-        out.add("ApertureRingUse", v).set_print(printed);
+        out.add("ApertureRingUse", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashOptions
     if let Some(v) = r.u8(2).map(|v| (v & 240) >> 4) {
         let printed = label(flash_options(v), v);
-        out.add("FlashOptions", v).set_print(printed);
+        out.add("FlashOptions", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeteringMode2
     if let Some(v) = r.u8(2).map(|v| v & 15) {
@@ -768,7 +776,9 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             || bits(v, &[(0, "Center-weighted average"), (1, "Spot")]),
             str::to_owned,
         );
-        out.add("MeteringMode2", v).set_print(printed);
+        out.add("MeteringMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFPointMode
     if let Some(v) = r.u8(3).map(|v| (v & 240) >> 4) {
@@ -776,12 +786,12 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             || bits(v, &[(0, "Select"), (1, "Fixed Center")]),
             str::to_owned,
         );
-        out.add("AFPointMode", v).set_print(printed);
+        out.add("AFPointMode", v).set_priority(0).set_print(printed);
     }
     // FocusMode2
     if let Some(v) = r.u8(3).map(|v| v & 15) {
         let printed = label(focus_mode2(v), v);
-        out.add("FocusMode2", v).set_print(printed);
+        out.add("FocusMode2", v).set_priority(0).set_print(printed);
     }
     // AFPointSelected2
     if let Some(v) = r.u16(4) {
@@ -806,12 +816,14 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             },
             str::to_owned,
         );
-        out.add("AFPointSelected2", v).set_print(printed);
+        out.add("AFPointSelected2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOFloor
     if let Some(v) = r.u8(6) {
         let value = (100.0 * (pentax_ev(v - 32) * std::f64::consts::LN_2).exp() + 0.5) as i64;
-        out.add("ISOFloor", v).set_value(value);
+        out.add("ISOFloor", v).set_priority(0).set_value(value);
     }
     // DriveMode2
     if let Some(v) = r.u8(7) {
@@ -833,69 +845,87 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             },
             str::to_owned,
         );
-        out.add("DriveMode2", v).set_print(printed);
+        out.add("DriveMode2", v).set_priority(0).set_print(printed);
     }
     // ExposureBracketStepSize
     if let Some(v) = r.u8(8) {
         let printed = label(exposure_bracket_step_size(v), v);
-        out.add("ExposureBracketStepSize", v).set_print(printed);
+        out.add("ExposureBracketStepSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // BracketShotNumber
     if let Some(v) = r.u8(9) {
         let printed = label(bracket_shot_number(v), v);
-        out.add("BracketShotNumber", v).set_print(printed);
+        out.add("BracketShotNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceSet
     if let Some(v) = r.u8(10).map(|v| (v & 240) >> 4) {
         let printed = label(white_balance_set(v), v);
-        out.add("WhiteBalanceSet", v).set_print(printed);
+        out.add("WhiteBalanceSet", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MultipleExposureSet
     if let Some(v) = r.u8(10).map(|v| v & 15) {
         let printed = label(live_view(v), v);
-        out.add("MultipleExposureSet", v).set_print(printed);
+        out.add("MultipleExposureSet", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // RawAndJpgRecording
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(13)
     {
         let printed = label(raw_and_jpg_recording(v), v);
-        out.add("RawAndJpgRecording", v).set_print(printed);
+        out.add("RawAndJpgRecording", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // JpgRecordedPixels
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| v & 3)
     {
         let printed = label(jpg_recorded_pixels(v), v);
-        out.add("JpgRecordedPixels", v).set_print(printed);
+        out.add("JpgRecordedPixels", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LinkAEToAFPoint
     if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| v & 1)
     {
         let printed = label(live_view(v), v);
-        out.add("LinkAEToAFPoint", v).set_print(printed);
+        out.add("LinkAEToAFPoint", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SensitivitySteps
     if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| (v & 2) >> 1)
     {
         let printed = label(sensitivity_steps(v), v);
-        out.add("SensitivitySteps", v).set_print(printed);
+        out.add("SensitivitySteps", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOAuto
     if MODEL_15.is_match(cx.model)
         && let Some(v) = r.u8(14).map(|v| (v & 4) >> 2)
     {
         let printed = label(live_view(v), v);
-        out.add("ISOAuto", v).set_print(printed);
+        out.add("ISOAuto", v).set_priority(0).set_print(printed);
     }
     // FlashOptions2
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(16).map(|v| (v & 240) >> 4)
     {
         let printed = label(flash_options(v), v);
-        out.add("FlashOptions2", v).set_print(printed);
+        out.add("FlashOptions2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeteringMode3
     if MODEL_14.is_match(cx.model)
@@ -905,35 +935,39 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
             || bits(v, &[(0, "Center-weighted average"), (1, "Spot")]),
             str::to_owned,
         );
-        out.add("MeteringMode3", v).set_print(printed);
+        out.add("MeteringMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SRActive
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 128) >> 7)
     {
         let printed = label(sr_active(v), v);
-        out.add("SRActive", v).set_print(printed);
+        out.add("SRActive", v).set_priority(0).set_print(printed);
     }
     // Rotation
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 96) >> 5)
     {
         let printed = label(rotation(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ISOSetting
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 4) >> 2)
     {
         let printed = label(iso_setting(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // SensitivitySteps
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u8(17).map(|v| (v & 2) >> 1)
     {
         let printed = label(sensitivity_steps(v), v);
-        out.add("SensitivitySteps", v).set_print(printed);
+        out.add("SensitivitySteps", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // TvExposureTimeSetting
     if MODEL_14.is_match(cx.model)
@@ -942,6 +976,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (-pentax_ev(v - 68) * std::f64::consts::LN_2).exp();
         let printed = exposure_time(value);
         out.add("TvExposureTimeSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -952,6 +987,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (pentax_ev(v - 68) * std::f64::consts::LN_2 / 2.0).exp();
         let printed = format!("{:.1}", value);
         out.add("AvApertureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -960,7 +996,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(20)
     {
         let value = (100.0 * (pentax_ev(v - 32) * std::f64::consts::LN_2).exp() + 0.5) as i64;
-        out.add("SvISOSetting", v).set_value(value);
+        out.add("SvISOSetting", v).set_priority(0).set_value(value);
     }
     // BaseExposureCompensation
     if MODEL_14.is_match(cx.model)
@@ -969,6 +1005,7 @@ pub(super) fn camera_settings(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = pentax_ev(64 - v);
         let printed = compensation_display(value);
         out.add("BaseExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }

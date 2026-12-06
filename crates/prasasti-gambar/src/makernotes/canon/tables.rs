@@ -358,7 +358,7 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -366,7 +366,10 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -375,6 +378,7 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -382,23 +386,29 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashModel
     if let Some(v) = r.u8(19).map(|v| v & 127) {
         let printed = label(flash_model(v), v);
-        out.add("FlashModel", v).set_print(printed);
+        out.add("FlashModel", v).set_priority(0).set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(24) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -410,6 +420,7 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -418,18 +429,21 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(48) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(67) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -438,57 +452,65 @@ pub(super) fn camera_info1000_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(115) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(226) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(228) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(230) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(267, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(311) {
-        out.add("DirectoryIndex", v);
+        out.add("DirectoryIndex", v).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(323) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(615), cx, out);
     // TimeStamp
     if let Some(v) = r.values(851, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
     // LensModel
     if let Some(v) = r.text(2359, 64) {
-        out.add("LensModel", v.as_str());
+        out.add("LensModel", v.as_str()).set_priority(0);
     }
 }
 
@@ -500,6 +522,7 @@ pub(super) fn camera_info1_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -508,7 +531,7 @@ pub(super) fn camera_info1_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(13)
@@ -516,82 +539,99 @@ pub(super) fn camera_info1_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16(14) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16(16) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessFrequency
     if MODEL_4.is_match(cx.model)
         && let Some(v) = r.u8(65)
     {
         let printed = label(sharpness_frequency(v), v);
-        out.add("SharpnessFrequency", v).set_print(printed);
+        out.add("SharpnessFrequency", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Sharpness
     if MODEL_4.is_match(cx.model)
         && let Some(v) = r.i8(66)
     {
-        out.add("Sharpness", v);
+        out.add("Sharpness", v).set_priority(0);
     }
     // WhiteBalance
     if MODEL_4.is_match(cx.model)
         && let Some(v) = r.u8(68)
     {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessFrequency
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(71)
     {
         let printed = label(sharpness_frequency(v), v);
-        out.add("SharpnessFrequency", v).set_print(printed);
+        out.add("SharpnessFrequency", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature, Sharpness
     if MODEL_4.is_match(cx.model) {
         if let Some(v) = r.u16(72) {
-            out.add("ColorTemperature", v);
+            out.add("ColorTemperature", v).set_priority(0);
         }
     } else if MODEL_5.is_match(cx.model)
         && let Some(v) = r.i8(72)
     {
-        out.add("Sharpness", v);
+        out.add("Sharpness", v).set_priority(0);
     }
     // WhiteBalance
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(74)
     {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureStyle
     if MODEL_4.is_match(cx.model)
         && let Some(v) = r.u8(75)
     {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u16(78)
     {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(81)
     {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -601,7 +641,8 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -609,7 +650,10 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -618,6 +662,7 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -625,73 +670,88 @@ pub(super) fn camera_info1_dx(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(35)
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(125) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(140) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(188) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(192) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(244) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(423) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(425) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(640, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(720) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(732) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(1012), cx, out);
     // TimeStamp
     if let Some(v) = r.values(1476, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
 }
 
@@ -703,6 +763,7 @@ pub(super) fn camera_info1_dmk_ii(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -711,7 +772,7 @@ pub(super) fn camera_info1_dmk_ii(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(12)
@@ -719,69 +780,80 @@ pub(super) fn camera_info1_dmk_ii(r: Block, _cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(17) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(19) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocalType
     if let Some(v) = r.u8(45) {
         let printed = label(focal_type(v), v);
-        out.add("FocalType", v).set_print(printed);
+        out.add("FocalType", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u8(54) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16_rev(55) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // CanonImageSize
     if let Some(v) = r.u16(57) {
         let printed = label(canon_image_size(v), v);
-        out.add("CanonImageSize", v).set_print(printed);
+        out.add("CanonImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // JPEGQuality
     if let Some(v) = r.u8(102) {
-        out.add("JPEGQuality", v);
+        out.add("JPEGQuality", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(108) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Saturation
     if let Some(v) = r.i8(110) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Saturation", v).set_print(printed);
+        out.add("Saturation", v).set_priority(0).set_print(printed);
     }
     // ColorTone
     if let Some(v) = r.i8(111) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("ColorTone", v).set_print(printed);
+        out.add("ColorTone", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.i8(114) {
-        out.add("Sharpness", v);
+        out.add("Sharpness", v).set_priority(0);
     }
     // Contrast
     if let Some(v) = r.i8(115) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Contrast", v).set_print(printed);
+        out.add("Contrast", v).set_priority(0).set_print(printed);
     }
     // ISO
     if let Some(v) = r.text(117, 5) {
-        out.add("ISO", v.as_str());
+        out.add("ISO", v.as_str()).set_priority(0);
     }
 }
 
@@ -792,7 +864,10 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -801,6 +876,7 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -808,13 +884,17 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(24) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -826,6 +906,7 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -834,18 +915,21 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(48) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(67) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -854,58 +938,70 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(94) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(98) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(134) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(273) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(275) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(277) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(310, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(370) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // ShutterCount
     if let Some(v) = r.u32(374) {
         let value = v as f64 + 1.0;
-        out.add("ShutterCount", v).set_value(value);
+        out.add("ShutterCount", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(382) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(682), cx, out);
@@ -915,14 +1011,14 @@ pub(super) fn camera_info1_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("TimeStamp1", v).set_value(value);
+        out.add("TimeStamp1", v).set_priority(0).set_value(value);
     }
     // TimeStamp
     if let Some(v) = r.u32(1118)
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("TimeStamp", v).set_value(value);
+        out.add("TimeStamp", v).set_priority(0).set_value(value);
     }
 }
 
@@ -934,6 +1030,7 @@ pub(super) fn camera_info1_dmk_iin(r: Block, _cx: &mut Context, out: &mut Tags) 
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -942,7 +1039,7 @@ pub(super) fn camera_info1_dmk_iin(r: Block, _cx: &mut Context, out: &mut Tags) 
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(12)
@@ -950,55 +1047,64 @@ pub(super) fn camera_info1_dmk_iin(r: Block, _cx: &mut Context, out: &mut Tags) 
     {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(17) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(19) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u8(54) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16_rev(55) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(115) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.i8(116) {
-        out.add("Sharpness", v);
+        out.add("Sharpness", v).set_priority(0);
     }
     // Contrast
     if let Some(v) = r.i8(117) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Contrast", v).set_print(printed);
+        out.add("Contrast", v).set_priority(0).set_print(printed);
     }
     // Saturation
     if let Some(v) = r.i8(118) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("Saturation", v).set_print(printed);
+        out.add("Saturation", v).set_priority(0).set_print(printed);
     }
     // ColorTone
     if let Some(v) = r.i8(119) {
         let printed = saturation(v).map_or_else(|| print_parameter(v), str::to_owned);
-        out.add("ColorTone", v).set_print(printed);
+        out.add("ColorTone", v).set_priority(0).set_print(printed);
     }
     // ISO
     if let Some(v) = r.text(121, 5) {
-        out.add("ISO", v.as_str());
+        out.add("ISO", v.as_str()).set_priority(0);
     }
 }
 
@@ -1008,7 +1114,8 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1016,7 +1123,10 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1025,6 +1135,7 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1032,37 +1143,45 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeasuredEV2
     if let Some(v) = r.u8(8)
         && v != 0
     {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("MeasuredEV2", v).set_value(value);
+        out.add("MeasuredEV2", v).set_priority(0).set_value(value);
     }
     // MeasuredEV3
     if let Some(v) = r.u8(9)
         && v != 0
     {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("MeasuredEV3", v).set_value(value);
+        out.add("MeasuredEV3", v).set_priority(0).set_value(value);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1071,55 +1190,65 @@ pub(super) fn camera_info1_dmk_iv(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(53) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(84) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(120) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(124) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(335) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(337) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(493, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(556) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(568) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(872), cx, out);
@@ -1130,7 +1259,7 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1138,7 +1267,10 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1147,6 +1279,7 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1154,18 +1287,24 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(24) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1177,6 +1316,7 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1185,18 +1325,21 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(48) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(67) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1205,58 +1348,68 @@ pub(super) fn camera_info40_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(115) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(214) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(216) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(218) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(255, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(307) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(319) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(603), cx, out);
     // TimeStamp
     if let Some(v) = r.values(839, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
     // LensModel
     if let Some(v) = r.text(2347, 64) {
-        out.add("LensModel", v.as_str());
+        out.add("LensModel", v.as_str()).set_priority(0);
     }
 }
 
@@ -1265,7 +1418,7 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1273,7 +1426,10 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1282,6 +1438,7 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1289,18 +1446,24 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(24) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1312,6 +1475,7 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1320,18 +1484,21 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(48) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(67) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1340,47 +1507,51 @@ pub(super) fn camera_info450_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(115) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(222) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // FirmwareVersion
     if let Some(v) = r.text(263, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // OwnerName
     if let Some(v) = r.text(271, 32) {
-        out.add("OwnerName", v.as_str());
+        out.add("OwnerName", v.as_str()).set_priority(0);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(307) {
-        out.add("DirectoryIndex", v);
+        out.add("DirectoryIndex", v).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(319) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(611), cx, out);
     // LensModel
     if let Some(v) = r.text(2355, 64) {
-        out.add("LensModel", v.as_str());
+        out.add("LensModel", v.as_str()).set_priority(0);
     }
 }
 
@@ -1389,7 +1560,7 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1397,7 +1568,10 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1406,6 +1580,7 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1413,23 +1588,31 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1438,18 +1621,21 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(49) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(80) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1458,65 +1644,81 @@ pub(super) fn camera_info500_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(115) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(119) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(171) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(188) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AutoLightingOptimizer
     if let Some(v) = r.u8(190) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("AutoLightingOptimizer", v).set_print(printed);
+        out.add("AutoLightingOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(246) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(248) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(250) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(400, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(467) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(479) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(779), cx, out);
@@ -1528,7 +1730,8 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1536,7 +1739,10 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1545,6 +1751,7 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1552,23 +1759,31 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1577,18 +1792,21 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(49) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(80) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1597,58 +1815,72 @@ pub(super) fn camera_info50_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(115) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(167) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(189) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AutoLightingOptimizer
     if let Some(v) = r.u8(191) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("AutoLightingOptimizer", v).set_print(printed);
+        out.add("AutoLightingOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(234) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(236) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(350, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(411) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(423) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(727), cx, out);
@@ -1659,7 +1891,7 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -1667,7 +1899,10 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1676,6 +1911,7 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1683,23 +1919,31 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1708,18 +1952,21 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(53) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(84) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1728,55 +1975,67 @@ pub(super) fn camera_info550_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(120) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(124) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(176) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(255) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(257) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(259) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(420, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(484) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(496) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(796), cx, out);
@@ -1789,7 +2048,10 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -1798,6 +2060,7 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1805,7 +2068,10 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(12)
@@ -1813,6 +2079,7 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
@@ -1821,6 +2088,7 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1832,20 +2100,23 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.i8(39) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocalLength
     if let Some(v) = r.u16_rev(40)
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // AFPointsInFocus5D
     if let Some(v) = r.u16_rev(56) {
@@ -1874,223 +2145,244 @@ pub(super) fn camera_info5_d(r: Block, cx: &mut Context, out: &mut Tags) {
             },
             str::to_owned,
         );
-        out.add("AFPointsInFocus5D", v).set_print(printed);
+        out.add("AFPointsInFocus5D", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(84) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(88) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(108) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(147) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(149) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(151) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // FirmwareRevision
     if let Some(v) = r.text(164, 8) {
-        out.add("FirmwareRevision", v.as_str());
+        out.add("FirmwareRevision", v.as_str()).set_priority(0);
     }
     // ShortOwnerName
     if let Some(v) = r.text(172, 16) {
-        out.add("ShortOwnerName", v.as_str());
+        out.add("ShortOwnerName", v.as_str()).set_priority(0);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(204) {
-        out.add("DirectoryIndex", v);
+        out.add("DirectoryIndex", v).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u16(208) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // ContrastStandard
     if let Some(v) = r.i8(232) {
-        out.add("ContrastStandard", v);
+        out.add("ContrastStandard", v).set_priority(0);
     }
     // ContrastPortrait
     if let Some(v) = r.i8(233) {
-        out.add("ContrastPortrait", v);
+        out.add("ContrastPortrait", v).set_priority(0);
     }
     // ContrastLandscape
     if let Some(v) = r.i8(234) {
-        out.add("ContrastLandscape", v);
+        out.add("ContrastLandscape", v).set_priority(0);
     }
     // ContrastNeutral
     if let Some(v) = r.i8(235) {
-        out.add("ContrastNeutral", v);
+        out.add("ContrastNeutral", v).set_priority(0);
     }
     // ContrastFaithful
     if let Some(v) = r.i8(236) {
-        out.add("ContrastFaithful", v);
+        out.add("ContrastFaithful", v).set_priority(0);
     }
     // ContrastMonochrome
     if let Some(v) = r.i8(237) {
-        out.add("ContrastMonochrome", v);
+        out.add("ContrastMonochrome", v).set_priority(0);
     }
     // ContrastUserDef1
     if let Some(v) = r.i8(238) {
-        out.add("ContrastUserDef1", v);
+        out.add("ContrastUserDef1", v).set_priority(0);
     }
     // ContrastUserDef2
     if let Some(v) = r.i8(239) {
-        out.add("ContrastUserDef2", v);
+        out.add("ContrastUserDef2", v).set_priority(0);
     }
     // ContrastUserDef3
     if let Some(v) = r.i8(240) {
-        out.add("ContrastUserDef3", v);
+        out.add("ContrastUserDef3", v).set_priority(0);
     }
     // SharpnessStandard
     if let Some(v) = r.i8(241) {
-        out.add("SharpnessStandard", v);
+        out.add("SharpnessStandard", v).set_priority(0);
     }
     // SharpnessPortrait
     if let Some(v) = r.i8(242) {
-        out.add("SharpnessPortrait", v);
+        out.add("SharpnessPortrait", v).set_priority(0);
     }
     // SharpnessLandscape
     if let Some(v) = r.i8(243) {
-        out.add("SharpnessLandscape", v);
+        out.add("SharpnessLandscape", v).set_priority(0);
     }
     // SharpnessNeutral
     if let Some(v) = r.i8(244) {
-        out.add("SharpnessNeutral", v);
+        out.add("SharpnessNeutral", v).set_priority(0);
     }
     // SharpnessFaithful
     if let Some(v) = r.i8(245) {
-        out.add("SharpnessFaithful", v);
+        out.add("SharpnessFaithful", v).set_priority(0);
     }
     // SharpnessMonochrome
     if let Some(v) = r.i8(246) {
-        out.add("SharpnessMonochrome", v);
+        out.add("SharpnessMonochrome", v).set_priority(0);
     }
     // SharpnessUserDef1
     if let Some(v) = r.i8(247) {
-        out.add("SharpnessUserDef1", v);
+        out.add("SharpnessUserDef1", v).set_priority(0);
     }
     // SharpnessUserDef2
     if let Some(v) = r.i8(248) {
-        out.add("SharpnessUserDef2", v);
+        out.add("SharpnessUserDef2", v).set_priority(0);
     }
     // SharpnessUserDef3
     if let Some(v) = r.i8(249) {
-        out.add("SharpnessUserDef3", v);
+        out.add("SharpnessUserDef3", v).set_priority(0);
     }
     // SaturationStandard
     if let Some(v) = r.i8(250) {
-        out.add("SaturationStandard", v);
+        out.add("SaturationStandard", v).set_priority(0);
     }
     // SaturationPortrait
     if let Some(v) = r.i8(251) {
-        out.add("SaturationPortrait", v);
+        out.add("SaturationPortrait", v).set_priority(0);
     }
     // SaturationLandscape
     if let Some(v) = r.i8(252) {
-        out.add("SaturationLandscape", v);
+        out.add("SaturationLandscape", v).set_priority(0);
     }
     // SaturationNeutral
     if let Some(v) = r.i8(253) {
-        out.add("SaturationNeutral", v);
+        out.add("SaturationNeutral", v).set_priority(0);
     }
     // SaturationFaithful
     if let Some(v) = r.i8(254) {
-        out.add("SaturationFaithful", v);
+        out.add("SaturationFaithful", v).set_priority(0);
     }
     // FilterEffectMonochrome
     if let Some(v) = r.i8(255) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectMonochrome", v).set_print(printed);
+        out.add("FilterEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef1
     if let Some(v) = r.i8(256) {
-        out.add("SaturationUserDef1", v);
+        out.add("SaturationUserDef1", v).set_priority(0);
     }
     // SaturationUserDef2
     if let Some(v) = r.i8(257) {
-        out.add("SaturationUserDef2", v);
+        out.add("SaturationUserDef2", v).set_priority(0);
     }
     // SaturationUserDef3
     if let Some(v) = r.i8(258) {
-        out.add("SaturationUserDef3", v);
+        out.add("SaturationUserDef3", v).set_priority(0);
     }
     // ColorToneStandard
     if let Some(v) = r.i8(259) {
-        out.add("ColorToneStandard", v);
+        out.add("ColorToneStandard", v).set_priority(0);
     }
     // ColorTonePortrait
     if let Some(v) = r.i8(260) {
-        out.add("ColorTonePortrait", v);
+        out.add("ColorTonePortrait", v).set_priority(0);
     }
     // ColorToneLandscape
     if let Some(v) = r.i8(261) {
-        out.add("ColorToneLandscape", v);
+        out.add("ColorToneLandscape", v).set_priority(0);
     }
     // ColorToneNeutral
     if let Some(v) = r.i8(262) {
-        out.add("ColorToneNeutral", v);
+        out.add("ColorToneNeutral", v).set_priority(0);
     }
     // ColorToneFaithful
     if let Some(v) = r.i8(263) {
-        out.add("ColorToneFaithful", v);
+        out.add("ColorToneFaithful", v).set_priority(0);
     }
     // ToningEffectMonochrome
     if let Some(v) = r.i8(264) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectMonochrome", v).set_print(printed);
+        out.add("ToningEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef1
     if let Some(v) = r.i8(265) {
-        out.add("ColorToneUserDef1", v);
+        out.add("ColorToneUserDef1", v).set_priority(0);
     }
     // ColorToneUserDef2
     if let Some(v) = r.i8(266) {
-        out.add("ColorToneUserDef2", v);
+        out.add("ColorToneUserDef2", v).set_priority(0);
     }
     // ColorToneUserDef3
     if let Some(v) = r.i8(267) {
-        out.add("ColorToneUserDef3", v);
+        out.add("ColorToneUserDef3", v).set_priority(0);
     }
     // UserDef1PictureStyle
     if let Some(v) = r.u16(268) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef1PictureStyle", v).set_print(printed);
+        out.add("UserDef1PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef2PictureStyle
     if let Some(v) = r.u16(270) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef2PictureStyle", v).set_print(printed);
+        out.add("UserDef2PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef3PictureStyle
     if let Some(v) = r.u16(272) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef3PictureStyle", v).set_print(printed);
+        out.add("UserDef3PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // TimeStamp
     if let Some(v) = r.u32(284)
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("TimeStamp", v).set_value(value);
+        out.add("TimeStamp", v).set_priority(0).set_value(value);
     }
 }
 
@@ -2100,7 +2392,8 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2108,7 +2401,10 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2117,6 +2413,7 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2124,28 +2421,36 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashModel
     if let Some(v) = r.u8(19).map(|v| v & 127) {
         let printed = label(flash_model(v), v);
-        out.add("FlashModel", v).set_print(printed);
+        out.add("FlashModel", v).set_priority(0).set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2157,6 +2462,7 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
         let printed = format!("{:.1}x", value);
         out.add("MacroMagnification", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2165,18 +2471,21 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(49) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(80) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2185,141 +2494,186 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(91) {
         let printed = label(metering_mode(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode2
     if let Some(v) = r.u8(95) {
         let printed = label(drive_mode2(v), v);
-        out.add("DriveMode2", v).set_print(printed);
+        out.add("DriveMode2", v).set_priority(0).set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(99) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashExposureComp
     if let Some(v) = r.u8(103) {
         let value = ev(v as f64 * 4.0);
         let printed = print_fraction(value);
         out.add("FlashExposureComp", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(111) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(115) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(167) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureLevelIncrements
     if let Some(v) = r.u8(180) {
         let printed = label(exposure_level_increments(v), v);
-        out.add("ExposureLevelIncrements", v).set_print(printed);
+        out.add("ExposureLevelIncrements", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SpeedIncrements
     if let Some(v) = r.u8(181) {
         let printed = label(exposure_level_increments(v), v);
-        out.add("SpeedIncrements", v).set_print(printed);
+        out.add("SpeedIncrements", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOExpansion
     if let Some(v) = r.u8(182) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("ISOExpansion", v).set_print(printed);
+        out.add("ISOExpansion", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AEBAutoCancel
     if let Some(v) = r.u8(183) {
         let printed = label(aeb_auto_cancel(v), v);
-        out.add("AEBAutoCancel", v).set_print(printed);
+        out.add("AEBAutoCancel", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AEBSequence
     if let Some(v) = r.u8(184) {
         let printed = label(aeb_sequence(v), v);
-        out.add("AEBSequence", v).set_print(printed);
+        out.add("AEBSequence", v).set_priority(0).set_print(printed);
     }
     // SafetyShift
     if let Some(v) = r.u8(185) {
         let printed = label(safety_shift(v), v);
-        out.add("SafetyShift", v).set_print(printed);
+        out.add("SafetyShift", v).set_priority(0).set_print(printed);
     }
     // FlashSyncSpeedAv
     if let Some(v) = r.u8(186) {
         let printed = label(flash_sync_speed_av(v), v);
-        out.add("FlashSyncSpeedAv", v).set_print(printed);
+        out.add("FlashSyncSpeedAv", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LongExposureNoiseReduction
     if let Some(v) = r.u8(188) {
         let printed = label(long_exposure_noise_reduction(v), v);
-        out.add("LongExposureNoiseReduction", v).set_print(printed);
+        out.add("LongExposureNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(189) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(190) {
         let printed = label(highlight_tone_priority(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AutoLightingOptimizer
     if let Some(v) = r.u8(191) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("AutoLightingOptimizer", v).set_print(printed);
+        out.add("AutoLightingOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensDriveNoAF
     if let Some(v) = r.u8(196) {
         let printed = label(lens_drive_no_af(v), v);
-        out.add("LensDriveNoAF", v).set_print(printed);
+        out.add("LensDriveNoAF", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensAFStopButton
     if let Some(v) = r.u8(197) {
         let printed = label(lens_af_stop_button(v), v);
-        out.add("LensAFStopButton", v).set_print(printed);
+        out.add("LensAFStopButton", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFPointSelectionMethod
     if let Some(v) = r.u8(198) {
         let printed = label(af_point_selection_method(v), v);
-        out.add("AFPointSelectionMethod", v).set_print(printed);
+        out.add("AFPointSelectionMethod", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SuperimposedDisplay
     if let Some(v) = r.u8(199) {
         let printed = label(aeb_auto_cancel(v), v);
-        out.add("SuperimposedDisplay", v).set_print(printed);
+        out.add("SuperimposedDisplay", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAssistBeam
     if let Some(v) = r.u8(200) {
         let printed = label(aeb_auto_cancel(v), v);
-        out.add("AFAssistBeam", v).set_print(printed);
+        out.add("AFAssistBeam", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MirrorLockup
     if let Some(v) = r.u8(201) {
         let printed = label(highlight_tone_priority(v), v);
-        out.add("MirrorLockup", v).set_print(printed);
+        out.add("MirrorLockup", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFPointAreaExpansion
     if let Some(v) = r.u8(202) {
         let printed = label(highlight_tone_priority(v), v);
-        out.add("AFPointAreaExpansion", v).set_print(printed);
+        out.add("AFPointAreaExpansion", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFMicroAdjMode
     if let Some(v) = r.u8(203) {
         let printed = label(af_micro_adj_mode(v), v);
-        out.add("AFMicroAdjMode", v).set_print(printed);
+        out.add("AFMicroAdjMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFMicroAdjByLensValue
     if let Some(v) = r.u8(207) {
@@ -2328,7 +2682,9 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (v as f64) - 256.0
         };
-        out.add("AFMicroAdjByLensValue", v).set_value(value);
+        out.add("AFMicroAdjByLensValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // AFMicroAdjAllValue
     if let Some(v) = r.u8(209) {
@@ -2337,55 +2693,72 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             (v as f64) - 256.0
         };
-        out.add("AFMicroAdjAllValue", v).set_value(value);
+        out.add("AFMicroAdjAllValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ShutterButtonAFOn
     if let Some(v) = r.u8(212) {
         let printed = label(shutter_button_af_on(v), v);
-        out.add("ShutterButtonAFOn", v).set_print(printed);
+        out.add("ShutterButtonAFOn", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFOnAELockButtonSwitch
     if let Some(v) = r.u8(213) {
         let printed = label(highlight_tone_priority(v), v);
-        out.add("AFOnAELockButtonSwitch", v).set_print(printed);
+        out.add("AFOnAELockButtonSwitch", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SetButtonWhenShooting
     if let Some(v) = r.u8(214) {
         let printed = label(set_button_when_shooting(v), v);
-        out.add("SetButtonWhenShooting", v).set_print(printed);
+        out.add("SetButtonWhenShooting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DialDirectionTvAv
     if let Some(v) = r.u8(215) {
         let printed = label(dial_direction_tv_av(v), v);
-        out.add("DialDirectionTvAv", v).set_print(printed);
+        out.add("DialDirectionTvAv", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusingScreen
     if let Some(v) = r.u8(216) {
         let printed = label(focusing_screen(v), v);
-        out.add("FocusingScreen", v).set_print(printed);
+        out.add("FocusingScreen", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AddOriginalDescisionData
     if let Some(v) = r.u8(217) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("AddOriginalDescisionData", v).set_print(printed);
+        out.add("AddOriginalDescisionData", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(230) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(232) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(382, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // OwnerName
     if let Some(v) = r.text(398, 32) {
@@ -2394,22 +2767,26 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
     // FileIndex
     if let Some(v) = r.u32(443) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(455) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PeripheralIlluminationCorr
     if let Some(v) = r.u8(747) {
         let printed = label(auto_af_point_sel_eo_si_traf(v), v);
-        out.add("PeripheralIlluminationCorr", v).set_print(printed);
+        out.add("PeripheralIlluminationCorr", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u8(755) {
         let printed = label(color_space(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // PictureStyleInfo
     ps_info(r.rest(759), cx, out);
@@ -2418,14 +2795,14 @@ pub(super) fn camera_info5_dmk_ii(r: Block, cx: &mut Context, out: &mut Tags) {
         && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1195, 3, 2, Block::u16)
     {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
     // TimeStamp
     if cx.state.canon_firm_ver != 0.0
         && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1199, 3, 2, Block::u16)
     {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
 }
 
@@ -2435,7 +2812,8 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2443,7 +2821,10 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2452,6 +2833,7 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2459,46 +2841,59 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(125) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(140) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(188) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(192) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(244) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(339) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(341) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensSerialNumber
     if let Some(v) = r.bytes(356, 5) {
@@ -2510,27 +2905,31 @@ pub(super) fn camera_info5_dmk_iii(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // FirmwareVersion
     if let Some(v) = r.text(572, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(652) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // FileIndex2
     if let Some(v) = r.u32(656) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex2", v).set_value(value);
+        out.add("FileIndex2", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(664) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DirectoryIndex2
     if let Some(v) = r.u32(668) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex2", v).set_value(value);
+        out.add("DirectoryIndex2", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(944), cx, out);
@@ -2541,7 +2940,7 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2549,7 +2948,10 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2558,6 +2960,7 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2565,23 +2968,31 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2590,18 +3001,21 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(56) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(87) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2610,55 +3024,67 @@ pub(super) fn camera_info600_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(123) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(127) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(179) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(234) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(236) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(238) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(411, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(475) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(487) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(763), cx, out);
@@ -2669,7 +3095,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2677,7 +3103,10 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2686,6 +3115,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2693,13 +3123,17 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2708,21 +3142,25 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u8(54)
     {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraOrientation
     if MODEL_11.is_match(cx.model)
         && let Some(v) = r.u8(58)
     {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if MODEL_10.is_match(cx.model)
@@ -2731,6 +3169,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2741,6 +3180,7 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2748,42 +3188,49 @@ pub(super) fn camera_info60_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u16(125)
     {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(232) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(234) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(236) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(409, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u32(473)
     {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if MODEL_10.is_match(cx.model)
         && let Some(v) = r.u32(485)
     {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     if MODEL_11.is_match(cx.model) {
@@ -2800,7 +3247,7 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2808,7 +3255,10 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2817,6 +3267,7 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2824,13 +3275,17 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2839,18 +3294,21 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(125) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(140) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2859,81 +3317,95 @@ pub(super) fn camera_info650_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(188) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(192) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(244) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(295) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(297) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(299) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if MODEL_12.is_match(cx.model)
         && let Some(v) = r.text(539, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FirmwareVersion
     if MODEL_13.is_match(cx.model)
         && let Some(v) = r.text(544, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if MODEL_12.is_match(cx.model)
         && let Some(v) = r.u32(624)
     {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // FileIndex
     if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u32(628)
     {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if MODEL_12.is_match(cx.model)
         && let Some(v) = r.u32(636)
     {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DirectoryIndex
     if MODEL_13.is_match(cx.model)
         && let Some(v) = r.u32(640)
     {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(912), cx, out);
@@ -2944,7 +3416,7 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -2952,7 +3424,10 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -2961,6 +3436,7 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2968,13 +3444,17 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2983,18 +3463,21 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(131) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(146) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3003,59 +3486,71 @@ pub(super) fn camera_info6_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(194) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(198) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(250) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(353) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(355) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(357) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(598, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(682) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(694) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(966), cx, out);
     // TimeStamp
     if let Some(v) = r.values(1430, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
 }
 
@@ -3064,7 +3559,7 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -3072,7 +3567,10 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3081,6 +3579,7 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3088,13 +3587,17 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3103,18 +3606,21 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(132) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(147) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3123,49 +3629,57 @@ pub(super) fn camera_info70_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(199) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(358) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(360) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(362) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(606, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(691) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(703) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info2(r.rest(975), cx, out);
     // TimeStamp
     if let Some(v) = r.values(1439, 3, 2, Block::u16) {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
 }
 
@@ -3174,7 +3688,7 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -3182,7 +3696,10 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3191,6 +3708,7 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3198,13 +3716,17 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3213,18 +3735,21 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(150) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(165) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3233,51 +3758,61 @@ pub(super) fn camera_info750_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(305) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(309) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // PictureStyle
     if let Some(v) = r.u8(361) {
         let printed = label_hex(picture_style(v), v);
-        out.add("PictureStyle", v).set_print(printed);
+        out.add("PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(388) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(390) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(392) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(1085, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FirmwareVersion
     if let Some(v) = r.text(1097, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
 }
 
@@ -3287,7 +3822,8 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add(
             "FirmwareInfo",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -3295,7 +3831,10 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3304,6 +3843,7 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3311,50 +3851,61 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighlightTonePriority
     if let Some(v) = r.u8(7) {
         let printed = label(whole_area_tracking(v), v);
-        out.add("HighlightTonePriority", v).set_print(printed);
+        out.add("HighlightTonePriority", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeasuredEV2
     if let Some(v) = r.u8(8)
         && v != 0
     {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("MeasuredEV2", v).set_value(value);
+        out.add("MeasuredEV2", v).set_priority(0).set_value(value);
     }
     // MeasuredEV
     if let Some(v) = r.u8(9)
         && v != 0
     {
         let value = v as f64 / 8.0 - 6.0;
-        out.add("MeasuredEV", v).set_value(value);
+        out.add("MeasuredEV", v).set_priority(0).set_value(value);
     }
     // FlashMeteringMode
     if let Some(v) = r.u8(21) {
         let printed = label(flash_metering_mode(v), v);
-        out.add("FlashMeteringMode", v).set_print(printed);
+        out.add("FlashMeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(25) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(53) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(84) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3363,50 +3914,62 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(119) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(123) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // CameraPictureStyle
     if let Some(v) = r.u8(175) {
         let printed = label(camera_picture_style(v), v);
-        out.add("CameraPictureStyle", v).set_print(printed);
+        out.add("CameraPictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(201) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType
     if let Some(v) = r.u16_rev(274) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(276) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(278) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(428, 6)
         && BYTES_7.is_match(v.as_bytes())
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // OwnerName
     if let Some(v) = r.text(444, 32) {
@@ -3415,12 +3978,14 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
     // FileIndex
     if let Some(v) = r.u32(491) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(503) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // PictureStyleInfo
     ps_info(r.rest(807), cx, out);
@@ -3429,14 +3994,14 @@ pub(super) fn camera_info7_d(r: Block, cx: &mut Context, out: &mut Tags) {
         && MODEL_8.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1247, 3, 2, Block::u16)
     {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
     // TimeStamp
     if cx.state.canon_firm_ver != 0.0
         && MODEL_9.is_match(&perl(cx.state.canon_firm_ver))
         && let Some(v) = r.values(1251, 3, 2, Block::u16)
     {
-        out.add("TimeStamp", v.clone());
+        out.add("TimeStamp", v.clone()).set_priority(0);
     }
 }
 
@@ -3445,7 +4010,7 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // FNumber
     if let Some(v) = r.u8(3)
@@ -3453,7 +4018,10 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     {
         let value = (((v as f64) - 8.0) / 16.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.u8(4)
@@ -3462,6 +4030,7 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = (4.0 * std::f64::consts::LN_2 * (1.0 - ev(v as f64 - 24.0))).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3469,13 +4038,17 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(6) {
         let value = 100.0 * (((v as f64) / 8.0 - 9.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // CameraTemperature
     if let Some(v) = r.u8(27) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3484,18 +4057,21 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let printed = format!("{} mm", v);
-        out.add("FocalLength", v).set_print(printed);
+        out.add("FocalLength", v).set_priority(0).set_print(printed);
     }
     // CameraOrientation
     if let Some(v) = r.u8(150) {
         let printed = label(camera_orientation(v), v);
-        out.add("CameraOrientation", v).set_print(printed);
+        out.add("CameraOrientation", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusDistanceUpper
     if let Some(v) = r.u16_rev(165) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceUpper", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -3504,43 +4080,51 @@ pub(super) fn camera_info80_d(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 100.0;
         let printed = focus_distance(value);
         out.add("FocusDistanceLower", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ColorTemperature
     if let Some(v) = r.u16(314) {
-        out.add("ColorTemperature", v);
+        out.add("ColorTemperature", v).set_priority(0);
     }
     // LensType
     if let Some(v) = r.u16_rev(393) {
         let printed = label(lens_type(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE);
     }
     // MinFocalLength
     if let Some(v) = r.u16_rev(395) {
         let printed = format!("{} mm", v);
-        out.add("MinFocalLength", v).set_print(printed);
+        out.add("MinFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MaxFocalLength
     if let Some(v) = r.u16_rev(397) {
         let printed = format!("{} mm", v);
-        out.add("MaxFocalLength", v).set_print(printed);
+        out.add("MaxFocalLength", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FirmwareVersion
     if let Some(v) = r.text(1114, 6) {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
     // FileIndex
     if let Some(v) = r.u32(1198) {
         let value = v as f64 + 1.0;
-        out.add("FileIndex", v).set_value(value);
+        out.add("FileIndex", v).set_priority(0).set_value(value);
     }
     // DirectoryIndex
     if let Some(v) = r.u32(1210) {
         let value = v as f64 - 1.0;
-        out.add("DirectoryIndex", v).set_value(value);
+        out.add("DirectoryIndex", v)
+            .set_priority(0)
+            .set_value(value);
     }
 }
 
@@ -3551,39 +4135,50 @@ pub(super) fn camera_info_power_shot(r: Block, cx: &mut Context, out: &mut Tags)
     if let Some(v) = r.i32(0) {
         let value = 100.0 * ((((v as f64) - 411.0) / 96.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.i32(20) {
         let value = ((v as f64) / 192.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.i32(24) {
         let value = ((0.0 - (v as f64)) / 96.0 * 2.0_f64.ln()).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // Rotation
     if let Some(v) = r.i32(92) {
-        out.add("Rotation", v);
+        out.add("Rotation", v).set_priority(0);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 138.0
         && let Some(v) = r.i32(540)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 148.0
         && let Some(v) = r.i32(580)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -3592,67 +4187,84 @@ pub(super) fn camera_info_power_shot2(r: Block, cx: &mut Context, out: &mut Tags
     if let Some(v) = r.i32(4) {
         let value = 100.0 * ((((v as f64) - 411.0) / 96.0) * 2.0_f64.ln()).exp();
         let printed = format!("{:.0}", value);
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FNumber
     if let Some(v) = r.i32(24) {
         let value = ((v as f64) / 192.0 * 2.0_f64.ln()).exp();
         let printed = general(value, 2);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureTime
     if let Some(v) = r.i32(28) {
         let value = ((0.0 - (v as f64)) / 96.0 * 2.0_f64.ln()).exp();
         let printed = exposure_time(value);
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // Rotation
     if let Some(v) = r.i32(96) {
-        out.add("Rotation", v);
+        out.add("Rotation", v).set_priority(0);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 156.0
         && let Some(v) = r.i32(612)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 162.0
         && let Some(v) = r.i32(636)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 167.0
         && let Some(v) = r.i32(656)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 171.0
         && let Some(v) = r.i32(672)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 264.0
         && let Some(v) = r.i32(1044)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
 pub(super) fn camera_info_r100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ShutterCount
     if let Some(v) = r.u32(2767) {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
 }
 
@@ -3664,11 +4276,12 @@ pub(super) fn camera_info_r3(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add(
             "AFTrackingHistory",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // ShutterCount
     if let Some(v) = r.u32(4009) {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
 }
 
@@ -3678,7 +4291,7 @@ pub(super) fn camera_info_r50_v(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("PowerOnTime", v).set_value(value);
+        out.add("PowerOnTime", v).set_priority(0).set_value(value);
     }
 }
 
@@ -3688,41 +4301,44 @@ pub(super) fn camera_info_r5m2(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("PowerOnTime", v).set_value(value);
+        out.add("PowerOnTime", v).set_priority(0).set_value(value);
     }
     // FormatFileNumber
     if let Some(v) = r.u16(2145)
         && v != 0
     {
-        out.add("FormatFileNumber", v);
+        out.add("FormatFileNumber", v).set_priority(0);
     }
     // PowerOnFileNumber
     if let Some(v) = r.u16(2149)
         && v != 0
     {
-        out.add("PowerOnFileNumber", v);
+        out.add("PowerOnFileNumber", v).set_priority(0);
     }
     // PowerOnDirectoryNumber
     if let Some(v) = r.u16(2151) {
-        out.add("PowerOnDirectoryNumber", v);
+        out.add("PowerOnDirectoryNumber", v).set_priority(0);
     }
     // WakeFileNumber
     if let Some(v) = r.u16(2153)
         && v != 0
     {
-        out.add("WakeFileNumber", v);
+        out.add("WakeFileNumber", v).set_priority(0);
     }
     // BurstShotNumber
     if let Some(v) = r.bytes(3952, 4) {
         out.add(
             "BurstShotNumber",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // ImageStabilizationMode
     if let Some(v) = r.i8(4386) {
         let printed = label(image_stabilization_mode(v), v);
-        out.add("ImageStabilizationMode", v).set_print(printed);
+        out.add("ImageStabilizationMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -3732,19 +4348,21 @@ pub(super) fn camera_info_r6(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add(
             "AFTrackingHistory",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // CameraTemperature
     if let Some(v) = r.u8(2522) {
         let value = v as f64 - 128.0;
         let printed = format!("{} C", perl(value));
         out.add("CameraTemperature", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ShutterCount
     if let Some(v) = r.u32(2801) {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
 }
 
@@ -3756,11 +4374,12 @@ pub(super) fn camera_info_r6m2(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add(
             "AFTrackingHistory",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // ShutterCount
     if let Some(v) = r.u32(3369) {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
 }
 
@@ -3770,11 +4389,11 @@ pub(super) fn camera_info_r6m3(r: Block, _cx: &mut Context, out: &mut Tags) {
         && v != 0
     {
         let value = unix_time(v as f64);
-        out.add("PowerOnTime", v).set_value(value);
+        out.add("PowerOnTime", v).set_priority(0).set_value(value);
     }
     // ImageCount
     if let Some(v) = r.u16(2157) {
-        out.add("ImageCount", v);
+        out.add("ImageCount", v).set_priority(0);
     }
 }
 
@@ -3786,11 +4405,12 @@ pub(super) fn camera_info_r7(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add(
             "AFTrackingHistory",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
     // ShutterCount
     if let Some(v) = r.u32(3219) {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
 }
 
@@ -3801,7 +4421,7 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.bytes(0, r.len().saturating_sub(0))
         && let Some(v) = firmware(v)
     {
-        out.add("FirmwareInfo", v.as_str());
+        out.add("FirmwareInfo", v.as_str()).set_priority(0);
     }
     // LensSerialNumber
     if MODEL_16.is_match(cx.model)
@@ -3817,7 +4437,7 @@ pub(super) fn camera_info_unknown(r: Block, cx: &mut Context, out: &mut Tags) {
     if BYTES_17.is_match(r.rest(1473).data())
         && let Some(v) = r.text(1473, 6)
     {
-        out.add("FirmwareVersion", v.as_str());
+        out.add("FirmwareVersion", v.as_str()).set_priority(0);
     }
 }
 
@@ -3829,35 +4449,45 @@ pub(super) fn camera_info_unknown32(r: Block, cx: &mut Context, out: &mut Tags) 
         && let Some(v) = r.i32(284)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 85.0
         && let Some(v) = r.i32(332)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if (cx.state.camera_info_count == 93.0 || cx.state.camera_info_count == 94.0)
         && let Some(v) = r.i32(364)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 96.0
         && let Some(v) = r.i32(368)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CameraTemperature
     if cx.state.camera_info_count == 104.0
         && let Some(v) = r.i32(400)
     {
         let printed = format!("{} C", v);
-        out.add("CameraTemperature", v).set_print(printed);
+        out.add("CameraTemperature", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -9947,311 +10577,425 @@ pub(super) fn ps_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ContrastStandard
     if let Some(v) = r.i32(0) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastStandard", v).set_print(printed);
+        out.add("ContrastStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessStandard
     if let Some(v) = r.i32(4) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessStandard", v).set_print(printed);
+        out.add("SharpnessStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationStandard
     if let Some(v) = r.i32(8) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationStandard", v).set_print(printed);
+        out.add("SaturationStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneStandard
     if let Some(v) = r.i32(12) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneStandard", v).set_print(printed);
+        out.add("ColorToneStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectStandard
     if let Some(v) = r.i32(16)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectStandard", v).set_print(printed);
+        out.add("FilterEffectStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectStandard
     if let Some(v) = r.i32(20)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectStandard", v).set_print(printed);
+        out.add("ToningEffectStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastPortrait
     if let Some(v) = r.i32(24) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastPortrait", v).set_print(printed);
+        out.add("ContrastPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessPortrait
     if let Some(v) = r.i32(28) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessPortrait", v).set_print(printed);
+        out.add("SharpnessPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationPortrait
     if let Some(v) = r.i32(32) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationPortrait", v).set_print(printed);
+        out.add("SaturationPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTonePortrait
     if let Some(v) = r.i32(36) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorTonePortrait", v).set_print(printed);
+        out.add("ColorTonePortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectPortrait
     if let Some(v) = r.i32(40)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectPortrait", v).set_print(printed);
+        out.add("FilterEffectPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectPortrait
     if let Some(v) = r.i32(44)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectPortrait", v).set_print(printed);
+        out.add("ToningEffectPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastLandscape
     if let Some(v) = r.i32(48) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastLandscape", v).set_print(printed);
+        out.add("ContrastLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessLandscape
     if let Some(v) = r.i32(52) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessLandscape", v).set_print(printed);
+        out.add("SharpnessLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationLandscape
     if let Some(v) = r.i32(56) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationLandscape", v).set_print(printed);
+        out.add("SaturationLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneLandscape
     if let Some(v) = r.i32(60) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneLandscape", v).set_print(printed);
+        out.add("ColorToneLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectLandscape
     if let Some(v) = r.i32(64)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectLandscape", v).set_print(printed);
+        out.add("FilterEffectLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectLandscape
     if let Some(v) = r.i32(68)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectLandscape", v).set_print(printed);
+        out.add("ToningEffectLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastNeutral
     if let Some(v) = r.i32(72) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastNeutral", v).set_print(printed);
+        out.add("ContrastNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessNeutral
     if let Some(v) = r.i32(76) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessNeutral", v).set_print(printed);
+        out.add("SharpnessNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationNeutral
     if let Some(v) = r.i32(80) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationNeutral", v).set_print(printed);
+        out.add("SaturationNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneNeutral
     if let Some(v) = r.i32(84) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneNeutral", v).set_print(printed);
+        out.add("ColorToneNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectNeutral
     if let Some(v) = r.i32(88)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectNeutral", v).set_print(printed);
+        out.add("FilterEffectNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectNeutral
     if let Some(v) = r.i32(92)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectNeutral", v).set_print(printed);
+        out.add("ToningEffectNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastFaithful
     if let Some(v) = r.i32(96) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastFaithful", v).set_print(printed);
+        out.add("ContrastFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessFaithful
     if let Some(v) = r.i32(100) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessFaithful", v).set_print(printed);
+        out.add("SharpnessFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationFaithful
     if let Some(v) = r.i32(104) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationFaithful", v).set_print(printed);
+        out.add("SaturationFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneFaithful
     if let Some(v) = r.i32(108) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneFaithful", v).set_print(printed);
+        out.add("ColorToneFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectFaithful
     if let Some(v) = r.i32(112)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectFaithful", v).set_print(printed);
+        out.add("FilterEffectFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectFaithful
     if let Some(v) = r.i32(116)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectFaithful", v).set_print(printed);
+        out.add("ToningEffectFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastMonochrome
     if let Some(v) = r.i32(120) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastMonochrome", v).set_print(printed);
+        out.add("ContrastMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessMonochrome
     if let Some(v) = r.i32(124) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessMonochrome", v).set_print(printed);
+        out.add("SharpnessMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationMonochrome
     if let Some(v) = r.i32(128)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationMonochrome", v).set_print(printed);
+        out.add("SaturationMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneMonochrome
     if let Some(v) = r.i32(132)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneMonochrome", v).set_print(printed);
+        out.add("ColorToneMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectMonochrome
     if let Some(v) = r.i32(136) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectMonochrome", v).set_print(printed);
+        out.add("FilterEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectMonochrome
     if let Some(v) = r.i32(140) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectMonochrome", v).set_print(printed);
+        out.add("ToningEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef1
     if let Some(v) = r.i32(144) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef1", v).set_print(printed);
+        out.add("ContrastUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef1
     if let Some(v) = r.i32(148) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef1", v).set_print(printed);
+        out.add("SharpnessUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef1
     if let Some(v) = r.i32(152) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef1", v).set_print(printed);
+        out.add("SaturationUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef1
     if let Some(v) = r.i32(156) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef1", v).set_print(printed);
+        out.add("ColorToneUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef1
     if let Some(v) = r.i32(160) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef1", v).set_print(printed);
+        out.add("FilterEffectUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef1
     if let Some(v) = r.i32(164) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef1", v).set_print(printed);
+        out.add("ToningEffectUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef2
     if let Some(v) = r.i32(168) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef2", v).set_print(printed);
+        out.add("ContrastUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef2
     if let Some(v) = r.i32(172) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef2", v).set_print(printed);
+        out.add("SharpnessUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef2
     if let Some(v) = r.i32(176) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef2", v).set_print(printed);
+        out.add("SaturationUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef2
     if let Some(v) = r.i32(180) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef2", v).set_print(printed);
+        out.add("ColorToneUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef2
     if let Some(v) = r.i32(184) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef2", v).set_print(printed);
+        out.add("FilterEffectUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef2
     if let Some(v) = r.i32(188) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef2", v).set_print(printed);
+        out.add("ToningEffectUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef3
     if let Some(v) = r.i32(192) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef3", v).set_print(printed);
+        out.add("ContrastUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef3
     if let Some(v) = r.i32(196) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef3", v).set_print(printed);
+        out.add("SharpnessUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef3
     if let Some(v) = r.i32(200) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef3", v).set_print(printed);
+        out.add("SaturationUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef3
     if let Some(v) = r.i32(204) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef3", v).set_print(printed);
+        out.add("ColorToneUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef3
     if let Some(v) = r.i32(208) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef3", v).set_print(printed);
+        out.add("FilterEffectUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef3
     if let Some(v) = r.i32(212) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef3", v).set_print(printed);
+        out.add("ToningEffectUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef1PictureStyle
     if let Some(v) = r.u16(216) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef1PictureStyle", v).set_print(printed);
+        out.add("UserDef1PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef2PictureStyle
     if let Some(v) = r.u16(218) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef2PictureStyle", v).set_print(printed);
+        out.add("UserDef2PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef3PictureStyle
     if let Some(v) = r.u16(220) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef3PictureStyle", v).set_print(printed);
+        out.add("UserDef3PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -10259,341 +11003,467 @@ pub(super) fn ps_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ContrastStandard
     if let Some(v) = r.i32(0) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastStandard", v).set_print(printed);
+        out.add("ContrastStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessStandard
     if let Some(v) = r.i32(4) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessStandard", v).set_print(printed);
+        out.add("SharpnessStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationStandard
     if let Some(v) = r.i32(8) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationStandard", v).set_print(printed);
+        out.add("SaturationStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneStandard
     if let Some(v) = r.i32(12) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneStandard", v).set_print(printed);
+        out.add("ColorToneStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectStandard
     if let Some(v) = r.i32(16)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectStandard", v).set_print(printed);
+        out.add("FilterEffectStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectStandard
     if let Some(v) = r.i32(20)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectStandard", v).set_print(printed);
+        out.add("ToningEffectStandard", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastPortrait
     if let Some(v) = r.i32(24) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastPortrait", v).set_print(printed);
+        out.add("ContrastPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessPortrait
     if let Some(v) = r.i32(28) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessPortrait", v).set_print(printed);
+        out.add("SharpnessPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationPortrait
     if let Some(v) = r.i32(32) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationPortrait", v).set_print(printed);
+        out.add("SaturationPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTonePortrait
     if let Some(v) = r.i32(36) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorTonePortrait", v).set_print(printed);
+        out.add("ColorTonePortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectPortrait
     if let Some(v) = r.i32(40)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectPortrait", v).set_print(printed);
+        out.add("FilterEffectPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectPortrait
     if let Some(v) = r.i32(44)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectPortrait", v).set_print(printed);
+        out.add("ToningEffectPortrait", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastLandscape
     if let Some(v) = r.i32(48) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastLandscape", v).set_print(printed);
+        out.add("ContrastLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessLandscape
     if let Some(v) = r.i32(52) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessLandscape", v).set_print(printed);
+        out.add("SharpnessLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationLandscape
     if let Some(v) = r.i32(56) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationLandscape", v).set_print(printed);
+        out.add("SaturationLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneLandscape
     if let Some(v) = r.i32(60) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneLandscape", v).set_print(printed);
+        out.add("ColorToneLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectLandscape
     if let Some(v) = r.i32(64)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectLandscape", v).set_print(printed);
+        out.add("FilterEffectLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectLandscape
     if let Some(v) = r.i32(68)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectLandscape", v).set_print(printed);
+        out.add("ToningEffectLandscape", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastNeutral
     if let Some(v) = r.i32(72) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastNeutral", v).set_print(printed);
+        out.add("ContrastNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessNeutral
     if let Some(v) = r.i32(76) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessNeutral", v).set_print(printed);
+        out.add("SharpnessNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationNeutral
     if let Some(v) = r.i32(80) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationNeutral", v).set_print(printed);
+        out.add("SaturationNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneNeutral
     if let Some(v) = r.i32(84) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneNeutral", v).set_print(printed);
+        out.add("ColorToneNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectNeutral
     if let Some(v) = r.i32(88)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectNeutral", v).set_print(printed);
+        out.add("FilterEffectNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectNeutral
     if let Some(v) = r.i32(92)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectNeutral", v).set_print(printed);
+        out.add("ToningEffectNeutral", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastFaithful
     if let Some(v) = r.i32(96) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastFaithful", v).set_print(printed);
+        out.add("ContrastFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessFaithful
     if let Some(v) = r.i32(100) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessFaithful", v).set_print(printed);
+        out.add("SharpnessFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationFaithful
     if let Some(v) = r.i32(104) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationFaithful", v).set_print(printed);
+        out.add("SaturationFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneFaithful
     if let Some(v) = r.i32(108) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneFaithful", v).set_print(printed);
+        out.add("ColorToneFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectFaithful
     if let Some(v) = r.i32(112)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("FilterEffectFaithful", v).set_print(printed);
+        out.add("FilterEffectFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectFaithful
     if let Some(v) = r.i32(116)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ToningEffectFaithful", v).set_print(printed);
+        out.add("ToningEffectFaithful", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastMonochrome
     if let Some(v) = r.i32(120) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastMonochrome", v).set_print(printed);
+        out.add("ContrastMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessMonochrome
     if let Some(v) = r.i32(124) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessMonochrome", v).set_print(printed);
+        out.add("SharpnessMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationMonochrome
     if let Some(v) = r.i32(128)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationMonochrome", v).set_print(printed);
+        out.add("SaturationMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneMonochrome
     if let Some(v) = r.i32(132)
         && out.unknown
     {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneMonochrome", v).set_print(printed);
+        out.add("ColorToneMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectMonochrome
     if let Some(v) = r.i32(136) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectMonochrome", v).set_print(printed);
+        out.add("FilterEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectMonochrome
     if let Some(v) = r.i32(140) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectMonochrome", v).set_print(printed);
+        out.add("ToningEffectMonochrome", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastAuto
     if let Some(v) = r.i32(144) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastAuto", v).set_print(printed);
+        out.add("ContrastAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessAuto
     if let Some(v) = r.i32(148) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessAuto", v).set_print(printed);
+        out.add("SharpnessAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationAuto
     if let Some(v) = r.i32(152) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationAuto", v).set_print(printed);
+        out.add("SaturationAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneAuto
     if let Some(v) = r.i32(156) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneAuto", v).set_print(printed);
+        out.add("ColorToneAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectAuto
     if let Some(v) = r.i32(160) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectAuto", v).set_print(printed);
+        out.add("FilterEffectAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectAuto
     if let Some(v) = r.i32(164) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectAuto", v).set_print(printed);
+        out.add("ToningEffectAuto", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef1
     if let Some(v) = r.i32(168) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef1", v).set_print(printed);
+        out.add("ContrastUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef1
     if let Some(v) = r.i32(172) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef1", v).set_print(printed);
+        out.add("SharpnessUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef1
     if let Some(v) = r.i32(176) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef1", v).set_print(printed);
+        out.add("SaturationUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef1
     if let Some(v) = r.i32(180) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef1", v).set_print(printed);
+        out.add("ColorToneUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef1
     if let Some(v) = r.i32(184) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef1", v).set_print(printed);
+        out.add("FilterEffectUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef1
     if let Some(v) = r.i32(188) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef1", v).set_print(printed);
+        out.add("ToningEffectUserDef1", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef2
     if let Some(v) = r.i32(192) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef2", v).set_print(printed);
+        out.add("ContrastUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef2
     if let Some(v) = r.i32(196) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef2", v).set_print(printed);
+        out.add("SharpnessUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef2
     if let Some(v) = r.i32(200) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef2", v).set_print(printed);
+        out.add("SaturationUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef2
     if let Some(v) = r.i32(204) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef2", v).set_print(printed);
+        out.add("ColorToneUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef2
     if let Some(v) = r.i32(208) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef2", v).set_print(printed);
+        out.add("FilterEffectUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef2
     if let Some(v) = r.i32(212) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef2", v).set_print(printed);
+        out.add("ToningEffectUserDef2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastUserDef3
     if let Some(v) = r.i32(216) {
         let printed = label(contrast_standard(v), v);
-        out.add("ContrastUserDef3", v).set_print(printed);
+        out.add("ContrastUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessUserDef3
     if let Some(v) = r.i32(220) {
         let printed = label(contrast_standard(v), v);
-        out.add("SharpnessUserDef3", v).set_print(printed);
+        out.add("SharpnessUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationUserDef3
     if let Some(v) = r.i32(224) {
         let printed = label(contrast_standard(v), v);
-        out.add("SaturationUserDef3", v).set_print(printed);
+        out.add("SaturationUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorToneUserDef3
     if let Some(v) = r.i32(228) {
         let printed = label(contrast_standard(v), v);
-        out.add("ColorToneUserDef3", v).set_print(printed);
+        out.add("ColorToneUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FilterEffectUserDef3
     if let Some(v) = r.i32(232) {
         let printed = label(filter_effect_monochrome(v), v);
-        out.add("FilterEffectUserDef3", v).set_print(printed);
+        out.add("FilterEffectUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ToningEffectUserDef3
     if let Some(v) = r.i32(236) {
         let printed = label(toning_effect_monochrome(v), v);
-        out.add("ToningEffectUserDef3", v).set_print(printed);
+        out.add("ToningEffectUserDef3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef1PictureStyle
     if let Some(v) = r.u16(240) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef1PictureStyle", v).set_print(printed);
+        out.add("UserDef1PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef2PictureStyle
     if let Some(v) = r.u16(242) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef2PictureStyle", v).set_print(printed);
+        out.add("UserDef2PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // UserDef3PictureStyle
     if let Some(v) = r.u16(244) {
         let printed = label(user_def1_picture_style(v), v);
-        out.add("UserDef3PictureStyle", v).set_print(printed);
+        out.add("UserDef3PictureStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 

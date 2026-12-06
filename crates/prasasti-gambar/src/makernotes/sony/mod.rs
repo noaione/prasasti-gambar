@@ -205,6 +205,45 @@ mod tests {
     }
 
     #[test]
+    fn shifts_later_offsets_after_a_model_hook() {
+        // a note with one enciphered Tag9400c (first byte 0x23 selects it);
+        // SequenceLength's Hook moves later offsets back a byte on the 7M5
+        let encipher = |b: u8| match b {
+            2..=247 => (u32::from(b).pow(3) % 249) as u8,
+            _ => b,
+        };
+        let mut plain = [0u8; 64];
+        (plain[0x28], plain[0x29]) = (1, 3);
+        let mut note = vec![1, 0, 0x00, 0x94, 7, 0, 64, 0, 0, 0, 18, 0, 0, 0];
+        note.extend([0; 4]);
+        note.extend(plain.iter().map(|&b| encipher(b)));
+        note[18] = 0x23;
+        let layout = Layout {
+            start: 0,
+            base: 0,
+            order: ByteOrder::Little,
+            file: 0,
+            entry_based: false,
+            block: None,
+            tiff_type: "",
+            software: "",
+        };
+        let orientation = |model: &str| {
+            let mut output = crate::Metadata::default();
+            let mut out = Tags::new(&mut output, "Sony", "SONY", false);
+            read(Table::SonyMain, &note, 0, &layout, model, &mut out);
+            drop(out);
+            let tag = output
+                .tags
+                .iter()
+                .find(|tag| tag.name() == "CameraOrientation");
+            tag.map(|tag| tag.raw_value().to_string())
+        };
+        assert_eq!(orientation("ILCE-7M4"), Some("3".into()));
+        assert_eq!(orientation("ILCE-7M5"), Some("1".into()));
+    }
+
+    #[test]
     fn finds_the_optional_pic_ifd_in_its_byte_order() {
         let layout = Layout {
             start: 0,

@@ -71,14 +71,16 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u8(2) {
         cx.state.af_type = v as f64;
         let printed = label(af_type(v), v);
-        out.add("AFType", v).set_print(printed);
+        out.add("AFType", v).set_priority(0).set_print(printed);
     }
     // AFStatusActiveSensor
     if !MODEL_5.is_match(cx.model)
         && let Some(v) = r.i16(4)
     {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusActiveSensor", v).set_print(printed);
+        out.add("AFStatusActiveSensor", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if MODEL_5.is_match(cx.model)
@@ -91,57 +93,65 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if cx.state.af_type == 1.0 {
         if let Some(v) = r.u8(7) {
             let printed = label(af_point_(v), v);
-            out.add("AFPoint", v).set_print(printed);
+            out.add("AFPoint", v).set_priority(0).set_print(printed);
         }
     } else if cx.state.af_type == 2.0
         && let Some(v) = r.u8(7)
     {
         let printed = label(af_point__(v), v);
-        out.add("AFPoint", v).set_print(printed);
+        out.add("AFPoint", v).set_priority(0).set_print(printed);
     }
     // AFPointInFocus, AFPointInFocus
     if cx.state.af_type == 1.0 {
         if let Some(v) = r.u8(8) {
             let printed = label(af_point_in_focus(v), v);
-            out.add("AFPointInFocus", v).set_print(printed);
+            out.add("AFPointInFocus", v)
+                .set_priority(0)
+                .set_print(printed);
         }
     } else if cx.state.af_type == 2.0
         && let Some(v) = r.u8(8)
     {
         let printed = label(af_point_in_focus_(v), v);
-        out.add("AFPointInFocus", v).set_print(printed);
+        out.add("AFPointInFocus", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFPointAtShutterRelease, AFPointAtShutterRelease
     if cx.state.af_type == 1.0 {
         if let Some(v) = r.u8(9) {
             let printed = label(af_point_at_shutter_release(v), v);
-            out.add("AFPointAtShutterRelease", v).set_print(printed);
+            out.add("AFPointAtShutterRelease", v)
+                .set_priority(0)
+                .set_print(printed);
         }
     } else if cx.state.af_type == 2.0
         && let Some(v) = r.u8(9)
     {
         let printed = label(af_point_at_shutter_release_(v), v);
-        out.add("AFPointAtShutterRelease", v).set_print(printed);
+        out.add("AFPointAtShutterRelease", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if !MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(10)
     {
         let printed = label(af_area_mode_(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // FocusMode
     if !MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(11)
     {
         let printed = label(focus_mode____(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // AFPointsUsed
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.values(16, 10, 1, Block::u8)
     {
-        out.add("AFPointsUsed", v.clone());
+        out.add("AFPointsUsed", v.clone()).set_priority(0);
     }
     // AFStatus15, AFStatus19
     if cx.state.af_type == 1.0 {
@@ -154,35 +164,41 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(55)
     {
         let printed = label(af_point___(v), v);
-        out.add("AFPoint", v).set_print(printed);
+        out.add("AFPoint", v).set_priority(0).set_print(printed);
     }
     // AFPointInFocus
     if cx.state.af_type == 3.0
         && let Some(v) = r.u8(56)
     {
         let printed = label(af_point___(v), v);
-        out.add("AFPointInFocus", v).set_print(printed);
+        out.add("AFPointInFocus", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFPointAtShutterRelease
     if cx.state.af_type == 3.0
         && let Some(v) = r.u8(57)
     {
         let printed = label(af_point_at_shutter_release__(v), v);
-        out.add("AFPointAtShutterRelease", v).set_print(printed);
+        out.add("AFPointAtShutterRelease", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.u8(58)
     {
         let printed = label(af_area_mode__(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // AFStatusActiveSensor
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.i16(59)
     {
         let printed = label(af_status_active_sensor(v), v);
-        out.add("AFStatusActiveSensor", v).set_print(printed);
+        out.add("AFStatusActiveSensor", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if MODEL_5.is_match(cx.model)
@@ -197,7 +213,7 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_5.is_match(cx.model)
         && let Some(v) = r.i8(80)
     {
-        out.add("AFMicroAdj", v);
+        out.add("AFMicroAdj", v).set_priority(0);
     }
     // AFStatus79
     if cx.state.af_type == 3.0 {
@@ -236,13 +252,15 @@ pub(super) fn af_info(r: Block, cx: &mut Context, out: &mut Tags) {
             },
             str::to_owned,
         );
-        out.add("AFPointsUsed", v).set_print(printed);
+        out.add("AFPointsUsed", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFMicroAdj
     if !MODEL_5.is_match(cx.model)
         && let Some(v) = r.i8(381)
     {
-        out.add("AFMicroAdj", v);
+        out.add("AFMicroAdj", v).set_priority(0);
     }
     // ExposureProgram
     if !MODEL_5.is_match(cx.model)
@@ -1421,6 +1439,7 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1428,30 +1447,38 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(2) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighSpeedSync
     if let Some(v) = r.u16(4) {
         let printed = label(macro_mode(v), v);
-        out.add("HighSpeedSync", v).set_print(printed);
+        out.add("HighSpeedSync", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureCompensationSet
     if let Some(v) = r.u16(6) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensationSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // DriveMode
     if let Some(v) = r.u16(8).map(|v| v & 255) {
         let printed = label(drive_mode___(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u16(10) {
         let printed = label(white_balance_setting_(v), v);
-        out.add("WhiteBalanceSetting", v).set_print(printed);
+        out.add("WhiteBalanceSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceFineTune
     if let Some(v) = r.u16(12) {
@@ -1460,13 +1487,16 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("WhiteBalanceFineTune", v).set_value(value);
+        out.add("WhiteBalanceFineTune", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorTemperatureSet
     if let Some(v) = r.u16(14) {
         let value = v as f64 * 100.0;
         let printed = format!("{} K", perl(value));
         out.add("ColorTemperatureSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1479,6 +1509,7 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         };
         let printed = plus_sign(value as i64);
         out.add("ColorCompensationFilterSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1487,6 +1518,7 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = v as f64 * 100.0;
         let printed = format!("{} K", perl(value));
         out.add("ColorTemperatureCustom", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1499,46 +1531,56 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         };
         let printed = plus_sign(value as i64);
         out.add("ColorCompensationFilterCustom", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(30) {
         let printed = label(white_balance___(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusModeSetting
     if let Some(v) = r.u16(32) {
         let printed = label(focus_mode_setting(v), v);
-        out.add("FocusModeSetting", v).set_print(printed);
+        out.add("FocusModeSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if let Some(v) = r.u16(34) {
         let printed = label(af_area_mode(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // AFPointSetting
     if let Some(v) = r.u16(36) {
         let printed = label(af_point_setting(v), v);
-        out.add("AFPointSetting", v).set_print(printed);
+        out.add("AFPointSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u16(38) {
         let printed = label(flash_mode___(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // FlashExposureCompSet
     if let Some(v) = r.u16(40) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("FlashExposureCompSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u16(42) {
         let printed = label(metering_mode_(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u16(44) {
@@ -1552,50 +1594,67 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             "Auto".to_owned()
         };
-        out.add("ISOSetting", v).set_value(value).set_print(printed);
+        out.add("ISOSetting", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u16(48) {
         let printed = label(dynamic_range_optimizer_mode(v), v);
-        out.add("DynamicRangeOptimizerMode", v).set_print(printed);
+        out.add("DynamicRangeOptimizerMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerLevel
     if let Some(v) = r.u16(50) {
-        out.add("DynamicRangeOptimizerLevel", v);
+        out.add("DynamicRangeOptimizerLevel", v).set_priority(0);
     }
     // CreativeStyle
     if let Some(v) = r.u16(52) {
         let printed = label(creative_style(v), v);
-        out.add("CreativeStyle", v).set_print(printed);
+        out.add("CreativeStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u16(54) {
         let printed = label(color_space___(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u16(56) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Sharpness", v).set_value(value).set_print(printed);
+        out.add("Sharpness", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u16(58) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Contrast", v).set_value(value).set_print(printed);
+        out.add("Contrast", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u16(60) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Saturation", v).set_value(value).set_print(printed);
+        out.add("Saturation", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ZoneMatchingValue
     if let Some(v) = r.u16(62) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
         out.add("ZoneMatchingValue", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1603,47 +1662,64 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(68) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Brightness", v).set_value(value).set_print(printed);
+        out.add("Brightness", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashControl
     if let Some(v) = r.u16(70) {
         let printed = label(flash_control(v), v);
-        out.add("FlashControl", v).set_print(printed);
+        out.add("FlashControl", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PrioritySetupShutterRelease
     if let Some(v) = r.u16(80) {
         let printed = label(priority_setup_shutter_release(v), v);
-        out.add("PrioritySetupShutterRelease", v).set_print(printed);
+        out.add("PrioritySetupShutterRelease", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFIlluminator
     if let Some(v) = r.u16(82) {
         let printed = label(af_illuminator(v), v);
-        out.add("AFIlluminator", v).set_print(printed);
+        out.add("AFIlluminator", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFWithShutter
     if let Some(v) = r.u16(84) {
         let printed = label(eye_start_af(v), v);
-        out.add("AFWithShutter", v).set_print(printed);
+        out.add("AFWithShutter", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LongExposureNoiseReduction
     if let Some(v) = r.u16(86) {
         let printed = label(macro_mode(v), v);
-        out.add("LongExposureNoiseReduction", v).set_print(printed);
+        out.add("LongExposureNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u16(88) {
         let printed = label(high_iso_noise_reduction(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStyle
     if let Some(v) = r.u16(90) {
         let printed = label(image_style(v), v);
-        out.add("ImageStyle", v).set_print(printed);
+        out.add("ImageStyle", v).set_priority(0).set_print(printed);
     }
     // FocusModeSwitch
     if let Some(v) = r.u16(92) {
         let printed = label(focus_mode_switch(v), v);
-        out.add("FocusModeSwitch", v).set_print(printed);
+        out.add("FocusModeSwitch", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ShutterSpeedSetting
     if let Some(v) = r.u16(94) {
@@ -1658,6 +1734,7 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ShutterSpeedSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1666,53 +1743,64 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
         out.add("ApertureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u16(120) {
         let printed = label(exposure_program_(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStabilizationSetting
     if let Some(v) = r.u16(122) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilizationSetting", v).set_print(printed);
+        out.add("ImageStabilizationSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashAction
     if let Some(v) = r.u16(124) {
         let printed = label(flash_action(v), v);
-        out.add("FlashAction", v).set_print(printed);
+        out.add("FlashAction", v).set_priority(0).set_print(printed);
     }
     // Rotation
     if let Some(v) = r.u16(126) {
         let printed = label(rotation_(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // AELock
     if let Some(v) = r.u16(128) {
         let printed = label(ae_lock(v), v);
-        out.add("AELock", v).set_print(printed);
+        out.add("AELock", v).set_priority(0).set_print(printed);
     }
     // FlashAction2
     if let Some(v) = r.u16(152) {
         let printed = label(flash_action2(v), v);
-        out.add("FlashAction2", v).set_print(printed);
+        out.add("FlashAction2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u16(154) {
         let printed = label(focus_mode_setting(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // BatteryState
     if let Some(v) = r.u16(160) {
         let printed = label(battery_state_(v), v);
-        out.add("BatteryState", v).set_print(printed);
+        out.add("BatteryState", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // BatteryLevel
     if let Some(v) = r.u16(162) {
         let printed = format!("{}%", v);
-        out.add("BatteryLevel", v).set_print(printed);
+        out.add("BatteryLevel", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusStatus
     if let Some(v) = r.u16(166) {
@@ -1720,42 +1808,50 @@ pub(super) fn camera_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
             || bits(v, &[(0, "Confirmed"), (1, "Failed"), (2, "Tracking")]),
             str::to_owned,
         );
-        out.add("FocusStatus", v).set_print(printed);
+        out.add("FocusStatus", v).set_priority(0).set_print(printed);
     }
     // SonyImageSize
     if let Some(v) = r.u16(168) {
         let printed = label(sony_image_size_(v), v);
-        out.add("SonyImageSize", v).set_print(printed);
+        out.add("SonyImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u16(170) {
         let printed = label(aspect_ratio(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
     // Quality
     if let Some(v) = r.u16(172) {
         let printed = label(quality(v), v);
-        out.add("Quality", v).set_print(printed);
+        out.add("Quality", v).set_priority(0).set_print(printed);
     }
     // ExposureLevelIncrements
     if let Some(v) = r.u16(176) {
         let printed = label(exposure_level_increments(v), v);
-        out.add("ExposureLevelIncrements", v).set_print(printed);
+        out.add("ExposureLevelIncrements", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // RedEyeReduction
     if let Some(v) = r.u16(212) {
         let printed = label(macro_mode(v), v);
-        out.add("RedEyeReduction", v).set_print(printed);
+        out.add("RedEyeReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FolderNumber
     if let Some(v) = r.u16(308).map(|v| v & 1023) {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
-        out.add("FolderNumber", v).set_print(printed);
+        out.add("FolderNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageNumber
     if let Some(v) = r.u16(310).map(|v| v & 16383) {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
-        out.add("ImageNumber", v).set_print(printed);
+        out.add("ImageNumber", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -1773,6 +1869,7 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ExposureTime", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1780,25 +1877,33 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(2) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
-        out.add("FNumber", v).set_value(value).set_print(printed);
+        out.add("FNumber", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // HighSpeedSync
     if let Some(v) = r.u16(4) {
         let printed = label(macro_mode(v), v);
-        out.add("HighSpeedSync", v).set_print(printed);
+        out.add("HighSpeedSync", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureCompensationSet
     if let Some(v) = r.u16(6) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensationSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u16(8) {
         let printed = label(white_balance_setting_(v), v);
-        out.add("WhiteBalanceSetting", v).set_print(printed);
+        out.add("WhiteBalanceSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceFineTune
     if let Some(v) = r.u16(10) {
@@ -1807,13 +1912,16 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             v as f64
         };
-        out.add("WhiteBalanceFineTune", v).set_value(value);
+        out.add("WhiteBalanceFineTune", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ColorTemperatureSet
     if let Some(v) = r.u16(12) {
         let value = v as f64 * 100.0;
         let printed = format!("{} K", perl(value));
         out.add("ColorTemperatureSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1826,18 +1934,20 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         };
         let printed = plus_sign(value as i64);
         out.add("ColorCompensationFilterSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // CustomWB_RGBLevels
     if let Some(v) = r.values(16, 3, 2, Block::u16) {
-        out.add("CustomWB_RGBLevels", v.clone());
+        out.add("CustomWB_RGBLevels", v.clone()).set_priority(0);
     }
     // ColorTemperatureCustom
     if let Some(v) = r.u16(22) {
         let value = v as f64 * 100.0;
         let printed = format!("{} K", perl(value));
         out.add("ColorTemperatureCustom", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1850,41 +1960,51 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         };
         let printed = plus_sign(value as i64);
         out.add("ColorCompensationFilterCustom", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u16(28) {
         let printed = label(white_balance___(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusModeSetting
     if let Some(v) = r.u16(30) {
         let printed = label(focus_mode_____(v), v);
-        out.add("FocusModeSetting", v).set_print(printed);
+        out.add("FocusModeSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFAreaMode
     if let Some(v) = r.u16(32) {
         let printed = label(af_area_mode(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // AFPointSetting
     if let Some(v) = r.u16(34) {
         let printed = label(af_point_setting_(v), v);
-        out.add("AFPointSetting", v).set_print(printed);
+        out.add("AFPointSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureCompSet
     if let Some(v) = r.u16(36) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("FlashExposureCompSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u16(38) {
         let printed = label(metering_mode_(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u16(40) {
@@ -1898,59 +2018,81 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         } else {
             "Auto".to_owned()
         };
-        out.add("ISOSetting", v).set_value(value).set_print(printed);
+        out.add("ISOSetting", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u16(44) {
         let printed = label(dynamic_range_optimizer_mode(v), v);
-        out.add("DynamicRangeOptimizerMode", v).set_print(printed);
+        out.add("DynamicRangeOptimizerMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerLevel
     if let Some(v) = r.u16(46) {
-        out.add("DynamicRangeOptimizerLevel", v);
+        out.add("DynamicRangeOptimizerLevel", v).set_priority(0);
     }
     // CreativeStyle
     if let Some(v) = r.u16(48) {
         let printed = label(creative_style_(v), v);
-        out.add("CreativeStyle", v).set_print(printed);
+        out.add("CreativeStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u16(50) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Sharpness", v).set_value(value).set_print(printed);
+        out.add("Sharpness", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Contrast
     if let Some(v) = r.u16(52) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Contrast", v).set_value(value).set_print(printed);
+        out.add("Contrast", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u16(54) {
         let value = v as f64 - 10.0;
         let printed = plus_sign(value as i64);
-        out.add("Saturation", v).set_value(value).set_print(printed);
+        out.add("Saturation", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FlashControl
     if let Some(v) = r.u16(62) {
         let printed = label(flash_control(v), v);
-        out.add("FlashControl", v).set_print(printed);
+        out.add("FlashControl", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LongExposureNoiseReduction
     if let Some(v) = r.u16(74) {
         let printed = label(macro_mode(v), v);
-        out.add("LongExposureNoiseReduction", v).set_print(printed);
+        out.add("LongExposureNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u16(76) {
         let printed = label(high_iso_noise_reduction_(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStyle
     if let Some(v) = r.u16(78) {
         let printed = label(image_style_(v), v);
-        out.add("ImageStyle", v).set_print(printed);
+        out.add("ImageStyle", v).set_priority(0).set_print(printed);
     }
     // ShutterSpeedSetting
     if let Some(v) = r.u16(80) {
@@ -1965,6 +2107,7 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ShutterSpeedSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -1973,43 +2116,50 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
         out.add("ApertureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u16(120) {
         let printed = label(exposure_program_(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageStabilizationSetting
     if let Some(v) = r.u16(122) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilizationSetting", v).set_print(printed);
+        out.add("ImageStabilizationSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashAction
     if let Some(v) = r.u16(124) {
         let printed = label(flash_action(v), v);
-        out.add("FlashAction", v).set_print(printed);
+        out.add("FlashAction", v).set_priority(0).set_print(printed);
     }
     // Rotation
     if let Some(v) = r.u16(126) {
         let printed = label(rotation_(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // AELock
     if let Some(v) = r.u16(128) {
         let printed = label(ae_lock(v), v);
-        out.add("AELock", v).set_print(printed);
+        out.add("AELock", v).set_priority(0).set_print(printed);
     }
     // FlashAction2
     if let Some(v) = r.u16(152) {
         let printed = label(flash_action2(v), v);
-        out.add("FlashAction2", v).set_print(printed);
+        out.add("FlashAction2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusMode
     if let Some(v) = r.u16(154) {
         let printed = label(focus_mode_____(v), v);
-        out.add("FocusMode", v).set_print(printed);
+        out.add("FocusMode", v).set_priority(0).set_print(printed);
     }
     // FocusStatus
     if let Some(v) = r.u16(166) {
@@ -2017,42 +2167,46 @@ pub(super) fn camera_settings2(r: Block, _cx: &mut Context, out: &mut Tags) {
             || bits(v, &[(0, "Confirmed"), (1, "Failed"), (2, "Tracking")]),
             str::to_owned,
         );
-        out.add("FocusStatus", v).set_print(printed);
+        out.add("FocusStatus", v).set_priority(0).set_print(printed);
     }
     // SonyImageSize
     if let Some(v) = r.u16(168) {
         let printed = label(sony_image_size_(v), v);
-        out.add("SonyImageSize", v).set_print(printed);
+        out.add("SonyImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u16(170) {
         let printed = label(aspect_ratio(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
     // Quality
     if let Some(v) = r.u16(172) {
         let printed = label(quality(v), v);
-        out.add("Quality", v).set_print(printed);
+        out.add("Quality", v).set_priority(0).set_print(printed);
     }
     // ExposureLevelIncrements
     if let Some(v) = r.u16(176) {
         let printed = label(exposure_level_increments(v), v);
-        out.add("ExposureLevelIncrements", v).set_print(printed);
+        out.add("ExposureLevelIncrements", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode
     if let Some(v) = r.u16(252).map(|v| v & 255) {
         let printed = label(drive_mode____(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u16(254) {
         let printed = label(flash_mode___(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // ColorSpace
     if let Some(v) = r.u16(262) {
         let printed = label(color_space____(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -2070,6 +2224,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("ShutterSpeedSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2078,6 +2233,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf(((v as f64) / 8.0 - 1.0) / 2.0);
         let printed = print_fnumber(value);
         out.add("ApertureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -2089,266 +2245,331 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
             v as f64
         };
         let printed = label(whole(value).and_then(iso_setting____), perl(value));
-        out.add("ISOSetting", v).set_value(value).set_print(printed);
+        out.add("ISOSetting", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ExposureCompensationSet
     if let Some(v) = r.u8(3) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensationSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // DriveModeSetting
     if let Some(v) = r.u8(4) {
         let printed = label(drive_mode_setting(v), v);
-        out.add("DriveModeSetting", v).set_print(printed);
+        out.add("DriveModeSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(5) {
         let printed = label(exposure_program__(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FocusModeSetting
     if let Some(v) = r.u8(6) {
         let printed = label(focus_mode_setting_(v), v);
-        out.add("FocusModeSetting", v).set_print(printed);
+        out.add("FocusModeSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(7) {
         let printed = label(metering_mode__(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyImageSize
     if let Some(v) = r.u8(9) {
         let printed = label(sony_image_size__(v), v);
-        out.add("SonyImageSize", v).set_print(printed);
+        out.add("SonyImageSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u8(10) {
         let printed = label(aspect_ratio_(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
     // Quality
     if let Some(v) = r.u8(11) {
         let printed = label(quality_(v), v);
-        out.add("Quality", v).set_print(printed);
+        out.add("Quality", v).set_priority(0).set_print(printed);
     }
     // DynamicRangeOptimizerSetting
     if let Some(v) = r.u8(12) {
         let printed = label(dynamic_range_optimizer_setting(v), v);
         out.add("DynamicRangeOptimizerSetting", v)
+            .set_priority(0)
             .set_print(printed);
     }
     // DynamicRangeOptimizerLevel
     if let Some(v) = r.u8(13) {
-        out.add("DynamicRangeOptimizerLevel", v);
+        out.add("DynamicRangeOptimizerLevel", v).set_priority(0);
     }
     // ColorSpace
     if let Some(v) = r.u8(14) {
         let printed = label(color_space_____(v), v);
-        out.add("ColorSpace", v).set_print(printed);
+        out.add("ColorSpace", v).set_priority(0).set_print(printed);
     }
     // CreativeStyleSetting
     if let Some(v) = r.u8(15) {
         let printed = label(creative_style_setting(v), v);
-        out.add("CreativeStyleSetting", v).set_print(printed);
+        out.add("CreativeStyleSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ContrastSetting
     if let Some(v) = r.i8(16) {
         let printed = plus_sign(v);
-        out.add("ContrastSetting", v).set_print(printed);
+        out.add("ContrastSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SaturationSetting
     if let Some(v) = r.i8(17) {
         let printed = plus_sign(v);
-        out.add("SaturationSetting", v).set_print(printed);
+        out.add("SaturationSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SharpnessSetting
     if let Some(v) = r.i8(18) {
         let printed = plus_sign(v);
-        out.add("SharpnessSetting", v).set_print(printed);
+        out.add("SharpnessSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WhiteBalanceSetting
     if let Some(v) = r.u8(22) {
         let printed = label(white_balance_setting__(v), v);
-        out.add("WhiteBalanceSetting", v).set_print(printed);
+        out.add("WhiteBalanceSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ColorTemperatureSetting
     if let Some(v) = r.u8(23) {
         let value = v as f64 * 100.0;
         let printed = format!("{} K", perl(value));
         out.add("ColorTemperatureSetting", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // ColorCompensationFilterSet
     if let Some(v) = r.i8(24) {
         let printed = plus_sign(v);
-        out.add("ColorCompensationFilterSet", v).set_print(printed);
+        out.add("ColorCompensationFilterSet", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CustomWB_RGBLevels
     if let Some(v) = r.values(25, 3, 2, Block::u16_rev) {
-        out.add("CustomWB_RGBLevels", v.clone());
+        out.add("CustomWB_RGBLevels", v.clone()).set_priority(0);
     }
     // FlashMode
     if let Some(v) = r.u8(32) {
         let printed = label(flash_mode____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // FlashControl
     if let Some(v) = r.u8(33) {
         let printed = label(flash_control_(v), v);
-        out.add("FlashControl", v).set_print(printed);
+        out.add("FlashControl", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashExposureCompSet
     if let Some(v) = r.u8(35) {
         let value = ((v as f64) - 128.0) / 24.0;
         let printed = compensation_display(value);
         out.add("FlashExposureCompSet", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // AFAreaMode
     if let Some(v) = r.u8(36) {
         let printed = label(af_area_mode___(v), v);
-        out.add("AFAreaMode", v).set_print(printed);
+        out.add("AFAreaMode", v).set_priority(0).set_print(printed);
     }
     // LongExposureNoiseReduction
     if let Some(v) = r.u8(37) {
         let printed = label(long_exposure_noise_reduction(v), v);
-        out.add("LongExposureNoiseReduction", v).set_print(printed);
+        out.add("LongExposureNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(38) {
         let printed = label(high_iso_noise_reduction__(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SmileShutterMode
     if let Some(v) = r.u8(39) {
         let printed = label(smile_shutter_mode(v), v);
-        out.add("SmileShutterMode", v).set_print(printed);
+        out.add("SmileShutterMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // RedEyeReduction
     if let Some(v) = r.u8(40) {
         let printed = label(long_exposure_noise_reduction(v), v);
-        out.add("RedEyeReduction", v).set_print(printed);
+        out.add("RedEyeReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(45) {
         let printed = label(dynamic_range_optimizer_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // HDRLevel
     if let Some(v) = r.u8(46) {
         let printed = label(hdr_level(v), v);
-        out.add("HDRLevel", v).set_print(printed);
+        out.add("HDRLevel", v).set_priority(0).set_print(printed);
     }
     // ViewingMode
     if let Some(v) = r.u8(47) {
         let printed = label(viewing_mode(v), v);
-        out.add("ViewingMode", v).set_print(printed);
+        out.add("ViewingMode", v).set_priority(0).set_print(printed);
     }
     // FaceDetection
     if let Some(v) = r.u8(48) {
         let printed = label(long_exposure_noise_reduction(v), v);
-        out.add("FaceDetection", v).set_print(printed);
+        out.add("FaceDetection", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SmileShutter
     if let Some(v) = r.u8(49) {
         let printed = label(long_exposure_noise_reduction(v), v);
-        out.add("SmileShutter", v).set_print(printed);
+        out.add("SmileShutter", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SweepPanoramaSize
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(50)
     {
         let printed = label(sweep_panorama_size(v), v);
-        out.add("SweepPanoramaSize", v).set_print(printed);
+        out.add("SweepPanoramaSize", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SweepPanoramaDirection
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(51)
     {
         let printed = label(sweep_panorama_direction(v), v);
-        out.add("SweepPanoramaDirection", v).set_print(printed);
+        out.add("SweepPanoramaDirection", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DriveMode
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(52)
     {
         let printed = label(drive_mode_____(v), v);
-        out.add("DriveMode", v).set_print(printed);
+        out.add("DriveMode", v).set_priority(0).set_print(printed);
     }
     // MultiFrameNoiseReduction
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(53)
     {
         let printed = label(multi_frame_noise_reduction(v), v);
-        out.add("MultiFrameNoiseReduction", v).set_print(printed);
+        out.add("MultiFrameNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LiveViewAFSetting
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(54)
     {
         let printed = label(live_view_af_setting(v), v);
-        out.add("LiveViewAFSetting", v).set_print(printed);
+        out.add("LiveViewAFSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PanoramaSize3D
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(56)
     {
         let printed = label(panorama_size3_d(v), v);
-        out.add("PanoramaSize3D", v).set_print(printed);
+        out.add("PanoramaSize3D", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AFButtonPressed
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(131)
     {
         let printed = label(af_button_pressed(v), v);
-        out.add("AFButtonPressed", v).set_print(printed);
+        out.add("AFButtonPressed", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LiveViewMetering
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(132)
     {
         let printed = label(live_view_metering(v), v);
-        out.add("LiveViewMetering", v).set_print(printed);
+        out.add("LiveViewMetering", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ViewingMode2
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(133)
     {
         let printed = label(viewing_mode2(v), v);
-        out.add("ViewingMode2", v).set_print(printed);
+        out.add("ViewingMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AELock
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(134)
     {
         let printed = label(ae_lock_(v), v);
-        out.add("AELock", v).set_print(printed);
+        out.add("AELock", v).set_priority(0).set_print(printed);
     }
     // FlashStatusBuilt-in
     if !MODEL_13.is_match(cx.model)
         && let Some(v) = r.u8(135)
     {
         let printed = label(ae_lock(v), v);
-        out.add("FlashStatusBuilt-in", v).set_print(printed);
+        out.add("FlashStatusBuilt-in", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashStatusExternal
     if !MODEL_13.is_match(cx.model)
         && let Some(v) = r.u8(136)
     {
         let printed = label(flash_status_external(v), v);
-        out.add("FlashStatusExternal", v).set_print(printed);
+        out.add("FlashStatusExternal", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LiveViewFocusMode
     if !MODEL_12.is_match(cx.model)
         && let Some(v) = r.u8(139)
     {
         let printed = label(live_view_focus_mode(v), v);
-        out.add("LiveViewFocusMode", v).set_print(printed);
+        out.add("LiveViewFocusMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensMount
     if !MODEL_8.is_match(cx.model)
@@ -2356,111 +2577,133 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // SequenceNumber
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(268)
     {
         let printed = label(sequence_number(v), v);
-        out.add("SequenceNumber", v).set_print(printed);
+        out.add("SequenceNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FolderNumber
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u32(276).map(|v| (v & 16760832) >> 14)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
-        out.add("FolderNumber", v).set_print(printed);
+        out.add("FolderNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageNumber
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u32(276).map(|v| v & 16383)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
-        out.add("ImageNumber", v).set_print(printed);
+        out.add("ImageNumber", v).set_priority(0).set_print(printed);
     }
     // ShotNumberSincePowerUp2
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u32(512)
     {
-        out.add("ShotNumberSincePowerUp2", v);
+        out.add("ShotNumberSincePowerUp2", v).set_priority(0);
     }
     // AFButtonPressed
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(643)
     {
         let printed = label(af_button_pressed(v), v);
-        out.add("AFButtonPressed", v).set_print(printed);
+        out.add("AFButtonPressed", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LiveViewMetering
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(644)
     {
         let printed = label(live_view_metering(v), v);
-        out.add("LiveViewMetering", v).set_print(printed);
+        out.add("LiveViewMetering", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ViewingMode2
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(645)
     {
         let printed = label(viewing_mode2(v), v);
-        out.add("ViewingMode2", v).set_print(printed);
+        out.add("ViewingMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AELock
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(646)
     {
         let printed = label(ae_lock_(v), v);
-        out.add("AELock", v).set_print(printed);
+        out.add("AELock", v).set_priority(0).set_print(printed);
     }
     // FlashStatusBuilt-in
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(647)
     {
         let printed = label(ae_lock(v), v);
-        out.add("FlashStatusBuilt-in", v).set_print(printed);
+        out.add("FlashStatusBuilt-in", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // FlashStatusExternal
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(648)
     {
         let printed = label(flash_status_external(v), v);
-        out.add("FlashStatusExternal", v).set_print(printed);
+        out.add("FlashStatusExternal", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LiveViewFocusMode
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(651)
     {
         let printed = label(live_view_focus_mode(v), v);
-        out.add("LiveViewFocusMode", v).set_print(printed);
+        out.add("LiveViewFocusMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SequenceNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(780)
     {
         let printed = label(sequence_number(v), v);
-        out.add("SequenceNumber", v).set_print(printed);
+        out.add("SequenceNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ImageNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(788).map(|v| v & 16383)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
-        out.add("ImageNumber", v).set_print(printed);
+        out.add("ImageNumber", v).set_priority(0).set_print(printed);
     }
     // FolderNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(790).map(|v| v & 1023)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
-        out.add("FolderNumber", v).set_print(printed);
+        out.add("FolderNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensE-mountVersion
     if MODEL_14.is_match(cx.model)
         && let Some(v) = r.u16(1008)
     {
         let printed = format!("{:x}.{:02x}", (v >> 8), (v & 255));
-        out.add("LensE-mountVersion", v).set_print(printed);
+        out.add("LensE-mountVersion", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensFirmwareVersion
     if MODEL_14.is_match(cx.model)
@@ -2471,7 +2714,9 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
             (v >> 8),
             crate::number::precision_int(v & 255, 3)
         );
-        out.add("LensFirmwareVersion", v).set_print(printed);
+        out.add("LensFirmwareVersion", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensType2
     if MODEL_14.is_match(cx.model)
@@ -2480,6 +2725,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -2488,14 +2734,16 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u16(1024).map(|v| v & 16383)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 4);
-        out.add("ImageNumber", v).set_print(printed);
+        out.add("ImageNumber", v).set_priority(0).set_print(printed);
     }
     // FolderNumber
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u16(1026).map(|v| v & 1023)
     {
         let printed = crate::number::precision_int((v as f64).trunc() as i64, 3);
-        out.add("FolderNumber", v).set_print(printed);
+        out.add("FolderNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
 }
 
@@ -2754,61 +3002,72 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_19.is_match(cx.model) {
         if let Some(v) = r.u8(14) {
             let printed = label(drive_mode____(v), v);
-            out.add("DriveMode2", v).set_print(printed);
+            out.add("DriveMode2", v).set_priority(0).set_print(printed);
         }
     } else {
         if let Some(v) = r.u8(14) {
             let printed = label(drive_mode___(v), v);
-            out.add("DriveMode2", v).set_print(printed);
+            out.add("DriveMode2", v).set_priority(0).set_print(printed);
         }
     }
     // Rotation
     if let Some(v) = r.u8(16) {
         let printed = label(rotation__(v), v);
-        out.add("Rotation", v).set_print(printed);
+        out.add("Rotation", v).set_priority(0).set_print(printed);
     }
     // ImageStabilizationSetting
     if let Some(v) = r.u8(20) {
         let printed = label(macro_mode(v), v);
-        out.add("ImageStabilizationSetting", v).set_print(printed);
+        out.add("ImageStabilizationSetting", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u8(21) {
         let printed = label(dynamic_range_optimizer_mode(v), v);
-        out.add("DynamicRangeOptimizerMode", v).set_print(printed);
+        out.add("DynamicRangeOptimizerMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // BracketShotNumber
     if let Some(v) = r.u8(43) {
-        out.add("BracketShotNumber", v);
+        out.add("BracketShotNumber", v).set_priority(0);
     }
     // WhiteBalanceBracketing
     if let Some(v) = r.u8(44) {
         let printed = label(white_balance_bracketing_(v), v);
-        out.add("WhiteBalanceBracketing", v).set_print(printed);
+        out.add("WhiteBalanceBracketing", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // BracketShotNumber2
     if let Some(v) = r.u8(45) {
-        out.add("BracketShotNumber2", v);
+        out.add("BracketShotNumber2", v).set_priority(0);
     }
     // DynamicRangeOptimizerBracket
     if let Some(v) = r.u8(46) {
         let printed = label(white_balance_bracketing_(v), v);
         out.add("DynamicRangeOptimizerBracket", v)
+            .set_priority(0)
             .set_print(printed);
     }
     // ExposureBracketShotNumber
     if let Some(v) = r.u8(47) {
-        out.add("ExposureBracketShotNumber", v);
+        out.add("ExposureBracketShotNumber", v).set_priority(0);
     }
     // ExposureProgram
     if let Some(v) = r.u8(63) {
         let printed = label(exposure_program_(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CreativeStyle
     if let Some(v) = r.u8(65) {
         let printed = label(creative_style(v), v);
-        out.add("CreativeStyle", v).set_print(printed);
+        out.add("CreativeStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u8(109) {
@@ -2822,7 +3081,10 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             "Auto".to_owned()
         };
-        out.add("ISOSetting", v).set_value(value).set_print(printed);
+        out.add("ISOSetting", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // ISO
     if let Some(v) = r.u8(111) {
@@ -2836,35 +3098,41 @@ pub(super) fn focus_info(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             "Auto".to_owned()
         };
-        out.add("ISO", v).set_value(value).set_print(printed);
+        out.add("ISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerMode
     if let Some(v) = r.u8(119) {
         let printed = label(dynamic_range_optimizer_mode(v), v);
-        out.add("DynamicRangeOptimizerMode", v).set_print(printed);
+        out.add("DynamicRangeOptimizerMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizerLevel
     if let Some(v) = r.u8(121) {
-        out.add("DynamicRangeOptimizerLevel", v);
+        out.add("DynamicRangeOptimizerLevel", v).set_priority(0);
     }
     // ShutterCount
     if MODEL_20.is_match(cx.model)
         && let Some(v) = r.u32(2118)
     {
-        out.add("ShutterCount", v);
+        out.add("ShutterCount", v).set_priority(0);
     }
     // FocusPosition
     if MODEL_21.is_match(cx.model)
         && let Some(v) = r.u8(2491)
     {
-        out.add("FocusPosition", v);
+        out.add("FocusPosition", v).set_priority(0);
     }
     // TiffMeteringImage
     if let Some(v) = r.bytes(4368, 9600) {
         out.add(
             "TiffMeteringImage",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
-        );
+        )
+        .set_priority(0);
     }
 }
 
@@ -4059,22 +4327,26 @@ pub(super) fn tag2010a(r: Block, cx: &mut Context, out: &mut Tags) {
     // ReleaseMode3
     if let Some(v) = r.u8(4392) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4396) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4404) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4408) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4414) {
@@ -4085,65 +4357,81 @@ pub(super) fn tag2010a(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4416) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4420) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4424) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(4428) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4446) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4447) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4451) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(4464) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4468) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4469) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4476, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
 }
 
@@ -4151,17 +4439,23 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
-        out.add("SequenceImageNumber", v).set_value(value);
+        out.add("SequenceImageNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // SequenceFileNumber
     if let Some(v) = r.u32(4) {
         let value = v as f64 + 1.0;
-        out.add("SequenceFileNumber", v).set_value(value);
+        out.add("SequenceFileNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ReleaseMode2
     if let Some(v) = r.u32(8) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyDateTime
     if let Some(v) = r.bytes(438, 7) {
@@ -4170,34 +4464,41 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
+        .set_priority(0)
         .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(804) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(1204), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4392) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4396) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4404) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4408) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4414) {
@@ -4208,75 +4509,94 @@ pub(super) fn tag2010b(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4416) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4420) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4424) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(4428) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4450) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4451) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4455) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(4468) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4472) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4473) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4480, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // SonyISO
     if let Some(v) = r.u16(4632) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DistortionCorrParams
     if let Some(v) = r.values(6691, 16, 2, Block::i16) {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
 }
 
@@ -4284,17 +4604,23 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
-        out.add("SequenceImageNumber", v).set_value(value);
+        out.add("SequenceImageNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // SequenceFileNumber
     if let Some(v) = r.u32(4) {
         let value = v as f64 + 1.0;
-        out.add("SequenceFileNumber", v).set_value(value);
+        out.add("SequenceFileNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ReleaseMode2
     if let Some(v) = r.u32(8) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DigitalZoomRatio
     if let Some(v) = r.u8(512) {
@@ -4310,34 +4636,41 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
+        .set_priority(0)
         .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(768) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(1168), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4356) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4360) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4368) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4372) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4378) {
@@ -4348,71 +4681,90 @@ pub(super) fn tag2010c(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4380) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4384) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4388) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(4392) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4414) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4415) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4419) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(4432) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4436) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4437) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4444, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // SonyISO
     if let Some(v) = r.u16(4596) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -4420,17 +4772,23 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
-        out.add("SequenceImageNumber", v).set_value(value);
+        out.add("SequenceImageNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // SequenceFileNumber
     if let Some(v) = r.u32(4) {
         let value = v as f64 + 1.0;
-        out.add("SequenceFileNumber", v).set_value(value);
+        out.add("SequenceFileNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ReleaseMode2
     if let Some(v) = r.u32(8) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyDateTime
     if let Some(v) = r.bytes(510, 7) {
@@ -4439,34 +4797,41 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
+        .set_priority(0)
         .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(892) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(1292), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4480) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4484) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4492) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4496) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4502) {
@@ -4477,58 +4842,76 @@ pub(super) fn tag2010d(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4504) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4508) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4512) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4538) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4539) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4543) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4560) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4561) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4568, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // SonyISO
     if let Some(v) = r.u16(4720) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
 }
 
@@ -4536,17 +4919,23 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     // SequenceImageNumber
     if let Some(v) = r.u32(0) {
         let value = v as f64 + 1.0;
-        out.add("SequenceImageNumber", v).set_value(value);
+        out.add("SequenceImageNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // SequenceFileNumber
     if let Some(v) = r.u32(4) {
         let value = v as f64 + 1.0;
-        out.add("SequenceFileNumber", v).set_value(value);
+        out.add("SequenceFileNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ReleaseMode2
     if let Some(v) = r.u32(8) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DigitalZoomRatio
     if let Some(v) = r.u8(540) {
@@ -4562,34 +4951,41 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
             "SonyDateTime",
             Value::Text(String::from_utf8_lossy(v).into_owned()),
         )
+        .set_priority(0)
         .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(808) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(1208), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4444) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4448) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4456) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4460) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4466) {
@@ -4600,65 +4996,81 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4468) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4472) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4476) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(4480) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4502) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4503) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4507) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(4520) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4524) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4525) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4532, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // SonyISO
     if MODEL_72.is_match(cx.model)
@@ -4666,7 +5078,10 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // SonyISO
     if MODEL_73.is_match(cx.model)
@@ -4674,7 +5089,10 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // FocalLength
     if MODEL_74.is_match(cx.model)
@@ -4683,6 +5101,7 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4693,6 +5112,7 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4704,6 +5124,7 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MaxFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4713,26 +5134,29 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // DistortionCorrParams
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.values(6256, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
     // LensFormat
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.u8(6289)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(6290) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -4740,6 +5164,7 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -4758,28 +5183,32 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(6296)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrParamsNumber
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6297)
     {
         let printed = label(distortion_corr_params_number(v), v);
-        out.add("DistortionCorrParamsNumber", v).set_print(printed);
+        out.add("DistortionCorrParamsNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if !MODEL_75.is_match(cx.model)
         && let Some(v) = r.u8(6444)
     {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
     // AspectRatio
     if MODEL_75.is_match(cx.model)
         && let Some(v) = r.u8(6792)
     {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -4787,34 +5216,42 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
     // ReleaseMode2
     if let Some(v) = r.u32(4) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(80) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(480), cx, out);
     // ReleaseMode3
     if let Some(v) = r.u8(4116) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(4120) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(4128) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(4132) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(4138) {
@@ -4825,71 +5262,88 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(4140) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(4144) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(4148) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(4152) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4174) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(4175) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(4179) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(4192) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(4196) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(4197) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(4204, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u16(4404) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4898,6 +5352,7 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4906,6 +5361,7 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MaxFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -4913,12 +5369,15 @@ pub(super) fn tag2010f(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(4412) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u8(6444) {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -4926,32 +5385,40 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     // ReleaseMode2
     if let Some(v) = r.u32(4) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(80) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode3
     if let Some(v) = r.u8(524) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(528) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(536) {
         let printed = label(self_timer(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(540) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(546) {
@@ -4962,71 +5429,88 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(548) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(552) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(556) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(560) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(582) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(583) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(587) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(600) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(604) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(605) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(612, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u16(812) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5035,6 +5519,7 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5045,6 +5530,7 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MaxFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5052,7 +5538,10 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(836) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info(r.rest(904), cx, out);
@@ -5060,20 +5549,20 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(6300, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
     // LensFormat
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6333)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(6334) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -5081,6 +5570,7 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -5099,19 +5589,23 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(6340)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrParamsNumber
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6341)
     {
         let printed = label(distortion_corr_params_number(v), v);
-        out.add("DistortionCorrParamsNumber", v).set_print(printed);
+        out.add("DistortionCorrParamsNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u8(6488) {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -5119,32 +5613,40 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     // ReleaseMode2
     if let Some(v) = r.u32(4) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(80) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode3
     if let Some(v) = r.u8(524) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(528) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(536) {
         let printed = label(self_timer_(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(540) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(546) {
@@ -5155,71 +5657,88 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(548) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(552) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(556) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(560) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(582) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(583) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(587) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(600) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(604) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(605) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(612, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u16(812) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5228,6 +5747,7 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5238,6 +5758,7 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MaxFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5245,7 +5766,10 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(838) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MeterInfo
     if !MODEL_76.is_match(cx.model) {
@@ -5259,20 +5783,20 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(6348, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
     // LensFormat
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6381)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(6382) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -5280,6 +5804,7 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -5298,19 +5823,23 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(6388)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrParamsNumber
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6389)
     {
         let printed = label(distortion_corr_params_number(v), v);
-        out.add("DistortionCorrParamsNumber", v).set_print(printed);
+        out.add("DistortionCorrParamsNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u8(6444) {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -5318,32 +5847,40 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     // ReleaseMode2
     if let Some(v) = r.u32(4) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(78) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode3
     if let Some(v) = r.u8(516) {
         let printed = label(release_mode3(v), v);
-        out.add("ReleaseMode3", v).set_print(printed);
+        out.add("ReleaseMode3", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(520) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SelfTimer
     if let Some(v) = r.u8(528) {
         let printed = label(self_timer_(v), v);
-        out.add("SelfTimer", v).set_print(printed);
+        out.add("SelfTimer", v).set_priority(0).set_print(printed);
     }
     // FlashMode
     if let Some(v) = r.u8(529) {
         let printed = label(flash_mode_____(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(535) {
@@ -5354,71 +5891,88 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // BrightnessValue
     if let Some(v) = r.u16(537) {
         let value = v as f64 / 256.0 - 56.6;
-        out.add("BrightnessValue", v).set_value(value);
+        out.add("BrightnessValue", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // DynamicRangeOptimizer
     if let Some(v) = r.u8(539) {
         let printed = label(dynamic_range_optimizer__(v), v);
-        out.add("DynamicRangeOptimizer", v).set_print(printed);
+        out.add("DynamicRangeOptimizer", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // HDRSetting
     if let Some(v) = r.u8(543) {
         let printed = label(hdr_setting(v), v);
-        out.add("HDRSetting", v).set_print(printed);
+        out.add("HDRSetting", v).set_priority(0).set_print(printed);
     }
     // ExposureCompensation
     if let Some(v) = r.i16(547) {
         let value = (0.0 - (v as f64)) / 256.0;
         let printed = compensation_display(value);
         out.add("ExposureCompensation", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(567) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureProfile
     if let Some(v) = r.u8(568) {
         let printed = label(picture_profile(v), v);
-        out.add("PictureProfile", v).set_print(printed);
+        out.add("PictureProfile", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(572) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Quality2
     if let Some(v) = r.u8(583) {
         let printed = label(quality2(v), v);
-        out.add("Quality2", v).set_print(printed);
+        out.add("Quality2", v).set_priority(0).set_print(printed);
     }
     // MeteringMode
     if let Some(v) = r.u8(587) {
         let printed = label(metering_mode___(v), v);
-        out.add("MeteringMode", v).set_print(printed);
+        out.add("MeteringMode", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(588) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // WB_RGBLevels
     if let Some(v) = r.values(594, 3, 2, Block::u16) {
-        out.add("WB_RGBLevels", v.clone());
+        out.add("WB_RGBLevels", v.clone()).set_priority(0);
     }
     // FocalLength
     if let Some(v) = r.u16(778) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5427,6 +5981,7 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5437,6 +5992,7 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MaxFocalLength", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -5444,7 +6000,10 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(800) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // MeterInfo
     meter_info9(r.rest(877), cx, out);
@@ -5452,20 +6011,20 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(6096, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
     // LensFormat
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6129)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(6130) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -5473,6 +6032,7 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -5491,19 +6051,23 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(6136)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrParamsNumber
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(6137)
     {
         let printed = label(distortion_corr_params_number(v), v);
-        out.add("DistortionCorrParamsNumber", v).set_print(printed);
+        out.add("DistortionCorrParamsNumber", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // AspectRatio
     if let Some(v) = r.u8(6284) {
         let printed = label(aspect_ratio__(v), v);
-        out.add("AspectRatio", v).set_print(printed);
+        out.add("AspectRatio", v).set_priority(0).set_print(printed);
     }
 }
 
@@ -6301,6 +6865,7 @@ pub(super) fn tag9400b(r: Block, _cx: &mut Context, out: &mut Tags) {
 }
 
 pub(super) fn tag9400c(r: Block, cx: &mut Context, out: &mut Tags) {
+    let mut var_size: isize = 0;
     // ReleaseMode2
     if let Some(v) = r.u8(9) {
         let printed = label(release_mode2(v), v);
@@ -6327,26 +6892,34 @@ pub(super) fn tag9400c(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = v as f64 + 1.0;
         out.add("SequenceFileNumber", v).set_value(value);
     }
+    // SequenceLength
+    if let Some(v) = r.u8(30) {
+        let printed = label(sequence_length__(v), v);
+        out.add("SequenceLength", v).set_print(printed);
+    }
+    if MODEL_108.is_match(cx.model) {
+        var_size -= 1;
+    }
     // CameraOrientation
-    if let Some(v) = r.u8(41) {
+    if let Some(v) = r.u8(41_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let printed = label(camera_orientation_(v), v);
         out.add("CameraOrientation", v).set_print(printed);
     }
     // Quality2, Quality2
-    if !MODEL_108.is_match(cx.model) {
-        if let Some(v) = r.u8(42) {
+    if !MODEL_109.is_match(cx.model) {
+        if let Some(v) = r.u8(42_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
             let printed = label(quality2_(v), v);
             out.add("Quality2", v).set_print(printed);
         }
     } else {
-        if let Some(v) = r.u8(42) {
+        if let Some(v) = r.u8(42_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
             let printed = label(quality2__(v), v);
             out.add("Quality2", v).set_print(printed);
         }
     }
     // ModelReleaseYear
-    if !MODEL_109.is_match(cx.model)
-        && let Some(v) = r.u8(83)
+    if !MODEL_110.is_match(cx.model)
+        && let Some(v) = r.u8(83_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = if (v as f64) == 255.0 {
             "n/a".to_owned()
@@ -6359,22 +6932,22 @@ pub(super) fn tag9400c(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ModelReleaseYear", v).set_print(printed);
     }
     // ShutterType
-    if MODEL_110.is_match(cx.model)
-        && let Some(v) = r.u8(307)
-    {
-        let printed = label(shutter_type(v), v);
-        out.add("ShutterType", v).set_print(printed);
-    }
-    // ShutterType
     if MODEL_111.is_match(cx.model)
-        && let Some(v) = r.u8(313)
+        && let Some(v) = r.u8(307_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(shutter_type(v), v);
         out.add("ShutterType", v).set_print(printed);
     }
     // ShutterType
     if MODEL_112.is_match(cx.model)
-        && let Some(v) = r.u8(319)
+        && let Some(v) = r.u8(313_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
+    {
+        let printed = label(shutter_type(v), v);
+        out.add("ShutterType", v).set_print(printed);
+    }
+    // ShutterType
+    if MODEL_113.is_match(cx.model)
+        && let Some(v) = r.u8(319_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(shutter_type(v), v);
         out.add("ShutterType", v).set_print(printed);
@@ -6391,11 +6964,11 @@ pub(super) fn tag9401(r: Block, cx: &mut Context, out: &mut Tags) {
         iso_info(r.rest(994), cx, out);
     }
     // ISOInfo
-    if MODEL_113.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_114.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1012), cx, out);
     }
     // ISOInfo
-    if MODEL_114.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_115.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1102), cx, out);
     }
     // ISOInfo
@@ -6407,29 +6980,29 @@ pub(super) fn tag9401(r: Block, cx: &mut Context, out: &mut Tags) {
         iso_info(r.rest(1176), cx, out);
     }
     // ISOInfo
-    if cx.state.ver9401 == 167.0 && !MODEL_115.is_match(cx.software) {
+    if cx.state.ver9401 == 167.0 && !MODEL_116.is_match(cx.software) {
         iso_info(r.rest(1181), cx, out);
     }
     // ISOInfo
-    if cx.state.ver9401 == 167.0 && MODEL_115.is_match(cx.software) {
+    if cx.state.ver9401 == 167.0 && MODEL_116.is_match(cx.software) {
         iso_info(r.rest(1182), cx, out);
     }
     // ISOInfo
-    if MODEL_116.is_match(&perl(cx.state.ver9401)) && !MODEL_117.is_match(cx.software) {
+    if MODEL_117.is_match(&perl(cx.state.ver9401)) && !MODEL_118.is_match(cx.software) {
         iso_info(r.rest(1185), cx, out);
     }
     // ISOInfo
-    if (MODEL_118.is_match(&perl(cx.state.ver9401)) && !MODEL_119.is_match(cx.model))
-        || (cx.state.ver9401 == 164.0 && MODEL_117.is_match(cx.software))
+    if (MODEL_119.is_match(&perl(cx.state.ver9401)) && !MODEL_120.is_match(cx.model))
+        || (cx.state.ver9401 == 164.0 && MODEL_118.is_match(cx.software))
     {
         iso_info(r.rest(1186), cx, out);
     }
     // ISOInfo
-    if cx.state.ver9401 == 155.0 && MODEL_119.is_match(cx.model) {
+    if cx.state.ver9401 == 155.0 && MODEL_120.is_match(cx.model) {
         iso_info(r.rest(1210), cx, out);
     }
     // ISOInfo
-    if MODEL_120.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_121.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1437), cx, out);
     }
     // ISOInfo
@@ -6437,7 +7010,7 @@ pub(super) fn tag9401(r: Block, cx: &mut Context, out: &mut Tags) {
         iso_info(r.rest(1588), cx, out);
     }
     // ISOInfo
-    if MODEL_121.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_122.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1590), cx, out);
     }
     // ISOInfo
@@ -6449,19 +7022,19 @@ pub(super) fn tag9401(r: Block, cx: &mut Context, out: &mut Tags) {
         iso_info(r.rest(1619), cx, out);
     }
     // ISOInfo
-    if MODEL_122.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_123.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1656), cx, out);
     }
     // ISOInfo
-    if MODEL_123.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_124.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1720), cx, out);
     }
     // ISOInfo
-    if MODEL_124.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_125.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1758), cx, out);
     }
     // ISOInfo
-    if MODEL_125.is_match(&perl(cx.state.ver9401)) {
+    if MODEL_126.is_match(&perl(cx.state.ver9401)) {
         iso_info(r.rest(1767), cx, out);
     }
 }
@@ -6546,25 +7119,29 @@ pub(super) fn tag9405a(r: Block, cx: &mut Context, out: &mut Tags) {
         && let Some(v) = r.u8(1536)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrection
     if let Some(v) = r.u8(1537) {
         let printed = label(distortion_correction(v), v);
-        out.add("DistortionCorrection", v).set_print(printed);
+        out.add("DistortionCorrection", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensFormat
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.u8(1539)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(1540) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -6572,6 +7149,7 @@ pub(super) fn tag9405a(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -6581,6 +7159,7 @@ pub(super) fn tag9405a(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type_(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE_);
     }
@@ -6588,19 +7167,20 @@ pub(super) fn tag9405a(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.values(1610, 16, 2, Block::i16)
     {
-        out.add("VignettingCorrParams", v.clone());
+        out.add("VignettingCorrParams", v.clone()).set_priority(0);
     }
     // ChromaticAberrationCorrParams
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.values(1642, 32, 2, Block::i16)
     {
-        out.add("ChromaticAberrationCorrParams", v.clone());
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
     }
     // DistortionCorrParams
     if !MODEL_67.is_match(cx.model)
         && let Some(v) = r.values(1738, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
 }
 
@@ -6609,13 +7189,19 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     if let Some(v) = r.u16(4) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("SonyISO", v).set_value(value).set_print(printed);
+        out.add("SonyISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // BaseISO
     if let Some(v) = r.u16(6) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
-        out.add("BaseISO", v).set_value(value).set_print(printed);
+        out.add("BaseISO", v)
+            .set_priority(0)
+            .set_value(value)
+            .set_print(printed);
     }
     // StopsAboveBaseISO
     if let Some(v) = r.u16(10) {
@@ -6626,6 +7212,7 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
             perl(value)
         };
         out.add("StopsAboveBaseISO", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -6642,6 +7229,7 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
             "Bulb".to_owned()
         };
         out.add("SonyExposureTime2", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -6652,15 +7240,18 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
         } else {
             "Bulb".to_owned()
         };
-        out.add("ExposureTime", v).set_print(printed);
+        out.add("ExposureTime", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyFNumber
-    if !MODEL_126.is_match(cx.model)
+    if !MODEL_127.is_match(cx.model)
         && let Some(v) = r.u16(20)
     {
         let value = 2.0_f64.powf(((v as f64) / 256.0 - 16.0) / 2.0);
         let printed = format!("{:.1}", value);
         out.add("SonyFNumber", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
@@ -6669,81 +7260,100 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
         let value = 2.0_f64.powf(((v as f64) / 256.0 - 16.0) / 2.0);
         let printed = format!("{:.1}", value);
         out.add("SonyMaxApertureValue", v)
+            .set_priority(0)
             .set_value(value)
             .set_print(printed);
     }
     // SequenceImageNumber
     if let Some(v) = r.u32(36) {
         let value = v as f64 + 1.0;
-        out.add("SequenceImageNumber", v).set_value(value);
+        out.add("SequenceImageNumber", v)
+            .set_priority(0)
+            .set_value(value);
     }
     // ReleaseMode2
     if let Some(v) = r.u8(52) {
         let printed = label(release_mode2(v), v);
-        out.add("ReleaseMode2", v).set_print(printed);
+        out.add("ReleaseMode2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // SonyImageWidthMax
     if let Some(v) = r.u16(62) {
-        out.add("SonyImageWidthMax", v);
+        out.add("SonyImageWidthMax", v).set_priority(0);
     }
     // SonyImageHeightMax
     if let Some(v) = r.u16(64) {
-        out.add("SonyImageHeightMax", v);
+        out.add("SonyImageHeightMax", v).set_priority(0);
     }
     // HighISONoiseReduction
     if let Some(v) = r.u8(66) {
         let printed = label(high_iso_noise_reduction_(v), v);
-        out.add("HighISONoiseReduction", v).set_print(printed);
+        out.add("HighISONoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LongExposureNoiseReduction
     if let Some(v) = r.u8(68) {
         let printed = label(macro_mode(v), v);
-        out.add("LongExposureNoiseReduction", v).set_print(printed);
+        out.add("LongExposureNoiseReduction", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // PictureEffect2
     if let Some(v) = r.u8(70) {
         let printed = label(picture_effect2(v), v);
-        out.add("PictureEffect2", v).set_print(printed);
+        out.add("PictureEffect2", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ExposureProgram
     if let Some(v) = r.u8(72) {
         let printed = label(exposure_program(v), v);
-        out.add("ExposureProgram", v).set_print(printed);
+        out.add("ExposureProgram", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // CreativeStyle
     if let Some(v) = r.u8(74) {
         let printed = label(creative_style___(v), v);
-        out.add("CreativeStyle", v).set_print(printed);
+        out.add("CreativeStyle", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.i8(82) {
         let printed = plus_sign(v);
-        out.add("Sharpness", v).set_print(printed);
+        out.add("Sharpness", v).set_priority(0).set_print(printed);
     }
     // DistortionCorrParamsPresent
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(90)
     {
         let printed = label(flash_fired(v), v);
-        out.add("DistortionCorrParamsPresent", v).set_print(printed);
+        out.add("DistortionCorrParamsPresent", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // DistortionCorrection
     if let Some(v) = r.u8(91) {
         let printed = label(distortion_correction(v), v);
-        out.add("DistortionCorrection", v).set_print(printed);
+        out.add("DistortionCorrection", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // LensFormat
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.u8(93)
     {
         let printed = label(lens_format(v), v);
-        out.add("LensFormat", v).set_print(printed);
+        out.add("LensFormat", v).set_priority(0).set_print(printed);
     }
     // LensMount
     if let Some(v) = r.u8(94) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        out.add("LensMount", v).set_priority(0).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -6751,6 +7361,7 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE2);
     }
@@ -6760,6 +7371,7 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     {
         let printed = label(lens_type_(&v.to_string()), v);
         out.add("LensType", v)
+            .set_priority(0)
             .set_print(printed)
             .set_lens(LENS_TYPE_);
     }
@@ -6767,82 +7379,93 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_33.is_match(cx.model)
         && let Some(v) = r.values(100, 16, 2, Block::i16)
     {
-        out.add("DistortionCorrParams", v.clone());
+        out.add("DistortionCorrParams", v.clone()).set_priority(0);
     }
     // LensZoomPosition
-    if !MODEL_127.is_match(cx.model)
+    if !MODEL_128.is_match(cx.model)
         && let Some(v) = r.u16(834)
     {
         let printed = format!("{:.0}%", (v as f64) / 10.24);
-        out.add("LensZoomPosition", v).set_print(printed);
+        out.add("LensZoomPosition", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // VignettingCorrParams
-    if MODEL_128.is_match(cx.model)
+    if MODEL_129.is_match(cx.model)
         && let Some(v) = r.values(842, 16, 2, Block::i16)
     {
-        out.add("VignettingCorrParams", v.clone());
+        out.add("VignettingCorrParams", v.clone()).set_priority(0);
     }
     // LensZoomPosition
-    if MODEL_129.is_match(cx.model)
+    if MODEL_130.is_match(cx.model)
         && let Some(v) = r.u16(846)
     {
         let printed = format!("{:.0}%", (v as f64) / 10.24);
-        out.add("LensZoomPosition", v).set_print(printed);
+        out.add("LensZoomPosition", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // VignettingCorrParams
-    if MODEL_130.is_match(cx.model)
+    if MODEL_131.is_match(cx.model)
         && let Some(v) = r.values(848, 16, 2, Block::i16)
     {
-        out.add("VignettingCorrParams", v.clone());
+        out.add("VignettingCorrParams", v.clone()).set_priority(0);
     }
     // LensZoomPosition
-    if MODEL_131.is_match(cx.model)
+    if MODEL_132.is_match(cx.model)
         && let Some(v) = r.u16(858)
     {
         let printed = format!("{:.0}%", (v as f64) / 10.24);
-        out.add("LensZoomPosition", v).set_print(printed);
+        out.add("LensZoomPosition", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // VignettingCorrParams
-    if MODEL_132.is_match(cx.model)
+    if MODEL_133.is_match(cx.model)
         && let Some(v) = r.values(860, 16, 2, Block::i16)
     {
-        out.add("VignettingCorrParams", v.clone());
+        out.add("VignettingCorrParams", v.clone()).set_priority(0);
     }
     // VignettingCorrParams
-    if MODEL_133.is_match(cx.model)
+    if MODEL_134.is_match(cx.model)
         && let Some(v) = r.values(872, 16, 2, Block::i16)
     {
-        out.add("VignettingCorrParams", v.clone());
+        out.add("VignettingCorrParams", v.clone()).set_priority(0);
     }
     // ChromaticAberrationCorrParams
-    if MODEL_128.is_match(cx.model)
+    if MODEL_129.is_match(cx.model)
         && let Some(v) = r.values(892, 32, 2, Block::i16)
     {
-        out.add("ChromaticAberrationCorrParams", v.clone());
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
     }
     // ChromaticAberrationCorrParams
-    if MODEL_130.is_match(cx.model)
+    if MODEL_131.is_match(cx.model)
         && let Some(v) = r.values(900, 32, 2, Block::i16)
     {
-        out.add("ChromaticAberrationCorrParams", v.clone());
-    }
-    // ChromaticAberrationCorrParams
-    if MODEL_133.is_match(cx.model)
-        && let Some(v) = r.values(924, 32, 2, Block::i16)
-    {
-        out.add("ChromaticAberrationCorrParams", v.clone());
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
     }
     // ChromaticAberrationCorrParams
     if MODEL_134.is_match(cx.model)
-        && let Some(v) = r.values(944, 32, 2, Block::i16)
+        && let Some(v) = r.values(924, 32, 2, Block::i16)
     {
-        out.add("ChromaticAberrationCorrParams", v.clone());
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
     }
     // ChromaticAberrationCorrParams
     if MODEL_135.is_match(cx.model)
+        && let Some(v) = r.values(944, 32, 2, Block::i16)
+    {
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
+    }
+    // ChromaticAberrationCorrParams
+    if MODEL_136.is_match(cx.model)
         && let Some(v) = r.values(952, 32, 2, Block::i16)
     {
-        out.add("ChromaticAberrationCorrParams", v.clone());
+        out.add("ChromaticAberrationCorrParams", v.clone())
+            .set_priority(0);
     }
 }
 
@@ -6868,7 +7491,7 @@ pub(super) fn tag9406(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("BatteryLevel", v).set_print(printed);
     }
     // BatteryLevelGrip2
-    if !MODEL_136.is_match(cx.model)
+    if !MODEL_137.is_match(cx.model)
         && let Some(v) = r.u8(8)
         && (v as f64) != 0.0
         && (v as f64) != 255.0
@@ -6987,21 +7610,21 @@ pub(super) fn tag940c(r: Block, cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn tag940e(r: Block, cx: &mut Context, out: &mut Tags) {
     // TiffMeteringImageWidth
-    if MODEL_137.is_match(cx.model)
+    if MODEL_138.is_match(cx.model)
         && !MODEL_87.is_match(cx.software)
         && let Some(v) = r.u8(6662)
     {
         out.add("TiffMeteringImageWidth", v);
     }
     // TiffMeteringImageHeight
-    if MODEL_137.is_match(cx.model)
+    if MODEL_138.is_match(cx.model)
         && !MODEL_87.is_match(cx.software)
         && let Some(v) = r.u8(6663)
     {
         out.add("TiffMeteringImageHeight", v);
     }
     // TiffMeteringImage
-    if MODEL_137.is_match(cx.model)
+    if MODEL_138.is_match(cx.model)
         && !MODEL_87.is_match(cx.software)
         && let Some(v) = r.bytes(6664, 2640)
     {
@@ -7013,14 +7636,23 @@ pub(super) fn tag940e(r: Block, cx: &mut Context, out: &mut Tags) {
 }
 
 pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
+    let mut var_size: isize = 0;
+    // Tag9416_0000
+    if let Some(v) = r.u8(0) {
+        let printed = format!("{:>3}", (v as f64).trunc() as i64);
+        out.add("Tag9416_0000", v).set_print(printed);
+    }
+    if MODEL_108.is_match(cx.model) {
+        var_size += 4;
+    }
     // SonyISO
-    if let Some(v) = r.u16(4) {
+    if let Some(v) = r.u16(4_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = 100.0 * 2.0_f64.powf(16.0 - (v as f64) / 256.0);
         let printed = format!("{:.0}", value);
         out.add("SonyISO", v).set_value(value).set_print(printed);
     }
     // StopsAboveBaseISO
-    if let Some(v) = r.u16(6) {
+    if let Some(v) = r.u16(6_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = 16.0 - (v as f64) / 256.0;
         let printed = if value != 0.0 {
             format!("{:.1}", value)
@@ -7032,7 +7664,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SonyExposureTime2
-    if let Some(v) = r.u16(10) {
+    if let Some(v) = r.u16(10_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = if (v as f64) != 0.0 {
             2.0_f64.powf(16.0 - (v as f64) / 256.0)
         } else {
@@ -7048,7 +7680,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // ExposureTime
-    if let Some(v) = r.rational32u(12) {
+    if let Some(v) = r.rational32u(12_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let printed = if (v.as_f64()) != 0.0 {
             exposure_time(v.as_f64())
         } else {
@@ -7057,7 +7689,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ExposureTime", v).set_print(printed);
     }
     // SonyFNumber2
-    if let Some(v) = r.u16(16) {
+    if let Some(v) = r.u16(16_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = 2.0_f64.powf(((v as f64) / 256.0 - 16.0) / 2.0);
         let printed = format!("{:.1}", value);
         out.add("SonyFNumber2", v)
@@ -7065,7 +7697,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SonyMaxApertureValue
-    if let Some(v) = r.u16(18) {
+    if let Some(v) = r.u16(18_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = 2.0_f64.powf(((v as f64) / 256.0 - 16.0) / 2.0);
         let printed = format!("{:.1}", value);
         out.add("SonyMaxApertureValue", v)
@@ -7073,40 +7705,56 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // SequenceImageNumber
-    if let Some(v) = r.u32(29) {
+    if let Some(v) = r.u32(29_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = v as f64 + 1.0;
         out.add("SequenceImageNumber", v).set_value(value);
     }
+    // ReleaseMode2
+    if let Some(v) = r.u8(43_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
+        let printed = label(release_mode2(v), v);
+        out.add("ReleaseMode2", v).set_print(printed);
+    }
+    if MODEL_108.is_match(cx.model) {
+        var_size -= 2;
+    }
     // ExposureProgram
-    if let Some(v) = r.u8(53) {
+    if let Some(v) = r.u8(53_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let printed = label(exposure_program(v), v);
         out.add("ExposureProgram", v)
             .set_priority(0)
             .set_print(printed);
     }
+    // CreativeStyle
+    if let Some(v) = r.u8(55_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
+        let printed = label(creative_style____(v), v);
+        out.add("CreativeStyle", v).set_print(printed);
+    }
+    if MODEL_139.is_match(cx.model) {
+        var_size += 1;
+    }
     // LensMount
-    if !MODEL_138.is_match(cx.model)
-        && let Some(v) = r.u8(72)
+    if !MODEL_140.is_match(cx.model)
+        && let Some(v) = r.u8(72_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(lens_mount__(v), v);
         out.add("LensMount", v).set_print(printed);
     }
     // LensFormat
-    if !MODEL_138.is_match(cx.model)
-        && let Some(v) = r.u8(73)
+    if !MODEL_140.is_match(cx.model)
+        && let Some(v) = r.u8(73_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(lens_format(v), v);
         out.add("LensFormat", v).set_print(printed);
     }
     // LensMount
-    if let Some(v) = r.u8(74) {
+    if let Some(v) = r.u8(74_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         cx.state.lens_mount = v as f64;
         let printed = label(lens_mount_(v), v);
         out.add("LensMount", v).set_print(printed);
     }
     // LensType2
     if cx.state.lens_mount == 2.0
-        && let Some(v) = r.u16(75)
+        && let Some(v) = r.u16(75_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType2", v)
@@ -7115,7 +7763,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // LensType
     if cx.state.lens_mount == 1.0
-        && let Some(v) = r.u16(77)
+        && let Some(v) = r.u16(77_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
     {
         let printed = label(lens_type_(&v.to_string()), v);
         out.add("LensType", v)
@@ -7124,16 +7772,21 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_lens(LENS_TYPE_);
     }
     // DistortionCorrParams
-    if let Some(v) = r.values(79, 16, 2, Block::i16) {
+    if let Some(v) = r.values(
+        79_usize.checked_add_signed(var_size).unwrap_or(usize::MAX),
+        16,
+        2,
+        Block::i16,
+    ) {
         out.add("DistortionCorrParams", v.clone());
     }
     // PictureProfile
-    if let Some(v) = r.u8(112) {
+    if let Some(v) = r.u8(112_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let printed = label(picture_profile(v), v);
         out.add("PictureProfile", v).set_print(printed);
     }
     // FocalLength
-    if let Some(v) = r.u16(113) {
+    if let Some(v) = r.u16(113_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("FocalLength", v)
@@ -7141,7 +7794,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // MinFocalLength
-    if let Some(v) = r.u16(115) {
+    if let Some(v) = r.u16(115_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         let value = v as f64 / 10.0;
         let printed = format!("{:.1} mm", value);
         out.add("MinFocalLength", v)
@@ -7149,7 +7802,7 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // MaxFocalLength
-    if let Some(v) = r.u16(117)
+    if let Some(v) = r.u16(117_usize.checked_add_signed(var_size).unwrap_or(usize::MAX))
         && v != 0
     {
         let value = v as f64 / 10.0;
@@ -7159,97 +7812,177 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed);
     }
     // VignettingCorrParams
-    if MODEL_139.is_match(cx.model)
-        && let Some(v) = r.values(1794, 32, 2, Block::i16)
+    if MODEL_141.is_match(cx.model)
+        && let Some(v) = r.values(
+            1794_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
     {
         out.add("VignettingCorrParams", v.clone());
     }
     // VignettingCorrParams
-    if MODEL_140.is_match(cx.model)
-        && let Some(v) = r.values(1800, 32, 2, Block::i16)
+    if MODEL_142.is_match(cx.model)
+        && let Some(v) = r.values(
+            1800_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
     {
         out.add("VignettingCorrParams", v.clone());
     }
     // APS-CSizeCapture
-    if MODEL_141.is_match(cx.model)
-        && let Some(v) = r.u8(1866)
-    {
-        let printed = label(macro_mode(v), v);
-        out.add("APS-CSizeCapture", v).set_print(printed);
-    }
-    // APS-CSizeCapture
-    if MODEL_142.is_match(cx.model)
-        && let Some(v) = r.u8(1871)
-    {
-        let printed = label(macro_mode(v), v);
-        out.add("APS-CSizeCapture", v).set_print(printed);
-    }
-    // ChromaticAberrationCorrParams
-    if MODEL_141.is_match(cx.model)
-        && let Some(v) = r.values(2107, 32, 2, Block::i16)
-    {
-        out.add("ChromaticAberrationCorrParams", v.clone());
-    }
-    // ChromaticAberrationCorrParams
-    if MODEL_142.is_match(cx.model)
-        && let Some(v) = r.values(2115, 32, 2, Block::i16)
-    {
-        out.add("ChromaticAberrationCorrParams", v.clone());
-    }
-    // VignettingCorrParams
     if MODEL_143.is_match(cx.model)
-        && let Some(v) = r.values(2191, 16, 2, Block::i16)
+        && let Some(v) = r.u8(1866_usize
+            .checked_add_signed(var_size)
+            .unwrap_or(usize::MAX))
     {
-        out.add("VignettingCorrParams", v.clone());
+        let printed = label(macro_mode(v), v);
+        out.add("APS-CSizeCapture", v).set_print(printed);
     }
-    // VignettingCorrParams
+    // APS-CSizeCapture
     if MODEL_144.is_match(cx.model)
-        && let Some(v) = r.values(2193, 16, 2, Block::i16)
+        && let Some(v) = r.u8(1871_usize
+            .checked_add_signed(var_size)
+            .unwrap_or(usize::MAX))
     {
-        out.add("VignettingCorrParams", v.clone());
+        let printed = label(macro_mode(v), v);
+        out.add("APS-CSizeCapture", v).set_print(printed);
+    }
+    // ChromaticAberrationCorrParams
+    if MODEL_143.is_match(cx.model)
+        && let Some(v) = r.values(
+            2107_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("ChromaticAberrationCorrParams", v.clone());
+    }
+    // ChromaticAberrationCorrParams
+    if MODEL_144.is_match(cx.model)
+        && let Some(v) = r.values(
+            2115_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("ChromaticAberrationCorrParams", v.clone());
     }
     // VignettingCorrParams
     if MODEL_145.is_match(cx.model)
-        && let Some(v) = r.values(2205, 32, 2, Block::i16)
+        && let Some(v) = r.values(
+            2191_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            16,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("VignettingCorrParams", v.clone());
+    }
+    // VignettingCorrParams
+    if MODEL_146.is_match(cx.model)
+        && let Some(v) = r.values(
+            2193_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            16,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("VignettingCorrParams", v.clone());
+    }
+    // VignettingCorrParams
+    if MODEL_147.is_match(cx.model)
+        && let Some(v) = r.values(
+            2205_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
     {
         out.add("VignettingCorrParams", v.clone());
     }
     // APS-CSizeCapture
-    if MODEL_143.is_match(cx.model)
-        && let Some(v) = r.u8(2229)
-    {
-        let printed = label(macro_mode(v), v);
-        out.add("APS-CSizeCapture", v).set_print(printed);
-    }
-    // APS-CSizeCapture
-    if MODEL_144.is_match(cx.model)
-        && let Some(v) = r.u8(2231)
+    if MODEL_145.is_match(cx.model)
+        && let Some(v) = r.u8(2229_usize
+            .checked_add_signed(var_size)
+            .unwrap_or(usize::MAX))
     {
         let printed = label(macro_mode(v), v);
         out.add("APS-CSizeCapture", v).set_print(printed);
     }
     // APS-CSizeCapture
     if MODEL_146.is_match(cx.model)
-        && let Some(v) = r.u8(2277)
+        && let Some(v) = r.u8(2231_usize
+            .checked_add_signed(var_size)
+            .unwrap_or(usize::MAX))
+    {
+        let printed = label(macro_mode(v), v);
+        out.add("APS-CSizeCapture", v).set_print(printed);
+    }
+    // APS-CSizeCapture
+    if MODEL_148.is_match(cx.model)
+        && let Some(v) = r.u8(2277_usize
+            .checked_add_signed(var_size)
+            .unwrap_or(usize::MAX))
     {
         let printed = label(macro_mode(v), v);
         out.add("APS-CSizeCapture", v).set_print(printed);
     }
     // ChromaticAberrationCorrParams
-    if MODEL_143.is_match(cx.model)
-        && let Some(v) = r.values(2324, 32, 2, Block::i16)
-    {
-        out.add("ChromaticAberrationCorrParams", v.clone());
-    }
-    // ChromaticAberrationCorrParams
-    if MODEL_144.is_match(cx.model)
-        && let Some(v) = r.values(2326, 32, 2, Block::i16)
-    {
-        out.add("ChromaticAberrationCorrParams", v.clone());
-    }
-    // ChromaticAberrationCorrParams
     if MODEL_145.is_match(cx.model)
-        && let Some(v) = r.values(2373, 32, 2, Block::i16)
+        && let Some(v) = r.values(
+            2324_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("ChromaticAberrationCorrParams", v.clone());
+    }
+    // ChromaticAberrationCorrParams
+    if MODEL_146.is_match(cx.model)
+        && let Some(v) = r.values(
+            2326_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
+    {
+        out.add("ChromaticAberrationCorrParams", v.clone());
+    }
+    // ChromaticAberrationCorrParams
+    if MODEL_147.is_match(cx.model)
+        && let Some(v) = r.values(
+            2373_usize
+                .checked_add_signed(var_size)
+                .unwrap_or(usize::MAX),
+            32,
+            2,
+            Block::i16,
+        )
     {
         out.add("ChromaticAberrationCorrParams", v.clone());
     }
@@ -11130,6 +11863,20 @@ fn sequence_length_(value: i64) -> Option<&'static str> {
     })
 }
 
+fn sequence_length__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Continuous",
+        1 => "1 file",
+        2 => "2 files",
+        3 => "3 files",
+        5 => "5 files",
+        7 => "7 files",
+        9 => "9 files",
+        10 => "10 files",
+        _ => return None,
+    })
+}
+
 fn quality2__(value: i64) -> Option<&'static str> {
     Some(match value {
         1 => "JPEG",
@@ -11204,6 +11951,32 @@ fn lens_mount2(value: i64) -> Option<&'static str> {
     })
 }
 
+fn creative_style____(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Standard",
+        1 => "Vivid",
+        2 => "Neutral",
+        3 => "Portrait",
+        4 => "Landscape",
+        5 => "B&W",
+        6 => "Clear",
+        7 => "Deep",
+        8 => "Light",
+        9 => "Sunset",
+        10 => "Night View/Portrait",
+        11 => "Autumn Leaves",
+        13 => "Sepia",
+        15 => "FL",
+        16 => "VV2",
+        17 => "IN",
+        18 => "SH",
+        19 => "FL2",
+        20 => "FL3",
+        255 => "Off",
+        _ => return None,
+    })
+}
+
 fn lens_mount__(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Unknown",
@@ -11264,115 +12037,119 @@ static MODEL_104: LazyLock<regex::Regex> =
 static MODEL_107: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCA-(68|77M2|99M2)|ILCE-(5000|5100|6000|6300|6500|7|7M2|7R|7RM2|7S|7SM2|QX1)|DSC-(HX350|HX400V|HX60V|HX80|HX90|HX90V|QX30|RX0|RX1RM2|RX10|RX10M2|RX10M3|RX100M3|RX100M4|RX100M5|WX220|WX350|WX500))\b"#).expect("generated pattern")
 });
-static MODEL_108: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"^(DSC-RX1RM3|ILCE-(1|1M2|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ILX-LR1|ZV-(E1|E10M2))\b"#).expect("generated pattern")
-});
+static MODEL_108: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^(ILCE-(7M5|7RM6))").expect("generated pattern"));
 static MODEL_109: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"^(DSC-RX1RM3|ILCE-(1|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ZV-(E1|E10M2))\b"#).expect("generated pattern")
+    regex::Regex::new(r#"^(DSC-RX1RM3|ILCE-(1|1M2|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ILX-LR1|ZV-(E1|E10M2))\b"#).expect("generated pattern")
 });
 static MODEL_11: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"^(SLT-|DSLR-A(560|580))\b"#).expect("generated pattern"));
 static MODEL_110: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r#"^(DSC-RX1RM3|ILCE-(1|6700|7CM2|7CR|7M4|7M5|7RM5|7RM6|7SM3|9M3)|ILME-(FX2|FX3A?|FX30)|ZV-(E1|E10M2))\b"#).expect("generated pattern")
+});
+static MODEL_111: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(
         r#"^(DSC-(HX350|HX400V|HX60V|HX80|HX90|HX90V|QX30|RX10|RX10M2|RX10M3|RX100M3|RX100M4))\b"#,
     )
     .expect("generated pattern")
 });
-static MODEL_111: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_112: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(DSC-(HX95|HX99|RX0|RX0M2|RX10M4|RX100M5|RX100M5A|RX100M6))\b"#)
         .expect("generated pattern")
 });
-static MODEL_112: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_113: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(DSC-RX100M7A?|ZV-(1A?|1F|1M2))\b"#).expect("generated pattern")
 });
-static MODEL_113: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(185|186|187)").expect("generated pattern"));
 static MODEL_114: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(178|201)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(185|186|187)").expect("generated pattern"));
 static MODEL_115: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^ILCE-7M4 (v2|v3)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(178|201)").expect("generated pattern"));
 static MODEL_116: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(160|164)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^ILCE-7M4 (v2|v3)").expect("generated pattern"));
 static MODEL_117: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^ILCE-1 v2").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(160|164)").expect("generated pattern"));
 static MODEL_118: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(152|154|155)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^ILCE-1 v2").expect("generated pattern"));
 static MODEL_119: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^ZV-1M2").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(152|154|155)").expect("generated pattern"));
 static MODEL_12: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(NEX-|DSLR-(A450|A500|A550)$)").expect("generated pattern")
 });
 static MODEL_120: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(144|146)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^ZV-1M2").expect("generated pattern"));
 static MODEL_121: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(73|74)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(144|146)").expect("generated pattern"));
 static MODEL_122: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(93|94)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(73|74)").expect("generated pattern"));
 static MODEL_123: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(100|103)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(93|94)").expect("generated pattern"));
 static MODEL_124: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(124|125)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(100|103)").expect("generated pattern"));
 static MODEL_125: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(127|128|130)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(124|125)").expect("generated pattern"));
 static MODEL_126: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^(127|128|130)").expect("generated pattern"));
+static MODEL_127: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(DSC-|ZV-)").expect("generated pattern"));
-static MODEL_127: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_128: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(ILCA-|ILCE-(7RM2|7M3|7RM3A?|7RM4A?|7SM2|6100|6300|6400|6500|6600|7C|9|9M2)|DSC-(HX80|HX90V|HX99|RX0|RX10M2|RX10M3|RX10M4|RX100M4|RX100M5|RX100M5A|RX100M6|RX100M7|WX500)|ZV-)").expect("generated pattern")
 });
-static MODEL_128: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_129: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCA-(68|77M2)|ILCE-(5000|5100|6000|7|7R|7S|QX1)|Lusso)\b"#)
         .expect("generated pattern")
 });
-static MODEL_129: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new("^(DSC-(RX100M5|RX100M5A|RX100M6|RX100M7|RX10M4|HX99)|ILCE-(6100|6400|6600|7C|7M3|7RM3A?|7RM4A?|9M2)|ZV-E10)").expect("generated pattern")
-});
 static MODEL_13: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^DSLR-(A450|A500|A550)").expect("generated pattern"));
-static MODEL_130: LazyLock<regex::Regex> =
+static MODEL_130: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new("^(DSC-(RX100M5|RX100M5A|RX100M6|RX100M7|RX10M4|HX99)|ILCE-(6100|6400|6600|7C|7M3|7RM3A?|7RM4A?|9M2)|ZV-E10)").expect("generated pattern")
+});
+static MODEL_131: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(ILCE-7M2)").expect("generated pattern"));
-static MODEL_131: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_132: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(ILCE-(7RM2|7SM2)|DSC-(HX80|HX90V|RX10M2|RX10M3|RX100M4|WX500))")
         .expect("generated pattern")
 });
-static MODEL_132: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_133: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(ILCA-99M2|ILCE-(6100|6400|6500|6600|7C|7M3|7RM3A?|7RM4A?|9|9M2)|ZV-E10)")
         .expect("generated pattern")
 });
-static MODEL_133: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(ILCE-(6300|7RM2|7SM2))").expect("generated pattern"));
 static MODEL_134: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^(ILCE-(6300|7RM2|7SM2))").expect("generated pattern"));
+static MODEL_135: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(ILCA-99M2|ILCE-6500)").expect("generated pattern"));
-static MODEL_135: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_136: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new("^(ILCE-(6100|6400|6600|7C|7M3|7RM3A?|7RM4A?|9|9M2)|ZV-E10)")
         .expect("generated pattern")
 });
-static MODEL_136: LazyLock<regex::Regex> =
+static MODEL_137: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(ILCE-(7|7R)|Lusso)$").expect("generated pattern"));
-static MODEL_137: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_138: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCE-(6300|6500|7M3|7RM2|7RM3A?|7SM2|9))\b"#).expect("generated pattern")
 });
-static MODEL_138: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(DSC-)").expect("generated pattern"));
 static MODEL_139: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"^(ILCE-7M5)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(ILME-FX2|ILCE-(7M5|7RM6))").expect("generated pattern"));
 static MODEL_14: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^NEX-").expect("generated pattern"));
 static MODEL_140: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"^(ILCE-7RM6)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new("^(DSC-)").expect("generated pattern"));
 static MODEL_141: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new("^(ILCE-7M5)").expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"^(ILCE-7M5)\b"#).expect("generated pattern"));
 static MODEL_142: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"^(ILCE-7RM6)\b"#).expect("generated pattern"));
+static MODEL_143: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^(ILCE-7M5)").expect("generated pattern"));
+static MODEL_144: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(ILCE-7RM6)").expect("generated pattern"));
-static MODEL_143: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_145: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCE-(1|7SM3)|ILME-FX3A?)\b"#).expect("generated pattern")
 });
-static MODEL_144: LazyLock<regex::Regex> =
+static MODEL_146: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(ILCE-7M4)").expect("generated pattern"));
-static MODEL_145: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_147: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCE-(1M2|6700|7CM2|7CR|7RM5)|ILME-(FX2|FX30)|ZV-(E1|E10M2))\b"#)
         .expect("generated pattern")
 });
-static MODEL_146: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_148: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"^(ILCE-(1M2|7CM2|7CR|7RM5)|ZV-E1)\b"#).expect("generated pattern")
 });
 static MODEL_15: LazyLock<regex::Regex> = LazyLock::new(|| {
@@ -11640,6 +12417,8 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_144);
     LazyLock::force(&MODEL_145);
     LazyLock::force(&MODEL_146);
+    LazyLock::force(&MODEL_147);
+    LazyLock::force(&MODEL_148);
     LazyLock::force(&MODEL_15);
     LazyLock::force(&MODEL_16);
     LazyLock::force(&MODEL_17);

@@ -116,53 +116,55 @@ pub(super) fn firmware_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 pub(super) fn image_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // RicohImageWidth
     if let Some(v) = r.u16(0) {
-        out.add("RicohImageWidth", v);
+        out.add("RicohImageWidth", v).set_priority(0);
     }
     // RicohImageHeight
     if let Some(v) = r.u16(2) {
-        out.add("RicohImageHeight", v);
+        out.add("RicohImageHeight", v).set_priority(0);
     }
     // RicohDate
     if let Some(v) = r.values(6, 7, 1, Block::u8) {
-        out.add("RicohDate", v.clone());
+        out.add("RicohDate", v.clone()).set_priority(0);
     }
     // PreviewImageStart
     if let Some(v) = r.u16(28) {
-        out.add("PreviewImageStart", v);
+        out.add("PreviewImageStart", v).set_priority(0);
     }
     // PreviewImageLength
     if let Some(v) = r.u16(30) {
-        out.add("PreviewImageLength", v);
+        out.add("PreviewImageLength", v).set_priority(0);
     }
     // FlashMode
     if let Some(v) = r.u8(32) {
         let printed = label(flash_mode(v), v);
-        out.add("FlashMode", v).set_print(printed);
+        out.add("FlashMode", v).set_priority(0).set_print(printed);
     }
     // Macro
     if let Some(v) = r.u8(33) {
         let printed = label(macro_(v), v);
-        out.add("Macro", v).set_print(printed);
+        out.add("Macro", v).set_priority(0).set_print(printed);
     }
     // Sharpness
     if let Some(v) = r.u8(34) {
         let printed = label(sharpness(v), v);
-        out.add("Sharpness", v).set_print(printed);
+        out.add("Sharpness", v).set_priority(0).set_print(printed);
     }
     // WhiteBalance
     if let Some(v) = r.u8(38) {
         let printed = label(white_balance(v), v);
-        out.add("WhiteBalance", v).set_print(printed);
+        out.add("WhiteBalance", v)
+            .set_priority(0)
+            .set_print(printed);
     }
     // ISOSetting
     if let Some(v) = r.u8(39) {
         let printed = label(iso_setting(v), v);
-        out.add("ISOSetting", v).set_print(printed);
+        out.add("ISOSetting", v).set_priority(0).set_print(printed);
     }
     // Saturation
     if let Some(v) = r.u8(40) {
         let printed = label(saturation(v), v);
-        out.add("Saturation", v).set_print(printed);
+        out.add("Saturation", v).set_priority(0).set_print(printed);
     }
 }
 
