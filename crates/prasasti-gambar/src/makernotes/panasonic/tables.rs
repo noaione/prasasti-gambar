@@ -867,7 +867,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x00f5 => {
             out.add("LUT2Opacity", e.value());
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x2003 => {
             time_info(e.block, cx, out);
         }

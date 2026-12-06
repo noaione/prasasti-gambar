@@ -3620,7 +3620,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x040c => {
             af_info_k3_iii(e.block, cx, out);
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         _ => out.unknown(e),
     }
 }
@@ -3831,7 +3833,9 @@ pub(super) fn type2(e: &Entry, _cx: &mut Context, out: &mut Tags) {
             let printed = label(int(&v).and_then(color_filter), &v);
             out.add("ColorFilter", e.value()).set_print(printed);
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x1000 => {
             out.add("HometownCityCode", e.value());
         }

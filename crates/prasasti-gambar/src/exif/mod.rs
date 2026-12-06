@@ -1021,7 +1021,7 @@ pub(crate) fn print_im(
     offset: u64,
     order: ByteOrder,
     output: &mut Metadata,
-    options: &ReadOptions,
+    unknown: bool,
 ) {
     let mut warn = |message: &str| {
         output.diagnostics.push(crate::Diagnostic {
@@ -1057,7 +1057,7 @@ pub(crate) fn print_im(
         Value::Text(version),
     ));
     // the numbered values have no known meaning, so they are unknown tags
-    if !options.unknown_tags {
+    if !unknown {
         return;
     }
     for item in data[16..16 + count * 6].as_chunks::<6>().0 {
@@ -1209,7 +1209,13 @@ fn collect_tags(
                 Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::ExifIfd
             )
         {
-            print_im(&entry.data, base + entry.offset, order, output, options);
+            print_im(
+                &entry.data,
+                base + entry.offset,
+                order,
+                output,
+                options.unknown_tags,
+            );
             continue;
         }
         if directory.group == Group::ExifIfd && entry.id == 0x927c {

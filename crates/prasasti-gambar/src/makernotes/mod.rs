@@ -1009,6 +1009,16 @@ impl<'a> Tags<'a> {
             .any(|tag| tag.name() == name)
     }
 
+    pub fn print_im(&mut self, entry: &Entry<'_>) {
+        crate::exif::print_im(
+            entry.block.data(),
+            entry.position.max(0) as u64,
+            entry.block.order,
+            self.output,
+            self.unknown,
+        );
+    }
+
     /// An entry without a known tag, listed only when unknown tags are asked for.
     pub fn unknown(&mut self, entry: &Entry) {
         if self.unknown {

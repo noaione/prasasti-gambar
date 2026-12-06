@@ -3550,7 +3550,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x00c3 => {
             barometer_info(e.block, cx, out);
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x0e01 => {
             out.with_group("NikonCapture", |out| {
                 nikon_capture_main(e.block, cx, out);

@@ -1304,8 +1304,6 @@ class Generator:
     def __init__(self, vendor: str, tables: dict[str, Any], roots: list[str]) -> None:
         self.vendor = vendor
         self.roots = roots
-        # shortcut: tables of another family 0 group (PrintIM) are not read,
-        # read them when that group is
         self.tables = {
             name: table
             for name, table in tables.items()
@@ -2259,6 +2257,8 @@ class Generator:
     def ifd_tag(self, info: dict[str, Any]) -> list[str]:
         sub = (info.get("subdirectory") or {}).get("TagTable")
         if sub:
+            if sub == "Image::ExifTool::PrintIM::Main":
+                return ["out.print_im(e);"]
             return (
                 []
                 if info.get("unknown")

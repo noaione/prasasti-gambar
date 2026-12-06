@@ -320,7 +320,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 out.add("FlashIntensity", e.value()).set_print(printed);
             }
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         _ => out.unknown(e),
     }
 }
@@ -394,7 +396,9 @@ pub(super) fn type2(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 out.add("Sharpness", e.value()).set_print(printed);
             }
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x2000 => {
             out.add("PreviewImage", Value::Bytes(e.binary()));
         }

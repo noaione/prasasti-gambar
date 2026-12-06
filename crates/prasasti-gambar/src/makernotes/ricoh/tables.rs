@@ -186,7 +186,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 out.add("InternalSerialNumber", e.value());
             }
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x1000 => {
             if let Some(v) = e.int() {
                 let printed = label(recording_format(v), v);

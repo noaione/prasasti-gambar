@@ -171,7 +171,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 out.add("FlashMode", e.value()).set_print(printed);
             }
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x0f00 => {
             out.add("DataDump", Value::Bytes(e.binary()));
         }

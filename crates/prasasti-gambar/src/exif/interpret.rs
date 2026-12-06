@@ -863,6 +863,10 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::Jpeg2000, name))
             .or_else(|| get(Group::QuickTime, name))
             .or_else(|| get(Group::SigmaRaw, name))
+            .or_else(|| {
+                output
+                    .get(&TagSelector::qualified(Group::MakerNotes, name).in_location("MinoltaRaw"))
+            })
             // PostScript's own ImageWidth and ImageHeight composites
             .or_else(|| get(Group::Composite, name))
             .or_else(|| full(name))

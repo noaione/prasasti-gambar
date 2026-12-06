@@ -1692,7 +1692,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             let v = e.text();
             out.add("Firmware", v.as_str());
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x0f00 => {
             out.add("DataDump", Value::Bytes(e.binary()));
         }

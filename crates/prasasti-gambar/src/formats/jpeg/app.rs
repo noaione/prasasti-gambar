@@ -578,7 +578,7 @@ fn eppim(tiff: &[u8], offset: u64, output: &mut Metadata, options: &ReadOptions)
             tiff.get(start..start.saturating_add(size))
         };
         if let Some(data) = data {
-            crate::exif::print_im(data, offset, order, output, options);
+            crate::exif::print_im(data, offset, order, output, options.unknown_tags);
         }
     }
 }

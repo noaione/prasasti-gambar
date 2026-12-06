@@ -3346,7 +3346,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                 extra_info3(e.block, cx, out);
             }
         }
-        0x0e00 => {}
+        0x0e00 => {
+            out.print_im(e);
+        }
         0x1000 => {
             if e.format() == "undef" {
                 let r = e.block;
