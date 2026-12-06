@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from gen_makernotes import arithmetic, merge_nested
+from gen_makernotes import arithmetic, merge_nested, printf
 
 
 class TranslatorTests(unittest.TestCase):
@@ -45,6 +45,14 @@ out.add("Version", v.as_str());
         # an inner `else` stays nested
         kept = code.replace('out.add("Version", v.as_str());', "a();\n} else {\nb();")
         self.assertEqual(merge_nested(kept), kept)
+
+    def test_printf_signs_and_general_numbers(self) -> None:
+        self.assertEqual(printf("%+.3f", "v"), ("{:+.3}", "v"))
+        self.assertEqual(printf("%g", "v"), ("{}", "crate::number::general(v, 6)"))
+        self.assertEqual(printf("%.7g", "v"), ("{}", "crate::number::general(v, 7)"))
+        # a sign on a padded or zero-filled integer is not translated
+        self.assertIsNone(printf("%+5d", "v"))
+        self.assertIsNone(printf("%+.2d", "v"))
 
 
 if __name__ == "__main__":

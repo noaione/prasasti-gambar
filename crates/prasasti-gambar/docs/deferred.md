@@ -84,8 +84,8 @@ removal (`-Trailer:All=` on JPEG and TIFF, including odd-strip padding), stacked
 MIE/AFCP and OnePlus/AFCP layouts, Vivo `HDRImage` and `JSONInfo`, Samsung
 `QDIO` audio offset relocation and trailer tags, TIFF reads that stop at a Vivo
 or OnePlus footer, and the unknown-data scan boundary. ID3 inside MIE `Meta`
-waits for an audio metadata reader, and camera-specific trailers (`CanonVRD`, `Insta360`,
-`NikonApp`) remain paused in [paused camera work](#5-paused-camera-work).
+waits for an audio metadata reader, and camera-specific trailers (`CanonVRD` outside
+CRW, `Insta360`, `NikonApp`) remain paused in [paused camera work](#5-paused-camera-work).
 
 ## 3. tiff precedence
 
@@ -159,9 +159,11 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
   from the list as it is fixed.
 - **CR3 movie structure.** The movie header, tracks, Canon timed metadata
   (CTMD), PRVW and `mdat` stay paused with CR3 (`src/formats/cr3.rs`).
-- **CanonVRD**: of a CRW's VRD trailer only the XMP block is read; the
-  Digital Photo Professional edit data is not decoded
-  (`src/formats/crw.rs` `vrd`).
+- **CanonVRD**: VRD and DR4 files and the CRW trailer read in full
+  (`src/makernotes/canonvrd`). CanonVRD trailers in JPEG, TIFF and MIE
+  are still skipped, and VRD/DR4 writes and creation are refused. The
+  IHL_EXIF block is listed only with unknown tags; the reference reads it
+  as a sub-document with ExtractEmbedded.
 
 ## 6. native RAW conformance
 

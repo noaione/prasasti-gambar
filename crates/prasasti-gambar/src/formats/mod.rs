@@ -6,6 +6,7 @@ pub(crate) mod tiff;
 
 mod blocks;
 mod boxes;
+mod canon_vrd;
 mod cr3;
 mod crw;
 mod dicom;

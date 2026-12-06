@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
 
 use super::blocks;
-use crate::makernotes::{self, Parent};
-use crate::{ByteOrder, Diagnostic, Error, Metadata, ReadOptions, xmp};
+use crate::makernotes::{self, Parent, canonvrd};
+use crate::{ByteOrder, Diagnostic, Error, Metadata, ReadOptions};
 
 /// Nested heaps the walk follows before it stops.
 const MAX_DEPTH: usize = 16;
@@ -64,57 +64,29 @@ pub(super) fn read(
         exif_order: order,
     };
     makernotes::canon_raw(&walk.records, order, &parent, &mut output, options);
-    vrd(&mut walk, size, &mut output);
+    vrd(&mut walk, size, options.unknown_tags, &mut output);
     Ok(output)
 }
 
-/// The XMP block of a CanonVRD trailer (`ProcessCanonVRD`): a header and a
-/// 0x40-byte footer, both starting with the signature and the data size,
-/// around blocks of type, size and data.
-/// shortcut: only the XMP block is read; the edit-data blocks of Canon's
-/// Digital Photo Professional are not decoded
-fn vrd<R: Read + Seek>(walk: &mut Walk<'_, R>, size: u64, output: &mut Metadata) {
-    const SIGNATURE: &[u8] = b"CANON OPTIONAL DATA\0";
+/// A CanonVRD trailer (`ProcessCanonVRD`): the record its 0x40-byte footer
+/// at the end of the file sizes.
+fn vrd<R: Read + Seek>(walk: &mut Walk<'_, R>, size: u64, unknown: bool, output: &mut Metadata) {
     let Some(footer) = size.checked_sub(0x40).and_then(|at| walk.read(at, 0x40)) else {
         return;
     };
-    if !footer.starts_with(SIGNATURE) {
-        return;
-    }
-    let length = u64::from(ByteOrder::Big.u32(&footer[20..]));
-    let Some(start) = size.checked_sub(length + 0x5c) else {
+    let Some(length) = canonvrd::record_size(&footer).map(|length| length as u64) else {
         return;
     };
-    if walk.read(start, 20).as_deref() != Some(SIGNATURE) {
+    let Some(start) = size.checked_sub(length) else {
         output.diagnostics.push(Diagnostic {
             location: None,
-            offset: start,
+            offset: 0,
             message: "Bad CanonVRD trailer".into(),
         });
         return;
-    }
-    let (mut at, end) = (start + 0x1c, start + 0x1c + length);
-    while at + 8 <= end {
-        let Some(head) = walk.read(at, 8) else {
-            return;
-        };
-        let (kind, length) = (
-            ByteOrder::Big.u32(&head),
-            u64::from(ByteOrder::Big.u32(&head[4..])),
-        );
-        if kind == 0xffff_00f6
-            && let Some(data) = walk.read(at + 8, length)
-        {
-            let warnings = xmp::extract(&data, output);
-            output
-                .diagnostics
-                .extend(warnings.into_iter().map(|message| Diagnostic {
-                    location: None,
-                    offset: at,
-                    message,
-                }));
-        }
-        at += 8 + length;
+    };
+    if let Some(record) = walk.read(start, length) {
+        canonvrd::record(&record, start, unknown, output);
     }
 }
 

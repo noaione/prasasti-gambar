@@ -2,9 +2,9 @@
 
 use super::detect::Table;
 use super::{
-    Layout, Parent, Tags, apple, canon, canonraw, casio, flir, fujifilm, ge, jvc, kodak, minolta,
-    minoltaraw, motorola, nikon, olympus, panasonic, pentax, phaseone, ricoh, samsung, sanyo,
-    sigma, sony,
+    Layout, Parent, Tags, apple, canon, canonraw, canonvrd, casio, flir, fujifilm, ge, jvc, kodak,
+    minolta, minoltaraw, motorola, nikon, olympus, panasonic, pentax, phaseone, ricoh, samsung,
+    sanyo, sigma, sony,
 };
 use crate::Metadata;
 
@@ -196,6 +196,14 @@ pub(super) fn read(
             layout,
             model,
             &mut Tags::new(output, "MinoltaRaw", &parent.make, unknown),
+        ),
+        Table::CanonVRDEdit | Table::CanonVRDEdit4 | Table::CanonVRDDR4 => canonvrd::read(
+            table,
+            data,
+            at,
+            layout,
+            model,
+            &mut Tags::new(output, "CanonVRD", &parent.make, unknown),
         ),
         // shortcut: vendors without a folder are detected and skipped
         _ => {}

@@ -693,8 +693,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   composite joins the deferred optics composites. MRW writes are refused.
 - Canon CRW reads match (`src/formats/crw.rs`): the CIFF heap walk passes
   its records to a generated `canonraw` vendor (a `ciff` kind that reads
-  records like IFD entries and borrows the Canon ports), and the XMP block
-  of the CanonVRD trailer is read. The generator now ports CanonEv, reads
+  records like IFD entries and borrows the Canon ports), and the CanonVRD
+  trailer is read in full (see the VRD entry below). The generator now ports CanonEv, reads
   a sizeless binary `string` to the end of its block, and gives the CIFF
   `DIR_NAME` condition. Aperture, ShutterSpeed and ImageSize also come
   from maker-note tags, as the reference takes them from any group. CRW
@@ -717,6 +717,16 @@ conformance diff needs, so milestone 3 is built in three layers:
   MakerNotes. Both preview payloads are compared byte for byte, with the
   warning from the same-name dummy MakerNote preview excluded. Writes are
   deferred because resizing EXIF moves a MakerNote-referenced preview.
+- Canon VRD and DR4 recipe files read as the reference
+  ([formats/canon_vrd.rs](../src/formats/canon_vrd.rs),
+  [makernotes/canonvrd](../src/makernotes/canonvrd/mod.rs)). The generated
+  `canonvrd` vendor has CanonVRD as its family 0 group (`Group::CanonVrd`,
+  set on `Tags`), an `edit` table kind for ProcessEditData's sections and a
+  `dr4` kind for the DR4 directory, its flags read as `id.n` tags. Binary
+  tables take `var_int16u` values, member-sized hooks
+  (`$varSize += $$self{DLODataLength} + 0x16`) and member counts, and a
+  Hook now runs only when its tag's Condition holds. Prints take `%g` and
+  `%+.Nf`.
 - The [34 native RAW captures](deferred.md#6-native-raw-conformance) are
   compared with `--with-native-raw`; 30 files match in both modes.
 - Composites follow the reference's build passes

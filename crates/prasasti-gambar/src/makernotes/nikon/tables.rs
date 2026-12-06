@@ -5693,7 +5693,14 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptCenterWeighted", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptCenterWeighted", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptMatrixMetering
     if let Some(v) = r.u8(8).map(|v| (v & 240) >> 4) {
@@ -5702,7 +5709,14 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptMatrixMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptMatrixMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
@@ -5711,7 +5725,14 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptSpotMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptSpotMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // MultiSelectorShootMode
     if let Some(v) = r.u8(9).map(|v| (v & 192) >> 6) {
@@ -6186,7 +6207,14 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptMatrixMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptMatrixMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(9).map(|v| (v & 240) >> 4) {
@@ -6195,7 +6223,14 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptCenterWeighted", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptCenterWeighted", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(9).map(|v| v & 15) {
@@ -6204,7 +6239,14 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptSpotMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptSpotMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // MultiSelectorShootMode
     if let Some(v) = r.u8(10).map(|v| (v & 192) >> 6) {
@@ -6649,7 +6691,8 @@ pub(super) fn nikon_custom_settings_d40(r: Block, _cx: &mut Context, out: &mut T
     // FlashLevel
     if let Some(v) = r.i8(9) {
         let value = v as f64 / 6.0;
-        out.add("FlashLevel", v).set_value(value);
+        let printed = format!("{:+.1}", value);
+        out.add("FlashLevel", v).set_value(value).set_print(printed);
     }
     // FocusModeSetting
     if let Some(v) = r.u8(10).map(|v| (v & 192) >> 6) {
@@ -7107,7 +7150,14 @@ pub(super) fn nikon_custom_settings_d610(r: Block, _cx: &mut Context, out: &mut 
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptMatrixMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptMatrixMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(8).map(|v| (v & 240) >> 4) {
@@ -7116,7 +7166,14 @@ pub(super) fn nikon_custom_settings_d610(r: Block, _cx: &mut Context, out: &mut 
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptCenterWeighted", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptCenterWeighted", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(8).map(|v| v & 15) {
@@ -7125,7 +7182,14 @@ pub(super) fn nikon_custom_settings_d610(r: Block, _cx: &mut Context, out: &mut 
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptSpotMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptSpotMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ShutterReleaseButtonAE-L
     if let Some(v) = r.u8(17).map(|v| (v & 2) >> 1) {
@@ -7276,7 +7340,14 @@ pub(super) fn nikon_custom_settings_d700(r: Block, cx: &mut Context, out: &mut T
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptMatrixMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptMatrixMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(6).map(|v| v & 15) {
@@ -7285,7 +7356,14 @@ pub(super) fn nikon_custom_settings_d700(r: Block, cx: &mut Context, out: &mut T
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptSpotMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptSpotMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // ShutterReleaseButtonAE-L
     if let Some(v) = r.u8(7).map(|v| (v & 128) >> 7) {
@@ -8463,7 +8541,14 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptMatrixMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptMatrixMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptCenterWeighted
     if let Some(v) = r.u8(9).map(|v| (v & 240) >> 4) {
@@ -8472,7 +8557,14 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptCenterWeighted", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptCenterWeighted", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // FineTuneOptSpotMetering
     if let Some(v) = r.u8(9).map(|v| v & 15) {
@@ -8481,7 +8573,14 @@ pub(super) fn nikon_custom_settings_d90(r: Block, _cx: &mut Context, out: &mut T
         } else {
             v as f64
         }) / 6.0;
-        out.add("FineTuneOptSpotMetering", v).set_value(value);
+        let printed = if value != 0.0 {
+            format!("{:+.2}", value)
+        } else {
+            perl(0.0)
+        };
+        out.add("FineTuneOptSpotMetering", v)
+            .set_value(value)
+            .set_print(printed);
     }
     // CLModeShootingSpeed
     if let Some(v) = r.u8(11).map(|v| v & 7) {

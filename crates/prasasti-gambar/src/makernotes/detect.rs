@@ -77,6 +77,9 @@ pub(crate) enum Table {
     MinoltaRawPRD,
     MinoltaRawWBG,
     MinoltaRawRIF,
+    CanonVRDEdit,
+    CanonVRDEdit4,
+    CanonVRDDR4,
 }
 
 /// The first entry of the reference's list whose condition holds.

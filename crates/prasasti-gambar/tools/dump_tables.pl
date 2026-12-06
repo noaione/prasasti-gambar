@@ -61,6 +61,9 @@ sub tag_info {
     my ($info) = @_;
     return { name => "$info" } unless ref $info eq 'HASH';
     my %out = (name => $$info{Name});
+    # ProcessEditData's section size: a number, 0 for a leading int32u size,
+    # or undefined for the rest of the record
+    $out{size} = defined $$info{Size} ? "$$info{Size}" : 'rest' if exists $$info{Size};
     for my $key (qw(Format Count Condition Writable Groups Unknown Hidden
                     Binary Flags Priority Avoid Permanent List Mask BitShift NotIFD IsOffset
                     DataMember PrintHex Hook RawConvInv ValueConvInv PrintConvInv BitsPerWord Notes)) {

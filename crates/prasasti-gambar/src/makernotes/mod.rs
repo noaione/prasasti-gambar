@@ -5,6 +5,7 @@
 mod apple;
 mod canon;
 mod canonraw;
+pub(crate) mod canonvrd;
 mod casio;
 mod convert;
 pub(crate) use convert::print_fraction;
@@ -1068,6 +1069,8 @@ pub(super) struct Tags<'a> {
     output: &'a mut Metadata,
     first: usize,
     group: &'static str,
+    /// The family 0 group of the tags added: MakerNotes but for CanonVRD.
+    family: Group,
     pub make: &'a str,
     pub unknown: bool,
     /// Tags whose value the reference divides by a later member at output.
@@ -1129,6 +1132,7 @@ impl<'a> Tags<'a> {
             output,
             first,
             group,
+            family: Group::MakerNotes,
             make,
             unknown,
             late: Vec::new(),
@@ -1136,7 +1140,7 @@ impl<'a> Tags<'a> {
     }
 
     pub fn add(&mut self, name: &str, raw: impl Into<Value>) -> &mut Tag {
-        let mut tag = Tag::new(Group::MakerNotes, name, printable(raw.into()));
+        let mut tag = Tag::new(self.family, name, printable(raw.into()));
         tag.location = Some(self.group.into());
         self.output.tags.push(tag);
         self.output.tags.last_mut().expect("just pushed")
@@ -1156,6 +1160,15 @@ impl<'a> Tags<'a> {
             self.output,
             self.unknown,
         );
+    }
+
+    /// A warning the reference gives while reading the note.
+    pub fn warn(&mut self, message: &str) {
+        self.output.diagnostics.push(crate::Diagnostic {
+            location: None,
+            offset: 0,
+            message: message.into(),
+        });
     }
 
     /// An entry without a known tag, listed only when unknown tags are asked for.

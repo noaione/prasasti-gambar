@@ -52,6 +52,8 @@ VENDORS = {
     "canonraw": ["CanonRaw::Main"],
     # not maker notes: the segments of a Minolta MRW file
     "minoltaraw": ["MinoltaRaw::PRD", "MinoltaRaw::WBG", "MinoltaRaw::RIF"],
+    # not maker notes: Canon DPP recipe data in VRD and DR4 files and trailers
+    "canonvrd": ["CanonVRD::Edit", "CanonVRD::Edit4", "CanonVRD::DR4"],
 }
 DETECT = "Image::ExifTool::MakerNotes::Main"
 # the tags whose lookup the LensID composite reads, with every alternative
@@ -137,6 +139,27 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    # CanonVRD: tone curve points, the RGGB levels after their count, the
+    # version digits, and the gamma values as stops
+    "Image::ExifTool::CanonVRD::ToneCurvePrint($val)": (
+        "tone_curve_points(&$V)",
+        "text",
+    ),
+    r"$val =~ s/^\d+ //; $val": ("after_first_word(&$V)", "text"),
+    r"$val =~ s/^(\d)(\d*)(\d)$/$1.$2.$3/; $val": ("dotted_version($V)", "text"),
+    "length($val) == 2 ? undef : $val": ("$V.len() != 2", "filter"),
+    "return 0 if $val <= 0; $val = log($val / 4.6875) / log(2) + 1; return abs($val) > 1e-10 ? $val : 0;": (
+        "gamma_stops($N, 1.0, 0.0)",
+        "num",
+    ),
+    "return $val if $val <= 0; $val = log($val / 4.6875) / log(2) - 11.77109325169954; return abs($val) > 1e-10 ? $val : 0;": (
+        "gamma_stops($N, -11.77109325169954, $N)",
+        "num",
+    ),
+    "return $val if $val <= 0; $val = log($val / 4.6875) / log(2) - 8; return abs($val) > 1e-10 ? $val : 0;": (
+        "gamma_stops($N, -8.0, $N)",
+        "num",
+    ),
     "$val=~s/ .*//; $val": ("first_number(&$V)", "num"),
     r'$val =~ /\d/ ? "$val C" : $val': (
         '{ let shown = $V.to_string(); if shown.bytes().any(|byte| byte.is_ascii_digit()) { format!("{shown} C") } else { shown } }',
@@ -1019,11 +1042,16 @@ def split_ternary(source: str) -> tuple[str, str, str] | None:
 def printf(spec: str, argument: str) -> tuple[str, str] | None:
     """A Perl `%` conversion of an f64 expression as a Rust placeholder
     and its argument."""
-    m = re.fullmatch(r"%(\d*)(?:\.(\d+))?([dfx])", spec)
+    m = re.fullmatch(r"%(\+?)(\d*)(?:\.(\d+))?([dfgx])", spec)
     if m is None:
         return None
-    width, precision, kind = m[1], m[2], m[3]
-    align = f">{width}" if width else ""
+    sign, width, precision, kind = m[1], m[2], m[3], m[4]
+    if sign and (kind not in "fd" or width or (kind == "d" and precision)):
+        return None
+    align = f">{width}" if width else sign
+    if kind == "g" and not width:
+        # C's %g: six significant digits unless a precision is given
+        return "{}", f"crate::number::general({argument}, {precision or 6})"
     if kind == "f":
         return f"{{:{align}.{precision or 6}}}", argument
     if (m := re.fullmatch(r"\(?\((.+)\) as f64\)?", argument)) and balanced(m[1]):
@@ -1072,14 +1100,16 @@ def print_text(source: str, var: str, kind: str) -> str | None:
     if source == "Image::ExifTool::Exif::PrintFNumber($val)":
         return f"print_fnumber({number_of})"
     m = re.fullmatch(r'sprintf\( ?"([^"$@\\]*)" ?, ?(.+)\)', source)
+    # the same call without parentheses
+    m = m or re.fullmatch(r'sprintf "([^"$@\\]*)" ?, ?(.+)', source)
     if m is None:
         expression = arithmetic(source, number_of)
         return expression and f"perl({expression})"
-    fields = re.findall(r"%(?!%)\d*(?:\.\d+)?[a-zA-Z]", m[1])
+    fields = re.findall(r"%(?!%)\+?\d*(?:\.\d+)?[a-zA-Z]", m[1])
     arguments = [arithmetic(part, number_of) for part in split_arguments(m[2])]
     if not fields or len(fields) != len(arguments) or None in arguments:
         return None
-    pieces = re.split(r"%(?!%)\d*(?:\.\d+)?[a-zA-Z]", m[1])
+    pieces = re.split(r"%(?!%)\+?\d*(?:\.\d+)?[a-zA-Z]", m[1])
     template, values = "", []
     for index, spec in enumerate(fields):
         converted = printf(spec, arguments[index])
@@ -1210,6 +1240,10 @@ def process(table: dict[str, Any]) -> str | None:
         return "phaseone"
     if proc.endswith("CanonRaw::ProcessCanonRaw"):
         return "ciff"
+    if proc.endswith("CanonVRD::ProcessDR4"):
+        return "dr4"
+    if proc.endswith("CanonVRD::ProcessEditData"):
+        return "edit"
     return None
 
 
@@ -1393,10 +1427,12 @@ class Generator:
     def __init__(self, vendor: str, tables: dict[str, Any], roots: list[str]) -> None:
         self.vendor = vendor
         self.roots = roots
+        # the tables of the roots' family 0 group, as CanonVRD's own
+        family = tables[roots[0]].get("groups", {}).get("0", "MakerNotes")
         self.tables = {
             name: table
             for name, table in tables.items()
-            if table.get("groups", {}).get("0", "MakerNotes") == "MakerNotes"
+            if table.get("groups", {}).get("0", "MakerNotes") == family
         }
         self.skipped = set(tables) - set(self.tables)
         self.group = tables[roots[0]]["groups"]["1"]
@@ -2136,6 +2172,8 @@ class Generator:
             return f"r.len().saturating_sub({offset})"
         if m := re.fullmatch(r"\$val\{(\d+)\}", expression):
             return f"usize::try_from(v{m[1]}).unwrap_or(0)"
+        if m := re.fullmatch(r"\$\$self\{(\w+)\}", expression):
+            return f"cx.state.{snake(m[1])} as usize"
         if m := re.fullmatch(
             r"int\(\(\$val\{(\d+)\}\+15\)/16\)(?:\+(\d+))?", expression
         ):
@@ -2499,6 +2537,22 @@ class Generator:
                     f"{offset}_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)"
                 )
             infos = table["tags"][tag_id]
+            if infos[0].get("format") == "var_int16u":
+                # an int16u size, then that many bytes; later tags move by
+                # the size, as $varSize does
+                info = infos[0]
+                if not shifted:
+                    lines.insert(0, "let mut var_size: isize = 0;")
+                shifted = True
+                body = self.tag(info, Value("v", "bytes"), raw_value("v", "bytes"))
+                lines += [
+                    f"// {info['name']}",
+                    f"let at = {offset};",
+                    "let size = r.u16(at).map_or(0, |n| n as usize + 2).min(r.len().saturating_sub(at));",
+                    *collapse("let Some(v) = r.bytes(at, size)", body),
+                    "var_size += size as isize - 2;",
+                ]
+                continue
             if tag_id in referenced:
                 reader = FORMATS[
                     re.match(r"\w+", infos[0].get("format") or default)[0]
@@ -2518,6 +2572,14 @@ class Generator:
                 lines += [f"// {', '.join(info['name'] for info in infos)}", *body]
             for info in infos:
                 if (hook := info.get("hook")) and (shift := self.hook(hook)):
+                    # the reference runs a Hook only for a tag whose Condition holds
+                    condition = self.condition(
+                        info.get("condition"), f"r.rest({offset}).data()", "1"
+                    )
+                    if condition == "false":
+                        continue
+                    if condition != "true":
+                        shift = f"if {condition} {{ {shift} }}"
                     if not shifted:
                         lines.insert(0, "let mut var_size: isize = 0;")
                     shifted = True
@@ -2535,6 +2597,13 @@ class Generator:
     def hook(self, code: str) -> str | None:
         """A Hook of the form `$varSize += N if condition`, as a statement
         run after its tag is read; other hooks are noted."""
+        # a size a stored member gives, as CanonVRD's DLO data
+        if m := re.fullmatch(
+            r"\$varSize ([+-])= \$\$self\{(\w+)\}(?: ?\+ ?(0x[0-9a-fA-F]+|\d+))?",
+            squash(code),
+        ):
+            extra = f" + {int(m[3], 0)}" if m[3] else ""
+            return f"var_size {m[1]}= cx.state.{snake(m[2])} as isize{extra};"
         m = re.fullmatch(r"\$varSize ([+-])= (\d+) if (.+)", squash(code))
         # shortcut: only camera-name conditions; CanonFirm needs FindFirmVer
         # and FirmwareVersion string comparisons, port them with those
@@ -2821,6 +2890,129 @@ class Generator:
             ]
         )
 
+    def edit(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessEditData: records of an int32u size and
+        data, of which the first holds sections read in turn, each of a fixed
+        size, of a leading int32u size, or of the rest of the record."""
+        lines = [
+            f"@signature {self.names[name]}",
+            "let Some(data) = first_edit_record(&r, out) else { return };",
+            "let mut start = 0;" if len(table["tags"]) > 1 else "let start = 0;",
+        ]
+        for index in sorted(table["tags"], key=int):
+            info = table["tags"][index][0]
+            size = info.get("size", "rest")
+            lines.append(f"// {info['name']}")
+            if size == "rest":
+                lines.append("let size = data.len() - start;")
+            elif size == "0":
+                lines += [
+                    "let Some(size) = Block::new(data, r.order).u32(start).and_then(|size| usize::try_from(size).ok()) else { return };",
+                    "start += 4;",
+                    "let size = size.min(data.len().saturating_sub(start));",
+                ]
+            else:
+                lines.append(
+                    f"let size = {int(size, 0)}.min(data.len().saturating_sub(start));"
+                )
+            call = self.call(
+                info["subdirectory"]["TagTable"],
+                "Block::new(&data[start..start + size], r.order)",
+            )
+            lines += collapse("size > 0", call)
+            lines.append("start += size;")
+        # the last section's end is not read
+        lines.pop()
+        return "\n".join([*lines, "}\n"])
+
+    def dr4(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessDR4: a 32-byte header (its byte order, then
+        the entry count at 28), then 28-byte entries of a tag ID, a format,
+        three flags, an offset and a size. Flag `n` of tag `id` is the tag
+        `id.n`."""
+        arms, flags = [], []
+        for tag_id, infos in sorted(table["tags"].items()):
+            info = infos[0]
+            sub = (info.get("subdirectory") or {}).get("TagTable")
+            if tag_id == "header":
+                continue
+            if m := re.fullmatch(r"0x([0-9a-f]+)\.(\d)", tag_id):
+                body = collapse(
+                    "let Some(v) = int(&flag)", self.tag(info, Value("v", "int"), "v")
+                )
+                flags.append(f"(0x{m[1]}, {m[2]}) => {{\n" + "\n".join(body) + "\n}")
+                continue
+            if sub:
+                body = self.call(sub, "r")
+            elif info.get("binary"):
+                body = self.tag(
+                    info, Value("r.data()", "bytes"), raw_value("r.data()", "bytes")
+                )
+            else:
+                printconv = info.get("printconv") or {}
+                code = printconv.get("code", "") if isinstance(printconv, dict) else ""
+                if "map" in printconv:
+                    body = collapse(
+                        "let Some(v) = int(&value)",
+                        self.tag(info, Value("v", "int"), "v"),
+                    )
+                elif "=~" in code:
+                    body = [
+                        "let v = value.to_string();",
+                        *self.tag(info, Value("v", "text"), "v.as_str()"),
+                    ]
+                elif code or info.get("valueconv"):
+                    body = collapse(
+                        "let Some(v) = value.as_f64()",
+                        self.tag(info, Value("v", "num"), "v"),
+                    )
+                else:
+                    body = self.tag(info, Value("value", "value"), "value")
+            if body:
+                arms.append(f"0x{int(tag_id):x} => {{\n" + "\n".join(body) + "\n}")
+        header = table["tags"]["header"][0]["subdirectory"]["TagTable"]
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "let data = r.data();",
+                'let order = match data.get(..2) { Some(b"II") => ByteOrder::Little, Some(b"MM") => ByteOrder::Big, _ => {',
+                'out.warn("Invalid DR4 directory");',
+                "return;",
+                "} };",
+                "if data.len() < 32 {",
+                'out.warn("Invalid DR4 directory");',
+                "return;",
+                "}",
+                "let note = Block::new(data, order);",
+                *self.call(header, "Block::new(&data[..32], order)"),
+                "let Some(count) = note.u32(28).and_then(|count| usize::try_from(count).ok()) else { return };",
+                "if count.checked_mul(28).and_then(|size| size.checked_add(36)).is_none_or(|end| end > data.len()) {",
+                'out.warn("Invalid DR4 directory");',
+                "return;",
+                "}",
+                "for index in 0..count {",
+                "let entry = 36 + 28 * index;",
+                "let (Some(id), Some(format), Some(offset), Some(size)) = (note.u32(entry), note.u32(entry + 4), note.u32(entry + 20), note.u32(entry + 24)) else { break };",
+                "let (offset, size) = (offset as usize, size as usize);",
+                "if offset.saturating_add(size) >= data.len() { continue; }",
+                "let r = Block::new(&data[offset..offset + size], order);",
+                "let value = dr4_value(r.data(), u32::try_from(format).unwrap_or(0), order);",
+                "match id {",
+                *arms,
+                "_ => {}",
+                "}",
+                "for flag_index in 0..3 {",
+                "let flag = Value::from(note.u32(entry + 8 + 4 * flag_index).unwrap_or(0));",
+                "match (id, flag_index) {",
+                *flags,
+                "_ => {}",
+                "}",
+                "}",
+                "}",
+                "}\n",
+            ]
+        )
+
     def uses(self, code: str) -> list[str]:
         """`use` lines for the hand-written ports and types the code calls."""
         called = lambda names: [
@@ -2882,6 +3074,10 @@ class Generator:
                     functions.append(self.capture(name, table))
                 case "phaseone":
                     functions.append(self.phaseone(name, table))
+                case "dr4":
+                    functions.append(self.dr4(name, table))
+                case "edit":
+                    functions.append(self.edit(name, table))
         functions = reachable(functions, [self.names[root] for root in self.roots])
         # a value is kept only when a reachable condition reads it
         code = "\n".join(functions)
@@ -2939,7 +3135,7 @@ class Generator:
         numbers = [
             name
             for name in ("general", "perl")
-            if re.search(rf"\b{name}\(", code + "".join(lookups))
+            if re.search(rf"(?<![:\w]){name}\(", code + "".join(lookups))
         ]
         types = {
             "pentax_date": "Option<u32>",

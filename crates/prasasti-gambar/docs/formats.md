@@ -97,7 +97,8 @@ write/strip attempts.
 | Format | FileType / Extensions | Notes |
 | --- | --- | --- |
 | Canon CR3 | `CR3` | ISO BMFF Canon `CMT1`–`CMT4` EXIF/GPS/MakerNotes, `CNOP`, `THMB` preview, XMP |
-| Canon CIFF | `CRW` | CIFF records, Canon MakerNotes, `CanonVRD` XMP trailer, composite fallbacks |
+| Canon CIFF | `CRW` | CIFF records, Canon MakerNotes, `CanonVRD` trailer, composite fallbacks |
+| Canon DPP recipes | `VRD`, `DR4` | CanonVRD edit data (Ver1, StampTool, Ver2, DLO), DR4 directories, IHL previews and XMP; read-only for now |
 | FujiFilm RAF | `RAF` | RAF header, raw image directories, embedded JPEG preview and EXIF |
 | Minolta MRW | `MRW` | Segment readers (`PRD`, `TTW`, `WBG`, `RIF`), EXIF and Minolta MakerNotes |
 | Sigma X3F | `X3F` | Foveon header, property list, preview directory metadata |

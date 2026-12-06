@@ -79,6 +79,8 @@ pub enum Group {
     Raf,
     Flir,
     Lytro,
+    /// Canon DPP recipe data; `Tag::location` names `CanonVRD` or `CanonDR4`.
+    CanonVrd,
     SigmaRaw,
     /// Uncommon JPEG APP segments, each its own family 1 group.
     Avi1,
@@ -167,6 +169,7 @@ impl Group {
             Self::Raf => "RAF",
             Self::Flir => "FLIR",
             Self::Lytro => "Lytro",
+            Self::CanonVrd => "CanonVRD",
             Self::SigmaRaw => "SigmaRaw",
             Self::Avi1 => "AVI1",
             Self::Ocad => "Ocad",
@@ -746,7 +749,7 @@ fn group_bucket(tag: &Tag) -> u8 {
         // the reference reads Ducky at priority zero
         Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
         // EXIF tags of the same name win over the maker note's
-        Group::MakerNotes => 2,
+        Group::MakerNotes | Group::CanonVrd => 2,
         // the reference reads these at priority zero, so the first one found wins
         Group::Ifd1 | Group::SubIfd | Group::Photoshop | Group::SigmaRaw => 3,
         Group::IccProfile

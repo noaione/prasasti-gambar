@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, dicom, fits, fpf, fpx, imaging_xml, itc, kyocera, lytro, miff, mrc, mrw, openexr,
-    photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
+    canon_vrd, cr3, crw, dicom, fits, fpf, fpx, imaging_xml, itc, kyocera, lytro, miff, mrc, mrw,
+    openexr, photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -37,6 +37,8 @@ pub(crate) enum Format {
     Qtif,
     Fpx,
     Fpf,
+    Vrd,
+    Dr4,
     Lytro,
     Dicom(dicom::Header),
     Fits,
@@ -118,6 +120,12 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if fpf::detect(head) {
         return Some(Format::Fpf);
+    }
+    if canon_vrd::detect_vrd(head) {
+        return Some(Format::Vrd);
+    }
+    if canon_vrd::detect_dr4(head) {
+        return Some(Format::Dr4);
     }
     if lytro::detect(head) {
         return Some(Format::Lytro);
@@ -208,6 +216,8 @@ pub(crate) fn read(
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,
         Format::Fpf => fpf::read(input, &mut budget)?,
+        Format::Vrd => canon_vrd::read_vrd(input, options, &mut budget)?,
+        Format::Dr4 => canon_vrd::read_dr4(input, options, &mut budget)?,
         Format::Lytro => lytro::read(input, &mut budget)?,
         Format::Dicom(header) => dicom::read(input, header, options)?,
         Format::Fits => fits::read(input, options)?,

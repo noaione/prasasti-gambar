@@ -390,6 +390,8 @@ def file_kind(filename: str) -> tuple[str, str]:
         "onp": ("ONP", "ONP"),
         "pfm": ("PFM", "PFM"),
         "fpf": ("FPF", "FPF"),
+        "vrd": ("VRD", "VRD"),
+        "dr4": ("DR4", "DR4"),
         "lfp": ("LFP", "LFP"),
     }.get(suffix, ("JPG", "JPEG"))
 
@@ -1100,6 +1102,18 @@ def scenarios() -> list[Scenario]:
                 exclude=(),
                 metadata="FPF",
             )
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_read(
+                f"canon-{kind}-{mode}",
+                f"CanonVRD.{kind}",
+                f"jpeg-grouped-{mode}",
+                include=("File:", "CanonVRD:", "XMP"),
+                exclude=(),
+                metadata=kind.upper(),
+            )
+            for kind in ("vrd", "dr4")
             for mode in ("numeric", "display")
         ],
         scenario_edit(
