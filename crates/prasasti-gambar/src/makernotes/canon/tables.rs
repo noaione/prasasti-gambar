@@ -4391,7 +4391,9 @@ pub(super) fn camera_info_power_shot2(r: Block, cx: &mut Context, out: &mut Tags
 
 pub(super) fn camera_info_r100(r: Block, _cx: &mut Context, out: &mut Tags) {
     // ShutterCount
-    if let Some(v) = r.u32(2767) {
+    if let Some(v) = r.u32(2767)
+        && (!((v as f64) == 0.0 || (v as f64) == 65535.0 || (v as f64) == 4294967295.0))
+    {
         out.add("ShutterCount", v).set_priority(0);
     }
 }
@@ -4408,7 +4410,9 @@ pub(super) fn camera_info_r3(r: Block, _cx: &mut Context, out: &mut Tags) {
         .set_priority(0);
     }
     // ShutterCount
-    if let Some(v) = r.u32(4009) {
+    if let Some(v) = r.u32(4009)
+        && (!((v as f64) == 0.0 || (v as f64) == 65535.0 || (v as f64) == 4294967295.0))
+    {
         out.add("ShutterCount", v).set_priority(0);
     }
 }
@@ -4537,7 +4541,9 @@ pub(super) fn camera_info_r7(r: Block, _cx: &mut Context, out: &mut Tags) {
         .set_priority(0);
     }
     // ShutterCount
-    if let Some(v) = r.u32(3219) {
+    if let Some(v) = r.u32(3219)
+        && (!((v as f64) == 0.0 || (v as f64) == 65535.0 || (v as f64) == 4294967295.0))
+    {
         out.add("ShutterCount", v).set_priority(0);
     }
 }
@@ -7358,7 +7364,9 @@ pub(super) fn color_data3(r: Block, _cx: &mut Context, out: &mut Tags) {
         out.add("FlashBatteryLevel", v).set_print(printed);
     }
     // ColorTempFlashData
-    if let Some(v) = r.i16(1172) {
+    if let Some(v) = r.i16(1172)
+        && (!((v as f64) < 2000.0 || (v as f64) > 12000.0))
+    {
         out.add("ColorTempFlashData", v);
     }
     // MeasuredRGGBData

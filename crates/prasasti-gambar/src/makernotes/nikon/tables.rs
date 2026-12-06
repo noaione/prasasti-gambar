@@ -3609,6 +3609,7 @@ pub(super) fn maker_notes0x56(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // BurstFlag
     if let Some(v) = r.u8(4) {
+        cx.state.burst_flag = v as f64;
         out.add("BurstFlag", v);
     }
     // BurstStartSlotNumber
@@ -4093,17 +4094,19 @@ pub(super) fn scan(e: &Entry, cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn shot_info(r: Block, cx: &mut Context, out: &mut Tags) {
     // ShotInfoVersion
-    if let Some(v) = r.text(0, 4) {
+    if let Some(v) = r.text(0, 4)
+        && BYTES_67.is_match(v.as_bytes())
+    {
         out.add("ShotInfoVersion", v.as_str());
     }
     // FirmwareVersion
     if let Some(v) = r.text(4, 5)
-        && BYTES_67.is_match(v.as_bytes())
+        && BYTES_68.is_match(v.as_bytes())
     {
         out.add("FirmwareVersion", v.as_str());
     }
     // DistortionControl
-    if MODEL_68.is_match(cx.model)
+    if MODEL_69.is_match(cx.model)
         && let Some(v) = r.u8(16)
     {
         let printed = label(flash_commander_mode(v), v);
@@ -4320,13 +4323,13 @@ pub(super) fn shot_info_d3b(r: Block, cx: &mut Context, out: &mut Tags) {
             .set_print(printed.to_string());
     }
     // ShutterCount
-    if MODEL_69.is_match(&cx.state.firmware_version_text)
+    if MODEL_70.is_match(&cx.state.firmware_version_text)
         && let Some(v) = r.u32(637)
     {
         out.add("ShutterCount", v).set_priority(0);
     }
     // ShutterCount
-    if MODEL_70.is_match(&cx.state.firmware_version_text)
+    if MODEL_71.is_match(&cx.state.firmware_version_text)
         && let Some(v) = r.u32(639)
     {
         out.add("ShutterCount", v).set_priority(0);
@@ -4412,13 +4415,13 @@ pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ReleaseMode", v).set_print(printed);
     }
     // CustomSettingsD4S
-    if MODEL_71.is_match(&cx.state.firmware_version_text) {
+    if MODEL_72.is_match(&cx.state.firmware_version_text) {
         out.with_group("NikonCustom", |out| {
             nikon_custom_settings_d4(r.rest(6301), cx, out);
         });
     }
     // MultiSelectorLiveViewMode
-    if !MODEL_71.is_match(&cx.state.firmware_version_text)
+    if !MODEL_72.is_match(&cx.state.firmware_version_text)
         && let Some(v) = r.u8(6338).map(|v| (v & 192) >> 6)
     {
         let printed = label(multi_selector_live_view_mode(v), v);
@@ -4435,7 +4438,7 @@ pub(super) fn shot_info_d4_s(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ISOAutoHiLimit", v).set_print(printed);
     }
     // CustomSettingsD4S
-    if !MODEL_71.is_match(&cx.state.firmware_version_text) {
+    if !MODEL_72.is_match(&cx.state.firmware_version_text) {
         out.with_group("NikonCustom", |out| {
             nikon_custom_settings_d4(r.rest(6461), cx, out);
         });
@@ -4742,7 +4745,7 @@ pub(super) fn type2(e: &Entry, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn unknown_info(r: Block, _cx: &mut Context, out: &mut Tags) {
     // UnknownInfoVersion
-    if BYTES_75.is_match(r.rest(0).data())
+    if BYTES_76.is_match(r.rest(0).data())
         && let Some(v) = r.bytes(0, 4)
         && out.unknown
     {
@@ -4755,7 +4758,7 @@ pub(super) fn unknown_info(r: Block, _cx: &mut Context, out: &mut Tags) {
 
 pub(super) fn unknown_info2(r: Block, _cx: &mut Context, out: &mut Tags) {
     // UnknownInfo2Version
-    if BYTES_75.is_match(r.rest(0).data())
+    if BYTES_76.is_match(r.rest(0).data())
         && let Some(v) = r.bytes(0, 4)
         && out.unknown
     {
@@ -4780,7 +4783,7 @@ pub(super) fn vr_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("VibrationReduction", v).set_print(printed);
     }
     // VRMode, VRMode
-    if MODEL_76.is_match(cx.model) || MODEL_77.is_match(cx.model) {
+    if MODEL_77.is_match(cx.model) || MODEL_78.is_match(cx.model) {
         if let Some(v) = r.u8(6) {
             let printed = label(vr_mode_(v), v);
             out.add("VRMode", v).set_print(printed);
@@ -5462,7 +5465,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("DynamicAFArea", v).set_print(printed);
     }
     // FocusTrackingLockOn
-    if !MODEL_78.is_match(cx.model)
+    if !MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(1).map(|v| v & 3)
     {
         let printed = label(focus_tracking_lock_on(v), v);
@@ -5479,7 +5482,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("FocusPointWrap", v).set_print(printed);
     }
     // AFPointIllumination, AFPointIllumination
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(2).map(|v| (v & 96) >> 5) {
             let printed = label(af_point_illumination(v), v);
             out.add("AFPointIllumination", v).set_print(printed);
@@ -5491,63 +5494,63 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // AFPointBrightness
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(2).map(|v| (v & 6) >> 1)
     {
         let printed = label(af_point_brightness(v), v);
         out.add("AFPointBrightness", v).set_print(printed);
     }
     // AFAssist
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(2).map(|v| v & 1)
     {
         let printed = label(flicker_reduction_indicator(v), v);
         out.add("AFAssist", v).set_print(printed);
     }
     // AFOnButton
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(3).map(|v| v & 7)
     {
         let printed = label(af_on_button(v), v);
         out.add("AFOnButton", v).set_print(printed);
     }
     // VerticalAFOnButton
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(3).map(|v| (v & 112) >> 4)
     {
         let printed = label(vertical_af_on_button(v), v);
         out.add("VerticalAFOnButton", v).set_print(printed);
     }
     // AF-OnForMB-D10
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(3).map(|v| (v & 112) >> 4)
     {
         let printed = label(af_on_for_mb_d10(v), v);
         out.add("AF-OnForMB-D10", v).set_print(printed);
     }
     // FocusTrackingLockOn
-    if MODEL_78.is_match(cx.model)
+    if MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(4).map(|v| v & 7)
     {
         let printed = label(focus_tracking_lock_on_(v), v);
         out.add("FocusTrackingLockOn", v).set_print(printed);
     }
     // AssignBktButton
-    if MODEL_78.is_match(cx.model)
+    if MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(4).map(|v| (v & 8) >> 3)
     {
         let printed = label(assign_bkt_button(v), v);
         out.add("AssignBktButton", v).set_print(printed);
     }
     // MultiSelectorLiveView
-    if MODEL_78.is_match(cx.model)
+    if MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(4).map(|v| (v & 192) >> 6)
     {
         let printed = label(multi_selector_live_view(v), v);
         out.add("MultiSelectorLiveView", v).set_print(printed);
     }
     // InitialZoomLiveView
-    if MODEL_78.is_match(cx.model)
+    if MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(4).map(|v| (v & 48) >> 4)
     {
         let printed = label(initial_zoom_live_view(v), v);
@@ -5574,7 +5577,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("EasyExposureCompensation", v).set_print(printed);
     }
     // CenterWeightedAreaSize, CenterWeightedAreaSize
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(7).map(|v| (v & 224) >> 5) {
             let printed = label(center_weighted_area_size(v), v);
             out.add("CenterWeightedAreaSize", v).set_print(printed);
@@ -5618,14 +5621,14 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("MultiSelectorShootMode", v).set_print(printed);
     }
     // MultiSelectorPlaybackMode
-    if !MODEL_78.is_match(cx.model)
+    if !MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(9).map(|v| (v & 48) >> 4)
     {
         let printed = label(multi_selector_playback_mode(v), v);
         out.add("MultiSelectorPlaybackMode", v).set_print(printed);
     }
     // InitialZoomSetting, InitialZoomSetting
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(9).map(|v| (v & 12) >> 2) {
             let printed = label(initial_zoom_setting(v), v);
             out.add("InitialZoomSetting", v).set_print(printed);
@@ -5652,7 +5655,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("CLModeShootingSpeed", v).set_print(printed);
     }
     // CHModeShootingSpeed
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(10).map(|v| (v & 48) >> 4)
     {
         let printed = label(ch_mode_shooting_speed(v), v);
@@ -5668,7 +5671,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("ReverseIndicators", v).set_print(printed);
     }
     // FileNumberSequence, FileNumberSequence
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(12).map(|v| (v & 2) >> 1) {
             let printed = label(flicker_reduction_indicator(v), v);
             out.add("FileNumberSequence", v).set_print(printed);
@@ -5680,35 +5683,35 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // RearDisplay
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(12).map(|v| (v & 128) >> 7)
     {
         let printed = label(rear_display(v), v);
         out.add("RearDisplay", v).set_print(printed);
     }
     // ViewfinderDisplay
-    if MODEL_79.is_match(cx.model)
+    if MODEL_80.is_match(cx.model)
         && let Some(v) = r.u8(12).map(|v| (v & 64) >> 6)
     {
         let printed = label(viewfinder_display(v), v);
         out.add("ViewfinderDisplay", v).set_print(printed);
     }
     // BatteryOrder
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(12).map(|v| (v & 4) >> 2)
     {
         let printed = label(battery_order(v), v);
         out.add("BatteryOrder", v).set_print(printed);
     }
     // MB-D10Batteries
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(12).map(|v| v & 3)
     {
         let printed = label(mb_d10_batteries(v), v);
         out.add("MB-D10Batteries", v).set_print(printed);
     }
     // ScreenTips
-    if MODEL_81.is_match(cx.model)
+    if MODEL_82.is_match(cx.model)
         && let Some(v) = r.u8(12).map(|v| (v & 16) >> 4)
     {
         let printed = label(flicker_reduction_indicator(v), v);
@@ -5725,28 +5728,28 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("ShootingInfoDisplay", v).set_print(printed);
     }
     // GridDisplay
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(13).map(|v| (v & 2) >> 1)
     {
         let printed = label(flash_commander_mode(v), v);
         out.add("GridDisplay", v).set_print(printed);
     }
     // ViewfinderWarning
-    if MODEL_80.is_match(cx.model)
+    if MODEL_81.is_match(cx.model)
         && let Some(v) = r.u8(13).map(|v| v & 1)
     {
         let printed = label(flicker_reduction_indicator(v), v);
         out.add("ViewfinderWarning", v).set_print(printed);
     }
     // MultiSelectorPlaybackMode
-    if MODEL_78.is_match(cx.model)
+    if MODEL_79.is_match(cx.model)
         && let Some(v) = r.u8(13).map(|v| v & 3)
     {
         let printed = label(multi_selector_playback_mode_(v), v);
         out.add("MultiSelectorPlaybackMode", v).set_print(printed);
     }
     // PreviewButton, FuncButton
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(14).map(|v| (v & 248) >> 3) {
             let printed = label(preview_button(v), v);
             out.add("PreviewButton", v).set_print(printed);
@@ -5758,7 +5761,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // PreviewButtonPlusDials, FuncButtonPlusDials
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(14).map(|v| v & 7) {
             let printed = label(preview_button_plus_dials(v), v);
             out.add("PreviewButtonPlusDials", v).set_print(printed);
@@ -5770,7 +5773,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // FuncButton, PreviewButton
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(15).map(|v| (v & 248) >> 3) {
             let printed = label(preview_button(v), v);
             out.add("FuncButton", v).set_print(printed);
@@ -5782,7 +5785,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // FuncButtonPlusDials, PreviewButtonPlusDials
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(15).map(|v| v & 7) {
             let printed = label(func_button_plus_dials_(v), v);
             out.add("FuncButtonPlusDials", v).set_print(printed);
@@ -5794,7 +5797,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // AELockButton, AELockButton
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(16).map(|v| (v & 248) >> 3) {
             let printed = label(ae_lock_button(v), v);
             out.add("AELockButton", v).set_print(printed);
@@ -5806,7 +5809,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // AELockButtonPlusDials, AELockButtonPlusDials
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(16).map(|v| v & 7) {
             let printed = label(preview_button_plus_dials(v), v);
             out.add("AELockButtonPlusDials", v).set_print(printed);
@@ -5868,7 +5871,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("MonitorOffTime", v).set_print(printed);
     }
     // FlashSyncSpeed, FlashSyncSpeed
-    if MODEL_79.is_match(cx.model) {
+    if MODEL_80.is_match(cx.model) {
         if let Some(v) = r.u8(20).map(|v| (v & 224) >> 5) {
             let printed = label(flash_sync_speed(v), v);
             out.add("FlashSyncSpeed", v).set_print(printed);
@@ -5885,7 +5888,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         out.add("FlashShutterSpeed", v).set_print(printed);
     }
     // AutoBracketSet, AutoBracketSet
-    if !MODEL_81.is_match(cx.model) {
+    if !MODEL_82.is_match(cx.model) {
         if let Some(v) = r.u8(21).map(|v| (v & 192) >> 6) {
             let printed = label(auto_bracket_set(v), v);
             out.add("AutoBracketSet", v).set_print(printed);
@@ -5897,7 +5900,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // AutoBracketModeM, AutoBracketModeM
-    if !MODEL_81.is_match(cx.model) {
+    if !MODEL_82.is_match(cx.model) {
         if let Some(v) = r.u8(21).map(|v| (v & 48) >> 4) {
             let printed = label(auto_bracket_mode_m(v), v);
             out.add("AutoBracketModeM", v).set_print(printed);
@@ -5909,7 +5912,7 @@ pub(super) fn nikon_custom_settings_d3(r: Block, cx: &mut Context, out: &mut Tag
         }
     }
     // AutoBracketOrder, AutoBracketOrder
-    if !MODEL_81.is_match(cx.model) {
+    if !MODEL_82.is_match(cx.model) {
         if let Some(v) = r.u8(21).map(|v| (v & 8) >> 3) {
             let printed = label(auto_bracket_order(v), v);
             out.add("AutoBracketOrder", v).set_print(printed);
@@ -6374,28 +6377,28 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
         out.add("SubSelectorPlusDials", v).set_print(printed);
     }
     // MatrixMetering
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(50).map(|v| (v & 128) >> 7)
     {
         let printed = label(matrix_metering(v), v);
         out.add("MatrixMetering", v).set_print(printed);
     }
     // LiveViewButtonOptions
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(50).map(|v| (v & 48) >> 4)
     {
         let printed = label(live_view_button_options(v), v);
         out.add("LiveViewButtonOptions", v).set_print(printed);
     }
     // AFModeRestrictions
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(50).map(|v| v & 3)
     {
         let printed = label(af_mode_restrictions(v), v);
         out.add("AFModeRestrictions", v).set_print(printed);
     }
     // LimitAFAreaModeSelection
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(51).map(|v| (v & 126) >> 1)
     {
         let printed = limit_af_area_mode_selection(v).map_or_else(
@@ -6434,14 +6437,14 @@ pub(super) fn nikon_custom_settings_d4(r: Block, cx: &mut Context, out: &mut Tag
             .set_print(printed);
     }
     // AssignRemoteFnButton
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(54).map(|v| v & 31)
     {
         let printed = label(assign_remote_fn_button(v), v);
         out.add("AssignRemoteFnButton", v).set_print(printed);
     }
     // LensFocusFunctionButtons
-    if MODEL_82.is_match(cx.model)
+    if MODEL_83.is_match(cx.model)
         && let Some(v) = r.u8(55).map(|v| v & 63)
     {
         let printed = label(lens_focus_function_buttons(v), v);
@@ -12654,10 +12657,12 @@ static BYTES_63: LazyLock<regex::bytes::Regex> =
 static BYTES_64: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new("(?s-u)^040[012]").expect("generated pattern"));
 static BYTES_67: LazyLock<regex::bytes::Regex> =
+    LazyLock::new(|| regex::bytes::Regex::new(r#"(?-u)^\d+$"#).expect("generated pattern"));
+static BYTES_68: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?-u)^\d\.\d+.$"#).expect("generated pattern"));
 static BYTES_7: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new("(?s-u)^NRW 0100").expect("generated pattern"));
-static BYTES_75: LazyLock<regex::bytes::Regex> =
+static BYTES_76: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new(r#"(?s-u)^\d{4}"#).expect("generated pattern"));
 static BYTES_8: LazyLock<regex::bytes::Regex> =
     LazyLock::new(|| regex::bytes::Regex::new("(?s-u)^NRW ").expect("generated pattern"));
@@ -12680,30 +12685,30 @@ static MODEL_4: LazyLock<regex::Regex> = LazyLock::new(|| {
 });
 static MODEL_5: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"(?i)^NIKON Z50_2\b"#).expect("generated pattern"));
-static MODEL_68: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"P6000\b"#).expect("generated pattern"));
 static MODEL_69: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"^1\.01"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"P6000\b"#).expect("generated pattern"));
 static MODEL_70: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"^2\.0"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"^1\.01"#).expect("generated pattern"));
 static MODEL_71: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"^2\.0"#).expect("generated pattern"));
+static MODEL_72: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"^1\.00"#).expect("generated pattern"));
-static MODEL_76: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_77: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(?i)^NIKON Z (30|5|50|6|6_2|7|7_2|8|f|fc|9)\b"#)
         .expect("generated pattern")
 });
-static MODEL_77: LazyLock<regex::Regex> = LazyLock::new(|| {
+static MODEL_78: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"(?i)^NIKON Z(5_2|50_2|6_3)\b"#).expect("generated pattern")
 });
-static MODEL_78: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"D3S\b"#).expect("generated pattern"));
 static MODEL_79: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"D3[SX]?\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"D3S\b"#).expect("generated pattern"));
 static MODEL_80: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"D300S?\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"D3[SX]?\b"#).expect("generated pattern"));
 static MODEL_81: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r#"(D3S|D300S)\b"#).expect("generated pattern"));
+    LazyLock::new(|| regex::Regex::new(r#"D300S?\b"#).expect("generated pattern"));
 static MODEL_82: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"(D3S|D300S)\b"#).expect("generated pattern"));
+static MODEL_83: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bD4S"#).expect("generated pattern"));
 
 #[cfg(test)]
@@ -12764,8 +12769,9 @@ fn patterns_compile() {
     LazyLock::force(&BYTES_63);
     LazyLock::force(&BYTES_64);
     LazyLock::force(&BYTES_67);
+    LazyLock::force(&BYTES_68);
     LazyLock::force(&BYTES_7);
-    LazyLock::force(&BYTES_75);
+    LazyLock::force(&BYTES_76);
     LazyLock::force(&BYTES_8);
     LazyLock::force(&BYTES_9);
     LazyLock::force(&MODEL_0);
@@ -12775,15 +12781,15 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_3);
     LazyLock::force(&MODEL_4);
     LazyLock::force(&MODEL_5);
-    LazyLock::force(&MODEL_68);
     LazyLock::force(&MODEL_69);
     LazyLock::force(&MODEL_70);
     LazyLock::force(&MODEL_71);
-    LazyLock::force(&MODEL_76);
+    LazyLock::force(&MODEL_72);
     LazyLock::force(&MODEL_77);
     LazyLock::force(&MODEL_78);
     LazyLock::force(&MODEL_79);
     LazyLock::force(&MODEL_80);
     LazyLock::force(&MODEL_81);
     LazyLock::force(&MODEL_82);
+    LazyLock::force(&MODEL_83);
 }

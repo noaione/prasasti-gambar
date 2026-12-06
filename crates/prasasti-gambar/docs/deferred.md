@@ -219,7 +219,12 @@ DNGPrivateData and the SR2SubIFD it locates, decrypted with a port of the
 reference's Decrypt; a SubIFD list with MaxSubdirs reads each directory
 under a numbered group (`SR2DataIFD`, `SR2DataIFD1`, ...). A streamed TIFF
 loads outside ranges in up to four rounds, since each SR2 step learns its
-range from the last.
+range from the last. A RawConv that stores the value and then filters it
+(`$$self{LensMount} = $val; $$self{Model} =~ /^DSC-/ ? undef : $val`)
+stores before the test; filter tests may read stored members, camera names
+and `or`. The translators have unit checks in
+[tools/test_gen_makernotes.py](../tools/test_gen_makernotes.py)
+(`python -m unittest test_gen_makernotes` from `tools/`).
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

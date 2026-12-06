@@ -610,6 +610,9 @@ STORE = re.compile(
     r"(?P<hidden>; \$\$self\{OPTIONS\}\{Unknown\} ?< ?2 ? \? ?undef ?: ?\$val)?"
 )
 
+# a store followed by a filter on the value
+STORE_THEN = re.compile(r"\$\$self\{(\w+)\} ?= ?\$val; (?P<rest>.+)")
+
 unported: collections.Counter[str] = collections.Counter()
 
 
@@ -712,12 +715,12 @@ def arithmetic(
 ) -> str | None:
     """A Perl numeric expression of `$val` as a Rust f64 expression, or None.
 
-    Covers numbers, `$val`, `+ - * / **`, comparisons, `and`/`&&`, `? :`
+    Covers numbers, `$val`, `+ - * / **`, comparisons, `and`/`&&`, `or`/`||`, `? :`
     and the exp, log, abs and int functions.
     """
     tokens = re.findall(
         # numbers without a sign: a minus is an operator here
-        r"\s*(\*\*|<<|>>|<=|>=|==|!=|&&|\band\b|\$val\b|\$\$self\{\w+\}|"
+        r"\s*(\*\*|<<|>>|<=|>=|==|!=|&&|\|\||\band\b|\bor\b|\$val\b|\$\$self\{\w+\}|"
         + NUMBER.replace("(-?", "(", 1)
         + r"|exp|log|abs|int|[-+*/()?:<>&|])",
         source,
@@ -755,7 +758,7 @@ def arithmetic(
         return code
 
     def ternary() -> tuple[str, str]:
-        test = conjunction()
+        test = disjunction()
         if peek() != "?":
             return test
         take("?")
@@ -767,11 +770,23 @@ def arithmetic(
             f"(if {as_bool(test)} {{ {bare(as_num(yes))} }} else {{ {bare(as_num(no))} }})",
         )
 
+    def disjunction() -> tuple[str, str]:
+        node = conjunction()
+        while peek() in ("or", "||"):
+            take()
+            node = "bool", f"{as_bool(node)} || {as_bool(conjunction())}"
+        return node
+
     def conjunction() -> tuple[str, str]:
+        # an `or` inside keeps its parentheses
+        def operand(node: tuple[str, str]) -> str:
+            code = as_bool(node)
+            return f"({code})" if "||" in code else code
+
         node = bitwise("|")
         while peek() in ("and", "&&"):
             take()
-            node = "bool", f"{as_bool(node)} && {as_bool(bitwise('|'))}"
+            node = "bool", f"{operand(node)} && {operand(bitwise('|'))}"
         return node
 
     def integer(node: tuple[str, str]) -> str:
@@ -856,7 +871,10 @@ def arithmetic(
         if token == "(":
             node = ternary()
             take(")")
-            return node[0], f"({node[1]})"
+            code = node[1]
+            if code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):
+                return node
+            return node[0], f"({code})"
         if token in ("exp", "log", "abs", "int"):
             take("(")
             inner = bare(as_num(ternary()))
@@ -1157,6 +1175,46 @@ def reachable(functions: list[str], roots: list[str]) -> list[str]:
     return [function for name, function in by_name.items() if name in seen]
 
 
+def merge_nested(code: str) -> str:
+    """`if a {` holding only `if b { .. }` as `if a && b {`: pruning an
+    unread store can leave that shape, which clippy refuses."""
+    lines = code.split("\n")
+    index = 0
+    while index < len(lines) - 1:
+        outer, inner = lines[index].strip(), lines[index + 1].strip()
+        if not (
+            outer.startswith("if ")
+            and outer.endswith("{")
+            and inner.startswith("if ")
+            and inner.endswith("{")
+        ):
+            index += 1
+            continue
+        depth, end = 0, None
+        for at in range(index + 1, len(lines)):
+            depth += lines[at].count("{") - lines[at].count("}")
+            if depth == 0:
+                end = at
+                break
+        block = [line.strip() for line in lines[index + 1 : (end or 0) + 1]]
+        if (
+            end is None
+            or end + 1 >= len(lines)
+            or lines[end + 1].strip() != "}"
+            or any(line.startswith("} else") for line in block)
+        ):
+            index += 1
+            continue
+        guards = [
+            f"({guard})" if "||" in guard else guard
+            for guard in (outer[3:-1].strip(), inner[3:-1].strip())
+        ]
+        lines[index] = f"if {guards[0]} && {guards[1]} {{"
+        del lines[end + 1]
+        del lines[index + 1]
+    return "\n".join(lines)
+
+
 def collapse(condition: str, body: list[str]) -> list[str]:
     """`if a { if b { .. } }` as `if a && b { .. }`, as clippy asks."""
     if not body:
@@ -1173,7 +1231,9 @@ def collapse(condition: str, body: list[str]) -> list[str]:
             and not any(line.startswith("} else") for line in body)
         ):
             guard = f"({condition})" if "||" in condition else condition
-            return [f"if {guard} && {body[0][3:]}", *body[1:]]
+            inner = body[0][3:-1].strip()
+            inner = f"({inner})" if "||" in inner else inner
+            return [f"if {guard} && {inner} {{", *body[1:]]
     return [f"if {condition} {{", *indent(body), "}"]
 
 
@@ -1576,6 +1636,10 @@ class Generator:
             if store["undef"]:
                 self.raw_conv({"code": "$val ? $val : undef"}, value)
             return
+        if store := STORE_THEN.fullmatch(source):
+            # `tag` stores the value before any condition
+            self.raw_conv({"code": store["rest"]}, value)
+            return
         var, forms = value.var, views(value.var, value.kind)
         if source in ("$val ? $val : undef", "$val || undef"):
             truth = {
@@ -1606,11 +1670,24 @@ class Generator:
             return
         # a test of the value that keeps or drops it
         forms = views(value.var, value.kind)
+        strings = ("Model", "Make", "Software", "TIFF_TYPE", "FILE_TYPE", "MetaVersion")
         if (
-            "$N" in forms
-            and (parts := split_ternary(source))
+            (parts := split_ternary(source))
             and {parts[1], parts[2]} == {"$val", "undef"}
-            and (test := arithmetic(parts[0], forms["$N"], truth=True))
+            and (
+                test := (
+                    "$N" in forms
+                    and arithmetic(
+                        parts[0],
+                        forms["$N"],
+                        truth=True,
+                        member=lambda name: (
+                            None if name in strings else f"cx.state.{self.kept(name)}"
+                        ),
+                    )
+                )
+                or ("$val" not in parts[0] and self.translate(parts[0], "&[]", "1"))
+            )
         ):
             value.conds.append(test if parts[1] == "$val" else f"!({test})")
             return
@@ -1816,7 +1893,7 @@ class Generator:
         lines: list[str] = []
         store = info.get("datamember")
         raw_source = squash((info.get("rawconv") or {}).get("code", ""))
-        if m := STORE.fullmatch(raw_source):
+        if m := STORE.fullmatch(raw_source) or STORE_THEN.fullmatch(raw_source):
             store = m[1]
         forms = views(value.var, value.kind)
         if store and "$N" in forms:
@@ -1900,6 +1977,8 @@ class Generator:
         if info.get("unknown"):
             conds.insert(0, "out.unknown")
         if conds:
+            if len(conds) > 1:
+                conds = [f"({cond})" if "||" in cond else cond for cond in conds]
             return [*lines, *collapse(" && ".join(conds), body)]
         return [*lines, *body]
 
@@ -2686,7 +2765,7 @@ class Generator:
                 return kept + f"{m[1]}cx.state.{m[2]}_defined = true;\n"
             return kept
 
-        functions = [finish(stores.sub(keep, f)) for f in functions]
+        functions = [finish(merge_nested(stores.sub(keep, f))) for f in functions]
         state = sorted(set(state))
         code = "\n".join(functions)
         lookups = [

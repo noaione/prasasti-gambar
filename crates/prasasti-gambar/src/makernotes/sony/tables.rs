@@ -5375,8 +5375,10 @@ pub(super) fn tag2010e(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(6290) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_68.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -5777,8 +5779,10 @@ pub(super) fn tag2010g(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(6334) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_33.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -6003,8 +6007,10 @@ pub(super) fn tag2010h(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(6382) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_33.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -6229,8 +6235,10 @@ pub(super) fn tag2010i(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(6130) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_33.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -7401,8 +7409,10 @@ pub(super) fn tag9405a(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(1540) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_68.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -7613,8 +7623,10 @@ pub(super) fn tag9405b(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(94) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_priority(0).set_print(printed);
+        if !(MODEL_33.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_priority(0).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
@@ -7838,7 +7850,9 @@ pub(super) fn tag940c(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("LensMount2", v).set_print(printed);
     }
     // LensType3
-    if let Some(v) = r.u16(9) {
+    if let Some(v) = r.u16(9)
+        && (cx.state.lens_mount != 0.0 || (v as f64) > 0.0 && (v as f64) < 32784.0)
+    {
         let printed = label(lens_type2(&v.to_string()), v);
         out.add("LensType3", v)
             .set_print(printed)
@@ -8010,8 +8024,10 @@ pub(super) fn tag9416(r: Block, cx: &mut Context, out: &mut Tags) {
     // LensMount
     if let Some(v) = r.u8(74_usize.checked_add_signed(var_size).unwrap_or(usize::MAX)) {
         cx.state.lens_mount = v as f64;
-        let printed = label(lens_mount_(v), v);
-        out.add("LensMount", v).set_print(printed);
+        if !(MODEL_141.is_match(cx.model)) {
+            let printed = label(lens_mount_(v), v);
+            out.add("LensMount", v).set_print(printed);
+        }
     }
     // LensType2
     if cx.state.lens_mount == 2.0
