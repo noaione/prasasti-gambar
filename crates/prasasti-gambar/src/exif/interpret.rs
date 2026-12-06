@@ -826,6 +826,7 @@ pub(crate) fn composites(output: &mut Metadata) {
     let aperture = get(Group::Mie, "FNumber")
         .or_else(|| get(Group::ExifIfd, "FNumber"))
         .or_else(|| get(Group::SigmaRaw, "FNumber"))
+        .or_else(|| get(Group::Lytro, "FNumber"))
         .or_else(|| get(Group::MakerNotes, "FNumber"))
         .or_else(|| get(Group::Xmp, "FNumber"))
         .or_else(|| get(Group::ExifIfd, "ApertureValue"))
@@ -866,6 +867,7 @@ pub(crate) fn composites(output: &mut Metadata) {
             .or_else(|| get(Group::QuickTime, name))
             .or_else(|| get(Group::SigmaRaw, name))
             .or_else(|| get(Group::Flir, name))
+            .or_else(|| get(Group::Lytro, name))
             .or_else(|| {
                 output
                     .get(&TagSelector::qualified(Group::MakerNotes, name).in_location("MinoltaRaw"))
@@ -916,6 +918,7 @@ pub(crate) fn composites(output: &mut Metadata) {
         .or_else(|| get(Group::ExifIfd, "ShutterSpeedValue"))
         .or_else(|| get(Group::Sony, "ExposureTime"))
         .or_else(|| get(Group::SigmaRaw, "ExposureTime"))
+        .or_else(|| get(Group::Lytro, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ExposureTime"))
         .or_else(|| get(Group::MakerNotes, "ShutterSpeedValue"))
         .or_else(|| get(Group::Xmp, "ExposureTime"))

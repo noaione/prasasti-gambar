@@ -4,8 +4,8 @@ use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 
 use super::{
     blocks::{self, Family},
-    cr3, crw, dicom, fits, fpf, fpx, imaging_xml, itc, kyocera, miff, mrc, mrw, openexr, photocd,
-    pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
+    cr3, crw, dicom, fits, fpf, fpx, imaging_xml, itc, kyocera, lytro, miff, mrc, mrw, openexr,
+    photocd, pict, pmp, png, psp, qtif, raf, wpg, x3f, xcf,
 };
 use crate::{ByteOrder, Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value, exif};
 
@@ -37,6 +37,7 @@ pub(crate) enum Format {
     Qtif,
     Fpx,
     Fpf,
+    Lytro,
     Dicom(dicom::Header),
     Fits,
     Itc,
@@ -117,6 +118,9 @@ fn detect_head(head: &[u8]) -> Option<Format> {
     }
     if fpf::detect(head) {
         return Some(Format::Fpf);
+    }
+    if lytro::detect(head) {
+        return Some(Format::Lytro);
     }
     if qtif::detect(head) {
         return Some(Format::Qtif);
@@ -204,6 +208,7 @@ pub(crate) fn read(
         Format::Qtif => qtif::read(input, options)?,
         Format::Fpx => fpx::read(input, options, file_extension)?,
         Format::Fpf => fpf::read(input, &mut budget)?,
+        Format::Lytro => lytro::read(input, &mut budget)?,
         Format::Dicom(header) => dicom::read(input, header, options)?,
         Format::Fits => fits::read(input, options)?,
         Format::Itc => itc::read(input, options)?,

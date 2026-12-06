@@ -33,6 +33,10 @@ DiMAGE 5 preview into its MakerNote. The harness checks the sensor data and
 every segment outside the edited TTW independently of the rewrite digest.
 The COOLPIX P1000 capture matches both grouped reads and both extracted
 payloads in `native-raw-3381-nrw-{numeric,display,thumbnailimage,otherimage}`.
+The upstream `Lytro.lfp` fixture matches in `lfp-numeric`, `lfp-display`,
+`lfp-json` and `lfp-write-refused`. The
+`reads_lfr_alias_and_embedded_lytro_preview` test covers the LFR alias with
+an added JPEG preview that ExifTool extracts byte for byte.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to

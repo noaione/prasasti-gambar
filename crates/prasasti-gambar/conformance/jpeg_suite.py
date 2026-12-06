@@ -390,6 +390,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "onp": ("ONP", "ONP"),
         "pfm": ("PFM", "PFM"),
         "fpf": ("FPF", "FPF"),
+        "lfp": ("LFP", "LFP"),
     }.get(suffix, ("JPG", "JPEG"))
 
 
@@ -1108,6 +1109,32 @@ def scenarios() -> list[Scenario]:
             [set_tag("Title", "Thermal", "XMP")],
             expected="rejected",
             metadata="FPF",
+        ),
+        *[
+            scenario_read(
+                f"lfp-{mode}",
+                "Lytro.lfp",
+                f"jpeg-grouped-{mode}",
+                include=("File:", "Lytro:", "Composite:"),
+                exclude=(),
+                metadata="LFP",
+            )
+            for mode in ("numeric", "display")
+        ],
+        scenario_read(
+            "lfp-json",
+            "Lytro.lfp",
+            "binary",
+            selector={"name": "JSONMetadata", "group": "Lytro"},
+            metadata="LFP",
+        ),
+        scenario_edit(
+            "lfp-write-refused",
+            "Lytro.lfp",
+            ["-XMP:Title=Light Field"],
+            [set_tag("Title", "Light Field", "XMP")],
+            expected="rejected",
+            metadata="LFP",
         ),
         scenario_read(
             "itc-artwork",

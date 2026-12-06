@@ -78,6 +78,7 @@ pub enum Group {
     /// The header and raw image directories of a FujiFilm RAF file.
     Raf,
     Flir,
+    Lytro,
     SigmaRaw,
     /// Uncommon JPEG APP segments, each its own family 1 group.
     Avi1,
@@ -165,6 +166,7 @@ impl Group {
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
             Self::Flir => "FLIR",
+            Self::Lytro => "Lytro",
             Self::SigmaRaw => "SigmaRaw",
             Self::Avi1 => "AVI1",
             Self::Ocad => "Ocad",
@@ -559,6 +561,9 @@ impl Tag {
     /// Extracts a binary tag. Malformed JPEG previews and thumbnails remain
     /// visible in metadata and are rejected here when requested as images.
     pub fn binary_value(&self) -> Result<Option<&[u8]>, crate::Error> {
+        if self.group == Group::Lytro && self.name == "JSONMetadata" {
+            return Ok(self.stored_bytes());
+        }
         let Value::Bytes(bytes) = self.value() else {
             return Ok(None);
         };
@@ -714,7 +719,8 @@ fn group_bucket(tag: &Tag) -> u8 {
         | Group::Iptc
         | Group::PanasonicRaw
         | Group::Raf
-        | Group::Flir => 1,
+        | Group::Flir
+        | Group::Lytro => 1,
         Group::Trailer
         | Group::Afcp
         | Group::FotoStation

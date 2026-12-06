@@ -2652,3 +2652,28 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn reads_lfr_alias_and_embedded_lytro_preview() {
+    use metagambar::read_path;
+
+    let mut bytes = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Lytro.lfp").to_vec();
+    let preview = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
+    bytes.extend_from_slice(b"\x89LFC\r\n\x1a\n\0\0\0\0");
+    bytes.extend_from_slice(&u32::try_from(preview.len()).unwrap().to_be_bytes());
+    bytes.extend_from_slice(&[0; 80]);
+    bytes.extend_from_slice(preview);
+    bytes.resize(bytes.len().next_multiple_of(16), 0);
+
+    let path = std::env::temp_dir().join(format!("metagambar-lytro-{}.lfr", std::process::id()));
+    std::fs::write(&path, bytes).unwrap();
+    let metadata = read_path(&path, &Default::default()).unwrap();
+    std::fs::remove_file(path).unwrap();
+    // ExifTool 13.64 reports LFP and returns the JPEG verbatim for -b -EmbeddedImage.
+    let file_type = metadata.get(&TagSelector::named("FileType")).unwrap();
+    assert_eq!(file_type.display_value(), "LFP");
+    let image = metadata
+        .get(&TagSelector::qualified(Group::Lytro, "EmbeddedImage"))
+        .unwrap();
+    assert_eq!(image.binary_value().unwrap(), Some(preview.as_slice()));
+}
