@@ -86,6 +86,7 @@ write/strip attempts.
 | Capture One Settings | `COS`, `NEWER` | XML settings and binary color corrections |
 | Apple Photos Edit Information | `AAE` | XML and binary property lists and compressed adjustment data |
 | ON1 Presets | `ONP` | Preset JSON metadata and embedded property lists |
+| DjVu | `DJV`, `DJVU` | Single-page and bundled documents, page headers, plain and compressed annotations, and embedded XMP |
 | FITS | `FITS` | Primary-header cards, commentary and continued strings |
 | Portable FloatMap | `PFM` | Dimensions, color space and byte order |
 | DICOM and ACR-NEMA | `ACR`, `DC3`, `DCM`, `DIC`, `DICM` | DICOM tags and registered UID names. Reads preamble-free ACR-NEMA and explicit, implicit, big-endian and deflated datasets. Pixel data is exposed as a binary tag within the metadata budget |

@@ -43,6 +43,7 @@ pub enum Group {
     Dicom,
     Fits,
     Itc,
+    DjVu,
     Plist,
     Json,
     Gimp,
@@ -138,6 +139,7 @@ impl Group {
             Self::Dicom => "DICOM",
             Self::Fits => "FITS",
             Self::Itc => "ITC",
+            Self::DjVu => "DjVu",
             Self::Plist => "PLIST",
             Self::Json => "JSON",
             Self::Gimp => "GIMP",
@@ -578,6 +580,7 @@ impl Metadata {
                         | Group::OpenExr
                         | Group::Plist
                         | Group::Json
+                        | Group::DjVu
                         | Group::Itc
                         | Group::Fits
                         | Group::Dicom
