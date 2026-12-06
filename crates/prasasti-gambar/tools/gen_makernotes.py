@@ -623,6 +623,22 @@ PORTS: dict[str, tuple[str, str]] = {
         "opt-text",
     ),
     r'$val eq "\0\0\0\0" ? undef : $val': ('$V != b"\\0\\0\\0\\0"', "filter"),
+    # Canon: ImageUniqueID, BatteryType, the LensInfo counters, MPUVersion,
+    # the level angles and the time zone
+    r'$val eq "\0" x 16 ? undef : $val': ("$V != [0u8; 16]", "filter"),
+    r"$val=~/^.{4}([^\0]+)/s ? $1 : undef": (
+        "after_length(e.block.data())",
+        "opt-text",
+    ),
+    r'$val eq "\0\0\0" || $val eq "\xff\xff\xff" ? undef : $val': (
+        "$V != [0u8; 3] && $V != [0xffu8; 3]",
+        "filter",
+    ),
+    r'unpack("N","\0$val")': ("i64::from(u32::from_be_bytes([0, $V[0], $V[1], $V[2]]))", "int"),
+    "$val=$val>>24; $val ? $val : undef": ("Some($I >> 24).filter(|v| *v != 0)", "opt-int"),
+    "$val > 1800 and $val -= 3600; -$val / 10": ("-level_angle($N) / 10.0", "num"),
+    "$val > 1800 and $val -= 3600; $val / 10": ("level_angle($N) / 10.0", "num"),
+    "Image::ExifTool::TimeZoneString($val)": ("time_zone($N)", "text"),
     'join ".", split //, $val': ("dotted_chars($V)", "text"),
     'Image::ExifTool::GPS::ToDMS($self, $val, 1, "N")': (
         "gps_dms($N, 'N', 'S')",
@@ -666,6 +682,20 @@ OTHER_PORTS = {
     ),
     ("sub Image::ExifTool::Sony::__ANON__", "PixelShiftInfo"): (
         "print_pixel_shift(&$V)",
+        "text",
+    ),
+    # Canon's `sub { shift }`: an unlisted value prints as itself
+    **{
+        ("sub Image::ExifTool::Canon::__ANON__", name): ("$V.to_string()", "text")
+        for name in (
+            "Clarity",
+            "AFTrackingSensitivity",
+            "AFAccelDecelTracking",
+            "AFPointSwitching",
+        )
+    },
+    ("sub Image::ExifTool::Canon::__ANON__", "AFConfigTool"): (
+        'format!("Case {}", perl($N))',
         "text",
     ),
     ("sub Image::ExifTool::MinoltaRaw::__ANON__", "ISOSetting"): (
@@ -1542,6 +1572,7 @@ class Generator:
 
     def translate(self, code: str, data: str, count: str) -> str | None:
         code = code.strip().replace("$self->{", "$$self{")
+        code = re.sub(r"\(\$\$self\{(\w+)\} \|\| 0\)", r"$$self{\1}", code)
         if code == 'GetByteOrder() eq "MM"' and data.startswith("r."):
             return "r.order == ByteOrder::Big"
         if code == r"$$valPt =~ /^02(\d{2})/ and $1 < 11":
@@ -2032,6 +2063,11 @@ class Generator:
             )
             if value.kind == "value":
                 expression = f"{value.var}.to_string().replace(' ', \".\")"
+            return Value(target, "text", lets=[f"let {target} = {expression};"])
+        if source == 'unpack("H*", $val)' and value.kind in ("bytes", "value"):
+            # an IFD entry's value is its string, so its own bytes are read
+            data = value.var if value.kind == "bytes" else "e.block.data()"
+            expression = f'{data}.iter().map(|byte| format!("{{byte:02x}}")).collect::<String>()'
             return Value(target, "text", lets=[f"let {target} = {expression};"])
         port = PORTS.get(source) or ANONYMOUS_PORTS.get((source, info["name"], phase))
         if port:
@@ -2633,7 +2669,7 @@ class Generator:
             if body:
                 lines += [f"// {', '.join(info['name'] for info in infos)}", *body]
             for info in infos:
-                if (hook := info.get("hook")) and (shift := self.hook(hook)):
+                if (hook := info.get("hook")) and (shift := self.hook(hook, offset)):
                     # the reference runs a Hook only for a tag whose Condition holds
                     condition = self.condition(
                         info.get("condition"), f"r.rest({offset}).data()", "1"
@@ -2642,9 +2678,9 @@ class Generator:
                         continue
                     if condition != "true":
                         shift = f"if {condition} {{ {shift} }}"
-                    if not shifted:
+                    if "var_size" in shift and not shifted:
                         lines.insert(0, "let mut var_size: isize = 0;")
-                    shifted = True
+                        shifted = True
                     lines.append(shift)
         code = "\n".join(lines)
         code = re.sub(
@@ -2656,9 +2692,18 @@ class Generator:
         self.hoisted = []
         return "\n".join([f"@signature {self.names[name]}", code, "}\n"])
 
-    def hook(self, code: str) -> str | None:
+    def hook(self, code: str, offset: int | str = 0) -> str | None:
         """A Hook of the form `$varSize += N if condition`, as a statement
         run after its tag is read; other hooks are noted."""
+        if squash(code).startswith("$$self{LensInfoSerial} = substr($$dataPt,$pos,4)"):
+            # Canon LensInfo: whether the lens reports a serial, and which
+            # counter layout it uses
+            return (
+                f"let at = {offset};"
+                "cx.state.lens_info_serial = f64::from(u8::from(r.data().get(at..at + 4) != Some(&[0u8; 4][..])));"
+                "cx.state.lens_info_layout2 = f64::from(u8::from(r.len() >= at + 18"
+                " && r.data()[at + 7..at + 9] == [0, 0] && r.data()[at + 12..at + 18] != [0u8; 6]));"
+            )
         # a size a stored member gives, as CanonVRD's DLO data
         if m := re.fullmatch(
             r"\$varSize ([+-])= \$\$self\{(\w+)\}(?: ?\+ ?(0x[0-9a-fA-F]+|\d+))?",

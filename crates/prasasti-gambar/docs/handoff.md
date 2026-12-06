@@ -713,8 +713,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   tracks, timed metadata, PRVW, `mdat` and the QuickTime composites are
   excluded (`CR3_DEFERRED`) while camera work is paused. General QuickTime
   infrastructure remains open. `CR3_DEFERRED` also lists the
-  Canon maker-note tags the EOS M50 note gets wrong; that is a Canon table
-  coverage gap, listed in deferred work. CR3 writes are refused.
+  Canon creative-filter and CanonCustom2 tags of the EOS M50 note, which
+  need their own processors; listed in deferred work. CR3 writes are refused.
 - Kyocera RAW reads match for the Contax N Digital. The parser recognizes
   the reversed Make field and reads the fixed big-endian header, including
   the camera's ISO, shutter and aperture value conversions.

@@ -92,6 +92,39 @@ out.add("Version", v.as_str());
             "3 * cx.state.palette_colors as usize",
         )
 
+    def test_canon_lens_counters_and_member_defaults(self) -> None:
+        table = {
+            "groups": {"0": "MakerNotes", "1": "Test"},
+            "process_proc": "sub Image::ExifTool::ProcessBinaryData",
+            "tags": {
+                "0": [
+                    {
+                        "name": "Counter",
+                        "format": "undef[3]",
+                        "rawconv": {
+                            "code": r'$val eq "\0\0\0" || $val eq "\xff\xff\xff" ? undef : $val'
+                        },
+                        "valueconv": {"code": r'unpack("N","\0$val")'},
+                    }
+                ],
+                "3": [
+                    {
+                        "name": "Pupil",
+                        "condition": "($$self{LensType} || 0) == 61182",
+                    }
+                ],
+            },
+        }
+        root = "Image::ExifTool::Test::Main"
+        code = Generator("ge", {root: table}, [root]).generate()
+        self.assertIn("&& v != [0u8; 3]", code)
+        self.assertIn("&& v != [0xffu8; 3]", code)
+        self.assertIn(
+            "let value = i64::from(u32::from_be_bytes([0, v[0], v[1], v[2]]));", code
+        )
+        # a missing member reads as 0, as the state's default does
+        self.assertIn("cx.state.lens_type == 61182.0", code)
+
 
 if __name__ == "__main__":
     unittest.main()

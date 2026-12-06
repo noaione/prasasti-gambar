@@ -183,7 +183,13 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if BYTES_0.is_match(e.block.data()) {
                 out.add("SerialNumber", e.value());
             } else {
-                out.add("InternalSerialNumber", e.value());
+                let value = e
+                    .block
+                    .data()
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>();
+                out.add("InternalSerialNumber", e.value()).set_value(value);
             }
         }
         0x0e00 => {

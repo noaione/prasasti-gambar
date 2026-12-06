@@ -158,9 +158,8 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
   values the reference reads from maker notes, APP12 or CIFF (an ISO,
   FocusDistance or ExposureTime only there) still differ.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
-  AFInfo2 sizes and positions, the creative filters, CanonCustom2
-  functions, ImageUniqueID, BatteryType trimming, PictureStyle and TimeZone
-  prints, and the EXIF LensInfo print differ; `CR3_DEFERRED` in
+  creative filters (FilterInfo) and the CanonCustom2 functions are not
+  read, as both need their own processors; `CR3_DEFERRED` in
   [jpeg_suite.py](../conformance/jpeg_suite.py) lists them. Remove each
   from the list as it is fixed.
 - **CR3 movie structure.** The movie header, tracks, Canon timed metadata
@@ -198,7 +197,7 @@ RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 | `3668.srw` | match | grouped reads and the `PreviewImage`/`ThumbnailImage` digests match |
 | `3196.mos` | 113 missing | Leaf tables; Composite:LightValue now matches |
 | `1640.fff` | 215 missing | Hasselblad PLIST XML (`PLIST:XML`), which needs a PLIST reader; the truncated HasselbladXML value is skipped with the reference's minor warning |
-| `4659.cr3`, `8964.cr3` | ~300 missing | CR3 QuickTime tracks and newer Canon tags |
+| `4659.cr3`, `8964.cr3` | ~280 missing | CR3 QuickTime movie and track groups (the CTMD Track4 maker notes, and so Composite WB_RGGBLevels, RedBalance and BlueBalance), AvgBitrate, Rotation, and the CanonCustom2 functions (tag 0x0099, which needs a ProcessCanonCustom2 reader); every MakerNotes:Canon tag matches |
 
 The maker-note generator translates plain Perl arithmetic on `$val`
 (`+ - * / **`, comparisons, `and`, `? :`, exp/log/abs/int) into Rust

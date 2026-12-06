@@ -153,6 +153,28 @@ pub(super) fn firmware(data: &[u8]) -> Option<String> {
 }
 
 /// Perl truth of a value as text.
+/// BatteryType's `/^.{4}([^\0]+)/s`: the text after a 4-byte length, up
+/// to its first NUL; nothing when that is empty.
+fn after_length(data: &[u8]) -> Option<String> {
+    let text = data.get(4..)?;
+    let text = &text[..text.iter().position(|&b| b == 0).unwrap_or(text.len())];
+    (!text.is_empty()).then(|| text.iter().map(|&b| char::from(b)).collect())
+}
+
+/// `$val > 1800 and $val -= 3600`: a tenth-degree angle past 180 is negative.
+fn level_angle(tenths: f64) -> f64 {
+    if tenths > 1800.0 {
+        tenths - 3600.0
+    } else {
+        tenths
+    }
+}
+
+/// `TimeZoneString`: minutes east of UTC as `+hh:mm`.
+fn time_zone(minutes: f64) -> String {
+    crate::exif::zone_string(minutes)
+}
+
 fn truthy(text: &str) -> bool {
     !text.is_empty() && text != "0"
 }
@@ -397,5 +419,15 @@ mod tests {
             firmware(b"x1.1.1 00(1)"),
             Some("1.1.1 00(1) at offset 0x1".into())
         );
+        // BatteryType skips its 4-byte length and stops at the NUL
+        assert_eq!(
+            after_length(b"L\0\0\0LP-E6NH\0\x01"),
+            Some("LP-E6NH".into())
+        );
+        assert_eq!(after_length(b"L\0\0\0\0LP"), None);
+        // RollAngle 3566 is 3.4 degrees clockwise
+        assert_eq!(-level_angle(3566.0) / 10.0, 3.4);
+        assert_eq!(level_angle(2.0) / 10.0, 0.2);
+        assert_eq!(time_zone(-480.0), "-08:00");
     }
 }

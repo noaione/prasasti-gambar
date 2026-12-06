@@ -396,7 +396,7 @@ pub(super) fn canon_camera_settings(r: Block, cx: &mut Context, out: &mut Tags) 
     }
     // Clarity
     if let Some(v) = r.i16(102) {
-        let printed = label(clarity(v), v);
+        let printed = clarity(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("Clarity", v).set_print(printed);
     }
     // HDR-PQ
@@ -547,16 +547,19 @@ pub(super) fn canon_file_info(r: Block, cx: &mut Context, out: &mut Tags) {
         out.add("ToningEffect", v).set_print(printed);
     }
     // MacroMagnification, ExitPupilCode
-    if cx.state.lens_type != 0.0
-        && cx.state.lens_type == 124.0
-        && !MODEL_6.is_match(cx.model)
+    if cx.state.lens_type != 0.0 && cx.state.lens_type == 124.0 && !MODEL_6.is_match(cx.model) {
+        if let Some(v) = r.i16(32) {
+            let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
+            let printed = format!("{:.1}x", value);
+            out.add("MacroMagnification", v)
+                .set_value(value)
+                .set_print(printed);
+        }
+    } else if MODEL_7.is_match(cx.model)
+        && cx.state.lens_type == 61182.0
         && let Some(v) = r.i16(32)
     {
-        let value = ((75.0 - (v as f64)) * 2.0_f64.ln() * 3.0 / 40.0).exp();
-        let printed = format!("{:.1}x", value);
-        out.add("MacroMagnification", v)
-            .set_value(value)
-            .set_print(printed);
+        out.add("ExitPupilCode", v);
     }
     // LiveViewShooting
     if let Some(v) = r.i16(38) {
@@ -3514,6 +3517,8 @@ static MODEL_5: LazyLock<regex::Regex> =
 static MODEL_6: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r#"\b(40D|450D|REBEL XSi|Kiss X2)\b"#).expect("generated pattern")
 });
+static MODEL_7: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"\bEOS R(\d|P\b|a\b|\b)"#).expect("generated pattern"));
 static MODEL_8: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"\bEOS R(P|\d+)?(m\d)?\b"#).expect("generated pattern"));
 static MODEL_9: LazyLock<regex::Regex> =
@@ -3535,6 +3540,7 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_4);
     LazyLock::force(&MODEL_5);
     LazyLock::force(&MODEL_6);
+    LazyLock::force(&MODEL_7);
     LazyLock::force(&MODEL_8);
     LazyLock::force(&MODEL_9);
 }
