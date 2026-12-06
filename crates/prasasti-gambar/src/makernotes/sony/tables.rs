@@ -3,7 +3,8 @@
 use std::sync::LazyLock;
 
 use super::{
-    conv_lens_spec, decipher, hex_pair, hour_minute, print_lens_spec, short_date, year_date,
+    conv_lens_spec, decipher, hex_pair, hour_minute, pixel_shift_value, print_lens_spec,
+    print_pixel_shift, short_date, thousandths, year_date,
 };
 use crate::makernotes::convert::{
     compensation_display, exposure_time, hex_bytes, plus_sign, print_fnumber, reversed_words,
@@ -2690,7 +2691,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if !MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(268)
     {
-        let printed = label(sequence_number(v), v);
+        let printed = sequence_number(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SequenceNumber", v)
             .set_priority(0)
             .set_print(printed);
@@ -2782,7 +2783,7 @@ pub(super) fn camera_settings3(r: Block, cx: &mut Context, out: &mut Tags) {
     if MODEL_8.is_match(cx.model)
         && let Some(v) = r.u8(780)
     {
-        let printed = label(sequence_number(v), v);
+        let printed = sequence_number(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("SequenceNumber", v)
             .set_priority(0)
             .set_print(printed);
@@ -3782,7 +3783,10 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x2026 => {
-            out.add("WBShiftAB_GM_Precise", e.value());
+            let v = e.value();
+            let printed = thousandths(&v);
+            out.add("WBShiftAB_GM_Precise", e.value())
+                .set_print(printed);
         }
         0x2027 => {
             out.add("FocusLocation", e.value());
@@ -3831,9 +3835,11 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("Quality", e.value()).set_print(printed);
         }
         0x202f => {
-            let v = e.value();
-            let printed = label(pixel_shift_info(&v.to_string()), &v);
-            out.add("PixelShiftInfo", e.value()).set_print(printed);
+            if let Some(v) = pixel_shift_value(e.block.data(), e.block.order) {
+                let printed =
+                    pixel_shift_info(&v).map_or_else(|| print_pixel_shift(&v), str::to_owned);
+                out.add("PixelShiftInfo", v.as_str()).set_print(printed);
+            }
         }
         0x2031 => {
             let v = e.text();
@@ -4280,7 +4286,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             if let Some(v) = e.int()
                 && v != 65535
             {
-                let printed = label(sequence_number_(v), v);
+                let printed = sequence_number_(v).map_or_else(|| v.to_string(), str::to_owned);
                 out.add("SequenceNumber", e.value()).set_print(printed);
             }
         }
@@ -6460,7 +6466,10 @@ pub(super) fn tag9050a(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // Shutter
     if let Some(v) = r.values(32, 3, 2, Block::u16) {
-        let printed = label(shutter(&word_string(&v)), word_string(&v));
+        let printed = shutter(&word_string(&v)).map_or_else(
+            || format!("Mechanical ({})", word_string(&v)),
+            str::to_owned,
+        );
         out.add("Shutter", v.clone()).set_print(printed);
     }
     // FlashStatus
@@ -6657,7 +6666,10 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
     }
     // Shutter
     if let Some(v) = r.values(38, 3, 2, Block::u16) {
-        let printed = label(shutter(&word_string(&v)), word_string(&v));
+        let printed = shutter(&word_string(&v)).map_or_else(
+            || format!("Mechanical ({})", word_string(&v)),
+            str::to_owned,
+        );
         out.add("Shutter", v.clone()).set_print(printed);
     }
     // FlashStatus
@@ -6923,7 +6935,10 @@ pub(super) fn tag9050b(r: Block, cx: &mut Context, out: &mut Tags) {
 pub(super) fn tag9050c(r: Block, cx: &mut Context, out: &mut Tags) {
     // Shutter
     if let Some(v) = r.values(38, 3, 2, Block::u16) {
-        let printed = label(shutter(&word_string(&v)), word_string(&v));
+        let printed = shutter(&word_string(&v)).map_or_else(
+            || format!("Mechanical ({})", word_string(&v)),
+            str::to_owned,
+        );
         out.add("Shutter", v.clone()).set_print(printed);
     }
     // FlashStatus

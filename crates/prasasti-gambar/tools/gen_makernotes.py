@@ -71,6 +71,14 @@ PORTS: dict[str, tuple[str, str]] = {
     'join(" ", reverse split(" ", $val))': ("reversed_words(&$V)", "text"),
     'join " ", unpack "H2H2", $val': ("hex_pair($V)", "text"),
     "sub Image::ExifTool::Sony::ConvLensSpec": ("conv_lens_spec($V)", "text"),
+    'my ($a,$b,$c) = (Get32u(\\$val,0), Get8u(\\$val,4), Get8u(\\$val,5)); sprintf("%.2d%.2d%.2d%.2d %d %d 0x%x",($a>>17)&0x1f,($a>>12)&0x1f,($a>>6)&0x3f,$a&0x3f,$b,$c,$a>>22);': (
+        "pixel_shift_value(e.block.data(), e.block.order)",
+        "opt-text",
+    ),
+    'my @v=split(" ",$val); $_/=1000 foreach @v; sprintf("%.2f %.2f",$v[0],$v[1])': (
+        "thousandths(&$V)",
+        "text",
+    ),
     "sub Image::ExifTool::Sony::PrintLensSpec": ("print_lens_spec(&$V)", "text"),
     "my @v = unpack('vC*', $val); "
     'return sprintf("%.4d:%.2d:%.2d %.2d:%.2d:%.2d", @v)': ("year_date($V)", "text"),
@@ -511,6 +519,19 @@ OTHER_PORTS = {
         # `sub { shift }`: an unlisted value prints as itself
         for name in ("VideoFrameRate", "ProgramISO", "ISOSelected")
     },
+    ("sub Image::ExifTool::Sony::__ANON__", "Shutter"): (
+        'format!("Mechanical ({})", word_string(&$V))',
+        "text",
+    ),
+    # `sub { shift }`: an unlisted value prints as itself
+    ("sub Image::ExifTool::Sony::__ANON__", "SequenceNumber"): (
+        "$V.to_string()",
+        "text",
+    ),
+    ("sub Image::ExifTool::Sony::__ANON__", "PixelShiftInfo"): (
+        "print_pixel_shift(&$V)",
+        "text",
+    ),
     ("sub Image::ExifTool::MinoltaRaw::__ANON__", "ISOSetting"): (
         "((2f64.powf(($N - 48.0) / 8.0) * 100.0 + 0.5) as i64).to_string()",
         "text",
@@ -1490,7 +1511,7 @@ class Generator:
         if "OTHER" in extra:
             other = PORTS.get(extra["OTHER"]) or OTHER_PORTS.get((extra["OTHER"], name))
             expression = other and self.port(other[0], value)
-            if expression and kind == "int":
+            if expression:
                 return f"{found}.map_or_else(|| {expression}, str::to_owned)"
             self.note("Other", extra["OTHER"])
         if "BITMASK" in extra and kind == "int":

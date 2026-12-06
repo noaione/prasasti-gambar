@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 
 use regex::bytes::Regex;
 
+use super::convert::Words;
 use super::detect::Table;
 use super::{Layout, Tags};
 use crate::{ByteOrder, Value};
@@ -232,6 +233,51 @@ fn print_lens_spec(value: &str) -> String {
     text.unwrap_or_default()
 }
 
+/// PixelShiftInfo's RawConv: a group id from the low 22 bits of the first
+/// word (5, 5, 6 and 6 bits), the shot number and count, and the high bits.
+fn pixel_shift_value(bytes: &[u8], order: ByteOrder) -> Option<String> {
+    // shortcut: a value shorter than its 6 bytes is dropped; the reference
+    // prints zeros with warnings, upgrade if such a camera turns up
+    let (word, byte) = (order.u32(bytes.get(..4)?), |at: usize| bytes[at]);
+    bytes.get(5)?;
+    Some(format!(
+        "{:02}{:02}{:02}{:02} {} {} 0x{:x}",
+        (word >> 17) & 0x1f,
+        (word >> 12) & 0x1f,
+        (word >> 6) & 0x3f,
+        word & 0x3f,
+        byte(4),
+        byte(5),
+        word >> 22
+    ))
+}
+
+/// PixelShiftInfo's print for values other than `n/a`.
+fn print_pixel_shift(value: &str) -> String {
+    static SHOT: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(\d+) (\d+) (\d+) (\w+)").expect("pattern"));
+    static COMPOSED: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(?i)Shot 0+/0*(\d+)\b").expect("pattern"));
+    if !SHOT.is_match(value) {
+        return format!("Unknown ({value})");
+    }
+    let shot = SHOT.replace(value, "Group $1, Shot $2/$3 ($4)");
+    COMPOSED.replace(&shot, "Composed $1-shot").into_owned()
+}
+
+/// `$_/=1000 foreach @v; sprintf("%.2f %.2f",$v[0],$v[1])`.
+fn thousandths(value: &impl Words) -> String {
+    let words = value.words();
+    let number = |at: usize| {
+        words
+            .get(at)
+            .and_then(|word| word.parse::<f64>().ok())
+            .unwrap_or(0.0)
+            / 1000.0
+    };
+    format!("{:.2} {:.2}", number(0), number(1))
+}
+
 /// `join " ", unpack "H2H2", $val`: the first two bytes in hex.
 fn hex_pair(bytes: &[u8]) -> String {
     bytes
@@ -312,6 +358,25 @@ mod tests {
             decipher(&[0, 1, 82, 165, 248, 255]),
             [0, 1, 82, 165, 248, 255]
         );
+    }
+
+    #[test]
+    fn prints_pixel_shift_info_as_the_reference() {
+        // group 12 09 41 02 with high bits 0xf, combined image of 4 shots
+        let word: u32 = (0xf << 22) | (12 << 17) | (9 << 12) | (41 << 6) | 2;
+        let mut bytes = word.to_le_bytes().to_vec();
+        bytes.extend([0, 4]);
+        let value = pixel_shift_value(&bytes, ByteOrder::Little).unwrap();
+        assert_eq!(value, "12094102 0 4 0xf");
+        assert_eq!(
+            print_pixel_shift(&value),
+            "Group 12094102, Composed 4-shot (0xf)"
+        );
+        assert_eq!(
+            print_pixel_shift("12094102 2 4 0xf"),
+            "Group 12094102, Shot 2/4 (0xf)"
+        );
+        assert_eq!(thousandths(&"-1500 20".to_string()), "-1.50 0.02");
     }
 
     #[test]

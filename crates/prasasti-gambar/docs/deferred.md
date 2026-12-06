@@ -209,7 +209,9 @@ of the wrong input. Sony LensSpec and LensSpecFeatures use ports of
 ConvLensSpec and PrintLensSpec. A BITMASK print over a list counts bits
 across its words with the tag's BitsPerWord, as DecodeBits does. Negated
 data tests (`$$valPt !~ /^[\x05\xff]/`) translate, which opens Sony Tag9402
-and several Canon tables.
+and several Canon tables. Sony Shutter, SequenceNumber, PixelShiftInfo and
+WBShiftAB_GM_Precise print as the reference; an OTHER print port applies to
+any value kind.
 
 Files read as TIFF are retyped from their content as the reference does:
 SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which

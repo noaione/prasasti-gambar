@@ -7,7 +7,6 @@ use crate::makernotes::convert::{
     print_fnumber, print_fraction, print_parameter,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, whole};
-use crate::number::perl;
 use crate::{ByteOrder, Value};
 
 use crate::makernotes::detect::Table;
@@ -968,7 +967,9 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     // Sharpness
     if let Some(v) = r.u16(48) {
         let value = v as f64 - 10.0;
-        let printed = label(whole(value).and_then(saturation), perl(value));
+        let printed = whole(value)
+            .and_then(saturation)
+            .map_or_else(|| print_parameter(value as i64), str::to_owned);
         out.add("Sharpness", v)
             .set_priority(0)
             .set_value(value)
@@ -977,7 +978,9 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     // Contrast
     if let Some(v) = r.u16(50) {
         let value = v as f64 - 10.0;
-        let printed = label(whole(value).and_then(saturation), perl(value));
+        let printed = whole(value)
+            .and_then(saturation)
+            .map_or_else(|| print_parameter(value as i64), str::to_owned);
         out.add("Contrast", v)
             .set_priority(0)
             .set_value(value)
@@ -986,7 +989,9 @@ pub(super) fn camera_settings_a100(r: Block, _cx: &mut Context, out: &mut Tags) 
     // Saturation
     if let Some(v) = r.u16(52) {
         let value = v as f64 - 10.0;
-        let printed = label(whole(value).and_then(saturation), perl(value));
+        let printed = whole(value)
+            .and_then(saturation)
+            .map_or_else(|| print_parameter(value as i64), str::to_owned);
         out.add("Saturation", v)
             .set_priority(0)
             .set_value(value)
