@@ -759,8 +759,9 @@ pub(crate) fn open_tiff(
         input.read_exact(&mut bytes)?;
         Ok(Cow::Owned(bytes))
     };
-    let exif = Exif::parse_source(
-        source,
+    let mut source = source;
+    let mut exif = Exif::parse_source(
+        &mut source,
         field_limit,
         0,
         Some(tiff_type),
@@ -768,8 +769,34 @@ pub(crate) fn open_tiff(
         tolerant,
         None,
     )?;
+    // shortcut: the reference switches the type mid-walk; here the whole
+    // tree is read again with it, which differs only for directories read
+    // before the deciding tag
+    if exif.tiff_type == Some("TIFF")
+        && let Some(kind) = exif.raw_type()
+    {
+        exif = Exif::parse_source(
+            &mut source,
+            field_limit,
+            0,
+            Some(kind),
+            Group::Ifd0,
+            tolerant,
+            None,
+        )?;
+    }
     Ok((exif, len, end))
 }
+
+/// The RAW types the reference names from a Compression value.
+const RAW_COMPRESSIONS: &[(u64, &str)] = &[
+    (32767, "ARW"),
+    (32770, "SRW"),
+    (32867, "KDC"),
+    (34713, "NEF"),
+    (65000, "DCR"),
+    (65535, "PEF"),
+];
 
 impl Exif<'_> {
     /// Bounds trailer discovery by every strip, tile and JPEG image in the TIFF.
@@ -891,6 +918,45 @@ pub(crate) fn extract_psp(
 
 impl Exif<'_> {
     /// The data of an IFD0 entry.
+    /// The RAW type the reference gives a file read as TIFF: SetARW's
+    /// Sony IFD0 with a JPEG SubfileType 1 image and SubIFDs, or
+    /// IdentifyRawFile's first Compression that names a RAW format.
+    pub(crate) fn raw_type(&self) -> Option<&'static str> {
+        let int = |entry: &Entry<'_>| image_values(entry, self.order)?.first().copied();
+        let root = &self.root;
+        let sony = root
+            .entry(0x010f)
+            .is_some_and(|entry| field::text(&entry.data).starts_with("SONY"));
+        if sony
+            && root.entry(0x00fe).and_then(int) == Some(1)
+            && root.entry(0x0103).and_then(int) == Some(6)
+            && root.entry(0x014a).is_some()
+        {
+            return Some("ARW");
+        }
+        fn first(
+            directory: &Directory<'_>,
+            int: &dyn Fn(&Entry<'_>) -> Option<u64>,
+        ) -> Option<&'static str> {
+            for entry in &directory.entries {
+                if entry.id == 0x0103
+                    && let Some(compression) = int(entry)
+                    && let Some(&(_, kind)) =
+                        RAW_COMPRESSIONS.iter().find(|(id, _)| *id == compression)
+                {
+                    return Some(kind);
+                }
+                let children = entry.child.iter().map(|child| &**child);
+                let subs = entry.sub_ifds.iter().map(|(_, child)| child);
+                if let Some(kind) = children.chain(subs).find_map(|child| first(child, int)) {
+                    return Some(kind);
+                }
+            }
+            first(directory.next.as_deref()?, int)
+        }
+        first(root, &int)
+    }
+
     pub(crate) fn ifd0_entry(&self, id: u16) -> Option<&[u8]> {
         self.root.entry(id).map(|entry| entry.data.as_ref())
     }

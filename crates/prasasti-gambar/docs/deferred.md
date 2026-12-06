@@ -197,6 +197,11 @@ and print conversions built from them (`print_text`: `sprintf` with one
 inside an optional `cond ? a : b`, several fields allowed), Perl's integer
 operators (`>> << & |`), and RawConv filters of the form `cond ? $val : undef`.
 
+Files read as TIFF are retyped from their content as the reference does:
+SetARW (a Sony IFD0 with SubfileType 1, JPEG compression and SubIFDs, which
+names ARQ files ARW) and IdentifyRawFile (a Compression value that names
+ARW, SRW, KDC, NEF, DCR or PEF).
+
 A streamed TIFF file now loads the byte ranges its maker note points to
 outside the note and reads the tags again, so out-of-note thumbnails and
 data dumps are kept. The Olympus `LensType` composite (Panasonic

@@ -1457,3 +1457,47 @@ fn names_olympus_raw_from_the_header_and_refuses_to_rewrite_it() {
         "{result:?}"
     );
 }
+
+/// A little-endian TIFF with one IFD0 of `(tag, type, count, value)` entries,
+/// whose data area starts after the IFD.
+fn ifd0(entries: &[(u16, u16, u32, u32)], data: &[u8]) -> Vec<u8> {
+    let mut tiff = b"II\x2a\0\x08\0\0\0".to_vec();
+    tiff.extend((entries.len() as u16).to_le_bytes());
+    for &(tag, kind, count, value) in entries {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend(kind.to_le_bytes());
+        tiff.extend(count.to_le_bytes());
+        tiff.extend(value.to_le_bytes());
+    }
+    tiff.extend(0u32.to_le_bytes());
+    tiff.extend(data);
+    tiff
+}
+
+#[test]
+fn names_raw_files_read_as_tiff_from_their_content() {
+    let file_type = |data: &[u8]| {
+        let info = read_bytes(data, &ReadOptions::default()).unwrap();
+        info.get(&TagSelector::named("FileType"))
+            .unwrap()
+            .value()
+            .clone()
+    };
+    // SetARW: a Sony IFD0 with a JPEG reduced image and SubIFDs, as in a
+    // Sony pixel-shift ARQ file (data after the 4-entry IFD0 is at 62)
+    let sony = ifd0(
+        &[
+            (0x00fe, 4, 1, 1),
+            (0x0103, 3, 1, 6),
+            (0x010f, 2, 5, 62),
+            (0x014a, 4, 1, 68),
+        ],
+        b"SONY\0\0\0\0\0\0\0\0",
+    );
+    assert_eq!(file_type(&sony), Value::Text("ARW".into()));
+    // IdentifyRawFile: a Compression that names a RAW format
+    let nikon = ifd0(&[(0x0103, 3, 1, 34713)], b"");
+    assert_eq!(file_type(&nikon), Value::Text("NEF".into()));
+    let plain = ifd0(&[(0x0103, 3, 1, 1)], b"");
+    assert_eq!(file_type(&plain), Value::Text("TIFF".into()));
+}
