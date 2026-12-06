@@ -3285,6 +3285,11 @@ def main() -> None:
             f"{variants} => {vendor}::read(table, data, at, layout, model, "
             f"&mut Tags::new(output, {text(generator.group)}, &parent.make, unknown)),"
         )
+        if vendor == "sony":
+            # ProcessSRF walks an encrypted IFD chain, read by hand
+            dispatch.append(
+                "Table::SonySRF => sony::read_srf(data, at, layout, &parent.make, output, unknown),"
+            )
     output = CRATE / "src/makernotes/vendors.rs"
     output.write_text(
         "\n".join(
