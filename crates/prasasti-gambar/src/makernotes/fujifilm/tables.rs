@@ -82,12 +82,12 @@ pub(super) fn focus_settings(r: Block, _cx: &mut Context, out: &mut Tags) {
     }
     // AFAreaPointSize
     if let Some(v) = r.u32(0).map(|v| (v & 61440) >> 12) {
-        let printed = label(drive_speed(v), v);
+        let printed = drive_speed(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("AFAreaPointSize", v).set_print(printed);
     }
     // AFAreaZoneSize
     if let Some(v) = r.u32(0).map(|v| (v & 16711680) >> 16) {
-        let printed = label(drive_speed(v), v);
+        let printed = drive_speed(v).map_or_else(|| v.to_string(), str::to_owned);
         out.add("AFAreaZoneSize", v).set_print(printed);
     }
 }
@@ -508,7 +508,14 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x1446 => {
-            out.add("FlickerReduction", e.value());
+            if let Some(v) = e.int() {
+                let printed = format!(
+                    "{} (0x{:04x})",
+                    if (v >> 8) & 0xf == 1 { "On" } else { "Off" },
+                    v
+                );
+                out.add("FlickerReduction", e.value()).set_print(printed);
+            }
         }
         0x1447 => {
             let v = e.text();

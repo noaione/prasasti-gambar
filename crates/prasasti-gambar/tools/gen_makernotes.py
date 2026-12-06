@@ -136,6 +136,10 @@ PORTS: dict[str, tuple[str, str]] = {
         "text",
     ),
     "ConvertUnixTime($val)": ("unix_time($N)", "text"),
+    "my $on = ((($val >> 8) & 0x0f) == 1) ? 'On' : 'Off'; return sprintf('%s (0x%.4x)', $on, $val);": (
+        'format!("{} (0x{:04x})", if ($I >> 8) & 0xf == 1 { "On" } else { "Off" }, $I)',
+        "text",
+    ),
     'my @a = split " ", $val; return ConvertUnixTime($a[0] + $a[1] * 65536 + $a[2] / 1000, 0, 3);': (
         "camera_info_timestamp(&$V)",
         "opt-text",
@@ -522,6 +526,10 @@ PORTS: dict[str, tuple[str, str]] = {
 # The dumper gives anonymous subs in a package the same name.
 # anonymous `OTHER` subs of lookups, by the sub and the tag that has it
 OTHER_PORTS = {
+    **{
+        ("sub Image::ExifTool::FujiFilm::__ANON__", name): ("$V.to_string()", "text")
+        for name in ("AFAreaPointSize", "AFAreaZoneSize")
+    },
     **{
         ("sub Image::ExifTool::Panasonic::__ANON__", name): ("$V.to_string()", "text")
         # `sub { shift }`: an unlisted value prints as itself

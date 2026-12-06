@@ -183,7 +183,7 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
     if grouped && !profile.starts_with("jpeg-duplicates") {
         let mut preferred = std::collections::HashMap::new();
         for &tag in &occurrences {
-            let key = (tag.location(), tag.name());
+            let key = (tag.family(), tag.location(), tag.name());
             preferred
                 .entry(key)
                 .and_modify(|previous: &mut &metagambar::Tag| {
@@ -201,24 +201,26 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
                 })
                 .or_insert(tag);
         }
-        occurrences.retain(|&tag| std::ptr::eq(tag, preferred[&(tag.location(), tag.name())]));
+        occurrences.retain(|&tag| {
+            std::ptr::eq(tag, preferred[&(tag.family(), tag.location(), tag.name())])
+        });
     }
     if grouped {
         for tag in &occurrences {
-            let location = tag.location();
-            if !groups.contains(&location) {
-                groups.push(location);
+            let group = (tag.family(), tag.location());
+            if !groups.contains(&group) {
+                groups.push(group);
             }
         }
         // the reference lists its own tags first, then File tags, then each
-        // family 1 group in the order it first found one
+        // group path in the order it first found one
         occurrences.sort_by_key(|tag| {
             (
                 tag.group() != Group::ExifTool,
                 tag.group() != Group::File,
                 groups
                     .iter()
-                    .position(|location| *location == tag.location()),
+                    .position(|&group| group == (tag.family(), tag.location())),
             )
         });
     }

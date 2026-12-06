@@ -183,7 +183,7 @@ Status of the last run (38 of 68 cases match):
 | `2239.pef` | 26 differences | Pentax conversions |
 | `3381.nrw` | 7 missing, 5 extra, 12 differences | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
-| `3918.raf` | 17 missing | FujiIFD |
+| `3918.raf` | match | none |
 | `1351.srf` | 111 missing | SRF directories (SRF0 and the encrypted SRF1/SRF2 chain) |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
 | `3196.mos` | 113 missing | Leaf tables |

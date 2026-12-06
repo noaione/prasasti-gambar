@@ -58,8 +58,7 @@ pub(super) fn read(
                 .push(Tag::new(Group::File, "PreviewImage", Value::Bytes(jpeg)));
         }
     }
-    // shortcut: the M-RAW header (0x48) and the FujiIFD directories (0x64,
-    // 0x80) are not read; no upstream fixture holds either
+    // shortcut: the M-RAW header (0x48) awaits an M-RAW fixture
     let mut directories = Vec::new();
     for slot in [0x5c, 0x78] {
         let at = word(slot);
@@ -67,7 +66,7 @@ pub(super) fn read(
             continue;
         }
         match directory(input, at, &mut budget) {
-            Some(entries) => directories.push(entries),
+            Some(entries) => directories.push((slot, entries)),
             // shortcut: the reference warns that the RAF information may be
             // corrupt; the warning is not reported
             None => break,
@@ -77,17 +76,53 @@ pub(super) fn read(
     // directory has set the layout
     let layout = directories
         .iter()
-        .flatten()
+        .flat_map(|(_, entries)| entries)
         .rfind(|(id, _)| *id == 0x130)
         .is_some_and(|(_, data)| data.first().is_some_and(|byte| byte & 0x80 != 0));
-    for (index, entries) in directories.iter().enumerate() {
-        for (id, data) in entries {
-            if let Some(mut tag) = convert(*id, data, layout, model.as_deref()) {
-                if index > 0 {
-                    tag.location = Some(format!("RAF{}", index + 1).into());
+    let mut ifd_count = 0;
+    for slot in [0x5c, 0x64, 0x78, 0x80] {
+        if start != 0 && slot as u64 >= start {
+            break;
+        }
+        if let Some((index, (_, entries))) = directories
+            .iter()
+            .enumerate()
+            .find(|(_, (at, _))| *at == slot)
+        {
+            for (id, data) in entries {
+                if *id == 0xc000 {
+                    raf_data(data, layout, &mut output);
+                } else if let Some(mut tag) = convert(*id, data, layout, model.as_deref()) {
+                    if index > 0 {
+                        tag.location = Some(format!("RAF{}", index + 1).into());
+                    }
+                    output.tags.push(tag);
                 }
-                output.tags.push(tag);
             }
+        } else if matches!(slot, 0x64 | 0x80) && word(slot) != 0 {
+            let base = word(slot);
+            ifd_count += 1;
+            let location = if ifd_count == 1 {
+                "FujiIFD"
+            } else {
+                "FujiIFD2"
+            };
+            let field_limit = usize::try_from(budget).unwrap_or(usize::MAX);
+            // Some cameras point directly to sensor data instead of a TIFF.
+            let _ = exif::fuji_ifd(
+                |at, size| {
+                    let bounds = base
+                        .checked_add(at)
+                        .and_then(|start| start.checked_add(size as u64).map(|end| start..end));
+                    let range = bounds.ok_or(Error::InvalidExif("FujiIFD offset overflow"))?;
+                    blocks::bytes(input, range, &mut budget)
+                },
+                base,
+                field_limit,
+                location,
+                options,
+                &mut output,
+            );
         }
     }
     Ok(output)
@@ -161,8 +196,8 @@ fn joined(values: &[impl ToString], separator: char) -> String {
 }
 
 fn exposure(name: &str, data: &[u8], log: bool) -> Option<Tag> {
-    let numerator = i64::from(ORDER.u32(data.get(..4)?) as i32);
-    let denominator = i64::from(ORDER.u32(data.get(4..8)?) as i32);
+    let numerator = i64::from(ORDER.u16(data.get(..2)?) as i16);
+    let denominator = i64::from(ORDER.u16(data.get(2..4)?) as i16);
     let rational = Rational::new(numerator, denominator);
     let mut tag = Tag::new(Group::Raf, name, Value::Rational(rational));
     let mut value = rational.as_f64();
@@ -176,6 +211,32 @@ fn exposure(name: &str, data: &[u8], log: bool) -> Option<Tag> {
         format!("{value:+.1}")
     });
     Some(tag)
+}
+
+fn raf_data(data: &[u8], layout: bool, output: &mut Metadata) {
+    let mut width = 0;
+    let mut height = 0;
+    for (index, word) in data.as_chunks::<4>().0.iter().take(4).enumerate() {
+        let value = u32::from_le_bytes(*word);
+        let (name, scale) = if index < 3 && width == 0 {
+            if value >= 10000 {
+                continue;
+            }
+            width = value;
+            ("RawImageWidth", 0.5)
+        } else if index != 0 && height == 0 {
+            height = value;
+            ("RawImageHeight", 2.0)
+        } else {
+            continue;
+        };
+        let mut tag = Tag::new(Group::MakerNotes, name, Value::Unsigned(value.into()));
+        tag.location = Some("RAF".into());
+        if layout {
+            tag.converted = Some(number(f64::from(value) * scale));
+        }
+        output.tags.push(tag);
+    }
 }
 
 /// One entry of the `FujiFilm::RAF` table; unknown entries are skipped.
@@ -257,8 +318,6 @@ fn convert(id: u16, data: &[u8], layout: bool, model: Option<&str>) -> Option<Ta
         0x2400 => "WB_GRGBLevelsTungsten",
         0x2410 => "WB_GRGBLevelsFlash",
         0x2ff0 => "WB_GRGBLevels",
-        // shortcut: RAFData (0xc000) is not decoded; no upstream fixture
-        // holds it
         _ => return None,
     };
     Some(Tag::new(Group::Raf, name, list(&words(data, 4)?)))

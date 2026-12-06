@@ -232,6 +232,7 @@ fn subdirectory(group: Group, id: u16) -> Option<Group> {
         // the reference reads every IFD with one table, so an interop pointer
         // works wherever a camera puts it
         (Group::Ifd0 | Group::Ifd1 | Group::ExifIfd, 0xa005) => Some(Group::InteropIfd),
+        (Group::Raf, 0xf000) => Some(Group::Raf),
         _ => None,
     }
 }
@@ -598,7 +599,10 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
             0
         };
         // the reference ignores the link of an EXIF subdirectory when reading
-        let chained = matches!(group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd);
+        let chained = matches!(
+            group,
+            Group::Ifd0 | Group::Ifd1 | Group::SubIfd | Group::Raf
+        );
         if next != 0 && (chained || self.warnings.is_none()) {
             directory.next = Some(Box::new(match group {
                 Group::Ifd0 | Group::Ifd1 => {
@@ -609,6 +613,7 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                     self.directory(Group::Ifd1, next, location)?
                 }
                 Group::SubIfd => self.sub_ifd(next)?,
+                Group::Raf => self.directory(Group::Raf, next, None)?,
                 _ => {
                     return Err(Error::InvalidExif(
                         "unexpected next IFD in an EXIF subdirectory",
@@ -618,6 +623,101 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
         }
         Ok(directory)
     }
+}
+
+/// Reads the TIFF-based FujiIFD without loading the raw image strips.
+pub(crate) fn fuji_ifd(
+    bytes: impl FnMut(u64, usize) -> Result<Vec<u8>, Error>,
+    base: u64,
+    field_limit: usize,
+    location: &str,
+    options: &ReadOptions,
+    output: &mut Metadata,
+) -> Result<(), Error> {
+    let mut bytes = bytes;
+    let exif = Exif::parse_source(
+        |offset, size| bytes(offset, size).map(Cow::Owned),
+        field_limit,
+        0,
+        None,
+        Group::Raf,
+        true,
+        None,
+    )?;
+    fuji_tags(&exif.root, exif.order, base, location, options, output);
+    output
+        .diagnostics
+        .extend(exif.warnings.into_iter().map(|message| crate::Diagnostic {
+            location: None,
+            offset: base,
+            message,
+        }));
+    Ok(())
+}
+
+fn fuji_tags(
+    directory: &Directory<'_>,
+    order: ByteOrder,
+    base: u64,
+    location: &str,
+    options: &ReadOptions,
+    output: &mut Metadata,
+) {
+    for entry in &directory.entries {
+        if entry.id == 0xf000 {
+            if let Some(child) = &entry.child {
+                fuji_tags(child, order, base, location, options, output);
+            }
+            continue;
+        }
+        let name = match entry.id {
+            0xf001 => "RawImageFullWidth",
+            0xf002 => "RawImageFullHeight",
+            0xf003 => "BitsPerSample",
+            0xf007 => "StripOffsets",
+            0xf008 => "StripByteCounts",
+            0xf00a => "BlackLevel",
+            0xf00b => "GeometricDistortionParams",
+            0xf00c => "WB_GRBLevelsStandard",
+            0xf00d => "WB_GRBLevelsAuto",
+            0xf00e => "WB_GRBLevels",
+            0xf00f => "ChromaticAberrationParams",
+            0xf010 => "VignettingParams",
+            _ if options.unknown_tags => {
+                let name = format!("FujiFilm_IFD_0x{:04x}", entry.id);
+                output
+                    .tags
+                    .push(fuji_tag(entry, order, base, location, &name));
+                continue;
+            }
+            _ => continue,
+        };
+        output
+            .tags
+            .push(fuji_tag(entry, order, base, location, name));
+    }
+    if let Some(next) = &directory.next {
+        fuji_tags(next, order, base, location, options, output);
+    }
+}
+
+fn fuji_tag(entry: &Entry<'_>, order: ByteOrder, base: u64, location: &str, name: &str) -> Tag {
+    let mut tag = Tag::new(Group::Raf, name, entry.kind.decode(&entry.data, order));
+    tag.id = TagId::Tiff(entry.id);
+    tag.location = Some(location.into());
+    tag.stored = Some(entry.data.to_vec());
+    if entry.id == 0xf007 {
+        tag.converted = image_values(entry, order).and_then(|offsets| {
+            let absolute = |offset| base.checked_add(offset).map(Value::Unsigned);
+            Some(match offsets.as_slice() {
+                [offset] => absolute(*offset)?,
+                _ => Value::List(offsets.into_iter().map(absolute).collect::<Option<_>>()?),
+            })
+        });
+    } else {
+        interpret::convert(&mut tag, order);
+    }
+    tag
 }
 
 impl<'a> Exif<'a> {

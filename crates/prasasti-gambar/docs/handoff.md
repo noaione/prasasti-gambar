@@ -17,6 +17,8 @@ The `native-raw-7795-mrw-{numeric,display}` cases match the
 Minolta MakerNote's PrintIM version and the PRD-derived image size.
 Both `native-raw-2102-cr2-{numeric,display}` cases match the Canon EOS 40D
 MakerNote timestamp, white-balance words and picture-style settings.
+Both `native-raw-3918-raf-{numeric,display}` cases match the FujiFilm X-T4
+FujiIFD and RAFData tags, plus their shared white-balance composites.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to
