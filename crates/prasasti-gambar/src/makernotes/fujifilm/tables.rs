@@ -455,7 +455,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x1422 => {
-            out.add("ImageStabilization", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(image_stabilization(item), item),
+                    1 => label(image_stabilization_(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ImageStabilization", e.value()).set_print(printed);
         }
         0x1425 => {
             if let Some(v) = e.int() {
@@ -1122,6 +1133,27 @@ fn dynamic_range_setting(value: i64) -> Option<&'static str> {
         512 => "Wide1 (230%)",
         513 => "Wide2 (400%)",
         32768 => "Film Simulation",
+        _ => return None,
+    })
+}
+
+fn image_stabilization(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "None",
+        1 => "Optical",
+        2 => "Sensor-shift",
+        3 => "OIS Lens",
+        258 => "IBIS/OIS + DIS",
+        512 => "Digital",
+        _ => return None,
+    })
+}
+
+fn image_stabilization_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
+        1 => "On (mode 1, continuous)",
+        2 => "On (mode 2, shooting only)",
         _ => return None,
     })
 }

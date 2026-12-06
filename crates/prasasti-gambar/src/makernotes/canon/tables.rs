@@ -8,7 +8,7 @@ use super::{
 };
 use crate::Value;
 use crate::makernotes::convert::{
-    decode_bits, exposure_time, file_number, focus_distance, plus_sign, print_fraction,
+    decode_bits, exposure_time, file_number, focus_distance, integers, plus_sign, print_fraction,
     print_parameter, unix_time,
 };
 use crate::makernotes::{Block, Entry, KeyTable, Tags, bits, label, label_hex, whole};
@@ -9456,10 +9456,34 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x4008 => {
-            out.add("PictureStyleUserDef", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(picture_style(item), item),
+                    1 => label(picture_style(item), item),
+                    2 => label(picture_style(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("PictureStyleUserDef", e.value()).set_print(printed);
         }
         0x4009 => {
-            out.add("PictureStylePC", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(picture_style(item), item),
+                    1 => label(picture_style(item), item),
+                    2 => label(picture_style(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("PictureStylePC", e.value()).set_print(printed);
         }
         0x4010 => {
             let v = e.text();

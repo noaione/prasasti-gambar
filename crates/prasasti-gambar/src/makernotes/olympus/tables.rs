@@ -3,9 +3,10 @@
 use std::sync::LazyLock;
 
 use super::{
-    af_areas, aperture, balance, drive_display, firmware_version, focus_distance_metres, gradation,
-    lens_id, manometer, manometer_display, panorama_mode, sensor_temperature, setting_range,
-    special_mode, stabilization, text_info, zoom_display,
+    af_areas, af_point_bits, af_point_selected, aperture, balance, drive_display, firmware_version,
+    focus_distance_metres, gradation, lens_id, manometer, manometer_display, manual_flash,
+    panorama_mode, sensor_temperature, setting_range, special_mode, stabilization, text_info,
+    zoom_display,
 };
 use crate::makernotes::convert::{
     distance_display, exposure_time, integers, minolta_white_balance, packed_date, print_fraction,
@@ -456,7 +457,15 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("AFAreas", e.value()).set_print(printed);
         }
         0x0305 => {
-            out.add("AFPointSelected", e.value());
+            let v = e.value();
+            let value = v
+                .to_string()
+                .split_once(' ')
+                .map_or_else(String::new, |(_, rest)| rest.to_owned());
+            let printed = af_point_selected(&value);
+            out.add("AFPointSelected", e.value())
+                .set_value(value.clone())
+                .set_print(printed);
         }
         0x0306 => {
             if let Some(v) = e.int() {
@@ -717,16 +726,68 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("PictureModeEffect", e.value()).set_print(printed);
         }
         0x052e => {
-            out.add("ToneLevel", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(tone_level(item), item),
+                    4 => label(tone_level(item), item),
+                    8 => label(tone_level(item), item),
+                    12 => label(tone_level(item), item),
+                    16 => label(tone_level(item), item),
+                    20 => label(tone_level(item), item),
+                    24 => label(tone_level(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ToneLevel", e.value()).set_print(printed);
         }
         0x052f => {
-            out.add("ArtFilterEffect", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(art_filter(item), item),
+                    3 => format!("Partial Color {item}"),
+                    4 => label(art_filter_effect(item), item),
+                    6 => label(art_filter_effect_(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ArtFilterEffect", e.value()).set_print(printed);
         }
         0x0532 => {
-            out.add("ColorCreatorEffect", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => format!("Color {item}"),
+                    3 => format!("Strength {item}"),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ColorCreatorEffect", e.value()).set_print(printed);
         }
         0x0537 => {
-            out.add("MonochromeProfileSettings", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(monochrome_profile_settings(item), item),
+                    3 => format!("Strength {item}"),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("MonochromeProfileSettings", e.value())
+                .set_print(printed);
         }
         0x0538 => {
             if let Some(v) = e.int() {
@@ -735,7 +796,31 @@ pub(super) fn camera_settings(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x0539 => {
-            out.add("ColorProfileSettings", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => format!("Min {item}"),
+                    1 => format!("Max {item}"),
+                    2 => format!("Yellow {item}"),
+                    3 => format!("Orange {item}"),
+                    4 => format!("Orange-red {item}"),
+                    5 => format!("Red {item}"),
+                    6 => format!("Magenta {item}"),
+                    7 => format!("Violet {item}"),
+                    8 => format!("Blue {item}"),
+                    9 => format!("Blue-cyan {item}"),
+                    10 => format!("Cyan {item}"),
+                    11 => format!("Green-cyan {item}"),
+                    12 => format!("Green {item}"),
+                    13 => format!("Yellow-green {item}"),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ColorProfileSettings", e.value())
+                .set_print(printed);
         }
         0x053a => {
             out.add("MonochromeVignetting", e.value());
@@ -1043,7 +1128,36 @@ pub(super) fn focus_info(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x031b => {
-            out.add("AFPointDetails", e.value());
+            if MODEL_3.is_match(cx.model) {
+                if let Some(v) = e.int() {
+                    let value = af_point_bits(v);
+                    let printed = value
+                        .split_whitespace()
+                        .filter_map(|word| word.parse::<i64>().ok())
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, item)| match index {
+                            0 => label(af_point_details(item), item),
+                            1 => label(af_point_details_(item), item),
+                            2 => label(af_point_details__(item), item),
+                            3 => label(af_point_details___(item), item),
+                            4 => label(af_point_details____(item), item),
+                            5 => label(af_point_details_____(item), item),
+                            6 => label(af_point_details______(item), item),
+                            7 => label(af_point_details_______(item), item),
+                            8 => label(af_point_details________(item), item),
+                            _ => item.to_string(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    out.add("AFPointDetails", e.value())
+                        .set_value(value.clone())
+                        .set_print(printed);
+                }
+            } else {
+                out.add("AFPointDetails", e.value());
+            }
         }
         0x0328 => {
             af_info(e.block, cx, out);
@@ -1073,7 +1187,9 @@ pub(super) fn focus_info(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("InternalFlash", e.value()).set_print(printed);
         }
         0x1209 => {
-            out.add("ManualFlash", e.value());
+            let v = e.value();
+            let printed = manual_flash(&v.to_string());
+            out.add("ManualFlash", e.value()).set_print(printed);
         }
         0x120a => {
             if let Some(v) = e.int() {
@@ -1082,7 +1198,7 @@ pub(super) fn focus_info(e: &Entry, cx: &mut Context, out: &mut Tags) {
             }
         }
         0x1500 => {
-            if MODEL_3.is_match(cx.model) || e.count != 1 {
+            if MODEL_4.is_match(cx.model) || e.count != 1 {
                 let v = e.value();
                 let printed = sensor_temperature(&v.to_string());
                 out.add("SensorTemperature", e.value()).set_print(printed);
@@ -2965,6 +3081,57 @@ fn picture_mode_effect(value: &str) -> Option<&'static str> {
     })
 }
 
+fn tone_level(value: i64) -> Option<&'static str> {
+    Some(match value {
+        -31999 => "Highlights",
+        -31998 => "Shadows",
+        -31997 => "Midtones",
+        0 => "0",
+        _ => return None,
+    })
+}
+
+fn art_filter_effect(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Effect",
+        32784 => "Star Light",
+        32800 => "Pin Hole",
+        32816 => "Frame",
+        32832 => "Soft Focus",
+        32848 => "White Edge",
+        32864 => "B&W",
+        32896 => "Blur Top and Bottom",
+        32897 => "Blur Left and Right",
+        _ => return None,
+    })
+}
+
+fn art_filter_effect_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Color Filter",
+        1 => "Yellow Color Filter",
+        2 => "Orange Color Filter",
+        3 => "Red Color Filter",
+        4 => "Green Color Filter",
+        _ => return None,
+    })
+}
+
+fn monochrome_profile_settings(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Filter",
+        1 => "Yellow Filter",
+        2 => "Orange Filter",
+        3 => "Red Filter",
+        4 => "Magenta Filter",
+        5 => "Blue Filter",
+        6 => "Cyan Filter",
+        7 => "Green Filter",
+        8 => "Yellow-green Filter",
+        _ => return None,
+    })
+}
+
 fn film_grain_effect(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
@@ -3611,6 +3778,87 @@ fn af_point(value: i64) -> Option<&'static str> {
     })
 }
 
+fn af_point_details(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Subject Detection",
+        1 => "Motorsports",
+        2 => "Airplanes",
+        3 => "Trains",
+        4 => "Birds",
+        5 => "Dogs & Cats",
+        6 => "Human",
+        _ => return None,
+    })
+}
+
+fn af_point_details_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Face Priority",
+        1 => "Target Priority",
+        _ => return None,
+    })
+}
+
+fn af_point_details__(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Normal AF",
+        1 => "AF on Half Press",
+        _ => return None,
+    })
+}
+
+fn af_point_details___(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Eye-AF",
+        1 => "Right Eye Priority",
+        2 => "Left Eye Priority",
+        3 => "Both Eyes Priority",
+        _ => return None,
+    })
+}
+
+fn af_point_details____(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Face Detection",
+        1 => "Face Detection",
+        _ => return None,
+    })
+}
+
+fn af_point_details_____(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No MF",
+        1 => "With MF",
+        _ => return None,
+    })
+}
+
+fn af_point_details______(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "AF Priority",
+        1 => "Release Priority",
+        _ => return None,
+    })
+}
+
+fn af_point_details_______(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "No Object found",
+        1 => "Object found",
+        _ => return None,
+    })
+}
+
+fn af_point_details________(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "MF",
+        1 => "S-AF",
+        2 => "C-AF",
+        6 => "C-AF + TR",
+        _ => return None,
+    })
+}
+
 fn external_flash(value: &str) -> Option<&'static str> {
     Some(match value {
         "0 0" => "Off",
@@ -3933,6 +4181,8 @@ static MODEL_1: LazyLock<regex::Regex> =
 static MODEL_2: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new("^(E-M|OM-)").expect("generated pattern"));
 static MODEL_3: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new("^E-M|^OM-").expect("generated pattern"));
+static MODEL_4: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r#"E-(1|M5)\b"#).expect("generated pattern"));
 
 #[cfg(test)]
@@ -3942,4 +4192,5 @@ fn patterns_compile() {
     LazyLock::force(&MODEL_1);
     LazyLock::force(&MODEL_2);
     LazyLock::force(&MODEL_3);
+    LazyLock::force(&MODEL_4);
 }

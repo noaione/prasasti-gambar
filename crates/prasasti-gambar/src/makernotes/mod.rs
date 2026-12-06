@@ -604,7 +604,7 @@ impl<'a> Entry<'a> {
     pub fn value(&self) -> Value {
         match self.kind {
             Kind::Undefined => Value::Text(self.text()),
-            kind => kind.decode(self.block.data, self.block.order),
+            kind => zero_denominators(kind.decode(self.block.data, self.block.order)),
         }
     }
 
@@ -812,6 +812,23 @@ impl Tag {
     pub(super) fn set_lens(&mut self, lenses: KeyTable) -> &mut Self {
         self.lenses = Some(lenses);
         self
+    }
+}
+
+/// The reference's rationals with a zero denominator, "undef" or "inf",
+/// as conversions see them.
+fn zero_denominators(value: Value) -> Value {
+    match value {
+        Value::Rational(rational) if rational.denominator == 0 => Value::Text(
+            if rational.numerator == 0 {
+                "undef"
+            } else {
+                "inf"
+            }
+            .into(),
+        ),
+        Value::List(items) => Value::List(items.into_iter().map(zero_denominators).collect()),
+        value => value,
     }
 }
 

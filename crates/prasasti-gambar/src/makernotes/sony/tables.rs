@@ -1976,7 +1976,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x200a => {
             let r = e.block;
             if let Some(v) = r.values(0, r.len() / 2, 2, Block::u16) {
-                out.add("HDR", v.clone());
+                let printed = v
+                    .clone()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, item)| match index {
+                        0 => label(hdr(item), item),
+                        1 => label(hdr_(item), item),
+                        _ => item.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                out.add("HDR", v.clone()).set_print(printed);
             }
         }
         0x200b => {
@@ -4383,6 +4394,35 @@ fn high_iso_noise_reduction___(value: i64) -> Option<&'static str> {
         3 => "High",
         256 => "Auto",
         65535 => "n/a",
+        _ => return None,
+    })
+}
+
+fn hdr(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
+        1 => "Auto",
+        16 => "1.0 EV",
+        17 => "1.5 EV",
+        18 => "2.0 EV",
+        19 => "2.5 EV",
+        20 => "3.0 EV",
+        21 => "3.5 EV",
+        22 => "4.0 EV",
+        23 => "4.5 EV",
+        24 => "5.0 EV",
+        25 => "5.5 EV",
+        26 => "6.0 EV",
+        _ => return None,
+    })
+}
+
+fn hdr_(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Uncorrected image",
+        1 => "HDR image (good)",
+        2 => "HDR image (fail 1)",
+        3 => "HDR image (fail 2)",
         _ => return None,
     })
 }

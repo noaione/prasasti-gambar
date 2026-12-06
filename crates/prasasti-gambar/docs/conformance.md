@@ -199,7 +199,9 @@ or `--adapter` for a non-default Cargo target directory.
 
 Both download sets and their extracted files live in the ignored sandbox.
 The differential suite accepts `--with-makernotes` to include the camera
-samples pinned in [makernotes-reads.tsv](makernotes-reads.tsv). Use
+samples pinned in [makernotes-reads.tsv](makernotes-reads.tsv), and
+`--with-native-raw` to compare grouped numeric and display reads of the 34
+files in [native-raw.tsv](native-raw.tsv). Use
 `--corpus PATH` if these extracts are stored outside the default location.
 The native set is 759 MB and the MakerNote archives are 159 MB before
 extraction. Expand the RAW set by detected subtype and write policy, with

@@ -329,6 +329,51 @@ fn focus_distance_metres(words: &[i64]) -> f64 {
     }
 }
 
+/// AFPointSelected's print: the two corners as whole percentages.
+fn af_point_selected(value: &str) -> String {
+    if value.contains("undef") {
+        return "n/a".into();
+    }
+    let mut percent = value
+        .split_whitespace()
+        .map(|part| (crate::number::numify(part) * 100.0).trunc() as i64);
+    let mut next = || percent.next().unwrap_or(0);
+    let (a, b, c, d) = (next(), next(), next(), next());
+    format!("({a}%,{b}%) ({c}%,{d}%)")
+}
+
+/// ManualFlash's print: off, or on with its strength.
+fn manual_flash(value: &str) -> String {
+    let mut parts = value.split_whitespace().map(crate::number::numify);
+    if parts.next().unwrap_or(0.0) == 0.0 {
+        return "Off".into();
+    }
+    let strength = match parts.next().unwrap_or(0.0) {
+        1.0 => "Full".to_owned(),
+        b => format!("1/{}", crate::number::perl(b)),
+    };
+    format!("On ({strength} strength)")
+}
+
+/// AFPointDetails' fields, unpacked from the word's bits.
+fn af_point_bits(word: i64) -> String {
+    [
+        (13, 7),
+        (12, 1),
+        (11, 1),
+        (8, 3),
+        (7, 1),
+        (5, 1),
+        (4, 1),
+        (3, 1),
+        (0, 7),
+    ]
+    .iter()
+    .map(|(shift, mask)| ((word >> shift) & mask).to_string())
+    .collect::<Vec<_>>()
+    .join(" ")
+}
+
 fn sensor_temperature(value: &str) -> String {
     format!("{} C", value.strip_suffix(" 0 0").unwrap_or(value))
 }
@@ -342,4 +387,24 @@ fn stabilization(value: &[u8]) -> String {
         "On, Mode 2"
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prints_flash_and_af_point_values_as_the_reference() {
+        // values the reference printed for the native 2857.ori capture
+        assert_eq!(af_point_bits(0), "0 0 0 0 0 0 0 0 0");
+        assert_eq!(af_point_bits(0xffff), "7 1 1 3 1 1 1 1 7");
+        assert_eq!(
+            af_point_selected("0.4984375 0.4979166667 0.4984375 0.4979166667"),
+            "(49%,49%) (49%,49%)"
+        );
+        assert_eq!(af_point_selected("undef undef undef undef"), "n/a");
+        assert_eq!(manual_flash("0 0"), "Off");
+        assert_eq!(manual_flash("1 1"), "On (Full strength)");
+        assert_eq!(manual_flash("1 4"), "On (1/4 strength)");
+    }
 }

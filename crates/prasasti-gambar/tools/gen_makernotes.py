@@ -66,6 +66,25 @@ LENDERS = {"canonraw": "canon"}
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
+    # AFPointDetails' bit fields
+    '(($val >> 13) & 0x7) . " " . (($val >> 12) & 0x1) . " " . (($val >> 11) & 0x1) . " " . # subject detect face and eye half press (($val >> 8) & 0x3) . " " . (($val >> 7) & 0x1) . " " . (($val >> 5) & 0x1) . " " . # eye AF face detect x-AF with MF (($val >> 4) & 0x1) . " " . (($val >> 3) & 0x1) . " " . ($val & 0x7)': (
+        "af_point_bits($I)",
+        "text",
+    ),
+    "$val =~ s/\\S* //; $val": (
+        "$V.to_string().split_once(' ').map_or_else(String::new, |(_, rest)| rest.to_owned())",
+        "text",
+    ),
+    "return 'n/a' if $val =~ /undef/; "
+    'sprintf("(%d%%,%d%%) (%d%%,%d%%)", map {$_ * 100} split(" ",$val));': (
+        "af_point_selected(&$V)",
+        "text",
+    ),
+    "my ($a,$b) = split ' ',$val; return 'Off' unless $a; "
+    '$b = ($b == 1) ? \'Full\' : "1/$b"; return "On ($b strength)";': (
+        "manual_flash(&$V.to_string())",
+        "text",
+    ),
     'sprintf("%s:%s:%s %s:%s:%s.%s", unpack "H4H2H2H2H2H2H2", $val)': (
         "packed_time($V)",
         "text",
@@ -976,7 +995,7 @@ class Generator:
             )
             return f"cx.state.{field} != 0.0"
         if m := re.fullmatch(
-            r"\$\$self\{(Model|Make)\} ?(=~|!~) ?/((?:\\.|[^/])*)/(i?)", code
+            r"\$\$self\{(Model|Make)\} ?(=~|!~) ?m?/((?:\\.|[^/])*)/(i?)", code
         ):
             name = self.pattern(("(?i)" if m[4] else "") + m[3], "model")
             field = "cx.model" if m[1] == "Model" else "out.make"
@@ -1265,27 +1284,44 @@ class Generator:
                 return Value(
                     target, "text", lets=[f"let {target} = gradation(&{value.var});"]
                 )
-            if (
-                self.vendor == "olympus"
-                and phase == "Print"
-                and value.kind == "value"
-                and all(
-                    entry
-                    and "map" in entry
-                    and all(re.fullmatch(r"-?\d+", key) for key in entry["map"])
-                    for entry in collection
-                )
-            ):
-                arms = [
-                    f"{index} => {self.printed_lookup(entry, Value('item', 'int'), info['name'], False)},"
-                    for index, entry in enumerate(collection)
-                ]
-                expression = (
-                    f"integers(&{value.var}).into_iter().enumerate().map(|(index, item)| match index {{"
-                    f"{''.join(arms)} _ => item.to_string(),"
-                    '}).collect::<Vec<_>>().join("; ")'
-                )
-                return Value(target, "text", lets=[f"let {target} = {expression};"])
+            if phase == "Print" and value.kind in ("value", "ints", "text"):
+                # each value prints with its entry, those past the list as they are
+                hex_flag = "PrintHex" in info.get("flags", [])
+                arms = []
+                for index, entry in enumerate(collection):
+                    if not entry:
+                        continue
+                    if "map" in entry and all(
+                        re.fullmatch(r"-?\d+", key) for key in entry["map"]
+                    ):
+                        found = self.printed_lookup(
+                            entry, Value("item", "int"), info["name"], hex_flag
+                        )
+                    elif "code" in entry and (
+                        m := re.fullmatch(
+                            r'"([^"$]*)\$val([^"$]*)"', squash(entry["code"])
+                        )
+                    ):
+                        found = f"format!({text(m[1] + '{item}' + m[2])})"
+                    elif "code" in entry and squash(entry["code"]) in PORTS:
+                        template, _ = PORTS[squash(entry["code"])]
+                        found = self.port(template, Value("item", "int"))
+                    else:
+                        found = None
+                    if found is None:
+                        break
+                    arms.append(f"{index} => {found},")
+                else:
+                    words = {
+                        "ints": f"{value.var}.clone()",
+                        "text": f"{value.var}.split_whitespace().filter_map(|word| word.parse::<i64>().ok()).collect::<Vec<_>>()",
+                    }.get(value.kind, f"integers(&{value.var})")
+                    expression = (
+                        f"{words}.into_iter().enumerate().map(|(index, item)| match index {{"
+                        f"{''.join(arms)} _ => item.to_string(),"
+                        '}).collect::<Vec<_>>().join("; ")'
+                    )
+                    return Value(target, "text", lets=[f"let {target} = {expression};"])
             self.note("Conv", f"{phase} list")
             return None
         if "map" in conv:

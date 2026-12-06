@@ -427,7 +427,8 @@ impl fmt::Display for Value {
             Self::Text(value) => f.write_str(value),
             Self::Unsigned(value) => value.fmt(f),
             Self::Signed(value) => value.fmt(f),
-            Self::Rational(value) => value.as_f64().fmt(f),
+            // the reference reads a rational as `RoundFloat(n / d, 10)`
+            Self::Rational(value) => f.write_str(&crate::number::general(value.as_f64(), 10)),
             // the reference stringifies numbers with `%.15g`
             Self::Float(value) => f.write_str(&crate::number::perl(*value)),
             Self::Bytes(bytes) => write!(

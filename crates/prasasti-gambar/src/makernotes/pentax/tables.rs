@@ -3019,7 +3019,17 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
                         .set_print(printed);
                 }
             } else {
-                out.add("FlashExposureComp", e.value());
+                let v = e.value();
+                let printed = integers(&v)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, item)| match index {
+                        0 => compensation_display(item as f64),
+                        _ => item.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                out.add("FlashExposureComp", e.value()).set_print(printed);
             }
         }
         0x004f => {
@@ -3212,7 +3222,18 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("ShadowCorrection", e.value()).set_print(printed);
         }
         0x007a => {
-            out.add("ISOAutoMinSpeed", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(iso_auto_min_speed(item), item),
+                    1 => exposure_time(item as f64),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("ISOAutoMinSpeed", e.value()).set_print(printed);
         }
         0x007b => {
             if let Some(v) = e.int() {
@@ -3238,7 +3259,17 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("AspectRatio", e.value()).set_print(printed);
         }
         0x0082 => {
-            out.add("BlurControl", e.value());
+            let v = e.value();
+            let printed = integers(&v)
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| match index {
+                    0 => label(blur_control(item), item),
+                    _ => item.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            out.add("BlurControl", e.value()).set_print(printed);
         }
         0x0085 => {
             let r = e.block;
@@ -6122,6 +6153,16 @@ fn shadow_correction(value: &str) -> Option<&'static str> {
     })
 }
 
+fn iso_auto_min_speed(value: i64) -> Option<&'static str> {
+    Some(match value {
+        1 => "Shutter Speed Control",
+        2 => "Auto Slow",
+        3 => "Auto Standard",
+        4 => "Auto Fast",
+        _ => return None,
+    })
+}
+
 fn cross_process(value: i64) -> Option<&'static str> {
     Some(match value {
         0 => "Off",
@@ -6158,6 +6199,16 @@ fn aspect_ratio(value: i64) -> Option<&'static str> {
         1 => "3:2",
         2 => "16:9",
         3 => "1:1",
+        _ => return None,
+    })
+}
+
+fn blur_control(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Off",
+        1 => "Low",
+        2 => "Medium",
+        3 => "High",
         _ => return None,
     })
 }
