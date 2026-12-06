@@ -24,6 +24,7 @@ mod mime_types;
 mod mrw;
 pub(crate) mod netpbm;
 mod openexr;
+pub(crate) mod pdf;
 mod photocd;
 mod pict;
 mod pmp;

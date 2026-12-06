@@ -112,12 +112,19 @@ Complete. Verified against ExifTool 13.64 in
 
 - Complete the non-camera writable and creatable formats in
   [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
-  tracks and timed metadata, PDF, Meta Image
-  Format, other legacy formats and applicable sidecars.
+  tracks and timed metadata, other legacy formats and applicable
+  sidecars.
   ID3 blocks in an MIE `Meta` group wait for the ID3 reader that audio
   formats need; MIE trailers keep them as they are.
   Cover the reference's remaining write, copy and creation recipes and use
   its per-format completion gate.
+- SEAL signatures (`XMP::SEAL`) are read in no format yet. PDF skips the
+  SEAL comments after `startxref` (`src/formats/pdf/mod.rs`); add them with
+  the SEAL table for every carrier at once.
+- AES-encrypted PDF strings and streams are written with an IV derived from
+  the key and the data, not the reference's random IV, so outputs stay
+  deterministic. Their size and decrypted content match the reference; the
+  ciphertext cannot.
 
 ## 5. paused camera work
 

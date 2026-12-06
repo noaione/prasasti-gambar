@@ -525,6 +525,47 @@ pub(crate) fn read(
     if data.starts_with(DOS_MAGIC) {
         tiff_preview(&data, &mut output, options);
     }
+    walk(ps, found, &mut output, options);
+    composites(&mut output);
+    crate::exif::composites(&mut output);
+    crate::iptc::composites(&mut output);
+    Ok(output)
+}
+
+/// Reads the PostScript of another file's stream, as the reference's
+/// `ProcessPS` does with a data reference; false when it is not PostScript.
+pub(crate) fn extract(data: &[u8], output: &mut Metadata, options: &ReadOptions) -> bool {
+    let magic = data.get(..4).unwrap_or_default();
+    if !(magic == b"%!PS" || magic == b"%!Ad" || magic == b"%!Fo" || magic == DOS_MAGIC)
+        || (magic == b"%!Ad" && data.get(4..10) != Some(b"obe-PS"))
+    {
+        return false;
+    }
+    let Ok((start, end)) = section(data) else {
+        return false;
+    };
+    let ps = &data[start..end];
+    let Some(found) = separator(ps) else {
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset: 0,
+            message: "PostScript format error (invalid PS data)".into(),
+        });
+        return true;
+    };
+    walk(ps, found, output, options);
+    true
+}
+
+/// The reference's `ProcessPS` loop over the lines of `ps`.
+fn walk(ps: &[u8], found: &[u8], output: &mut Metadata, options: &ReadOptions) {
+    let warn = |output: &mut Metadata, message: String| {
+        output.diagnostics.push(Diagnostic {
+            location: None,
+            offset: 0,
+            message,
+        });
+    };
     // lines end at any LF, or at CR when that is the file's separator
     let separator: &[u8] = if found == b"\r" { b"\r" } else { b"\n" };
     let other = if found == b"\r" { b'\n' } else { b'\r' };
@@ -647,29 +688,25 @@ pub(crate) fn read(
             continue;
         };
         let messages = match done {
-            Mode::Xmp => xmp::extract(&buffer, &mut output),
-            Mode::Photoshop => photoshop::extract(&buffer, true, &mut output, options),
-            Mode::Icc => icc::extract(&buffer, &mut output, options.unknown_tags),
+            Mode::Xmp => xmp::extract(&buffer, output),
+            Mode::Photoshop => photoshop::extract(&buffer, true, output, options),
+            Mode::Icc => icc::extract(&buffer, output, options.unknown_tags),
             Mode::Document => Vec::new(),
         };
         for message in messages {
-            warn(&mut output, message);
+            warn(output, message);
         }
         buffer.clear();
     }
     if let Some(mode) = mode {
         warn(
-            &mut output,
+            output,
             format!(
                 "PostScript format error (unterminated {} data)",
                 mode.name()
             ),
         );
     }
-    composites(&mut output);
-    crate::exif::composites(&mut output);
-    crate::iptc::composites(&mut output);
-    Ok(output)
 }
 
 /// The count of a `%%BeginBinary: N` line.
@@ -710,7 +747,7 @@ fn dsc(line: &[u8]) -> Option<(&str, &[u8])> {
 
 /// The PostScript `ImageWidth` and `ImageHeight` composites, from
 /// `ImageData` or else `BoundingBox`.
-fn composites(output: &mut Metadata) {
+pub(crate) fn composites(output: &mut Metadata) {
     let get = |name: &str| {
         output
             .tags

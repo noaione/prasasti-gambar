@@ -31,8 +31,8 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 
 | Extension | R/W/C | Detector hint | Description | Category | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `AI` | `RW-` | `PDF,PS` | Adobe Illustrator Artwork (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier; the PostScript form is done (read, and the reference's Illustrator write refusals). |
-| `AIT` | `RW-` | `PDF,PS` | Adobe Illustrator Template (PDF or PostScript) | vector / print document | `applicable` | Dual PDF or PS carrier; the PostScript form is done (read, and the reference's Illustrator write refusals). |
+| `AI` | `RW-` | `PDF,PS` | Adobe Illustrator Artwork (PDF or PostScript) | vector / print document | `applicable` | Done. Dual PDF or PS carrier: the PDF form reads and writes as PDF, the PostScript form reads with the reference's Illustrator write refusals. |
+| `AIT` | `RW-` | `PDF,PS` | Adobe Illustrator Template (PDF or PostScript) | vector / print document | `applicable` | Done. Dual PDF or PS carrier, as `AI`. |
 | `EPS` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. |
 | `EPS2` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. Alias of EPS. |
 | `EPS3` | `RW-` | `EPS` | Encapsulated PostScript Format | vector / print document | `applicable` | Done. Alias of EPS. |
@@ -44,7 +44,7 @@ Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensi
 | `MSF3` | `RW-` | `MOV` | Multi-Sequence Format v3 | image burst sequence (BMFF) | `applicable` | ISO BMFF multi-sequence image container (`msf3`); still `MIF3` done in M2. |
 | `NKSC` | `RWC` | `XMP` | Nikon Sidecar | photo edit XMP sidecar | `applicable` | Done. Nikon Capture NX-D / NX Studio XMP sidecar. |
 | `NXD` | `R-C` | `XMP` | Nikon NX-D Settings | photo edit XMP sidecar | `applicable` | Done. Nikon NX-D XMP sidecar (create via XMP). |
-| `PDF` | `RW-` | `PDF` | Adobe Portable Document Format | page document | `applicable` |  |
+| `PDF` | `RW-` | `PDF` | Adobe Portable Document Format | page document | `applicable` | Done. Incremental updates, reversible through `PDF-update:All`. |
 | `PS` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. |
 | `PS2` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. Alias of PS. |
 | `PS3` | `RW-` | `PS` | PostScript | page-description document | `applicable` | Done. Alias of PS. |

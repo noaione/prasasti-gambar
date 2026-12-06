@@ -92,6 +92,10 @@ pub enum Group {
     Mie,
     /// PostScript DSC comments.
     PostScript,
+    /// PDF dictionaries.
+    Pdf,
+    /// The reference's `PDF-update` group: the incremental updates it wrote.
+    PdfUpdate,
     Composite,
 }
 
@@ -166,6 +170,8 @@ impl Group {
             Self::Stim => "Stim",
             Self::Mie => "MIE",
             Self::PostScript => "PostScript",
+            Self::Pdf => "PDF",
+            Self::PdfUpdate => "PDF-update",
             Self::Composite => "Composite",
         }
     }
@@ -602,7 +608,7 @@ impl Metadata {
                         // read last at the default priority, so the reference keeps it
                         Group::Mie => 0,
                         // the reference reads Ducky at priority zero
-                        Group::Ducky | Group::PostScript => 3,
+                        Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
                         // EXIF tags of the same name win over the maker note's
                         Group::MakerNotes => 2,
                         // the reference reads these at priority zero, so the first one found wins

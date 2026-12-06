@@ -311,6 +311,7 @@ def file_kind(filename: str) -> tuple[str, str]:
         "mie": ("MIE", "MIE"),
         "indd": ("INDD", "INDD"),
         "eps": ("EPS", "EPS"),
+        "pdf": ("PDF", "PDF"),
         "bmp": ("BMP", "BMP"),
         "ico": ("ICO", "ICO"),
         "pcx": ("PCX", "PCX"),
@@ -1943,6 +1944,50 @@ def scenarios() -> list[Scenario]:
                     "updated",
                 ),
                 ("keywords", ["-Keywords=k1"], [set_tag("Keywords", "k1")], "updated"),
+            )
+        ],
+        *[
+            scenario_read(f"{name}-{mode}", source, f"jpeg-grouped-{mode}", metadata="PDF")
+            for name, source in (("pdf", "PDF.pdf"), ("pdf2", "PDF2.pdf"))
+            for mode in ("numeric", "display")
+        ],
+        *[
+            scenario_edit(f"pdf-{action}", source, args, edits, metadata="PDF", expected=expected)
+            for action, source, args, edits, expected in (
+                ("title", "PDF.pdf", ["-PDF:Title=New"], [set_tag("Title", "New", "PDF")], "updated"),
+                ("title-all", "PDF.pdf", ["-Title=New"], [set_tag("Title", "New")], "updated"),
+                ("xmp-title", "PDF.pdf", ["-XMP:Title=New"], [set_tag("Title", "New", "XMP")], "updated"),
+                ("clear-all", "PDF.pdf", ["-all="], [{"edit": "clear_all"}], "updated"),
+                ("clear-pdf", "PDF.pdf", ["-PDF:all="], [remove_tag("all", "PDF")], "updated"),
+                ("clear-xmp", "PDF.pdf", ["-XMP:all="], [remove_tag("all", "XMP")], "updated"),
+                ("keywords", "PDF.pdf", ["-Keywords=a,b"], [set_tag("Keywords", "a,b")], "updated"),
+                (
+                    "create-date",
+                    "PDF.pdf",
+                    ["-CreateDate=2020:01:02 03:04:05+04:00"],
+                    [set_tag("CreateDate", "2020:01:02 03:04:05+04:00")],
+                    "updated",
+                ),
+                ("trapped", "PDF.pdf", ["-Trapped=True"], [set_tag("Trapped", "True")], "updated"),
+                ("delete-title", "PDF.pdf", ["-PDF:Title="], [remove_tag("Title", "PDF")], "unchanged"),
+                ("revert-none", "PDF.pdf", ["-PDF-update:all="], [remove_tag("all", "PDF-update")], "rejected"),
+                ("title2", "PDF2.pdf", ["-Title=T"], [set_tag("Title", "T")], "updated"),
+                ("author-utf", "PDF2.pdf", ["-PDF:Author=\u00c4"], [set_tag("Author", "\u00c4", "PDF")], "updated"),
+                ("artist2", "PDF2.pdf", ["-Artist=Me"], [set_tag("Artist", "Me")], "updated"),
+                ("city2", "PDF2.pdf", ["-City=X"], [set_tag("City", "X")], "updated"),
+                ("ifd0-artist", "PDF.pdf", ["-IFD0:Artist=Me"], [set_tag("Artist", "Me", "IFD0")], "unchanged"),
+            )
+        ],
+        *[
+            scenario_edit(f"pdf-{action}", "PDF.pdf", args, edits, metadata="PDF", expected=expected, setup=setup)
+            for action, setup, args, edits, expected in (
+                ("second-update", ["-PDF:Title=New"], ["-PDF:Author=A"], [set_tag("Author", "A", "PDF")], "updated"),
+                ("revert", ["-PDF:Title=New"], ["-PDF-update:all="], [remove_tag("all", "PDF-update")], "updated"),
+                ("keywords-add", ["-Keywords=a,b"], ["-Keywords+=c"], [add_items("Keywords", "c")], "updated"),
+                ("restore-xmp", ["-all="], ["-XMP:Title=Back"], [set_tag("Title", "Back", "XMP")], "updated"),
+                ("restore-info", ["-PDF:all="], ["-PDF:Title=Again"], [set_tag("Title", "Again", "PDF")], "updated"),
+                ("shift-date", [], ["-CreateDate+=1"], [add_items("CreateDate", "1")], "updated"),
+                ("delete-xmp-title", ["-Title=New"], ["-XMP:Title="], [remove_tag("Title", "XMP")], "updated"),
             )
         ],
         *[

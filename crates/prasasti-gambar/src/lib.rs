@@ -12,8 +12,8 @@ mod shift;
 mod xmp;
 
 use formats::{
-    flif, gif, heif, indesign, jpeg, jpeg2000, mie, netpbm, png, postscript, psd, raster, sidecar,
-    tiff, webp,
+    flif, gif, heif, indesign, jpeg, jpeg2000, mie, netpbm, pdf, png, postscript, psd, raster,
+    sidecar, tiff, webp,
 };
 use std::fmt;
 use std::fs::File;
@@ -189,6 +189,8 @@ fn read_format(
         mie::read(input, options)
     } else if indesign::detect(&head) {
         indesign::read(input, options)
+    } else if pdf::detect(&head) {
+        pdf::read(input, options)
     } else if postscript::detect(&head) {
         postscript::read(input, options)
     } else if let Some(format) = raster::detect(input, &head)? {
@@ -211,6 +213,7 @@ pub fn read_path(path: impl AsRef<Path>, options: &ReadOptions) -> Result<Metada
         jpeg::photo_alias(&mut metadata, extension);
         psd::template_alias(&mut metadata, extension);
         sidecar::nikon_alias(&mut metadata, extension);
+        pdf::illustrator_alias(&mut metadata, extension);
     }
     Ok(metadata)
 }
@@ -482,6 +485,8 @@ pub fn rewrite(
         mie::rewrite(Some(input), output, edits, options)
     } else if indesign::detect(&head) {
         indesign::rewrite(input, output, edits, options)
+    } else if pdf::detect(&head) {
+        pdf::rewrite(input, output, edits, options)
     } else if postscript::detect(&head) {
         postscript::rewrite(input, output, edits, options)
     } else if raster::detect(input, &head)?.is_some() {
