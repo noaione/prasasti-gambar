@@ -83,6 +83,7 @@ mod tests {
             file: 0,
             entry_based: false,
             block: None,
+            tiff_type: "",
         };
         let records = records(&data, layout);
         let sizes: Vec<_> = records

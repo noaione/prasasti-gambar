@@ -59,6 +59,7 @@ pub(super) fn read(
         make,
         model,
         block: None,
+        tiff_type: "",
         exif_order: order,
     };
     makernotes::canon_raw(&walk.records, order, &parent, &mut output, options);

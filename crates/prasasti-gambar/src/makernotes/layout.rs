@@ -64,7 +64,9 @@ pub(crate) struct Layout<'a> {
     /// Offsets count from the entry they are in.
     pub entry_based: bool,
     /// The TIFF block, for values outside the note.
-    pub block: Option<&'a [u8]>,
+    pub block: Option<super::TiffBytes<'a>>,
+    /// The reference's TIFF_TYPE: the TIFF file's type, empty elsewhere.
+    pub tiff_type: &'static str,
 }
 
 pub(super) fn guess_order(data: &[u8], order: ByteOrder) -> Option<ByteOrder> {
@@ -187,6 +189,7 @@ impl Note {
             file: tiff,
             entry_based: self.entry_based,
             block: parent.block,
+            tiff_type: parent.tiff_type,
         };
         if !self.keep_base && tiff_header.is_none() {
             self.fix_base(data, note, &parent.make, &parent.model, &mut layout);

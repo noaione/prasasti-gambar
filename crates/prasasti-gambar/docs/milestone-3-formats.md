@@ -32,7 +32,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CIFF` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Camera Image File Format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | Detected by magic via `crw.rs` and reported as `CRW`; writes refused. |
 | `CR3` | `RW-` | ISO BMFF (`ftypcrx `) | Canon RAW 3 format | `formats/cr3.rs` | `implemented (read-only)` | `applicable` | `ftyp`, Canon `uuid` (`CNCV`/`CMT1`–`CMT4`/`THMB`), XMP `uuid` tested (`CanonRaw.cr3`); movie tracks/`PRVW`/`mdat` need M4 QuickTime; M50 tags (`CR3_DEFERRED`), writes (refused), `4659.cr3`/`8964.cr3` open. |
-| `CRW` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Canon RAW format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | CIFF heap, `canonraw` table, and CanonVRD XMP trailer tested (`CanonRaw.crw`); writes refused; `2073.crw` open. |
+| `CRW` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Canon RAW format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | CIFF heap, `canonraw` table, and CanonVRD XMP trailer tested (`CanonRaw.crw`); writes refused; `2073.crw` matches. |
 | `IIQ` | `RW-` | TIFF (`RAW_TYPES`) | Phase One Intelligent Image Quality RAW | `formats/tiff.rs, makernotes/phaseone` | `implemented (read-only)` | `applicable` | Phase One header, `phaseone` vendor, `ThumbnailTIFF`/`PreviewTIFF` tested (`PhaseOne.iiq`); Phase One write policy unimplemented/untested; `8010.iiq` open. |
 | `MRW` | `RW-` | MRW (`\0MRM`) | Minolta RAW format | `formats/mrw.rs, makernotes/minoltaraw` | `implemented (read-only)` | `applicable` | `TTW`, `PRD`, `WBG`, `RIF` tested (`Minolta.mrw`); writes refused; IFD0 XMP/IPTC skipped; `7795.mrw` open. |
 | `NEF` | `RW-` | TIFF (`RAW_TYPES`) | Nikon (RAW) Electronic Format | `formats/tiff.rs, makernotes/nikon` | `implemented (read-only)` | `applicable` | Nikon Capture offsets, `PreviewIFD`, `JpgFromRaw`/`PreviewImage` tested (`Nikon.nef`); dynamic encrypted layouts and NEF writes open; `5227.nef` matches. |
@@ -48,7 +48,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `3FR` | `R--` | TIFF (`RAW_TYPES`) | Hasselblad RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2851.3fr` matches. |
 | `ARW` | `RW-` | TIFF (`RAW_TYPES`) | Sony Alpha RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; Sony RAW writes and `1582.arw` open. |
 | `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `1347.dcr` conformance open. |
-| `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Epson RAW writes and `2680.erf` open. |
+| `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2680.erf` matches; Epson RAW writes open. |
 | `FFF` | `RW-` | TIFF (`RAW_TYPES`) / FLIR | Hasselblad Flexible File Format (TIFF) / FLIR thermal (FLIR) | `formats/tiff.rs` | `partial` | `applicable` | Hasselblad TIFF mode typed in `RAW_TYPES` (`1640.fff` open); standalone FLIR `FFF` thermal mode and writes unimplemented. |
 | `K25` | `R--` | TIFF (`RAW_TYPES`) | Kodak DC25 RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; untested against Kodak DC25 fixtures. |
 | `KDC` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; Kodak `2338.kdc` conformance open. |
@@ -78,8 +78,8 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | `KVAR` | `R--` | KVAR | Kandao Video Asset Resource | `—` | `not implemented` | `applicable` | Kandao Video Asset Resource. |
 | `LFP` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture. |
 | `LFR` | `R--` | LFP | Lytro Light Field Picture | `—` | `not implemented` | `applicable` | Lytro Light Field Picture alias. |
-| `ORF` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Typed from the `IIRO`/`IIRS`/`MMOR` header and read; writes refused; Olympus composites and `1799.orf` thumbnail/`DataDump` open. |
-| `ORI` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Read as ORF; writes refused; `2857.ori` needs the Olympus `ExtenderStatus` composite. |
+| `ORF` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Typed from the `IIRO`/`IIRS`/`MMOR` header and read; `1799.orf` matches; writes refused. |
+| `ORI` | `RW-` | Olympus TIFF (`IIRO`) | Olympus RAW format | `—` | `not implemented` | `applicable` | Read as ORF; `2857.ori` matches; writes refused. |
 | `RWZ` | `R--` | RWZ | Rawzor compressed image | `—` | `not implemented` | `applicable` | Rawzor compressed RAW wrapper. |
 | `SEQ` | `R--` | FLIR | FLIR image Sequence | `—` | `not implemented` | `applicable` | FLIR thermal image sequence. |
 | `THM` | `RW-` | JPEG | Thumbnail | `formats/jpeg/mod.rs (plain JPEG)` | `not implemented` | `applicable` | DCF thumbnail reads as plain `JPEG`; `photo_alias` does not yet map `.thm` -> `THM`. |

@@ -1213,7 +1213,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0001 => {
             let r = e.block;
-            if let Some(v) = r.bytes(0, 1) {
+            if let Some(v) = r.bytes(0, r.len()) {
                 out.add("FreeBytes", Value::Bytes(v.to_vec()));
             }
         }

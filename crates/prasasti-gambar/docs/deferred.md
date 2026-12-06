@@ -171,21 +171,18 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-Status of the last run (21 of 68 cases match):
+Status of the last run (29 of 68 cases match):
 
 | File | Status | Remaining gaps |
 | --- | --- | --- |
-| `1116.x3f`, `1230.cr2`, `2282.raw`, `2465.tif`, `2726.raf`, `2811.rwl`, `2851.3fr`, `3978.dng`, `5227.nef`, `7010.rw2` | match | none |
+| `1116.x3f`, `1230.cr2`, `1799.orf`, `2073.crw`, `2282.raw`, `2465.tif`, `2680.erf`, `2726.raf`, `2811.rwl`, `2851.3fr`, `2857.ori`, `3978.dng`, `5227.nef`, `7010.rw2` | match | none |
 | `8010.iiq` | numeric matches | one display difference |
-| `2857.ori`, `1799.orf` | read, near match | Olympus composites (`ExtenderStatus`, `ZoomedPreviewImage`, `LensType`); ORF `ThumbnailImage` and `DataDump` |
-| `2073.crw` | 1 difference | CanonRaw `FreeBytes` size |
 | `7317.dng`, `2908.gpr`, `7795.mrw` | 2-3 differences | GPR and MRW `ImageSize`, MRW PrintIM |
 | `1958.tif` | Canon 1D RAW typed | `ExposureTime`, `ShutterCount`, binary Canon tables, custom function prints, `ImageSize`, order |
 | `2102.cr2` | 13 missing | sRAW Canon tags |
 | `2239.pef` | 26 differences | Pentax conversions |
 | `3381.nrw` | 7 missing, 8 extra | IFD0/SubIFD2 naming, Nikon WB levels, ISO2, RetouchHistory |
 | `2338.kdc`, `1347.dcr` | missing | Kodak IFD and KodakIFD composites |
-| `2680.erf` | 3 missing | Epson maker notes |
 | `3918.raf` | 17 missing | FujiIFD |
 | `1582.arw`, `3221.sr2`, `1351.srf`, `3255.arq` | missing | Sony SR2/SRF private IFDs and Sony maker notes |
 | `3668.srw` | 61 missing | Samsung maker notes and their LensID |
@@ -193,6 +190,10 @@ Status of the last run (21 of 68 cases match):
 | `1640.fff` | 236 missing | Hasselblad PLIST XML, IFD1, IPTC |
 | `4659.cr3`, `8964.cr3` | ~300 missing | CR3 QuickTime tracks and newer Canon tags |
 
-PanasonicRaw `CameraIFD` (0x0120) is not read yet; no capture has one, but
+A streamed TIFF file now loads the byte ranges its maker note points to
+outside the note and reads the tags again, so out-of-note thumbnails and
+data dumps are kept. The Olympus `LensType` composite (Panasonic
+`LensTypeMake`/`LensTypeModel`) is still open: the Panasonic make condition
+and model RawConv are not translated yet. PanasonicRaw `CameraIFD` (0x0120) is not read yet; no capture has one, but
 the reference table is in scope. Writes of ORF, DCP, Panasonic `RAW` and
 Canon 1D RAW are refused because the TIFF writer emits a plain TIFF header.

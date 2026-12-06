@@ -329,6 +329,28 @@ fn focus_distance_metres(words: &[i64]) -> f64 {
     }
 }
 
+/// The reference's ExtenderStatus: 0 when no extender is reported, 2 when
+/// an EC-14 is reported but the lens's maximum aperture shows it was
+/// removed, otherwise 1.
+pub(super) fn extender_status(extender: &str, lens: &str, max_aperture: f64) -> u64 {
+    let info: Vec<&str> = extender.split_whitespace().collect();
+    if info.len() < 2 || u64::from_str_radix(info[1], 16).unwrap_or(0) == 0 {
+        return 0;
+    }
+    if info[0] != "0" || info[1] != "04" {
+        return 1;
+    }
+    static APERTURE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r" F(\d+(?:\.\d+)?)").expect("aperture pattern"));
+    let Some(lens_max) = APERTURE
+        .captures(lens)
+        .and_then(|found| found[1].parse::<f64>().ok())
+    else {
+        return 1;
+    };
+    if max_aperture - lens_max > 0.2 { 1 } else { 2 }
+}
+
 /// AFPointSelected's print: the two corners as whole percentages.
 fn af_point_selected(value: &str) -> String {
     if value.contains("undef") {
@@ -406,5 +428,21 @@ mod tests {
         assert_eq!(manual_flash("0 0"), "Off");
         assert_eq!(manual_flash("1 1"), "On (Full strength)");
         assert_eq!(manual_flash("1 4"), "On (1/4 strength)");
+        assert_eq!(
+            extender_status("0 00", "Olympus Zuiko 14-54mm F2.8-3.5", 3.5),
+            0
+        );
+        assert_eq!(
+            extender_status("0 04", "Olympus Zuiko 14-54mm F2.8-3.5", 5.0),
+            1
+        );
+        assert_eq!(
+            extender_status("0 04", "Olympus Zuiko 14-54mm F2.8-3.5", 2.9),
+            2
+        );
+        assert_eq!(
+            extender_status("0 08", "Olympus Zuiko 14-54mm F2.8-3.5", 3.5),
+            1
+        );
     }
 }

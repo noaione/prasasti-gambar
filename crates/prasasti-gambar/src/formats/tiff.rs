@@ -112,7 +112,27 @@ pub(crate) fn read(
         Tag::new(Group::File, "MIMEType", mime.into()),
     ]);
     output.tags[1].display = Some(extension.to_ascii_lowercase());
-    let embedded = tiff.tags(0, &mut output, options);
+    let (kept_tags, kept_diagnostics) = (output.tags.len(), output.diagnostics.len());
+    let mut pieces = crate::makernotes::Pieces::default();
+    let mut embedded = tiff.tags(0, &mut output, options, Some(&pieces));
+    // a maker note's values outside the note: load them and read again
+    let wanted = pieces.wanted();
+    if !wanted.is_empty() {
+        for (start, end) in wanted {
+            let size = (end - start) as u64;
+            if end as u64 > len || size > budget {
+                continue;
+            }
+            budget -= size;
+            input.seek(SeekFrom::Start(start as u64))?;
+            let mut bytes = vec![0; end - start];
+            input.read_exact(&mut bytes)?;
+            pieces.load(start, bytes);
+        }
+        output.tags.truncate(kept_tags);
+        output.diagnostics.truncate(kept_diagnostics);
+        embedded = tiff.tags(0, &mut output, options, Some(&pieces));
+    }
     let mut warnings = Vec::new();
     let mut iptc_count = 0;
     let mut icc_count = 0;

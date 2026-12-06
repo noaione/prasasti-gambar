@@ -1003,6 +1003,8 @@ class Generator:
         if m := re.fullmatch(r"\$\$valPt ?=~ ?/((?:\\.|[^/])*)/s?", code):
             name = self.pattern("(?s-u)" + m[1], "bytes")
             return name and f"{name}.is_match({data})"
+        if m := re.fullmatch(r"\$\$self\{TIFF_TYPE\} ?(eq|ne) ?[\"'](\w+)[\"']", code):
+            return f"cx.tiff_type {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
         if m := re.fullmatch(r"\$\$self\{Model\} ?(eq|ne) ?[\"']([^\"']*)[\"']", code):
             return f"cx.model {'==' if m[1] == 'eq' else '!='} {text(m[2])}"
         if data == "e.block.data()":
@@ -1731,6 +1733,8 @@ class Generator:
                 None
                 if (WRITABLE.get(info.get("writable")) == "int" or self.ciff)
                 and not info.get("count")
+                # the reference reads the whole entry as bytes or a string
+                and info["format"] not in ("undef", "string")
                 else "r.len()"
                 if width == 1
                 else f"r.len() / {width}",
@@ -2214,6 +2218,7 @@ class Generator:
         directory = "cx.directory" in code
         keys = "cx.keys" in code
         offsets = "cx.offsets" in code
+        tiff_type = "cx.tiff_type" in code
         reads = []
         for index, root in enumerate(self.roots):
             if process(self.tables[root]) == "ifd":
@@ -2279,6 +2284,7 @@ class Generator:
                 f"pub(super) struct Context{lifetime} {{",
                 *context,
                 *(["offsets: i64,"] if offsets else []),
+                *(["tiff_type: &'static str,"] if tiff_type else []),
                 *(["directory: u16,"] if directory else []),
                 *(["keys: Option<(u8, u8)>,"] if keys else []),
                 *(["state: State,"] if state else []),
@@ -2296,6 +2302,7 @@ class Generator:
                 "let mut cx = Context {"
                 + ("model," if context else "")
                 + ("offsets: layout.base + layout.file," if offsets else "")
+                + ("tiff_type: layout.tiff_type," if tiff_type else "")
                 + ("directory: 0," if directory else "")
                 + ("keys: None," if keys else "")
                 + (f"state: {initial_state}," if state else "")

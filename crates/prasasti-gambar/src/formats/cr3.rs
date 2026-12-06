@@ -148,7 +148,8 @@ fn maker_note(data: &[u8], output: &mut Metadata, options: &ReadOptions) {
     let parent = Parent {
         make: text("Make"),
         model: text("Model"),
-        block: Some(data),
+        block: Some(crate::makernotes::TiffBytes::Whole(data)),
+        tiff_type: "",
         exif_order: order,
     };
     let Some(note) = data.get(8..) else {

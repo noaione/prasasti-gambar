@@ -135,6 +135,7 @@ mod tests {
             file: 0,
             entry_based: false,
             block: None,
+            tiff_type: "",
         };
         let mut note = [0; 38];
         assert!(pic_ifd(&note, layout).is_none());

@@ -43,14 +43,68 @@ use crate::exif::Kind;
 use crate::{ByteOrder, Group, Metadata, Rational, ReadOptions, Tag, Value};
 use layout::{Base, Layout, Note, Order};
 
+/// The TIFF block a maker note's values may point into: whole, or the
+/// pieces a streamed TIFF file loaded for it.
+#[derive(Clone, Copy)]
+pub(crate) enum TiffBytes<'a> {
+    Whole(&'a [u8]),
+    Pieces(&'a Pieces),
+}
+
+impl<'a> TiffBytes<'a> {
+    /// `len` bytes at `start` of the TIFF block; a missing piece is
+    /// remembered so the file can load it.
+    pub fn get(self, start: usize, len: usize) -> Option<&'a [u8]> {
+        let end = start.checked_add(len)?;
+        match self {
+            Self::Whole(block) => block.get(start..end),
+            Self::Pieces(pieces) => pieces.get(start, end),
+        }
+    }
+}
+
+/// Byte ranges of a TIFF file read from a stream, by offset.
+#[derive(Default)]
+pub(crate) struct Pieces {
+    loaded: Vec<(usize, Vec<u8>)>,
+    wanted: std::cell::RefCell<Vec<(usize, usize)>>,
+}
+
+impl Pieces {
+    fn get(&self, start: usize, end: usize) -> Option<&[u8]> {
+        let found = self
+            .loaded
+            .iter()
+            .find_map(|(at, bytes)| bytes.get(start.checked_sub(*at)?..end.checked_sub(*at)?));
+        if found.is_none() {
+            self.wanted.borrow_mut().push((start, end));
+        }
+        found
+    }
+
+    /// The ranges asked for and not loaded, sorted and without repeats.
+    pub fn wanted(&self) -> Vec<(usize, usize)> {
+        let mut wanted = self.wanted.take();
+        wanted.sort_unstable();
+        wanted.dedup();
+        wanted
+    }
+
+    pub fn load(&mut self, start: usize, bytes: Vec<u8>) {
+        self.loaded.push((start, bytes));
+    }
+}
+
 /// What a maker note reads beyond itself.
 #[derive(Clone)]
 pub(crate) struct Parent<'a> {
     pub make: String,
     pub model: String,
-    /// The TIFF block, for values outside the note; `None` while a TIFF file
-    /// is read from a stream.
-    pub block: Option<&'a [u8]>,
+    /// The TIFF block, for values outside the note; `None` when the note
+    /// was moved out of it.
+    pub block: Option<TiffBytes<'a>>,
+    /// The TIFF file's type, as `ERF`; empty for EXIF in other files.
+    pub tiff_type: &'static str,
     /// The containing EXIF's byte order.
     pub exif_order: ByteOrder,
 }
@@ -106,7 +160,17 @@ pub(crate) fn extract(
             output,
             options.unknown_tags,
         );
-        preview(output, first, &layout, data, at);
+        for names in [
+            ("PreviewImageStart", "PreviewImageLength", "PreviewImage"),
+            // an Olympus Composite, filed in the start tag's groups
+            (
+                "ZoomedPreviewStart",
+                "ZoomedPreviewLength",
+                "ZoomedPreviewImage",
+            ),
+        ] {
+            preview(output, first, &layout, data, at, names);
+        }
     }
 }
 
@@ -125,6 +189,7 @@ pub(crate) fn canon_raw(
         file: 0,
         entry_based: false,
         block: None,
+        tiff_type: "",
     };
     vendors::read(
         detect::Table::CanonRawMain,
@@ -159,6 +224,7 @@ pub(crate) fn minolta_raw(
         file: 0,
         entry_based: false,
         block: None,
+        tiff_type: "",
     };
     vendors::read(
         table,
@@ -229,6 +295,20 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
         tag.display = Some(advanced_scene_mode(&value));
         tags.push(("Panasonic-AdvancedSceneMode", tag));
     }
+    if let (Some(extender), Some(lens), Some(aperture)) = (
+        find("Olympus", "Extender"),
+        find("Olympus", "LensType"),
+        any("MaxApertureValue"),
+    ) {
+        let status = olympus::extender_status(
+            &extender.value().to_string(),
+            &lens.display_value(),
+            aperture.value().as_f64().unwrap_or(0.0),
+        );
+        let mut tag = Tag::new(Group::Composite, "ExtenderStatus", Value::Unsigned(status));
+        tag.display = Some(["Not attached", "Attached", "Removed"][status as usize].into());
+        tags.push(("Olympus-ExtenderStatus", tag));
+    }
     if let (Some(lens), Some(kind)) = (find("Nikon", "Lens"), find("Nikon", "LensType")) {
         let mut tag = Tag::new(
             Group::Composite,
@@ -273,11 +353,17 @@ fn advanced_scene_mode(value: &str) -> String {
 /// The reference's Composite PreviewImage from a maker note's start and
 /// length, in their group; it comes after every other tag, so it replaces
 /// a PreviewImage of the note itself.
-fn preview(output: &mut Metadata, first: usize, layout: &Layout, note: &[u8], at: u64) {
+fn preview(
+    output: &mut Metadata,
+    first: usize,
+    layout: &Layout,
+    note: &[u8],
+    at: u64,
+    (start_name, length_name, name): (&str, &str, &str),
+) {
     let tags = &output.tags[first..];
     let find = |name: &str| tags.iter().rev().find(|tag| tag.name() == name);
-    let (Some(start), Some(length)) = (find("PreviewImageStart"), find("PreviewImageLength"))
-    else {
+    let (Some(start), Some(length)) = (find(start_name), find(length_name)) else {
         return;
     };
     let (Some(start), Some(length)) = (start.raw_value().as_u64(), length.raw_value().as_u64())
@@ -287,18 +373,19 @@ fn preview(output: &mut Metadata, first: usize, layout: &Layout, note: &[u8], at
     let location = tags
         .iter()
         .rev()
-        .find(|tag| tag.name() == "PreviewImageStart")
+        .find(|tag| tag.name() == start_name)
         .and_then(|tag| tag.location.clone());
-    // without the TIFF block (a streamed TIFF file), only an image inside
-    // the note itself can be read
-    let (block, origin) = match layout.block {
-        Some(block) => (block, 0),
-        None => (note, at as i64),
+    // an image inside the note itself, else from the TIFF block
+    let (Ok(offset), Ok(length)) = (
+        usize::try_from(start as i64 - layout.file),
+        usize::try_from(length),
+    ) else {
+        return;
     };
-    let Some(image) = usize::try_from(start as i64 - layout.file - origin)
-        .ok()
-        .and_then(|at| block.get(at..at.checked_add(usize::try_from(length).ok()?)?))
-    else {
+    let inside = offset
+        .checked_sub(at as usize)
+        .and_then(|at| note.get(at..at.checked_add(length)?));
+    let Some(image) = inside.or_else(|| layout.block?.get(offset, length)) else {
         return;
     };
     if image.is_empty() || image == b"none" {
@@ -309,7 +396,7 @@ fn preview(output: &mut Metadata, first: usize, layout: &Layout, note: &[u8], at
         // Some Minolta previews have a damaged first SOI byte.
         image[0] = 0xff;
     }
-    let mut tag = Tag::new(Group::MakerNotes, "PreviewImage", Value::Bytes(image));
+    let mut tag = Tag::new(Group::MakerNotes, name, Value::Bytes(image));
     tag.location = location;
     output.tags.push(tag);
 }
@@ -677,11 +764,8 @@ pub(super) fn entries<'a>(data: &'a [u8], at: u64, layout: Layout<'a>) -> Vec<En
                 let value = if start >= 0 && end <= data.len() as i64 {
                     &data[start as usize..end as usize]
                 } else {
-                    // shortcut: values outside the note of a streamed TIFF
-                    // file are skipped
-                    let tiff = layout.block?;
                     let start = usize::try_from(start + at as i64).ok()?;
-                    tiff.get(start..start.checked_add(size)?)?
+                    layout.block?.get(start, size)?
                 };
                 (value, start + at as i64)
             };
@@ -949,6 +1033,7 @@ mod tests {
             make: make.to_owned(),
             model: String::new(),
             block: None,
+            tiff_type: "",
             exif_order: ByteOrder::Little,
         };
         let little = ByteOrder::Little;
@@ -993,6 +1078,7 @@ mod tests {
             make: "PENTAX Corporation".into(),
             model: "PENTAX K10D".into(),
             block: None,
+            tiff_type: "",
             exif_order: ByteOrder::Little,
         };
         let mut data = b"AOC\0MM\0\x01\0\x01\0\x03\0\0\0\x01\0\x07\0\0".to_vec();

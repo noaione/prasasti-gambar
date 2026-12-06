@@ -857,7 +857,7 @@ pub(crate) fn extract_with_tracking(
 ) -> Result<Vec<Embedded>, Error> {
     let exif = Exif::parse_as(bytes, root, true, tracking)?;
     warn(&exif, base, output);
-    Ok(exif.tags(base, output, options))
+    Ok(exif.tags(base, output, options, None))
 }
 
 pub(crate) fn extract_psp(
@@ -881,7 +881,7 @@ pub(crate) fn extract_psp(
         &exif.root,
         exif.order,
         base,
-        &parent(&exif.root, exif.order, None),
+        &parent(&exif.root, exif.order, None, exif.tiff_type),
         output,
         options,
         (&mut Vec::new(), false),
@@ -906,11 +906,14 @@ impl Exif<'_> {
             && self.ifd0_entry(0xc612).is_none()
     }
 
+    /// The tags of the directory tree. `pieces` stands in for the TIFF block
+    /// of a TIFF file read from a stream.
     pub(crate) fn tags(
         &self,
         base: u64,
         output: &mut Metadata,
         options: &ReadOptions,
+        pieces: Option<&crate::makernotes::Pieces>,
     ) -> Vec<Embedded> {
         let (code, description) = match self.order {
             ByteOrder::Little => ("II", "Little-endian (Intel, II)"),
@@ -924,7 +927,11 @@ impl Exif<'_> {
         }
         let mut embedded = Vec::new();
         let nested = self.has_nested_tiff_blocks();
-        let parent = parent(&self.root, self.order, self.block);
+        let block = match (self.block, pieces) {
+            (Some(block), _) => Some(crate::makernotes::TiffBytes::Whole(block)),
+            (None, pieces) => pieces.map(crate::makernotes::TiffBytes::Pieces),
+        };
+        let parent = parent(&self.root, self.order, block, self.tiff_type);
         collect_tags(
             &self.root,
             self.order,
@@ -1016,7 +1023,12 @@ pub(crate) fn has_maker_note(bytes: &[u8]) -> bool {
 
 /// What a maker note reads beyond itself: IFD0 Make and Model, and the TIFF
 /// block when there is one in memory.
-fn parent<'a>(root: &Directory<'_>, order: ByteOrder, block: Option<&'a [u8]>) -> Parent<'a> {
+fn parent<'a>(
+    root: &Directory<'_>,
+    order: ByteOrder,
+    block: Option<crate::makernotes::TiffBytes<'a>>,
+    tiff_type: Option<&'static str>,
+) -> Parent<'a> {
     let [make, model] = [0x010f, 0x0110].map(|id| {
         root.entry(id)
             .map(|entry| field::text(&entry.data))
@@ -1026,6 +1038,7 @@ fn parent<'a>(root: &Directory<'_>, order: ByteOrder, block: Option<&'a [u8]>) -
         make,
         model,
         block,
+        tiff_type: tiff_type.unwrap_or_default(),
         exif_order: order,
     }
 }

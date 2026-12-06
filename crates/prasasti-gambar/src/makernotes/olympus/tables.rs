@@ -23,6 +23,7 @@ use crate::makernotes::{Layout, entries};
 pub(super) struct Context<'a> {
     model: &'a str,
     offsets: i64,
+    tiff_type: &'static str,
     state: State,
 }
 
@@ -44,6 +45,7 @@ pub(in crate::makernotes) fn read(
     let mut cx = Context {
         model,
         offsets: layout.base + layout.file,
+        tiff_type: layout.tiff_type,
         state: State::default(),
     };
     if table == Table::OlympusMain {
@@ -1580,7 +1582,7 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         }
         0x0280 => {
             let r = e.block;
-            if let Some(v) = r.bytes(0, 1) {
+            if let Some(v) = r.bytes(0, r.len()) {
                 out.add("PreviewImage", Value::Bytes(v.to_vec()));
             }
         }
@@ -1603,10 +1605,21 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
             out.add("WhiteBalanceBias", e.value());
         }
         0x0400 => {
-            out.unknown(e);
+            if cx.tiff_type == "ERF" {
+                let r = e.block;
+                if let Some(v) = r.values(0, r.len() / 2, 2, Block::u16) {
+                    out.add("SensorArea", v.clone());
+                }
+            } else {
+                out.unknown(e);
+            }
         }
         0x0401 => {
-            out.unknown(e);
+            if cx.tiff_type == "ERF" {
+                out.add("BlackLevel", e.value());
+            } else {
+                out.unknown(e);
+            }
         }
         0x0403 => {
             if let Some(v) = e.int() {
