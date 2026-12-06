@@ -25,7 +25,7 @@ Non-image, text-only/markup document, and ZIP-dependent formats remain in the ta
 
 ## milestone 4
 
-Milestone 4 covers all remaining `W` (write) and `C` (create) non-camera extensions (43 total: 20 `applicable`, 23 `not applicable`). Full [deferred work](deferred.md#4-finish-the-remaining-non-camera-work) still notes generic QuickTime/MP4 track infrastructure for full ExifTool parity; under an image-and-visual-document filter, only `MSF3` (image burst sequences) and the non-video document/image/sidecar formats are `applicable`.
+Milestone 4 inventories all remaining `W` (write) and `C` (create) non-camera extensions (43 total: 20 `applicable`, 23 `not applicable`). All 20 applicable extensions have tested behavior. Generic QuickTime/MP4 audio and video track support remains listed in [deferred work](deferred.md#4-finish-the-remaining-non-camera-work).
 
 ### milestone 4 — applicable (20)
 

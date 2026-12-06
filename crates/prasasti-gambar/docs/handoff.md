@@ -2,10 +2,11 @@
 
 ## where to pick up
 
-The active work is to finish the non-camera milestone 2 backlog and then
-complete non-camera milestone 4. Milestone 3 camera work is paused, with its
-checkpoint recorded below. Start at stage 1 in the
-[required closeout list](deferred.md#1-format-variants).
+The non-camera stages are complete for the image and document formats in the
+[milestone 4 inventory](milestone-4-5-formats.md#milestone-4). Milestone 3
+camera work is paused, with its checkpoint recorded below. The
+[required closeout list](deferred.md#1-format-variants) records the checks
+for each stage.
 
 Agents and human contributors must finish every in-scope item and new
 in-scope variant they uncover. Never defer required work or ask whether to
@@ -34,7 +35,8 @@ comparisons and applicable payload checks pass.
    stacked MIE/AFCP and OnePlus/AFCP rewrites and refusals, Vivo `HDRImage`
    and `JSONInfo`, Samsung `QDIO` relocation and trailer tags, and unknown-data
    scan boundaries are verified against ExifTool 13.64. ID3 in MIE `Meta` waits
-   for Milestone 4, and camera-specific trailers stay paused in Milestone 3.
+   for an audio metadata reader, and camera-specific trailers stay paused in
+   Milestone 3.
 3. **TIFF precedence.** Complete. All classic TIFF directory and carrier
    precedence rules match ExifTool 13.64 in `tests/tiff.rs`: two-page and
    3-page + nested `SubIFD` IPTC/XMP numbering and writes, `IFD0` IRB-only IPTC
@@ -44,10 +46,16 @@ comparisons and applicable payload checks pass.
    XMP `Avoid`/`PRIORITY` rules, and multi-page TIFFs stacked with MIE and
    shifted AFCP/FotoStation trailers.
 
-Stages 1, 2 and 3 of non-camera Milestone 2 are complete. Next is Stage 4:
-the remaining non-camera gaps and the writable and creatable formats in
-[milestone 4](README.md#milestones). Run the full conformance suite, crate tests
-and payload checks, and update this handoff and the deferred list as work closes.
+4. **Remaining non-camera formats.** PDF and Illustrator, PostScript/EPS,
+   Photoshop, InDesign, standalone MIE and Nikon sidecars are covered by the
+   carrier tests. The two-frame MSF3 fixture matches grouped numeric and
+   display reads and the reference's write refusal. An empty edit preserves
+   the sequence byte for byte. SEAL metadata reads match the reference across
+   JPEG APP8 and APP9, TIFF, XMP, PNG, WebP, AVIF, Netpbm and PDF.
+
+At Stage 4 closeout, the full differential suite matched 620 cases, including
+Brotli and the MSF3 read and refusal cases. All 286 crate tests, five harness
+unit tests, Clippy, Ruff and Pyrefly passed.
 
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,
 including the Brotli cases, with `WEBP_EXCLUDE`, `RASTER_EXCLUDE` and
@@ -413,7 +421,6 @@ Illustrator's PDF form) ports `ReadPDF`, `ProcessDict` and `WritePDF` in
 `src/formats/pdf/`: `object.rs` parses and writes objects, `filter.rs`
 decodes streams, `crypt.rs` is the security handler, and `write.rs` appends
 the incremental update.
-The other non-camera formats are in the milestone 4 queue.
 DICOM and FITS remain with medical and scientific formats. Test the ExifTool
 executable where the extension inventory and format-specific behavior differ.
 
@@ -622,8 +629,8 @@ conformance diff needs, so milestone 3 is built in three layers:
   as TIFF blocks with their own root IFD through `exif::extract_as`, CMT3
   as the Canon maker note, THMB) and the XMP `uuid` box. The movie header,
   tracks, timed metadata, PRVW, `mdat` and the QuickTime composites are
-  excluded (`CR3_DEFERRED`) while camera work is paused. The generic
-  QuickTime infrastructure is in milestone 4. `CR3_DEFERRED` also lists the
+  excluded (`CR3_DEFERRED`) while camera work is paused. General QuickTime
+  infrastructure remains open. `CR3_DEFERRED` also lists the
   Canon maker-note tags the EOS M50 note gets wrong; that is a Canon table
   coverage gap, listed in deferred work. CR3 writes are refused.
 - Kyocera RAW reads match for the Contax N Digital. The parser recognizes

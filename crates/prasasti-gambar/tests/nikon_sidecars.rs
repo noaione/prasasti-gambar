@@ -44,8 +44,7 @@ fn reads_nxd_by_its_namespace() {
 
 #[test]
 fn rewrites_nxd_content_like_an_xmp_file() {
-    // the reference writes it under an .xmp name; it refuses only the .nxd
-    // extension ("Can't write NXD files")
+    // ExifTool 13.64 writes this packet as XMP with both .xmp and .nxd names.
     let data = include_bytes!("data/nikon.nxd");
     let plan = EditPlan::from([Edit::set(
         TagSelector::qualified(Group::Xmp, "Title"),

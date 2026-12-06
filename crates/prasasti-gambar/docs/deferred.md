@@ -1,11 +1,9 @@
 # required closeout work
 
 [The handoff](handoff.md#where-to-pick-up) gives the current starting point.
-The remaining milestone 2 work is active, and the non-camera milestone 4
-work follows it. Every in-scope item and every new in-scope variant found
-while testing is required. Agents and human contributors should use the
-order below and carry each stage through its full backlog without asking for
-approval on individual variants.
+The image and document work in the non-camera closeout is complete. Every
+in-scope item and every new in-scope variant found while testing is required.
+The stages below record that work and the remaining limits.
 
 Keep implementation and fixture gaps in the active stage until they are
 resolved. If a fixture is missing, find a suitable upstream sample or build a
@@ -110,17 +108,17 @@ Complete. Verified against ExifTool 13.64 in
 
 ## 4. finish the remaining non-camera work
 
-- Complete the non-camera writable and creatable formats in
-  [milestone 4](README.md#milestones). This includes generic QuickTime/MP4
-  tracks and timed metadata, other legacy formats and applicable
-  sidecars.
-  ID3 blocks in an MIE `Meta` group wait for the ID3 reader that audio
-  formats need; MIE trailers keep them as they are.
-  Cover the reference's remaining write, copy and creation recipes and use
-  its per-format completion gate.
-- SEAL signatures (`XMP::SEAL`) are read in no format yet. PDF skips the
-  SEAL comments after `startxref` (`src/formats/pdf/mod.rs`); add them with
-  the SEAL table for every carrier at once.
+All 20 applicable extensions in the [milestone 4 inventory](milestone-4-5-formats.md#milestone-4)
+have tested behavior. MSF3 reads image items and picture-track headers, and
+matches ExifTool 13.64's refusal to edit. The shared SEAL reader covers the
+supported image and document carriers, including comments after PDF `startxref`.
+
+The following limits remain documented for future work:
+
+- Generic QuickTime/MP4 video and audio tracks and timed metadata are outside
+  the image and document inventory. ID3 blocks in MIE `Meta` wait for an
+  audio metadata reader. MIE trailers preserve those blocks.
+- SEAL group deletion remains open.
 - AES-encrypted PDF strings and streams are written with an IV derived from
   the key and the data, not the reference's random IV, so outputs stay
   deterministic. Their size and decrypted content match the reference; the

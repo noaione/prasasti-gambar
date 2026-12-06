@@ -47,7 +47,7 @@ variant, metadata family, and operation.
 | 1. JPEG and EXIF | Build input detection, ordered metadata, tag lookup and conversion, diagnostics, and the patch writer. Start with JPEG segments, TIFF/Exif IFDs, GPS and thumbnails. Cover explicit and preferred-group writes, deletion, copying, and no-ops. | Default, grouped, numeric, structured, and binary reads match representative upstream fixtures. Both cross-tool readbacks and output bytes agree for the covered writes. |
 | 2. Shared metadata and still images | Add XMP, IPTC, Photoshop IRB, ICC, JPEG trailers and multipicture variants, TIFF and BigTIFF, then PNG/APNG, GIF, WebP, JPEG 2000, JXL, HEIF, and AVIF. Implement applicable sidecar creation with each metadata family. | A format row passes only when carrier rules, payload preservation, and all applicable edits and creation cases pass. Record incomplete namespace and tag coverage separately. |
 | 3. Camera RAW and MakerNotes | Build on TIFF for DNG, CR2, ARW, NEF and their relatives, and on ISO BMFF for CR3. Add CIFF/CRW, RAF, MRW, X3F, other proprietary carriers, and all vendor schemas in the pinned tag inventory. Match preview extraction, offset repair, and variant-specific write policy. | Test compact upstream cases, the MakerNote JPEG corpus, native RAW files, and a case for each discovered write policy. Verify RAW payloads and embedded previews survive edits except where the reference changes them. |
-| 4. Remaining writable formats | Extend BMFF to QuickTime/MP4 tracks and timed metadata. Cover PDF, PostScript/EPS, PSD, InDesign, MIE, Meta Image Format, legacy formats and vendor sidecars. Implement the remaining write, copy and creation recipes. | Each writable or creatable extension resolves to a tested behavior. Close the per-tag and per-variant operation gaps before claiming parity for a format. |
+| 4. Remaining writable formats | Extend BMFF to MSF3 image sequences and cover PDF, PostScript/EPS, PSD, InDesign, MIE and vendor sidecars. See the [applicable format inventory](milestone-4-5-formats.md#milestone-4) for scope. | Each applicable extension resolves to a tested behavior, including reference refusals. Close the per-tag and per-variant operation gaps before claiming parity for a format. |
 | 5. Remaining readable formats and workflows | Cover RIFF/audio metadata, Ogg/FLAC, EBML, other video and timed telemetry, ZIP and packaged documents, legacy office formats, web/text, fonts, executables, medical and scientific formats. Complete composite, enrichment, tag selection, filesystem and batch workflows. | Every reference handler and subtype has a corpus or a spec-backed fixture, a read comparison, and the appropriate refusal or write tests. Cover platform-dependent operations on their reference platforms. |
 | 6. Release audit | Run the whole differential matrix, payload checks, malformed-input tests, and large-file tests. Review the public API, dependency and fixture provenance, and version upgrade process. | No unexplained reference deltas or untested advertised capabilities. Publish the versioned coverage matrix with the release. |
 
@@ -64,9 +64,9 @@ a native handler, and every writable carrier passes the create, replace,
 delete and no-op matrix for each metadata family the reference writes there.
 Variant depth and open namespace and tag coverage are recorded separately in
 the [implementation handoff](handoff.md), and every deferred item with its
-location and completion check is in [deferred work](deferred.md). Follow
-[the current handoff](handoff.md#where-to-pick-up) to close the non-camera
-milestone 2 backlog, then finish non-camera milestone 4. Milestone 3 is paused.
+location and completion check is in [deferred work](deferred.md). The
+non-camera closeout and the applicable milestone 4 formats are complete.
+Milestone 3 is paused.
 
 ## references
 
