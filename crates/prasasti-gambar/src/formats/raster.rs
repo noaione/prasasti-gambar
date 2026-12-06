@@ -1148,7 +1148,7 @@ fn pfm(input: &mut impl Read, budget: u64) -> Result<Metadata, Error> {
     });
     let mut bytes = Vec::new();
     input.take(budget.min(256)).read_to_end(&mut bytes)?;
-    let fields = HEADER.captures(&bytes).ok_or_else(|| {
+    let fields = HEADER.captures(&bytes).ok_or({
         if budget < 256 && bytes.len() as u64 == budget {
             Error::LimitExceeded("metadata bytes")
         } else {

@@ -40,8 +40,10 @@ pub(super) fn read(
                 let artwork = item.span.start + length;
                 let header = blocks::bytes(input, start + 4..artwork, &mut budget)?;
                 let data = header
-                    .chunks_exact(4)
-                    .position(|word| word == [0; 4])
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .position(|word| *word == [0; 4])
                     .and_then(|index| header.get((index + 1) * 4..))
                     .filter(|data| data.get(0xb0..0xb4) == Some(b"data"));
                 let Some(data) = data else {
