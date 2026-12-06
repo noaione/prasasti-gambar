@@ -3739,6 +3739,38 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
     }
 
 
+# native RAW reads compare every tag; the entries here are reference deltas
+# still open, each named in docs/deferred.md
+NATIVE_RAW_DEFERRED: dict[str, tuple[str, ...]] = {}
+# the reference's FileType where the extension does not name it
+NATIVE_RAW_TYPES = {
+    "1958.tif": "Canon 1D RAW",
+    "2465.tif": "TIFF",
+    "2857.ori": "ORF",
+    "3255.arq": "ARW",
+    "3978.dng": "JPEG",
+}
+
+
+def native_raw_cases(pins: dict[str, dict[str, str]]) -> list[Scenario]:
+    cases = []
+    for path in pins:
+        stem = Path(path).name.replace(".", "-")
+        for mode in ("numeric", "display"):
+            scenario = scenario_read(
+                f"native-raw-{stem}-{mode}",
+                Path(path).name,
+                f"jpeg-grouped-{mode}",
+                include=(),
+                exclude=NATIVE_RAW_DEFERRED.get(Path(path).name, ()),
+            )
+            scenario.case["fixtures"] = [path]
+            scenario.case["extension"] = Path(path).suffix[1:].upper()
+            scenario.case["format"] = NATIVE_RAW_TYPES.get(Path(path).name, scenario.case["extension"])
+            cases.append(scenario)
+    return cases
+
+
 def brotli_cases() -> list[Scenario]:
     return [
         *[
@@ -3795,6 +3827,11 @@ def main() -> int:
         action="store_true",
         help="include reads of pinned camera samples from the MakerNote corpus",
     )
+    parser.add_argument(
+        "--with-native-raw",
+        action="store_true",
+        help="include full grouped reads of the pinned native RAW captures",
+    )
     parser.add_argument("--corpus", type=Path, default=CORPUS)
     options = parser.parse_args()
     adapter = options.adapter.resolve()
@@ -3842,6 +3879,10 @@ def main() -> int:
                     )
                     scenario.case["fixtures"] = [path]
                     cases.append(scenario)
+        if options.with_native_raw:
+            native_pins = {row["path"]: row for row in tsv("native-raw.tsv")}
+            corpus_pins.update(native_pins)
+            cases.extend(native_raw_cases(native_pins))
         unknown = set(options.case) - {scenario.case["id"] for scenario in cases}
         if unknown:
             raise ValueError(f"unknown JPEG case IDs: {', '.join(sorted(unknown))}")
