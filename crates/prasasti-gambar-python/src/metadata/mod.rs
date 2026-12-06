@@ -4,17 +4,20 @@ mod edits;
 mod options;
 mod types;
 
-use std::fs::{File, FileTimes, OpenOptions};
+use std::borrow::Cow;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-use metagambar::{Edit, EditPlan, Group, Metadata, ReadOptions, TagSelector, Value};
+use metagambar::{
+    BackupPolicy, DestinationPolicy, Edit, EditPlan, Group, Metadata, PathOptions, ReadOptions,
+    SymlinkPolicy, TagSelector, Value,
+};
+use pyo3::IntoPyObjectExt;
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyBool, PyBytes, PyDict, PyString};
+use pyo3::types::{PyAny, PyBool, PyBytes, PyDict, PyIterator, PyList, PyString, PyTuple};
 
 use crate::{buffer, errors};
 use edits::{PyEdit, PyEditPlan, parse_edits, parse_keep_selectors};
@@ -22,8 +25,6 @@ use options::{parse_read_options, parse_sidecar_format, parse_write_options};
 use types::{
     PyDiagnostic, PyMetadata, PyRational, PyTag, PyTagSelector, PyWriteReport, PyWriteResult,
 };
-
-static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Adapter exposing a Python binary file-like object as `Read + Seek`.
 struct PySeekRead {
@@ -228,39 +229,105 @@ fn rewrite_metadata(
     }
 }
 
-fn open_temp_sibling(destination: &Path, in_place: bool) -> io::Result<(PathBuf, File)> {
-    let parent = destination
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let stem = destination
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("output");
-    let pid = std::process::id();
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    if in_place {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+fn build_path_options(
+    preserve_timestamps: bool,
+    backup: bool,
+    overwrite: bool,
+    follow_symlinks: bool,
+) -> PathOptions {
+    let mut opts = PathOptions::default();
+    opts.preserve_timestamps = preserve_timestamps;
+    opts.backup = if backup {
+        BackupPolicy::Original
+    } else {
+        BackupPolicy::None
+    };
+    opts.destination = if overwrite {
+        DestinationPolicy::Overwrite
+    } else {
+        DestinationPolicy::CreateOnly
+    };
+    opts.symlinks = if follow_symlinks {
+        SymlinkPolicy::Follow
+    } else {
+        SymlinkPolicy::Refuse
+    };
+    opts
+}
+
+fn parse_batch_paths(items: &Bound<'_, PyAny>) -> PyResult<Vec<PathBuf>> {
+    if items.is_instance_of::<PyString>() {
+        return Err(PyTypeError::new_err(
+            "paths must be an iterable of file paths, not a single str",
+        ));
+    }
+    let iter = PyIterator::from_object(items)?;
+    let mut paths = Vec::new();
+    for item in iter {
+        paths.push(item?.extract::<PathBuf>()?);
+    }
+    Ok(paths)
+}
+
+fn parse_batch_pairs(items: &Bound<'_, PyAny>) -> PyResult<Vec<(PathBuf, PathBuf)>> {
+    if items.is_instance_of::<PyString>() {
+        return Err(PyTypeError::new_err(
+            "items must be an iterable of paths or (source, destination) pairs",
+        ));
+    }
+    let iter = PyIterator::from_object(items)?;
+    let mut pairs = Vec::new();
+    for item in iter {
+        let item = item?;
+        if let Ok(tuple) = item.cast::<PyTuple>() {
+            if tuple.len() != 2 {
+                return Err(PyTypeError::new_err(
+                    "batch path pairs must have length 2: (source, destination)",
+                ));
+            }
+            let src = tuple.get_item(0)?.extract::<PathBuf>()?;
+            let dst = tuple.get_item(1)?.extract::<PathBuf>()?;
+            pairs.push((src, dst));
+        } else if let Ok(path) = item.extract::<PathBuf>() {
+            pairs.push((path.clone(), path));
+        } else {
+            return Err(PyTypeError::new_err(
+                "each batch item must be a path or a (source, destination) tuple",
+            ));
         }
     }
-    loop {
-        let count = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{stem}.jixelli-{pid}-{count}.tmp"));
-        match options.open(&candidate) {
-            Ok(file) => return Ok((candidate, file)),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
+    Ok(pairs)
+}
+
+fn batch_result_to_py<'py, T, U>(
+    py: Python<'py>,
+    items: Vec<metagambar::BatchItem<T>>,
+    convert: impl Fn(T) -> U,
+) -> PyResult<Bound<'py, PyList>>
+where
+    U: IntoPyObjectExt<'py>,
+{
+    let list = PyList::empty(py);
+    for item in items {
+        let path_obj = item.path.into_py_any(py)?;
+        match item.result {
+            Ok(value) => {
+                let ok_obj = convert(value).into_py_any(py)?;
+                list.append((path_obj, ok_obj, py.None()))?;
+            }
+            Err(error) => {
+                let py_err = errors::metadata(py, error);
+                list.append((path_obj, py.None(), py_err.into_value(py)))?;
+            }
         }
     }
+    Ok(list)
 }
 
 /// Applies metadata edits from `source` to `destination` safely via a sibling temporary file.
 #[pyfunction]
-#[pyo3(signature = (source, destination, edits, options=None, *, preserve_timestamps=false))]
+#[pyo3(signature = (source, destination, edits, options=None, *, preserve_timestamps=false, backup=false, overwrite=true, follow_symlinks=true))]
+#[allow(clippy::too_many_arguments)]
 fn rewrite_metadata_path(
     py: Python<'_>,
     source: PathBuf,
@@ -268,18 +335,16 @@ fn rewrite_metadata_path(
     edits: &Bound<'_, PyAny>,
     options: Option<&Bound<'_, PyDict>>,
     preserve_timestamps: bool,
+    backup: bool,
+    overwrite: bool,
+    follow_symlinks: bool,
 ) -> PyResult<PyWriteReport> {
     let plan = parse_edits(edits)?;
     let parsed_options = write_opt_dict(options)?;
+    let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
 
-    let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
-        let mut input = File::open(&source)?;
-        let stat = input.metadata()?;
-        let saved_times = preserve_timestamps.then(|| file_times(&stat));
-        let permissions = (source == destination).then(|| stat.permissions());
-        write_atomic(&destination, saved_times, permissions, |temp_file| {
-            metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
-        })
+    let outcome = py.detach(|| {
+        metagambar::rewrite_path_options(source, destination, &plan, &parsed_options, &path_options)
     });
 
     match outcome {
@@ -359,56 +424,6 @@ fn metadata_has_foreign_icc(metadata: &Metadata) -> bool {
     }
     let description = exact.or(fallback).unwrap_or("");
     !description.to_lowercase().contains("srgb") && !is_libjxl_srgb(description)
-}
-
-fn file_times(meta: &std::fs::Metadata) -> FileTimes {
-    let mut times = FileTimes::new();
-    if let Ok(accessed) = meta.accessed() {
-        times = times.set_accessed(accessed);
-    }
-    if let Ok(modified) = meta.modified() {
-        times = times.set_modified(modified);
-    }
-    times
-}
-
-fn write_atomic(
-    destination: &Path,
-    times: Option<FileTimes>,
-    permissions: Option<std::fs::Permissions>,
-    write: impl FnOnce(&mut File) -> Result<metagambar::WriteReport, metagambar::Error>,
-) -> Result<metagambar::WriteReport, metagambar::Error> {
-    let (temp_path, mut temp_file) = open_temp_sibling(destination, permissions.is_some())?;
-    let staged = (|| {
-        let report = write(&mut temp_file)?;
-        if permissions.is_some() && !report.changed() {
-            return Ok((report, false));
-        }
-        if let Some(times) = times {
-            temp_file.set_times(times)?;
-        }
-        if let Some(permissions) = permissions {
-            #[cfg(unix)]
-            let permissions = {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::Permissions::from_mode(permissions.mode() & 0o777)
-            };
-            temp_file.set_permissions(permissions)?;
-        }
-        temp_file.sync_all()?;
-        Ok((report, true))
-    })();
-    drop(temp_file);
-    if let Ok((report, true)) = staged {
-        if let Err(error) = std::fs::rename(&temp_path, destination) {
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(error.into());
-        }
-        Ok(report)
-    } else {
-        let _ = std::fs::remove_file(&temp_path);
-        staged.map(|(report, _)| report)
-    }
 }
 
 fn strip_plan(mut keep: Vec<TagSelector>, keep_icc: bool) -> EditPlan {
@@ -519,7 +534,8 @@ fn strip_metadata(
 
 /// Strips writable metadata from a file on disk, in-place when `destination` is `None`.
 #[pyfunction]
-#[pyo3(signature = (source, destination=None, *, keep_icc=None, keep=None, preserve_timestamps=false, options=None))]
+#[pyo3(signature = (source, destination=None, *, keep_icc=None, keep=None, preserve_timestamps=false, backup=false, overwrite=true, follow_symlinks=true, options=None))]
+#[allow(clippy::too_many_arguments)]
 fn strip_metadata_path(
     py: Python<'_>,
     source: PathBuf,
@@ -527,6 +543,9 @@ fn strip_metadata_path(
     keep_icc: Option<&Bound<'_, PyAny>>,
     keep: Option<&Bound<'_, PyAny>>,
     preserve_timestamps: bool,
+    backup: bool,
+    overwrite: bool,
+    follow_symlinks: bool,
     options: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<PyWriteReport> {
     let keep_mode = match keep_icc {
@@ -539,31 +558,113 @@ fn strip_metadata_path(
     };
     let parsed_options = write_opt_dict(options)?;
     let destination = destination.unwrap_or_else(|| source.clone());
+    let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
 
     let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
-        let mut input = File::open(&source)?;
-        let stat = input.metadata()?;
-        let saved_times = preserve_timestamps.then(|| file_times(&stat));
-        let permissions = (source == destination).then(|| stat.permissions());
-        let keep_profile = match keep_mode {
-            KeepIcc::None => false,
-            KeepIcc::All => true,
-            KeepIcc::Foreign => {
-                let meta = metagambar::read(&mut input, &ReadOptions::default())?;
-                input.rewind()?;
-                metadata_has_foreign_icc(&meta)
-            }
-        };
-        let plan = strip_plan(extra_keep, keep_profile);
-        write_atomic(&destination, saved_times, permissions, |temp_file| {
-            metagambar::rewrite(&mut input, temp_file, &plan, &parsed_options)
-        })
+        metagambar::rewrite_path_with_options(
+            source,
+            destination,
+            &parsed_options,
+            &path_options,
+            |input| {
+                let keep_profile = match keep_mode {
+                    KeepIcc::None => false,
+                    KeepIcc::All => true,
+                    KeepIcc::Foreign => {
+                        let meta = metagambar::read(input, &ReadOptions::default())?;
+                        metadata_has_foreign_icc(&meta)
+                    }
+                };
+                Ok(Cow::Owned(strip_plan(extra_keep, keep_profile)))
+            },
+        )
     });
 
     match outcome {
         Ok(report) => Ok(PyWriteReport { inner: report }),
         Err(error) => Err(errors::metadata(py, error)),
     }
+}
+
+/// Reads metadata for each path in a batch, isolating failures per file.
+#[pyfunction]
+#[pyo3(signature = (paths, options=None))]
+fn read_metadata_batch<'py>(
+    py: Python<'py>,
+    paths: &Bound<'py, PyAny>,
+    options: Option<&Bound<'py, PyDict>>,
+) -> PyResult<Bound<'py, PyList>> {
+    let parsed_paths = parse_batch_paths(paths)?;
+    let parsed_options = read_opt_dict(options)?;
+    let results = py.detach(|| metagambar::read_batch(parsed_paths, &parsed_options));
+    batch_result_to_py(py, results, |metadata| PyMetadata {
+        inner: Arc::new(metadata),
+    })
+}
+
+/// Applies metadata edits to each path or `(source, destination)` pair in a batch.
+#[pyfunction]
+#[pyo3(signature = (items, edits, options=None, *, preserve_timestamps=false, backup=false, overwrite=true, follow_symlinks=true))]
+#[allow(clippy::too_many_arguments)]
+fn rewrite_metadata_batch<'py>(
+    py: Python<'py>,
+    items: &Bound<'py, PyAny>,
+    edits: &Bound<'py, PyAny>,
+    options: Option<&Bound<'py, PyDict>>,
+    preserve_timestamps: bool,
+    backup: bool,
+    overwrite: bool,
+    follow_symlinks: bool,
+) -> PyResult<Bound<'py, PyList>> {
+    let pairs = parse_batch_pairs(items)?;
+    let plan = parse_edits(edits)?;
+    let parsed_options = write_opt_dict(options)?;
+    let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
+    let results =
+        py.detach(|| metagambar::rewrite_batch(pairs, &plan, &parsed_options, &path_options));
+    batch_result_to_py(py, results, |report| PyWriteReport { inner: report })
+}
+
+/// Strips writable metadata across a batch of paths or `(source, destination)` pairs.
+#[pyfunction]
+#[pyo3(signature = (items, *, keep_icc=None, keep=None, preserve_timestamps=false, backup=false, overwrite=true, follow_symlinks=true, options=None))]
+#[allow(clippy::too_many_arguments)]
+fn strip_metadata_batch<'py>(
+    py: Python<'py>,
+    items: &Bound<'py, PyAny>,
+    keep_icc: Option<&Bound<'py, PyAny>>,
+    keep: Option<&Bound<'py, PyAny>>,
+    preserve_timestamps: bool,
+    backup: bool,
+    overwrite: bool,
+    follow_symlinks: bool,
+    options: Option<&Bound<'py, PyDict>>,
+) -> PyResult<Bound<'py, PyList>> {
+    let pairs = parse_batch_pairs(items)?;
+    let keep_mode = match keep_icc {
+        Some(value) => parse_keep_icc(value)?,
+        None => KeepIcc::None,
+    };
+    let extra_keep = match keep {
+        Some(value) => parse_keep_selectors(value)?,
+        None => Vec::new(),
+    };
+    let parsed_options = write_opt_dict(options)?;
+    let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
+    let results = py.detach(|| {
+        metagambar::rewrite_batch_with(pairs, &parsed_options, &path_options, |_, input| {
+            let keep_profile = match keep_mode {
+                KeepIcc::None => false,
+                KeepIcc::All => true,
+                KeepIcc::Foreign => {
+                    let meta = metagambar::read(input, &ReadOptions::default())?;
+                    metadata_has_foreign_icc(&meta)
+                }
+            };
+            Ok(Cow::Owned(strip_plan(extra_keep.clone(), keep_profile)))
+        })
+    });
+    batch_result_to_py(py, results, |report| PyWriteReport { inner: report })
 }
 
 /// Creates a metadata-only sidecar (XMP, EXIF, EXV, or ICC) from edits.
@@ -604,12 +705,15 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyWriteResult>()?;
     module.add_function(wrap_pyfunction!(read_metadata, module)?)?;
     module.add_function(wrap_pyfunction!(read_metadata_path, module)?)?;
+    module.add_function(wrap_pyfunction!(read_metadata_batch, module)?)?;
     module.add_function(wrap_pyfunction!(rewrite_metadata, module)?)?;
     module.add_function(wrap_pyfunction!(rewrite_metadata_path, module)?)?;
+    module.add_function(wrap_pyfunction!(rewrite_metadata_batch, module)?)?;
     module.add_function(wrap_pyfunction!(has_foreign_icc, module)?)?;
     module.add_function(wrap_pyfunction!(has_foreign_icc_path, module)?)?;
     module.add_function(wrap_pyfunction!(strip_metadata, module)?)?;
     module.add_function(wrap_pyfunction!(strip_metadata_path, module)?)?;
+    module.add_function(wrap_pyfunction!(strip_metadata_batch, module)?)?;
     module.add_function(wrap_pyfunction!(create_sidecar, module)?)?;
     Ok(())
 }

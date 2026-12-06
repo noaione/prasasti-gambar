@@ -458,3 +458,190 @@ def test_strip_and_strip_path(tmp_path: Path) -> None:
         metadata.strip(srgb_jpg, keep_icc="bogus")
     with pytest.raises(TypeError):
         metadata.strip(srgb_jpg, keep_icc=123)  # type: ignore[arg-type]
+
+
+def _synthetic_geo_db() -> bytes:
+    lat_q = int((40.4010 + 90.0) / 180.0 * 0x10_0000 + 0.5) & 0x0F_FFFF
+    lon_q = int((-3.7072 + 180.0) / 360.0 * 0x10_0000 + 0.5) & 0x0F_FFFF
+    coord = ((lat_q << 20) | lon_q).to_bytes(5, "big")
+    code = ((4 << 20) | (3 << 16) | (6 << 12)).to_bytes(4, "big")
+    return b"".join([
+        b"Geolocation1.03\t1\n# synthetic test > 1000\n",
+        coord,
+        code,
+        b"\x00\x00\x00\x01",
+        b"Acacias\n",
+        b"\0\0\0\0\x01\nESSpain\n",
+        b"\0\0\0\0\x02\nMadrid\n",
+        b"\0\0\0\0\x03\nProvincia de Madrid\n",
+        b"\0\0\0\0\x04\nEurope/Madrid\n",
+        b"\0\0\0\0\x05\nOther\nPPLX Section of Populated Place\n",
+        b"\0\0\0\0\0\n",
+    ])
+
+
+def test_filesystem_pseudo_tags_and_policies(tmp_path: Path) -> None:
+    jpeg = sample_jpeg()
+    src = tmp_path / "photo.jpg"
+    src.write_bytes(jpeg)
+
+    with pytest.raises(jixelli.UnsupportedTagError):
+        metadata.rewrite(jpeg, {"System:FileModifyDate": "now"})
+
+    meta_fs = metadata.read_path(src, filesystem_tags=True)
+    assert meta_fs["System:FileName"].value == "photo.jpg"
+    assert "System:FileModifyDate" in meta_fs
+
+    # Edit System:FileModifyDate (ISO set, shift via add_items, and "now") + permissions on Unix.
+    set_time = "2020:05:01 12:00:00+00:00"
+    metadata.rewrite_path(src, src, {"System:FileModifyDate": set_time})
+    shifted = metadata.EditPlan([metadata.Edit.add_items("System:FileModifyDate", "1:0:0 0:0:0")])
+    metadata.rewrite_path(src, src, shifted)
+    # 2021-05-01 12:00:00Z = 1619870400
+    assert src.stat().st_mtime == pytest.approx(1_619_870_400.0, abs=1.0)
+
+    metadata.rewrite_path(src, src, {"System:FileModifyDate": "now"})
+    assert src.stat().st_mtime > 1_700_000_000.0
+
+    if os.name == "posix":
+        metadata.rewrite_path(
+            src,
+            src,
+            {"System:FilePermissions": "rw-r-----", "IFD0:Artist": "Ada"},
+            backup=True,
+        )
+        assert (src.stat().st_mode & 0o777) == 0o640
+    else:
+        metadata.rewrite_path(src, src, {"IFD0:Artist": "Ada"}, backup=True)
+
+    backup = tmp_path / "photo.jpg_original"
+    assert backup.read_bytes() == jpeg
+    metadata.rewrite_path(src, src, {"IFD0:Artist": "Grace"}, backup=True)
+    assert backup.read_bytes() == jpeg
+
+    existing = tmp_path / "existing.jpg"
+    existing.write_bytes(b"keep")
+    with pytest.raises(FileExistsError):
+        metadata.rewrite_path(src, existing, {"IFD0:Artist": "No"}, overwrite=False)
+    with pytest.raises(FileExistsError):
+        metadata.strip_path(src, existing, overwrite=False)
+
+    if hasattr(os, "symlink"):
+        link = tmp_path / "link.jpg"
+        link.symlink_to(src)
+        with pytest.raises(jixelli.UnsafeRewriteError):
+            metadata.rewrite_path(link, link, {"IFD0:Artist": "Blocked"}, follow_symlinks=False)
+        with pytest.raises(jixelli.UnsafeRewriteError):
+            metadata.strip_path(link, link, follow_symlinks=False)
+
+        metadata.rewrite_path(link, link, {"IFD0:Artist": "Followed"}, follow_symlinks=True)
+        assert link.is_symlink()
+        assert metadata.read_path(src)["Artist"].value == "Followed"
+
+
+def test_selection_helpers_and_geolocation(tmp_path: Path) -> None:
+    geo_db = tmp_path / "Geolocation.dat"
+    geo_db.write_bytes(_synthetic_geo_db())
+
+    edited = metadata.rewrite(
+        sample_jpeg(),
+        {
+            "IPTC:City": "Old Town",
+            "XMP:City": "New Town",
+            "IFD0:Artist": "Ada",
+            "GPS:GPSLatitude": [
+                metadata.Rational(40, 1),
+                metadata.Rational(24, 1),
+                metadata.Rational(0, 1),
+            ],
+            "GPS:GPSLatitudeRef": "N",
+            "GPS:GPSLongitude": [
+                metadata.Rational(3, 1),
+                metadata.Rational(42, 1),
+                metadata.Rational(0, 1),
+            ],
+            "GPS:GPSLongitudeRef": "W",
+        },
+    ).data
+    meta = metadata.read(edited, geolocation_database=geo_db)
+    assert meta["GeolocationCity"].value == "Acacias"
+    assert meta["City"].value == "New Town"
+
+    iptc_city = metadata.TagSelector("City", location="IPTC")
+    xmp_city = metadata.TagSelector("City", location="XMP-photoshop")
+    assert meta[iptc_city].value == "Old Town"
+    assert meta[xmp_city].value == "New Town"
+    assert iptc_city.location == "IPTC"
+
+    main_artist = metadata.TagSelector("Artist", document_path=[])
+    assert main_artist.document_path == []
+    assert meta[main_artist].value == "Ada"
+
+    ifd0_tags = meta.select_group(metadata.MetadataGroup.IFD0)
+    assert any(tag.name == "Artist" for tag in ifd0_tags)
+
+    artist_tag = meta["IFD0:Artist"]
+    assert artist_tag.id is not None
+    assert [t.value for t in meta.select_by_id(artist_tag.id)] == ["Ada"]
+    found_by_id = meta.get_by_id(artist_tag.id)
+    assert found_by_id is not None
+    assert found_by_id.value == "Ada"
+
+    unique_cities = [t for t in meta.unique_tags() if t.name == "City"]
+    assert len(unique_cities) == 1
+    assert unique_cities[0].value == "New Town"
+
+
+def test_batch_workflows(tmp_path: Path) -> None:
+    geo_db = tmp_path / "Geolocation.dat"
+    geo_db.write_bytes(_synthetic_geo_db())
+
+    gps_jpeg = metadata.rewrite(
+        sample_jpeg(),
+        {
+            "IFD0:Artist": "Ada",
+            "GPS:GPSLatitude": [
+                metadata.Rational(40, 1),
+                metadata.Rational(24, 1),
+                metadata.Rational(0, 1),
+            ],
+            "GPS:GPSLatitudeRef": "N",
+            "GPS:GPSLongitude": [
+                metadata.Rational(3, 1),
+                metadata.Rational(42, 1),
+                metadata.Rational(0, 1),
+            ],
+            "GPS:GPSLongitudeRef": "W",
+        },
+    ).data
+    jpg_path = tmp_path / "gps.jpg"
+    bmp_path = tmp_path / "image.bmp"
+    missing_path = tmp_path / "missing.jpg"
+    jpg_path.write_bytes(gps_jpeg)
+    bmp_path.write_bytes(make_bmp_bytes())
+
+    reads = jixelli.read_metadata_batch(
+        [jpg_path, bmp_path, missing_path],
+        geolocation_database=geo_db,
+    )
+    assert [r.ok for r in reads] == [True, True, False]
+    assert reads[0].value is not None
+    assert reads[0].value["GeolocationCity"].value == "Acacias"
+    assert isinstance(reads[2].error, FileNotFoundError)
+
+    jpg_out = tmp_path / "gps_out.jpg"
+    bmp_out = tmp_path / "image_out.bmp"
+    missing_out = tmp_path / "missing_out.jpg"
+    rewrites = metadata.rewrite_batch(
+        [(jpg_path, jpg_out), (bmp_path, bmp_out), (missing_path, missing_out)],
+        {"IFD0:Artist": "Batch"},
+    )
+    assert [r.ok for r in rewrites] == [True, False, False]
+    assert rewrites[0].value is not None and rewrites[0].value.changed
+    assert isinstance(rewrites[1].error, jixelli.UnsafeRewriteError)
+    assert isinstance(rewrites[2].error, FileNotFoundError)
+    assert metadata.read_path(jpg_out)["Artist"].value == "Batch"
+
+    strips = jixelli.strip_metadata_batch([jpg_out, bmp_path, missing_path])
+    assert [r.ok for r in strips] == [True, False, False]
+    assert metadata.read_path(jpg_out).get("Artist") is None

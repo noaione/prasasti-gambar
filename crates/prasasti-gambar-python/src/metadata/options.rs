@@ -1,5 +1,7 @@
 //! Option dictionary validation for metadata reading and rewriting.
 
+use std::path::PathBuf;
+
 use metagambar::{ByteOrder, ReadOptions, SidecarFormat, WriteOptions};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -16,6 +18,7 @@ const READ_KEYS: &[&str] = &[
     "extract_exr_parts",
     "extract_mrc_frames",
     "extract_xisf_structures",
+    "geolocation_database",
     "max_metadata_bytes",
 ];
 
@@ -102,6 +105,12 @@ pub(crate) fn parse_read_options(options_dict: &Bound<'_, PyDict>) -> PyResult<R
     }
     if let Some(value) = options::bool_opt(options_dict, "extract_xisf_structures")? {
         parsed.extract_xisf_structures = value;
+    }
+    if let Some(value) = options::get(options_dict, "geolocation_database")? {
+        let path = value.extract::<PathBuf>().map_err(|_| {
+            PyTypeError::new_err("option 'geolocation_database' must be a str or path-like")
+        })?;
+        parsed.geolocation_database = Some(path);
     }
     if let Some(value) = u64_opt(options_dict, "max_metadata_bytes")? {
         parsed.max_metadata_bytes = value;

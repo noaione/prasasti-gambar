@@ -87,6 +87,9 @@ const GROUPS: &[(&str, Group)] = &[
     ("graphconv", Group::GraphConv),
     ("stim", Group::Stim),
     ("mie", Group::Mie),
+    ("postscript", Group::PostScript),
+    ("pdf", Group::Pdf),
+    ("pdf-update", Group::PdfUpdate),
     ("composite", Group::Composite),
 ];
 
@@ -242,6 +245,20 @@ pub(crate) fn selector_from_str(text: &str) -> PyResult<TagSelector> {
     Ok(TagSelector::named(text))
 }
 
+fn parse_tag_id(object: &Bound<'_, PyAny>) -> PyResult<TagId> {
+    if let Ok((record, dataset)) = object.extract::<(u8, u8)>() {
+        return Ok(TagId::Iptc(record, dataset));
+    }
+    if !object.is_instance_of::<PyBool>()
+        && let Ok(id) = object.extract::<u16>()
+    {
+        return Ok(TagId::Tiff(id));
+    }
+    Err(PyTypeError::new_err(
+        "tag id must be an int (TIFF/EXIF tag id) or a (record, dataset) tuple (IPTC)",
+    ))
+}
+
 /// Exact integer ratio used for EXIF rational values.
 #[pyclass(frozen, from_py_object, module = "jixelli._jixelli", name = "Rational")]
 #[derive(Clone, Copy)]
@@ -316,11 +333,22 @@ pub(crate) struct PyTagSelector {
 }
 
 impl PyTagSelector {
-    fn from_parts(group: Option<Group>, name: String) -> Self {
-        let inner = match group {
+    fn from_parts(
+        group: Option<Group>,
+        name: String,
+        location: Option<String>,
+        document_path: Option<Vec<usize>>,
+    ) -> Self {
+        let mut inner = match group {
             Some(group) => TagSelector::qualified(group, name.clone()),
             None => TagSelector::named(name.clone()),
         };
+        if let Some(location) = location {
+            inner = inner.in_location(location);
+        }
+        if let Some(document) = document_path {
+            inner = inner.in_document(document);
+        }
         Self { inner, group, name }
     }
 }
@@ -328,26 +356,41 @@ impl PyTagSelector {
 #[pymethods]
 impl PyTagSelector {
     #[new]
-    #[pyo3(signature = (name, group=None))]
-    fn new(name: String, group: Option<&str>) -> PyResult<Self> {
+    #[pyo3(signature = (name, group=None, *, location=None, document_path=None))]
+    fn new(
+        name: String,
+        group: Option<&str>,
+        location: Option<String>,
+        document_path: Option<Vec<usize>>,
+    ) -> PyResult<Self> {
         if name.is_empty() {
             return Err(PyValueError::new_err("tag name must not be empty"));
+        }
+        if let Some(loc) = &location
+            && loc.is_empty()
+        {
+            return Err(PyValueError::new_err("location must not be empty"));
         }
         let parsed_group = match group {
             Some(group_name) => Some(group_from_str(group_name)?),
             None => None,
         };
-        Ok(Self::from_parts(parsed_group, name))
+        Ok(Self::from_parts(
+            parsed_group,
+            name,
+            location,
+            document_path,
+        ))
     }
 
     #[staticmethod]
     fn named(name: String) -> PyResult<Self> {
-        Self::new(name, None)
+        Self::new(name, None, None, None)
     }
 
     #[staticmethod]
     fn qualified(group: &str, name: String) -> PyResult<Self> {
-        Self::new(name, Some(group))
+        Self::new(name, Some(group), None, None)
     }
 
     #[staticmethod]
@@ -356,9 +399,9 @@ impl PyTagSelector {
             return Err(PyValueError::new_err("tag name must not be empty"));
         }
         if let Some((group_name, name)) = text.split_once(':') {
-            return Self::new(name.to_owned(), Some(group_name));
+            return Self::new(name.to_owned(), Some(group_name), None, None);
         }
-        Self::new(text.to_owned(), None)
+        Self::new(text.to_owned(), None, None, None)
     }
 
     #[getter]
@@ -371,10 +414,39 @@ impl PyTagSelector {
         self.group.map(Group::name)
     }
 
+    #[getter]
+    fn location(&self) -> Option<&str> {
+        self.inner.location()
+    }
+
+    #[getter]
+    fn document_path(&self) -> Option<Vec<usize>> {
+        self.inner.document_path().map(<[usize]>::to_vec)
+    }
+
     fn __repr__(&self) -> String {
-        match self.group {
-            Some(group) => format!("TagSelector({:?}, group={:?})", self.name, group.name()),
-            None => format!("TagSelector({:?})", self.name),
+        match (
+            self.group,
+            self.inner.location(),
+            self.inner.document_path(),
+        ) {
+            (Some(group), None, None) => {
+                format!("TagSelector({:?}, group={:?})", self.name, group.name())
+            }
+            (None, None, None) => format!("TagSelector({:?})", self.name),
+            (group, location, doc) => {
+                let mut parts = vec![format!("{:?}", self.name)];
+                if let Some(group) = group {
+                    parts.push(format!("group={:?}", group.name()));
+                }
+                if let Some(location) = location {
+                    parts.push(format!("location={location:?}"));
+                }
+                if let Some(doc) = doc {
+                    parts.push(format!("document_path={doc:?}"));
+                }
+                format!("TagSelector({})", parts.join(", "))
+            }
         }
     }
 
@@ -392,6 +464,11 @@ impl PyTagSelector {
         let mut hasher = DefaultHasher::new();
         self.group.map(Group::name).hash(&mut hasher);
         self.name.to_ascii_lowercase().hash(&mut hasher);
+        self.inner
+            .location()
+            .map(str::to_ascii_lowercase)
+            .hash(&mut hasher);
+        self.inner.document_path().hash(&mut hasher);
         hasher.finish()
     }
 }
@@ -656,6 +733,49 @@ impl PyMetadata {
                 index: self.position_of(tag),
             })
             .collect())
+    }
+
+    fn select_group(&self, group: &str) -> PyResult<Vec<PyTag>> {
+        let parsed = group_from_str(group)?;
+        Ok(self
+            .inner
+            .select_group(parsed)
+            .map(|tag| PyTag {
+                meta: Arc::clone(&self.inner),
+                index: self.position_of(tag),
+            })
+            .collect())
+    }
+
+    fn select_by_id(&self, id: &Bound<'_, PyAny>) -> PyResult<Vec<PyTag>> {
+        let parsed = parse_tag_id(id)?;
+        Ok(self
+            .inner
+            .select_by_id(&parsed)
+            .map(|tag| PyTag {
+                meta: Arc::clone(&self.inner),
+                index: self.position_of(tag),
+            })
+            .collect())
+    }
+
+    fn get_by_id(&self, id: &Bound<'_, PyAny>) -> PyResult<Option<PyTag>> {
+        let parsed = parse_tag_id(id)?;
+        Ok(self.inner.get_by_id(&parsed).map(|tag| PyTag {
+            meta: Arc::clone(&self.inner),
+            index: self.position_of(tag),
+        }))
+    }
+
+    fn unique_tags(&self) -> Vec<PyTag> {
+        self.inner
+            .unique_tags()
+            .into_iter()
+            .map(|tag| PyTag {
+                meta: Arc::clone(&self.inner),
+                index: self.position_of(tag),
+            })
+            .collect()
     }
 
     fn __len__(&self) -> usize {
