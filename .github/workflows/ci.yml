@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - develop
+    paths-ignore:
+      - README.md
+      - CHANGELOG.md
+      - docs/**
+      - .gitignore
+      - .vscode/**
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/rust-tests.yml
+
+  lint-python:
+    name: ruff and pyrefly
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: check out source
+        uses: actions/checkout@v7
+
+      - name: set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: install the python tooling
+        shell: bash
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv "ruff>=0.17.6" "pyrefly>=1.5.0" pytest
+
+      - name: run ruff
+        shell: bash
+        run: |
+          cd crates/prasasti-gambar-python
+          ../../.venv/bin/ruff check --config pyproject.toml src-maturin tests ../../scripts ../prasasti-gambar/conformance
+          ../../.venv/bin/ruff format --check --config pyproject.toml \
+            src-maturin tests ../../scripts ../prasasti-gambar/conformance
+
+      - name: run pyrefly
+        shell: bash
+        run: cd crates/prasasti-gambar-python && ../../.venv/bin/pyrefly check
+
+  python:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-26, windows-2025]
+
+    steps:
+      - name: check out source
+        uses: actions/checkout@v7
+
+      - name: set up rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: cache rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: set up uv
+        uses: astral-sh/setup-uv@v10.4.0
+
+      - name: build the extension and run the test suite
+        shell: bash
+        run: |
+          uv python install 3.12
+          uv venv .venv --python 3.12
+          uv pip install --python .venv maturin pytest
+          cd crates/prasasti-gambar-python
+          # uv puts the venv in VIRTUAL_ENV for the child process, which is what
+          # maturin develop needs. do not interpolate the workspace path into
+          # this script: on windows its backslashes are eaten by the shell.
+          uv run --no-project --python ../../.venv maturin develop
+          uv run --no-project --python ../../.venv python -m pytest -q
