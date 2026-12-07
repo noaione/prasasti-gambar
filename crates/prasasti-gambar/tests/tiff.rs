@@ -1,4 +1,4 @@
-use metagambar::{ReadOptions, TagSelector, Value, read_bytes};
+use prasasti_gambar::{ReadOptions, TagSelector, Value, read_bytes};
 
 #[test]
 fn reads_bigtiff_directories() {
@@ -21,10 +21,12 @@ fn reads_bigtiff_directories() {
     assert_eq!(get("ImageHeight"), Value::Unsigned(4));
     assert_eq!(get("ImageSize"), Value::from("8 4"));
     assert!(info.get(&TagSelector::named("ExifByteOrder")).is_none());
-    let plan =
-        metagambar::EditPlan::from([metagambar::Edit::set(TagSelector::named("Artist"), "Me")]);
+    let plan = prasasti_gambar::EditPlan::from([prasasti_gambar::Edit::set(
+        TagSelector::named("Artist"),
+        "Me",
+    )]);
     let mut output = Vec::new();
-    let error = metagambar::rewrite(
+    let error = prasasti_gambar::rewrite(
         &mut std::io::Cursor::new(data),
         &mut output,
         &plan,
@@ -33,7 +35,7 @@ fn reads_bigtiff_directories() {
     .unwrap_err();
     assert!(matches!(
         error,
-        metagambar::Error::UnsafeRewrite("BigTIFF writes")
+        prasasti_gambar::Error::UnsafeRewrite("BigTIFF writes")
     ));
     assert!(output.is_empty());
 }
@@ -63,12 +65,12 @@ fn two_strip_tiff() -> Vec<u8> {
     data
 }
 
-fn edited<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]) -> Vec<u8> {
+fn edited<const N: usize>(data: &[u8], edits: [prasasti_gambar::Edit; N]) -> Vec<u8> {
     let mut out = Vec::new();
-    metagambar::rewrite(
+    prasasti_gambar::rewrite(
         &mut std::io::Cursor::new(data),
         &mut out,
-        &metagambar::EditPlan::from(edits),
+        &prasasti_gambar::EditPlan::from(edits),
         &Default::default(),
     )
     .unwrap();
@@ -77,7 +79,7 @@ fn edited<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]) -> Vec<u8> 
 
 #[test]
 fn shared_names_reach_existing_xmp_copies() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let xmp = |name| TagSelector::qualified(Group::Xmp, name);
     let text = |data: &[u8], selector: &TagSelector| {
@@ -109,7 +111,7 @@ fn shared_names_reach_existing_xmp_copies() {
 #[test]
 fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
     use md5::{Digest, Md5};
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     // Both pages carry TIFF IPTC, Photoshop IPTC and a Dublin Core title.
     let original = include_bytes!("data/tiff-metadata-precedence.tif").as_slice();
@@ -183,12 +185,12 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
         ),
     ] {
         let mut out = Vec::new();
-        let mut options = metagambar::WriteOptions::default();
+        let mut options = prasasti_gambar::WriteOptions::default();
         options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
-        let report = metagambar::rewrite(
+        let report = prasasti_gambar::rewrite(
             &mut std::io::Cursor::new(source),
             &mut out,
-            &metagambar::EditPlan::from([edit]),
+            &prasasti_gambar::EditPlan::from([edit]),
             &options,
         )
         .unwrap();
@@ -219,7 +221,7 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
 #[test]
 fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
     use md5::{Digest, Md5};
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let original = include_bytes!("data/tiff-multiple-iptc-resources.tif");
     let city = TagSelector::qualified(Group::Iptc, "City");
@@ -282,7 +284,7 @@ fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
 
 #[test]
 fn edits_move_every_strip() {
-    use metagambar::{Edit, EditPlan, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, rewrite};
     use std::io::Cursor;
 
     let data = two_strip_tiff();
@@ -315,7 +317,7 @@ fn edits_move_every_strip() {
 
 #[test]
 fn preserves_strips_from_later_pages() {
-    use metagambar::{Edit, EditPlan, Group, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Group, rewrite};
     use std::io::Cursor;
 
     let original = include_bytes!("data/pages.tif");
@@ -345,7 +347,7 @@ fn preserves_strips_from_later_pages() {
 
 #[test]
 fn streams_tiff_with_a_strip_larger_than_the_metadata_budget() {
-    use metagambar::{Edit, EditPlan, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, rewrite};
     use std::io::Cursor;
 
     let size = ReadOptions::default().max_metadata_bytes as u32 + 1;
@@ -400,7 +402,7 @@ fn preserves_strips_in_chained_subifds() {
 }
 
 fn check_subifds(original: &[u8], expected: &[u8]) {
-    use metagambar::{Edit, EditPlan, Group, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Group, rewrite};
     use std::io::Cursor;
 
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
@@ -428,7 +430,7 @@ fn check_subifds(original: &[u8], expected: &[u8]) {
 
 #[test]
 fn edits_iptc_in_existing_tiff_photoshop_resources() {
-    use metagambar::{Edit, EditPlan, Error, Group, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Error, Group, rewrite};
     use std::io::Cursor;
 
     let original = include_bytes!("data/tiff-irb.tif");
@@ -463,7 +465,7 @@ fn edits_iptc_in_existing_tiff_photoshop_resources() {
 
 #[test]
 fn rewrites_jpeg_xr_image_and_alpha_offsets() {
-    use metagambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
     use std::io::Cursor;
 
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
@@ -505,7 +507,7 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/data")
             .join(name);
-        let named = metagambar::read_path(path, &Default::default()).unwrap();
+        let named = prasasti_gambar::read_path(path, &Default::default()).unwrap();
         assert_eq!(named.get(&file_type).unwrap().display_value(), kind);
         let pixel_format = TagSelector::qualified(Group::Ifd0, "PixelFormat");
         assert_eq!(named.get(&pixel_format).unwrap().display_value(), format);
@@ -515,7 +517,7 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
         rewrite(&mut Cursor::new(input), &mut out, &edits, &options).unwrap();
         assert_eq!(out, expected, "{name}");
         let edited = read_bytes(&out, &Default::default()).unwrap();
-        let payload = |bytes: &[u8], info: &metagambar::Metadata, start, count| {
+        let payload = |bytes: &[u8], info: &prasasti_gambar::Metadata, start, count| {
             let at = info.get(&TagSelector::named(start))?.value().as_u64()? as usize;
             let size = info.get(&TagSelector::named(count))?.value().as_u64()? as usize;
             Some(bytes[at..at + size].to_vec())
@@ -534,7 +536,7 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
 
 #[test]
 fn rejects_jpeg_xr_with_an_out_of_bounds_alpha_plane() {
-    use metagambar::{Edit, EditPlan, Error, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Error, rewrite};
     use std::io::Cursor;
 
     let mut input = include_bytes!("data/alpha.jxr").to_vec();
@@ -568,7 +570,7 @@ fn rejects_jpeg_xr_with_an_out_of_bounds_alpha_plane() {
 
 #[test]
 fn rewrites_tiff_afcp_and_fotostation_trailers() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     // A one-pixel TIFF with an odd strip, unknown suffix bytes and AFCP and
     // FotoStation trailers from the reference fixtures. The expected files
@@ -626,7 +628,7 @@ fn rewrites_tiff_afcp_and_fotostation_trailers() {
 #[test]
 fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
     use md5::{Digest, Md5};
-    use metagambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
     use std::io::Cursor;
 
     let mut source = include_bytes!("data/tiff-metadata-precedence.tif").to_vec();
@@ -834,14 +836,14 @@ fn base_ifd_entries(strip_offset: u32, strip_len: u32) -> Vec<(u16, u16, IfdVal)
     ]
 }
 
-fn edited_with_toolkit<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]) -> Vec<u8> {
+fn edited_with_toolkit<const N: usize>(data: &[u8], edits: [prasasti_gambar::Edit; N]) -> Vec<u8> {
     let mut out = Vec::new();
-    let mut options = metagambar::WriteOptions::default();
+    let mut options = prasasti_gambar::WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
-    metagambar::rewrite(
+    prasasti_gambar::rewrite(
         &mut std::io::Cursor::new(data),
         &mut out,
-        &metagambar::EditPlan::from(edits),
+        &prasasti_gambar::EditPlan::from(edits),
         &options,
     )
     .unwrap();
@@ -850,7 +852,7 @@ fn edited_with_toolkit<const N: usize>(data: &[u8], edits: [metagambar::Edit; N]
 
 #[test]
 fn reads_and_edits_ifd0_irb_only_iptc_and_digest() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let mut ifd0 = base_ifd_entries(0, 4);
     let irb = irb_item(0x0404, &iptc_record(2, 90, b"Paris"));
@@ -886,7 +888,7 @@ fn reads_and_edits_ifd0_irb_only_iptc_and_digest() {
 
 #[test]
 fn creates_ifd0_blocks_from_ifd1_and_routes_unqualified_artist() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let iptc1 = padded4(iptc_record(2, 90, b"Rome"));
     let xmp1 = xmp_doc(
@@ -987,8 +989,8 @@ fn applies_xmp_avoid_and_priority_zero_rules_across_directories() {
     let with_xmp_cd = build_chained_tiff(&[cd0], b"\x80\x80\x80\x80");
     let with_both_cd = edited(
         &with_xmp_cd,
-        [metagambar::Edit::set(
-            TagSelector::qualified(metagambar::Group::ExifIfd, "CreateDate"),
+        [prasasti_gambar::Edit::set(
+            TagSelector::qualified(prasasti_gambar::Group::ExifIfd, "CreateDate"),
             "2021:02:03 04:05:06",
         )],
     );
@@ -1003,7 +1005,7 @@ fn applies_xmp_avoid_and_priority_zero_rules_across_directories() {
 
 #[test]
 fn preserves_three_pages_and_nested_subifds_with_numbered_iptc_and_xmp() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     // Layout: IFD0 -> Sub0, IFD1, IFD2 -> Sub2, then five 4-byte pixel strips.
     let x_sub0 = xmp_doc(
@@ -1175,7 +1177,7 @@ fn preserves_three_pages_and_nested_subifds_with_numbered_iptc_and_xmp() {
 
 #[test]
 fn reads_and_edits_multi_ifd_icc_profile_blocks() {
-    use metagambar::Edit;
+    use prasasti_gambar::Edit;
 
     let icc0 = minimal_icc("ProfileZero");
     let icc1 = minimal_icc("ProfileOne");
@@ -1227,7 +1229,7 @@ fn reads_and_edits_multi_ifd_icc_profile_blocks() {
 
 #[test]
 fn reads_and_edits_photoshop_irb_xmp_in_tiff() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let irb = irb_item(
         0x0424,
@@ -1301,7 +1303,7 @@ fn reads_and_edits_photoshop_irb_xmp_in_tiff() {
 
 #[test]
 fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     let stacked = include_bytes!("data/mie-stacked.tif");
     let start = stacked.windows(4).position(|w| w == b"0MIE").unwrap() - 4;
@@ -1338,7 +1340,7 @@ fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
 
 #[test]
 fn relocates_tiled_and_big_endian_tiff_preserving_geotiff_and_strips() {
-    use metagambar::{Edit, Group};
+    use prasasti_gambar::{Edit, Group};
 
     // Little-endian tiled TIFF (2 tiles) with GeoTIFF tags preserved.
     let mut doubles = Vec::new();
@@ -1444,16 +1446,18 @@ fn names_olympus_raw_from_the_header_and_refuses_to_rewrite_it() {
     let info = read_bytes(&orf, &ReadOptions::default()).unwrap();
     let file_type = info.get(&TagSelector::named("FileType")).unwrap();
     assert_eq!(file_type.value(), &Value::Text("ORF".into()));
-    let plan =
-        metagambar::EditPlan::from([metagambar::Edit::set(TagSelector::named("Artist"), "A")]);
-    let result = metagambar::rewrite(
+    let plan = prasasti_gambar::EditPlan::from([prasasti_gambar::Edit::set(
+        TagSelector::named("Artist"),
+        "A",
+    )]);
+    let result = prasasti_gambar::rewrite(
         &mut std::io::Cursor::new(&orf),
         &mut Vec::new(),
         &plan,
         &Default::default(),
     );
     assert!(
-        matches!(result, Err(metagambar::Error::UnsafeRewrite(_))),
+        matches!(result, Err(prasasti_gambar::Error::UnsafeRewrite(_))),
         "{result:?}"
     );
 }
@@ -1506,12 +1510,12 @@ fn names_raw_files_read_as_tiff_from_their_content() {
 fn keeps_the_gopro_type_of_a_dng_based_gpr_file() {
     // a TIFF with DNGVersion: DNG by content, GPR by its extension
     let dng = ifd0(&[(0xc612, 1, 4, 0x0001_0401)], b"");
-    let folder = std::env::temp_dir().join(format!("metagambar-gpr-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-gpr-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let file_type = |name: &str| {
         let path = folder.join(name);
         std::fs::write(&path, &dng).unwrap();
-        let info = metagambar::read_path(&path, &ReadOptions::default()).unwrap();
+        let info = prasasti_gambar::read_path(&path, &ReadOptions::default()).unwrap();
         let shown = info
             .get(&TagSelector::named("FileType"))
             .unwrap()

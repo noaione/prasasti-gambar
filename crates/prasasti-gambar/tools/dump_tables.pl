@@ -1,7 +1,7 @@
 #!/usr/bin/perl
-# Dumps ExifTool tag tables as JSON for the metagambar catalog generator.
+# Dumps ExifTool tag tables as JSON for the prasasti-gambar catalog generator.
 #
-#   perl -I sandbox/exiftool-13.64/lib crates/metagambar/tools/dump_tables.pl \
+#   perl -I sandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/dump_tables.pl \
 #       Image::ExifTool::Canon::Main > canon.json
 #
 # Every table reachable through SubDirectory entries from the named roots is

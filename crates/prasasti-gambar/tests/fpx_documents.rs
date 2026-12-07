@@ -2,7 +2,7 @@
 //! `-a -G1:3` listing of each file. The fixtures come from
 //! `tools/mk_compound_fixtures.py`.
 
-use metagambar::{Group, ReadOptions, Tag, TagSelector, Value, read_path};
+use prasasti_gambar::{Group, ReadOptions, Tag, TagSelector, Value, read_path};
 
 /// Group, document, name and printed value.
 type Row = (String, String, String, String);

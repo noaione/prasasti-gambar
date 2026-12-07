@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # Writes src/formats/mime_types.rs from the reference's %mimeType table.
-# Run: perl -Isandbox/exiftool-13.64/lib crates/metagambar/tools/gen_mime_types.pl > crates/metagambar/src/formats/mime_types.rs
+# Run: perl -Isandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/gen_mime_types.pl > crates/prasasti-gambar/src/formats/mime_types.rs
 # (dumping a table is not interpreting it: the output is plain Rust data)
 use strict;
 use Image::ExifTool;

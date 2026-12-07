@@ -3,7 +3,7 @@
 # tools/gen_composites.py: each tag's name, Require, Desire and Inhibit
 # entries by index, and its Priority.
 #
-#   perl -I sandbox/exiftool-13.64/lib crates/metagambar/tools/dump_composites.pl Exif Canon
+#   perl -I sandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/dump_composites.pl Exif Canon
 use strict;
 use warnings;
 use JSON::PP ();

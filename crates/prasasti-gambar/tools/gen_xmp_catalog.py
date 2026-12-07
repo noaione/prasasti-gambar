@@ -1,6 +1,6 @@
 """Generates src/xmp/catalog.rs from the pinned ExifTool's XMP tag tables.
 
-    python3 crates/metagambar/tools/gen_xmp_catalog.py
+    python3 crates/prasasti-gambar/tools/gen_xmp_catalog.py
 
 Runs tools/dump_xmp.pl, which loads every namespace table under XMP::Main and
 flattens its structures as ExifTool does, then writes the catalog and formats
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
-CRATE = ROOT / "crates/metagambar"
+CRATE = ROOT / "crates/prasasti-gambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 OUTPUT = CRATE / "src/xmp/catalog.rs"
 TAG_LOOKUP = EXIFTOOL / "Image/ExifTool/TagLookup.pm"

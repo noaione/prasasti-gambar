@@ -1,4 +1,4 @@
-use metagambar::{Error, Group, ReadOptions, TagSelector, read_bytes};
+use prasasti_gambar::{Error, Group, ReadOptions, TagSelector, read_bytes};
 
 #[test]
 fn reads_embedded_png_and_enforces_the_metadata_budget() {

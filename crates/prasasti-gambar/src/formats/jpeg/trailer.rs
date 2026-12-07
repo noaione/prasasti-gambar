@@ -248,7 +248,7 @@ pub(in crate::formats) fn scan(
 
 /// The trailers a write may rewrite.
 // alignment: ExifTool copies OnePlus and earlier trailers verbatim and fails
-// when another trailer follows OnePlus, even though metagambar could preserve
+// when another trailer follows OnePlus, even though prasasti-gambar could preserve
 // OnePlus and rewrite surrounding trailers.
 pub(in crate::formats) fn for_writing(mut found: Vec<Trailer>) -> (Vec<Trailer>, bool) {
     let mut blocked_oneplus = false;

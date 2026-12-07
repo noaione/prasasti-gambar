@@ -5,7 +5,7 @@
 
 use std::io::Cursor;
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditOutcome, EditPlan, Error, Group, Rational, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, read_bytes, rewrite,
 };
@@ -25,7 +25,7 @@ fn check(
     name: &str,
     expected: &[(&str, &str, &str)],
     warnings: &[(&str, &str)],
-) -> metagambar::Metadata {
+) -> prasasti_gambar::Metadata {
     let metadata = read_bytes(&data(name), &ReadOptions::default()).unwrap();
     let tags: Vec<&Tag> = metadata
         .tags()

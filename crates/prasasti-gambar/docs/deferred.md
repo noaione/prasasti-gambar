@@ -19,9 +19,9 @@ Milestone 3 camera work has resumed; its progress is tracked in
    `setup` step when the upstream fixture lacks the metadata. Use a Rust test
    with a small file in `tests/data` when no upstream fixture exists, pinned to
    values the reference printed for that file.
-2. Run `cargo build -p metagambar --example jpeg_conformance` and
-   `python3 crates/metagambar/conformance/jpeg_suite.py --case <id>`.
-3. Fix until it matches, then run the whole suite, `cargo test -p metagambar`,
+2. Run `cargo build -p prasasti-gambar --example jpeg_conformance` and
+   `python3 crates/prasasti-gambar/conformance/jpeg_suite.py --case <id>`.
+3. Fix until it matches, then run the whole suite, `cargo test -p prasasti-gambar`,
    clippy, and the harness unit tests, and update the handoff.
 
 For each variant, compare grouped numeric and display reads, diagnostics, and

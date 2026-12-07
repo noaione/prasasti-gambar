@@ -8,7 +8,7 @@
 
 use std::io::Cursor;
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Group, ReadOptions, TagSelector, Value, WriteOptions, read_bytes, rewrite,
 };
 

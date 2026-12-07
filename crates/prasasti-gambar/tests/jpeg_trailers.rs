@@ -1,7 +1,9 @@
 use std::io::Cursor;
 
 use md5::{Digest, Md5};
-use metagambar::{Edit, EditOutcome, EditPlan, Group, TagSelector, Value, read_bytes, rewrite};
+use prasasti_gambar::{
+    Edit, EditOutcome, EditPlan, Group, TagSelector, Value, read_bytes, rewrite,
+};
 
 const JPEG: &[u8] = include_bytes!("data/trailer-soft-jpeg.jpg");
 const TIFF: &[u8] = include_bytes!("data/trailer-soft-tiff.tif");
@@ -107,7 +109,7 @@ fn edits_and_removes_trailers_like_exiftool() {
         ),
     ] {
         let mut output = Vec::new();
-        let mut options = metagambar::WriteOptions::default();
+        let mut options = prasasti_gambar::WriteOptions::default();
         options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
         let report = rewrite(
             &mut Cursor::new(source),
@@ -156,9 +158,9 @@ fn md5_hex(bytes: &[u8]) -> String {
 fn run_rewrite(
     source: &[u8],
     edits: impl IntoIterator<Item = Edit>,
-) -> (Vec<u8>, metagambar::WriteReport) {
+) -> (Vec<u8>, prasasti_gambar::WriteReport) {
     let mut output = Vec::new();
-    let mut options = metagambar::WriteOptions::default();
+    let mut options = prasasti_gambar::WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     let plan: EditPlan = edits.into_iter().collect();
     let report = rewrite(&mut Cursor::new(source), &mut output, &plan, &options).unwrap();
@@ -423,7 +425,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     .unwrap_err();
     assert!(matches!(
         err,
-        metagambar::Error::UnsafeRewrite("Error rewriting OnePlus trailer")
+        prasasti_gambar::Error::UnsafeRewrite("Error rewriting OnePlus trailer")
     ));
     let (output, _) = run_rewrite(&oneplus_afcp, vec![Edit::remove(tag(Trailer, "All"))]);
     assert_eq!(output, BASE);
@@ -514,7 +516,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     qdio.extend_from_slice(b"QDIOBS");
     let jpg_sam = [BASE, &blocks, &sefh, &qdio].concat();
 
-    let mut read_opts = metagambar::ReadOptions::default();
+    let mut read_opts = prasasti_gambar::ReadOptions::default();
     read_opts.unknown_tags = true;
     let sam_read = read_bytes(&jpg_sam, &read_opts).unwrap();
     assert_eq!(

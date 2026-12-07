@@ -1,2 +1,2 @@
-# the harness follows the repository settings in crates/jixelli
-extend = "../../jixelli/pyproject.toml"
+# the harness follows the repository settings in crates/prasasti-gambar-python
+extend = "../../prasasti-gambar-python/pyproject.toml"

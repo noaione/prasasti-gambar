@@ -1,4 +1,4 @@
-use metagambar::{Metadata, read_bytes};
+use prasasti_gambar::{Metadata, read_bytes};
 
 const SEAL: &[u8] = br#"<seal seal="1" ka="rsa" uid="0007" s="mock" info="Image &amp; text"/>"#;
 

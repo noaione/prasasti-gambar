@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use metagambar::{
+use prasasti_gambar::{
     ByteOrder, Edit, EditOutcome, EditPlan, Error, Group, Rational, ReadOptions, TagSelector,
     Value, WriteOptions, read_bytes, rewrite,
 };
@@ -319,7 +319,7 @@ fn xmp_edits_create_then_remove_the_xmp_segment() {
     assert_eq!(tag.location(), "XMP-dc");
     assert_eq!(tag.value(), &words);
     let toolkit = info.get(&TagSelector::named("XMPToolkit")).unwrap();
-    assert!(toolkit.value().to_string().starts_with("metagambar "));
+    assert!(toolkit.value().to_string().starts_with("prasasti-gambar "));
 
     let plan = EditPlan::from([
         Edit::remove(subject),
@@ -1172,7 +1172,7 @@ fn reads_the_uncommon_app_segments_like_the_reference() {
     )
     .unwrap();
     assert!(metadata.diagnostics().is_empty());
-    let shown = |tag: &metagambar::Tag| match tag.value() {
+    let shown = |tag: &prasasti_gambar::Tag| match tag.value() {
         Value::Bytes(bytes) => format!(
             "(Binary data {} bytes, use -b option to extract)",
             bytes.len()

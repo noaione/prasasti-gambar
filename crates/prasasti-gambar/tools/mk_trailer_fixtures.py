@@ -3,7 +3,7 @@
 The trailers are copied from ExifTool's own test images, so the reference
 recognizes them. Run from the repository root:
 
-    python3 crates/metagambar/tools/mk_trailer_fixtures.py <kind> <output>
+    python3 crates/prasasti-gambar/tools/mk_trailer_fixtures.py <kind> <output>
 
 `soft-tiff` appends PhotoMechanic and Vivo trailers to the AFCP and
 FotoStation trailers of tests/data/tiff-trailers.tif. `soft-jpeg` puts the

@@ -1,6 +1,6 @@
 """Generates src/exif/reference.rs from the pinned ExifTool's EXIF and GPS tables.
 
-    python3 crates/metagambar/tools/gen_exif_print.py
+    python3 crates/prasasti-gambar/tools/gen_exif_print.py
 
 Runs tools/dump_tables.pl for Exif::Main and GPS::Main and writes the name
 and flags of every unconditional tag, and each tag's print conversion: its
@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
-CRATE = ROOT / "crates/metagambar"
+CRATE = ROOT / "crates/prasasti-gambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 OUTPUT = CRATE / "src/exif/reference.rs"
 UNKNOWN, BINARY = 1, 2

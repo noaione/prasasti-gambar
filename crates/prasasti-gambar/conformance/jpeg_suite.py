@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
 GROUPED = ("File:", "EXIF:", "JFIF:", "Composite:")
-TEST_DATA = "crates/metagambar/tests/data"
+TEST_DATA = "crates/prasasti-gambar/tests/data"
 LOCAL_FIXTURES = {
     f"{TEST_DATA}/adjustments.onp": {
         "sha256": "66140e59ab03ed1321c8a646fdcaa061687ea623b3b25676f0ccc54a69c9e0bd",
@@ -4031,7 +4031,7 @@ def main() -> int:
     options = parser.parse_args()
     adapter = options.adapter.resolve()
     if not adapter.is_file():
-        parser.error("build the adapter with cargo build -p metagambar --example jpeg_conformance")
+        parser.error("build the adapter with cargo build -p prasasti-gambar --example jpeg_conformance")
     try:
         oracle = Oracle(options.reference)
         pins = {row["path"]: row for row in tsv("upstream-fixtures.tsv")}
@@ -4115,7 +4115,7 @@ def main() -> int:
                 continue
             project(reference["observation"], scenario)
             candidate = {key: reference[key] for key in ("id", "capability", "inputs")}
-            with TemporaryDirectory(prefix="metagambar-native-") as directory:
+            with TemporaryDirectory(prefix="prasasti-gambar-native-") as directory:
                 scratch = Path(directory)
                 for filename in case["fixtures"]:
                     source = root / filename

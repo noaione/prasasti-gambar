@@ -1,4 +1,4 @@
-use metagambar::{ReadOptions, TagSelector, read_bytes};
+use prasasti_gambar::{ReadOptions, TagSelector, read_bytes};
 
 #[test]
 fn reads_fei_frame_headers_without_reading_pixels() {

@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use metagambar::{Edit, EditPlan, Error, Group, TagSelector, read_bytes, rewrite};
+use prasasti_gambar::{Edit, EditPlan, Error, Group, TagSelector, read_bytes, rewrite};
 
 #[test]
 fn reads_picture_sequence_and_rejects_edits_before_output() {

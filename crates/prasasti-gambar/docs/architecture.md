@@ -70,7 +70,7 @@ the tag reader so a shared parser mistake cannot validate its own output.
 - `// shortcut: ...` marks an intentional simplification, skipped field, or
   temporary limit that future work should revisit.
 - `// alignment: ...` marks behavior deliberately matched to an ExifTool quirk,
-  omission, or refusal even though `metagambar` could handle the case more
+  omission, or refusal even though `prasasti-gambar` could handle the case more
   broadly, so later work can decide whether to diverge and improve on it.
 
 ## source and dependencies

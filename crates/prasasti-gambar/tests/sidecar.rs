@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditOutcome, EditPlan, Error, Group, ReadOptions, SidecarFormat, TagSelector, Value,
     WriteOptions, create_sidecar, create_sidecar_as, read_bytes, rewrite,
 };
@@ -838,7 +838,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
 
 #[test]
 fn selection_helpers_filter_location_document_id_and_priority() {
-    use metagambar::{
+    use prasasti_gambar::{
         Edit, EditPlan, Group, Metadata, ReadOptions, TagSelector, WriteOptions, read_bytes,
         rewrite,
     };
@@ -930,13 +930,15 @@ fn a_list_iso_gives_no_light_value() {
         <exif:FNumber>8/1</exif:FNumber><exif:ExposureTime>1/100</exif:ExposureTime>\
         <exif:ISOSpeedRatings><rdf:Seq><rdf:li>200</rdf:li></rdf:Seq></exif:ISOSpeedRatings>\
         </rdf:Description></rdf:RDF></x:xmpmeta>";
-    let info = metagambar::read_bytes(xmp.as_bytes(), &metagambar::ReadOptions::default()).unwrap();
+    let info =
+        prasasti_gambar::read_bytes(xmp.as_bytes(), &prasasti_gambar::ReadOptions::default())
+            .unwrap();
     assert!(
-        info.get(&metagambar::TagSelector::named("ShutterSpeed"))
+        info.get(&prasasti_gambar::TagSelector::named("ShutterSpeed"))
             .is_some()
     );
     assert!(
-        info.get(&metagambar::TagSelector::named("LightValue"))
+        info.get(&prasasti_gambar::TagSelector::named("LightValue"))
             .is_none()
     );
 }

@@ -1,4 +1,4 @@
-use metagambar::{Group, TagSelector, read_bytes};
+use prasasti_gambar::{Group, TagSelector, read_bytes};
 
 #[test]
 fn reads_leica_timestamps_and_nikon_adjustments() {

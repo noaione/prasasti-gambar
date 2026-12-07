@@ -1,6 +1,6 @@
 """Generate the single-byte compound-document code pages from pinned ExifTool.
 
-Usage: python3 crates/metagambar/tools/gen_fpx_charsets.py sandbox/exiftool-13.64
+Usage: python3 crates/prasasti-gambar/tools/gen_fpx_charsets.py sandbox/exiftool-13.64
 """
 
 from __future__ import annotations

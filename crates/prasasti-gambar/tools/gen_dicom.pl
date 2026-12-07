@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # Run with the pinned ExifTool 13.64 lib directory on Perl's @INC.
-# perl -Isandbox/exiftool-13.64/lib crates/metagambar/tools/gen_dicom.pl > crates/metagambar/src/formats/dicom/catalog.rs
+# perl -Isandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/gen_dicom.pl > crates/prasasti-gambar/src/formats/dicom/catalog.rs
 use strict;
 use warnings;
 use Image::ExifTool::DICOM;

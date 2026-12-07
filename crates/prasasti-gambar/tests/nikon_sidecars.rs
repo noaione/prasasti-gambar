@@ -6,7 +6,7 @@ use std::io::Cursor;
 
 use md5::{Digest, Md5};
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Group, ReadOptions, SidecarFormat, TagSelector, WriteOptions,
     create_sidecar_as, read_bytes, read_path, rewrite,
 };
@@ -18,7 +18,7 @@ fn md5_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-fn file_tags(metadata: &metagambar::Metadata) -> Vec<String> {
+fn file_tags(metadata: &prasasti_gambar::Metadata) -> Vec<String> {
     metadata.tags()[..3]
         .iter()
         .map(|tag| tag.display_value())
@@ -71,7 +71,7 @@ fn creates_and_names_an_nksc_sidecar() {
     let mut out = Vec::new();
     create_sidecar_as(SidecarFormat::Xmp, &mut out, &plan, &options()).unwrap();
     assert_eq!(md5_hex(&out), "33fd41ff4094aa0c4e46da85e32f9941");
-    let folder = std::env::temp_dir().join(format!("metagambar-nksc-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-nksc-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("photo.nksc");
     std::fs::write(&path, &out).unwrap();

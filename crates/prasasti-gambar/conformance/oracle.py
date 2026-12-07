@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 VERSION = "13.64"
 REPO = Path(__file__).resolve().parents[3]
-DOCS = REPO / "crates/metagambar/docs"
+DOCS = REPO / "crates/prasasti-gambar/docs"
 REFERENCE = REPO / f"sandbox/exiftool-{VERSION}"
 CORPUS = REPO / "sandbox/exiftool-raw-collection"
 PROFILES = {
@@ -61,7 +61,7 @@ def _flif_int(data: bytes, at: int) -> tuple[int, int]:
 def _inflated(data: bytes) -> bytes:
     """PNG and FLIF with their deflated metadata inflated, else unchanged.
 
-    metagambar's pure-Rust deflate does not give the reference's zlib bytes;
+    prasasti-gambar's pure-Rust deflate does not give the reference's zlib bytes;
     the maintainer accepts that drift, so outputs compare the inflated content.
     """
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -149,7 +149,7 @@ class Oracle:
         self.perl = perl
         self.env = {**os.environ, "LC_ALL": "C", "TZ": timezone}
         self.env.pop("PERL5OPT", None)
-        local_perl = REPO / "sandbox/metagambar-perl/lib/perl5"
+        local_perl = REPO / "sandbox/prasasti-gambar-perl/lib/perl5"
         if local_perl.is_dir():
             self.env.setdefault("PERL5LIB", str(local_perl))
         result = self.cli(("-ver",), self.root)

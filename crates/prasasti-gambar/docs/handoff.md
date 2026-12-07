@@ -130,13 +130,13 @@ Workflow gate completion covers:
   `System:FilePermissions` in `rewrite_path*`, along with `PathOptions`
   (`BackupPolicy::Original`, `DestinationPolicy::CreateOnly`,
   `SymlinkPolicy::{Follow, Refuse}`), `read_batch`, `rewrite_batch`, and
-  `jixelli.metadata` parity (`read_batch`, `rewrite_batch`, `strip_batch`,
+  `prasasti_gambar.metadata` parity (`read_batch`, `rewrite_batch`, `strip_batch`,
   `BatchResult`, `MetadataGroup.{POST_SCRIPT,PDF,PDF_UPDATE}`, selection
   methods, and `geolocation_database`).
 
 At Milestone 5 closeout, the full differential suite matched all 665 cases
 with Brotli enabled, `DEFERRED` empty, and zero mismatches; all five harness
-unit tests, `metagambar` Rust tests, `jixelli` pytest tests, Clippy, Ruff, and
+unit tests, `prasasti-gambar` Rust tests, Python pytest tests, Clippy, Ruff, and
 Pyrefly checks passed.
 
 At Stage 1 closeout, ExifTool 13.64 matched all 510 conformance cases,

@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# perl -Isandbox/exiftool-13.64/lib crates/metagambar/tools/gen_mrc.pl > crates/metagambar/src/formats/mrc/fei.rs
+# perl -Isandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/gen_mrc.pl > crates/prasasti-gambar/src/formats/mrc/fei.rs
 use strict;
 use warnings;
 use Image::ExifTool::MRC;

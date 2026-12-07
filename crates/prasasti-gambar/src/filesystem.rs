@@ -649,7 +649,7 @@ fn open_temp_sibling(destination: &Path, in_place: bool) -> io::Result<(PathBuf,
     }
     loop {
         let count = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{stem}.metagambar-{pid}-{count}.tmp"));
+        let candidate = parent.join(format!(".{stem}.prasasti-gambar-{pid}-{count}.tmp"));
         match options.open(&candidate) {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,

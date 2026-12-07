@@ -1,11 +1,11 @@
 use std::io::Cursor;
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditOutcome, EditPlan, Error, Group, ReadOptions, TagSelector, Value, WriteOptions,
     read_bytes, rewrite,
 };
 
-fn rewrite_vec(data: &[u8], edits: EditPlan) -> (Vec<u8>, metagambar::WriteReport) {
+fn rewrite_vec(data: &[u8], edits: EditPlan) -> (Vec<u8>, prasasti_gambar::WriteReport) {
     let mut out = Vec::new();
     let report = rewrite(
         &mut Cursor::new(data),

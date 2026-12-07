@@ -2,7 +2,9 @@ use std::io::Cursor;
 
 use md5::{Digest, Md5};
 
-use metagambar::{Edit, EditPlan, Group, TagSelector, Value, WriteOptions, read_bytes, rewrite};
+use prasasti_gambar::{
+    Edit, EditPlan, Group, TagSelector, Value, WriteOptions, read_bytes, rewrite,
+};
 
 #[test]
 fn writes_exif_and_xmp_into_still_image_carrier_variants() {
@@ -192,7 +194,7 @@ fn reads_later_legacy_raster_variants_and_refuses_edits() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/data")
             .join(name);
-        let metadata = metagambar::read_path(&path, &Default::default()).unwrap();
+        let metadata = prasasti_gambar::read_path(&path, &Default::default()).unwrap();
         assert!(metadata.diagnostics().is_empty(), "{name}");
         assert_eq!(metadata.get(&file_type).unwrap().display_value(), kind);
         assert_eq!(
@@ -228,7 +230,9 @@ fn reads_later_legacy_raster_variants_and_refuses_edits() {
         );
         assert!(matches!(
             result,
-            Err(metagambar::Error::UnsafeRewrite("read-only raster image"))
+            Err(prasasti_gambar::Error::UnsafeRewrite(
+                "read-only raster image"
+            ))
         ));
         assert!(output.is_empty());
     }
@@ -317,7 +321,7 @@ fn edits_partial_apng_frames_with_and_without_a_separate_poster() {
 
 #[test]
 fn adds_comment_xmp_and_icc_to_an_animated_gif() {
-    use metagambar::Value;
+    use prasasti_gambar::Value;
 
     let original = include_bytes!("data/animated.gif");
     let mut profile = vec![0; 132];
@@ -458,7 +462,7 @@ fn reads_and_preserves_interleaved_gif_application_extensions() {
 
 #[test]
 fn reads_and_removes_jumbf_in_still_image_variants() {
-    let mut options = metagambar::ReadOptions::default();
+    let mut options = prasasti_gambar::ReadOptions::default();
     options.extract_jumbf_blocks = true;
     let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
     let jpeg = read_bytes(include_bytes!("data/app11-jumbf.jpg"), &options).unwrap();
@@ -541,7 +545,7 @@ fn reads_and_removes_jumbf_in_still_image_variants() {
 fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
     use std::io::Write;
 
-    let mut read_options = metagambar::ReadOptions::default();
+    let mut read_options = prasasti_gambar::ReadOptions::default();
     read_options.extract_jumbf_blocks = true;
     let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
     let jpeg = read_bytes(include_bytes!("data/app11-jumbf.jpg"), &read_options).unwrap();
@@ -714,7 +718,7 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
 
 #[test]
 fn rewrites_legacy_png_raw_profiles() {
-    use metagambar::Value;
+    use prasasti_gambar::Value;
 
     let mut profile = vec![0; 132];
     profile[..4].copy_from_slice(&132u32.to_be_bytes());
@@ -831,12 +835,15 @@ fn edits_each_repeated_png_metadata_chunk() {
         &EditPlan::from([edit]),
         &options,
     );
-    assert!(matches!(result, Err(metagambar::Error::UnsafeRewrite(_))));
+    assert!(matches!(
+        result,
+        Err(prasasti_gambar::Error::UnsafeRewrite(_))
+    ));
 }
 
 #[test]
 fn writes_native_png_density_color_and_timestamp() {
-    use metagambar::Value;
+    use prasasti_gambar::Value;
 
     let source = include_bytes!("data/animated.png");
     let png = |name| TagSelector::qualified(Group::Png, name);
@@ -1301,7 +1308,7 @@ fn check_avif_media(source: &[u8], expected: &str, dimensions: [u64; 2]) {
         assert_eq!(after.get(selector).unwrap().display_value(), "Frames");
     }
     let media_offset = TagSelector::named("MediaDataOffset");
-    let find_media = |image: &metagambar::Metadata| {
+    let find_media = |image: &prasasti_gambar::Metadata| {
         image.get(&media_offset).unwrap().value().as_u64().unwrap() as usize
     };
     let data = &source[find_media(&before)..];
@@ -1327,7 +1334,7 @@ fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
     .unwrap_err();
     assert!(matches!(
         error,
-        metagambar::Error::UnsafeRewrite("HEIF metadata item is not a single file extent")
+        prasasti_gambar::Error::UnsafeRewrite("HEIF metadata item is not a single file extent")
     ));
     assert!(output.is_empty());
 
@@ -1389,7 +1396,10 @@ fn reads_quicktime_image_files_and_refuses_edits() {
         &edits,
         &WriteOptions::default(),
     );
-    assert!(matches!(result, Err(metagambar::Error::UnsafeRewrite(_))));
+    assert!(matches!(
+        result,
+        Err(prasasti_gambar::Error::UnsafeRewrite(_))
+    ));
 }
 
 #[test]
@@ -1502,7 +1512,7 @@ fn repeated_flif_exif_requires_clearing_before_recreating_it() {
             &EditPlan::from([artist.clone()]),
             &options
         ),
-        Err(metagambar::Error::UnsafeRewrite(
+        Err(prasasti_gambar::Error::UnsafeRewrite(
             "IFD0 pointer references previous IFD0 directory"
         ))
     ));
@@ -1555,7 +1565,7 @@ fn gif_refuses_to_emit_xmp_containing_a_nul() {
             &EditPlan::from([edit]),
             &WriteOptions::default()
         ),
-        Err(metagambar::Error::UnsafeRewrite(
+        Err(prasasti_gambar::Error::UnsafeRewrite(
             "GIF XMP packet contains NUL"
         ))
     ));
@@ -1577,7 +1587,7 @@ fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
         (
             Edit::set(
                 profile.clone(),
-                metagambar::Value::Bytes(include_bytes!("data/structured.icc").to_vec()),
+                prasasti_gambar::Value::Bytes(include_bytes!("data/structured.icc").to_vec()),
             ),
             include_bytes!("data/dup-metadata-one-icc.webp").as_slice(),
             "Duplicate 'ICCP' chunk",
@@ -1613,7 +1623,7 @@ fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
             u32::from_le_bytes(output[4..8].try_into().unwrap()) as usize + 8,
             output.len()
         );
-        read_bytes(&output, &metagambar::ReadOptions::default()).unwrap();
+        read_bytes(&output, &prasasti_gambar::ReadOptions::default()).unwrap();
     }
 }
 
@@ -1754,7 +1764,7 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
             &EditPlan::from([title]),
             &options,
         ),
-        Err(metagambar::Error::UnsafeRewrite(
+        Err(prasasti_gambar::Error::UnsafeRewrite(
             "IFD0 pointer references previous IFD0 directory"
         ))
     ));
@@ -1787,7 +1797,7 @@ fn reads_fragmented_jpx_and_refuses_even_no_op_edits() {
         );
         assert!(matches!(
             result,
-            Err(metagambar::Error::UnsafeRewrite(
+            Err(prasasti_gambar::Error::UnsafeRewrite(
                 "fragmented JPX files are read-only"
             ))
         ));
@@ -2000,7 +2010,7 @@ fn reads_openexr_parts_with_separate_attributes_and_main_dimensions() {
     // with exrstdattr. ExifTool 13.64 labels the two groups Main and Doc1.
     let data = include_bytes!("data/multipart.exr");
     let name = TagSelector::qualified(Group::OpenExr, "Name");
-    let mut options = metagambar::ReadOptions::default();
+    let mut options = prasasti_gambar::ReadOptions::default();
     let main = read_bytes(data, &options).unwrap();
     assert_eq!(main.select(&name).count(), 1);
     assert_eq!(main.get(&name).unwrap().display_value(), "left");
@@ -2048,7 +2058,7 @@ fn reads_openexr_parts_with_separate_attributes_and_main_dimensions() {
     options.max_metadata_bytes = 800;
     assert!(matches!(
         read_bytes(data, &options),
-        Err(metagambar::Error::LimitExceeded("metadata bytes"))
+        Err(prasasti_gambar::Error::LimitExceeded("metadata bytes"))
     ));
     options.extract_exr_parts = false;
     assert!(read_bytes(data, &options).is_ok());
@@ -2069,7 +2079,7 @@ fn projects_xisf_structures_and_keeps_flat_binary_values() {
     data.extend(xml);
 
     let image = TagSelector::qualified(Group::Xml, "Image");
-    let mut options = metagambar::ReadOptions::default();
+    let mut options = prasasti_gambar::ReadOptions::default();
     let flat = read_bytes(&data, &options).unwrap();
     assert!(flat.get(&image).is_none());
     options.extract_xisf_structures = true;
@@ -2168,7 +2178,7 @@ fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
     // and packed bitmap opcodes, a comment, a QuickTime JPEG opcode, and OpEndPic.
     let data = include_bytes!("data/quicktime-preview.pict");
     let preview = TagSelector::qualified(Group::File, "PreviewImage");
-    let mut options = metagambar::ReadOptions::default();
+    let mut options = prasasti_gambar::ReadOptions::default();
     assert!(read_bytes(data, &options).unwrap().get(&preview).is_none());
 
     options.unknown_tags = true;
@@ -2206,7 +2216,7 @@ fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
     let info = read_bytes(&malformed, &options).unwrap();
     assert!(matches!(
         info.get(&preview).unwrap().binary_value(),
-        Err(metagambar::Error::InvalidJpeg(
+        Err(prasasti_gambar::Error::InvalidJpeg(
             "PreviewImage is not a valid JPEG image"
         ))
     ));
@@ -2214,12 +2224,12 @@ fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
     options.max_metadata_bytes = 256;
     assert!(matches!(
         read_bytes(data, &options),
-        Err(metagambar::Error::LimitExceeded("metadata bytes"))
+        Err(prasasti_gambar::Error::LimitExceeded("metadata bytes"))
     ));
 }
 
 /// PNG and FLIF with their deflated metadata inflated, anything else as is.
-/// metagambar's pure-Rust deflate does not give ExifTool's zlib bytes, so
+/// prasasti-gambar's pure-Rust deflate does not give ExifTool's zlib bytes, so
 /// comparisons with ExifTool outputs use the inflated content.
 fn inflated(data: &[u8]) -> Vec<u8> {
     use std::io::Read;
@@ -2313,7 +2323,7 @@ fn md5_hex(bytes: &[u8]) -> String {
 
 #[test]
 fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
-    use metagambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
+    use prasasti_gambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
     use std::io::Cursor;
 
     let jxl_bare = include_bytes!("../../../sandbox/exiftool-13.64/t/images/JXL.jxl");
@@ -2351,7 +2361,7 @@ fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
     source.extend(mk_box(b"jxlp", &p0));
     source.extend(mk_box(b"jxlp", &p1));
 
-    let info = read_bytes(&source, &metagambar::ReadOptions::default()).unwrap();
+    let info = read_bytes(&source, &prasasti_gambar::ReadOptions::default()).unwrap();
     assert_eq!(
         info.get(&TagSelector::named("Artist"))
             .unwrap()
@@ -2377,7 +2387,7 @@ fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
 
 #[test]
 fn edits_multiframe_apng_gif_comment_priority_and_webp_anim() {
-    use metagambar::{
+    use prasasti_gambar::{
         Edit, EditPlan, Group, ReadOptions, TagSelector, WriteOptions, read_bytes, rewrite,
     };
     use std::io::Cursor;
@@ -2545,9 +2555,9 @@ fn edits_multiframe_apng_gif_comment_priority_and_webp_anim() {
 
 #[test]
 fn honors_stage_one_extension_aliases() {
-    use metagambar::{ReadOptions, TagSelector, read_path};
+    use prasasti_gambar::{ReadOptions, TagSelector, read_path};
 
-    let dir = std::env::temp_dir().join(format!("metagambar-aliases-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("prasasti-gambar-aliases-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let cases = [
         (
@@ -2611,10 +2621,12 @@ fn honors_stage_one_extension_aliases() {
 
 #[test]
 fn reads_and_rewrites_jpeg_camera_aliases() {
-    use metagambar::{ReadOptions, read_path, rewrite_path};
+    use prasasti_gambar::{ReadOptions, read_path, rewrite_path};
 
-    let dir =
-        std::env::temp_dir().join(format!("metagambar-camera-aliases-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "prasasti-gambar-camera-aliases-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let input = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
     let options = WriteOptions::default();
@@ -2623,7 +2635,7 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
     for extension in ["thm", "insp"] {
         let path = dir.join(format!("sample.{extension}"));
         std::fs::write(&path, input).unwrap();
-        let check_alias = |metadata: &metagambar::Metadata| {
+        let check_alias = |metadata: &prasasti_gambar::Metadata| {
             let get = |name| {
                 metadata
                     .get(&TagSelector::named(name))
@@ -2655,7 +2667,7 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
 
 #[test]
 fn reads_lfr_alias_and_embedded_lytro_preview() {
-    use metagambar::read_path;
+    use prasasti_gambar::read_path;
 
     let mut bytes = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Lytro.lfp").to_vec();
     let preview = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
@@ -2665,7 +2677,8 @@ fn reads_lfr_alias_and_embedded_lytro_preview() {
     bytes.extend_from_slice(preview);
     bytes.resize(bytes.len().next_multiple_of(16), 0);
 
-    let path = std::env::temp_dir().join(format!("metagambar-lytro-{}.lfr", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("prasasti-gambar-lytro-{}.lfr", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
     let metadata = read_path(&path, &Default::default()).unwrap();
     std::fs::remove_file(path).unwrap();

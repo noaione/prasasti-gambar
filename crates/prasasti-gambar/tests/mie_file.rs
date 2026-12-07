@@ -3,7 +3,7 @@
 
 use md5::{Digest, Md5};
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Group, ReadOptions, SidecarFormat, TagSelector, WriteOptions,
     create_sidecar_as, read_bytes,
 };

@@ -1,4 +1,4 @@
-use metagambar::{Group, TagSelector, read_bytes};
+use prasasti_gambar::{Group, TagSelector, read_bytes};
 
 #[test]
 fn fits_joins_continued_strings_and_retains_repeated_cards() {

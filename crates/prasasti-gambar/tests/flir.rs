@@ -1,4 +1,4 @@
-use metagambar::{Group, Metadata, ReadOptions, TagSelector, read_bytes};
+use prasasti_gambar::{Group, Metadata, ReadOptions, TagSelector, read_bytes};
 
 fn display(metadata: &Metadata, group: Group, name: &str) -> String {
     metadata

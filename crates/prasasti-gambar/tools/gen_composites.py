@@ -1,6 +1,6 @@
 """Generates src/exif/composite_specs.rs from the pinned ExifTool.
 
-    python3 crates/metagambar/tools/gen_composites.py
+    python3 crates/prasasti-gambar/tools/gen_composites.py
 
 Each Composite tag of the listed modules becomes a `Spec`: its key in the
 reference's Composite table ("Module-Tag"), its name, and the tags it
@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-CRATE = ROOT / "crates/metagambar"
+CRATE = ROOT / "crates/prasasti-gambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 # the modules whose Composite tables a still image or camera file can load
 MODULES = [

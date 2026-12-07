@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # Dumps ExifTool's XMP tag tables as JSON for tools/gen_xmp_catalog.py.
 #
-#   perl -I sandbox/exiftool-13.64/lib crates/metagambar/tools/dump_xmp.pl > xmp.json
+#   perl -I sandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/dump_xmp.pl > xmp.json
 #
 # Every namespace table reachable from XMP::Main is loaded, its structures
 # are flattened as ExifTool does, and each tag carries the property path

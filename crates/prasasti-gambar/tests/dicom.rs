@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use metagambar::{Edit, EditPlan, Error, Group, TagSelector, Value, read_bytes, rewrite};
+use prasasti_gambar::{Edit, EditPlan, Error, Group, TagSelector, Value, read_bytes, rewrite};
 
 const EXPLICIT: &[u8] = include_bytes!("../../../sandbox/exiftool-13.64/t/images/DICOM.dcm");
 const ACR: &[u8] = include_bytes!("data/synthetic.acr");
@@ -92,7 +92,7 @@ fn bounds_pixel_extraction_and_reports_bad_element_length() {
     );
 
     data.resize(size + 2048, 0);
-    let mut options = metagambar::ReadOptions::default();
+    let mut options = prasasti_gambar::ReadOptions::default();
     options.max_metadata_bytes = 512;
     let bounded = read_bytes(&data, &options).unwrap();
     assert_eq!(

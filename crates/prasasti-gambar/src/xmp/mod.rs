@@ -22,7 +22,7 @@ pub(crate) fn toolkit(options: &crate::WriteOptions) -> String {
     options
         .xmp_toolkit
         .clone()
-        .unwrap_or_else(|| format!("metagambar {}", env!("CARGO_PKG_VERSION")))
+        .unwrap_or_else(|| format!("prasasti-gambar {}", env!("CARGO_PKG_VERSION")))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

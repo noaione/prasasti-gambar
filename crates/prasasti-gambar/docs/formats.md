@@ -1,7 +1,7 @@
 # supported formats
 
 Every file format, container variant, trailer, and sidecar currently handled by
-`metagambar`, verified against the format detectors and writers in `src/formats/`.
+`prasasti-gambar`, verified against the format detectors and writers in `src/formats/`.
 
 ## writable formats
 

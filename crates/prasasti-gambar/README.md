@@ -1,4 +1,4 @@
-# metagambar
+# prasasti-gambar
 
 portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
@@ -63,7 +63,7 @@ See [supported formats](docs/formats.md) for the complete format and capability 
 ## usage as a library
 
 ```rust,no_run
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Group, SidecarFormat, TagSelector, WriteOptions, create_sidecar_as, read,
     rewrite,
 };
@@ -146,13 +146,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## quick benchmark
 
-compares pure-rust `metagambar` (release) and the `jixelli.metadata` python bridge (release) against `exiftool 13.64` (`sandbox/exiftool-13.64/exiftool -config ""`, `stdin=DEVNULL`).
+compares pure-rust `prasasti-gambar` (release) and the `prasasti_gambar.metadata` python bridge (release) against `exiftool 13.64` (`sandbox/exiftool-13.64/exiftool -config ""`, `stdin=DEVNULL`).
 
 measured on macOS arm64 (`Darwin arm64`, Python `3.15.2`, `jixelli 0.0.5`):
 
 - **exiftool 13.64:** `n=10`, 1 warmup (`-j -G1:3` JSON read; `-o` write)
-- **python bridge (`jixelli.metadata` release):** `n=200` for in-memory / `read_path` (iterating all tags), `n=100` for in-place `rewrite_path` (includes `sync_data` + atomic rename), 3 warmups
-- **pure rust (`metagambar` release):** `n=1000` in-memory, `n=500` `read_path` (iterating all tags), `n=100` in-place `rewrite_path_options`
+- **python bridge (`prasasti_gambar.metadata` release):** `n=200` for in-memory / `read_path` (iterating all tags), `n=100` for in-place `rewrite_path` (includes `sync_data` + atomic rename), 3 warmups
+- **pure rust (`prasasti-gambar` release):** `n=1000` in-memory, `n=500` `read_path` (iterating all tags), `n=100` in-place `rewrite_path_options`
 
 all path rewrites reset the working file before each timed iteration. times below are **mean** latency.
 

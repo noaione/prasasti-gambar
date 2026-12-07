@@ -1,4 +1,4 @@
-# metagambar implementation plan
+# prasasti-gambar implementation plan
 
 Metagambar will read, edit, and create metadata in every format supported by
 ExifTool 13.64. ExifTool covers images, camera RAW, audio, video, documents,

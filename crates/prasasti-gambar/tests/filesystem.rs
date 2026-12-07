@@ -2,12 +2,12 @@ use std::fs::{self, File, FileTimes};
 use std::io::Write;
 use std::time::{Duration, UNIX_EPOCH};
 
-use metagambar::{Group, ReadOptions, TagSelector, read_bytes, read_path};
+use prasasti_gambar::{Group, ReadOptions, TagSelector, read_bytes, read_path};
 
 #[test]
 fn path_reads_include_opt_in_filesystem_tags() {
     let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
-    let folder = std::env::temp_dir().join(format!("metagambar-stat-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-stat-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("sample.jpg");
     let mut file = File::create(&path).unwrap();
@@ -45,9 +45,9 @@ fn path_reads_include_opt_in_filesystem_tags() {
 
 #[test]
 fn modifies_path_timestamp_and_shifts_it_without_replacing_the_file() {
-    use metagambar::{Edit, EditOutcome, EditPlan, WriteOptions, rewrite_path};
+    use prasasti_gambar::{Edit, EditOutcome, EditPlan, WriteOptions, rewrite_path};
 
-    let folder = std::env::temp_dir().join(format!("metagambar-mtime-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-mtime-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("plain.bin");
     let bytes = b"Pseudotag-only edits can operate on an unrecognized file";
@@ -84,10 +84,10 @@ fn modifies_path_timestamp_and_shifts_it_without_replacing_the_file() {
 #[cfg(unix)]
 #[test]
 fn mixes_permissions_with_embedded_edits_in_one_staged_update() {
-    use metagambar::{Edit, EditOutcome, EditPlan, Error, WriteOptions, rewrite_path};
+    use prasasti_gambar::{Edit, EditOutcome, EditPlan, Error, WriteOptions, rewrite_path};
     use std::os::unix::fs::PermissionsExt;
 
-    let folder = std::env::temp_dir().join(format!("metagambar-mode-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-mode-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("source.jpg");
     let dest = folder.join("output.jpg");
@@ -156,7 +156,7 @@ fn mixes_permissions_with_embedded_edits_in_one_staged_update() {
 }
 
 fn temp_test_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("metagambar-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("prasasti-gambar-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -202,7 +202,7 @@ fn synthetic_geo_db() -> Vec<u8> {
 
 #[test]
 fn backup_and_destination_policies_enforce_safety() {
-    use metagambar::{
+    use prasasti_gambar::{
         BackupPolicy, DestinationPolicy, Edit, EditPlan, PathOptions, WriteOptions,
         rewrite_path_options,
     };
@@ -277,7 +277,7 @@ fn backup_and_destination_policies_enforce_safety() {
     )
     .unwrap_err();
     assert!(
-        matches!(err, metagambar::Error::Io(ref io_err) if io_err.kind() == io::ErrorKind::AlreadyExists)
+        matches!(err, prasasti_gambar::Error::Io(ref io_err) if io_err.kind() == io::ErrorKind::AlreadyExists)
     );
     assert_eq!(fs::read(&existing).unwrap(), b"keep me");
 
@@ -305,7 +305,7 @@ fn backup_and_destination_policies_enforce_safety() {
 #[cfg(unix)]
 #[test]
 fn symlink_policy_follows_or_refuses_symlinks() {
-    use metagambar::{
+    use prasasti_gambar::{
         Edit, EditPlan, Error, PathOptions, SymlinkPolicy, WriteOptions, rewrite_path_options,
     };
 
@@ -355,7 +355,7 @@ fn symlink_policy_follows_or_refuses_symlinks() {
 
 #[test]
 fn batch_read_and_rewrite_isolate_failures() {
-    use metagambar::{
+    use prasasti_gambar::{
         BackupPolicy, Edit, EditPlan, PathOptions, WriteOptions, read_batch, rewrite_batch,
     };
 

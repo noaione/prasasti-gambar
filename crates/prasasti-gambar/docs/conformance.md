@@ -23,14 +23,14 @@ exceptions from the API documentation and upstream tests.
 Run from the workspace root with Python 3.12 or newer and Perl. The reference
 path is a full ExifTool distribution with its `lib`, `t` and `html` directories.
 Use `--reference` to supply another path to version 13.64. The commands write
-generated files under the ignored `sandbox/metagambar-conformance` directory.
+generated files under the ignored `sandbox/prasasti-gambar-conformance` directory.
 
 ```sh
-harness=crates/metagambar/conformance/run.py
+harness=crates/prasasti-gambar/conformance/run.py
 python3 "$harness" inventory
 python3 "$harness" capture
 python3 "$harness" capture --suite native-raw
-python3 -m unittest discover -s crates/metagambar/conformance
+python3 -m unittest discover -s crates/prasasti-gambar/conformance
 ```
 
 - `inventory` verifies the extension baseline and emits the full
@@ -76,9 +76,9 @@ Run from the workspace root to build the test-only adapter and compare the
 native library with fresh ExifTool observations.
 
 ```sh
-cargo build -p metagambar --example jpeg_conformance
-python3 crates/metagambar/conformance/jpeg_suite.py
-cargo test -p metagambar
+cargo build -p prasasti-gambar --example jpeg_conformance
+python3 crates/prasasti-gambar/conformance/jpeg_suite.py
+cargo test -p prasasti-gambar
 ```
 
 The suite records its scope with each case. Default reads on compound
@@ -168,7 +168,7 @@ The reference uses its optional `Compress::Zlib` module for PNG profile
 compression. Pass `--with-brotli` to include compressed JPEG XL metadata reads, edits
 and deletion. Those cases require ExifTool's optional `IO::Compress::Brotli`
 and `IO::Uncompress::Brotli` modules on Perl's search path. The harness
-uses an existing `sandbox/metagambar-perl/lib/perl5` installation by
+uses an existing `sandbox/prasasti-gambar-perl/lib/perl5` installation by
 default. Set `PERL5LIB` to use a different installation.
 Scoped exclusions are part of each case. The IPTC time-write cases set
 `TZ` for both tools and compare the current local offset and dated times
@@ -186,7 +186,7 @@ The library itself keeps every occurrence.
 
 The copy case stages the backup in the driver. Filesystem publication and
 backup policy are future library work. Both snapshots are saved in
-`sandbox/metagambar-conformance/jpeg`. Use `--case` for a single scenario
+`sandbox/prasasti-gambar-conformance/jpeg`. Use `--case` for a single scenario
 or `--adapter` for a non-default Cargo target directory.
 
 ## local corpus
@@ -225,7 +225,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 
-docs = Path("crates/metagambar/docs")
+docs = Path("crates/prasasti-gambar/docs")
 root = Path("sandbox/exiftool-raw-collection")
 for manifest in ("makernotes-archives.tsv", "native-raw.tsv"):
     with (docs / manifest).open(newline="") as rows:
@@ -297,7 +297,7 @@ operations and options through both implementations, then compare:
 2. Full output bytes or their SHA-256 digests. Control volatile inputs and
    document any proven nondeterministic reference fields with dedicated
    assertions. Unexplained byte differences fail deterministic cases.
-3. ExifTool reads of both files and metagambar reads of both files under the
+3. ExifTool reads of both files and prasasti-gambar reads of both files under the
    same extraction profiles. Compare the edited values and surrounding metadata.
 4. The relevant unchanged ranges or payload digests, including compressed
    images, RAW strips or tiles, previews, media tracks, and opaque blocks.
@@ -314,7 +314,7 @@ observed to report an update twice.
 ## test tiers and reporting
 
 - Run small synthetic and approved fixture tests through `cargo test -p
-  metagambar`, with formatter and Clippy checks. Add a minimal regression case
+  prasasti-gambar`, with formatter and Clippy checks. Add a minimal regression case
   for each fixed parsing, conversion or write bug.
 - Run a pinned reference suite against upstream fixtures, then a separate
   extended suite for every MakerNote JPEG and the native RAW set. An explicitly
@@ -330,7 +330,7 @@ observed to report an update twice.
   failures before publication.
 - Treat an oracle upgrade as a new baseline. Rebuild inventories and snapshots,
   classify upstream differences, and review them before updating fixtures or
-  changing metagambar behavior.
+  changing prasasti-gambar behavior.
 
 ## references
 

@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use md5::{Digest, Md5};
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Error, Group, ReadOptions, TagSelector, WriteOptions, read_bytes, rewrite,
 };
 
@@ -75,11 +75,11 @@ fn reads_layers_of_psd_and_psb() {
 
 #[test]
 fn names_a_template_by_its_extension() {
-    let folder = std::env::temp_dir().join(format!("metagambar-psdt-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("prasasti-gambar-psdt-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("layers.psdt");
     std::fs::write(&path, include_bytes!("data/psd-layers.psd")).unwrap();
-    let metadata = metagambar::read_path(&path, &ReadOptions::default()).unwrap();
+    let metadata = prasasti_gambar::read_path(&path, &ReadOptions::default()).unwrap();
     let tags: Vec<_> = metadata.tags()[..3]
         .iter()
         .map(|tag| tag.display_value())

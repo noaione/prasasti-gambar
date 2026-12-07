@@ -4,7 +4,7 @@ use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, Write};
 
-use metagambar::{
+use prasasti_gambar::{
     Edit, EditPlan, Group, Metadata, Rational, TagSelector, Value, WriteOptions, read_path, rewrite,
 };
 use serde_json::{Value as Json, json};
@@ -60,7 +60,7 @@ fn parse_value(input: &Json) -> Result<Value, Box<dyn Error>> {
     if let Some(source) = input["source_tag"].as_object() {
         let path = source["path"].as_str().ok_or("expected source tag path")?;
         let name = source["name"].as_str().ok_or("expected source tag name")?;
-        let mut options = metagambar::ReadOptions::default();
+        let mut options = prasasti_gambar::ReadOptions::default();
         options.extract_geo_tiff_blocks = true;
         let metadata = read_path(path, &options)?;
         return metadata
@@ -189,7 +189,7 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
             let key = (tag.family(), tag.location(), tag.name());
             preferred
                 .entry(key)
-                .and_modify(|previous: &mut &metagambar::Tag| {
+                .and_modify(|previous: &mut &prasasti_gambar::Tag| {
                     // The reference promotes an existing zero-priority tag.
                     let current = match previous.priority() {
                         0 => 1,
@@ -324,7 +324,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     match text(&request, "operation")? {
         "read" => {
             let profile = text(&request, "profile")?;
-            let mut options = metagambar::ReadOptions::default();
+            let mut options = prasasti_gambar::ReadOptions::default();
             options.unknown_tags = request["unknown_tags"].as_bool().unwrap_or_default();
             options.filesystem_tags = request["filesystem_tags"].as_bool().unwrap_or_default();
             options.extract_xisf_structures = profile.starts_with("xisf-structured-");
@@ -348,7 +348,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     match tag.binary_value() {
                         Ok(Some(bytes)) => io::stdout().lock().write_all(bytes)?,
                         Ok(None) => {}
-                        Err(metagambar::Error::InvalidJpeg(message)) => {
+                        Err(prasasti_gambar::Error::InvalidJpeg(message)) => {
                             eprintln!("Warning: [minor] {message} - {path}");
                         }
                         Err(error) => return Err(error.into()),
@@ -378,7 +378,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 request["wrap_jxl_codestream"].as_bool().unwrap_or_default();
             let report = match rewrite(&mut input, &mut output, &edits, &options) {
                 Ok(report) => report,
-                Err(metagambar::Error::UnsafeRewrite("read-only raster image"))
+                Err(prasasti_gambar::Error::UnsafeRewrite("read-only raster image"))
                     if output.is_empty() =>
                 {
                     let metadata = read_path(path, &Default::default())?;
@@ -407,7 +407,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     serde_json::to_writer(io::stdout().lock(), &json!("rejected"))?;
                     return Ok(());
                 }
-                Err(metagambar::Error::UnsafeRewrite(
+                Err(prasasti_gambar::Error::UnsafeRewrite(
                     message @ ("Can't delete all meta information from MIE file"
                     | "Can't currently write msf3 files"
                     | "File contains no previous ExifTool update"),

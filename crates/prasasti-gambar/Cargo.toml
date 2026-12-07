@@ -1,11 +1,13 @@
 [package]
-name = "metagambar"
-version = "0.0.1"
+name = "prasasti-gambar"
+version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+keywords.workspace = true
+categories.workspace = true
 description = "exiftool-like metadata reader/writer"
 
 [dependencies]

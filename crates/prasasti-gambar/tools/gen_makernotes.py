@@ -1,6 +1,6 @@
 """Generates the maker-note readers in src/makernotes/<vendor>/tables.rs.
 
-    python3 crates/metagambar/tools/gen_makernotes.py [--report]
+    python3 crates/prasasti-gambar/tools/gen_makernotes.py [--report]
 
 Runs tools/dump_tables.pl against the pinned ExifTool and writes Rust code:
 one function per tag table, `match` functions for lookup tables, conditions
@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
-CRATE = ROOT / "crates/metagambar"
+CRATE = ROOT / "crates/prasasti-gambar"
 EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
 # each vendor folder and the root tables MakerNotes::Main reads it with
 VENDORS = {

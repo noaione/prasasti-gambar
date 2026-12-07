@@ -1,6 +1,6 @@
 # milestone 3 format inventory
 
-This document lists all `46` camera RAW and camera-specific extensions assigned to [milestone 3](README.md#milestones) (in progress, see [handoff](handoff.md) and [deferred work](deferred.md)), together with their current implementation state and applicability filter in `metagambar`.
+This document lists all `46` camera RAW and camera-specific extensions assigned to [milestone 3](README.md#milestones) (in progress, see [handoff](handoff.md) and [deferred work](deferred.md)), together with their current implementation state and applicability filter in `prasasti-gambar`.
 
 Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not applicable` (`EIP`, because it requires a ZIP container). Still camera carriers finished in milestones 1–2 (`JPG`, `MPO`, `TIF`) are covered separately, while non-RAW camera video containers (`360`, `CRM`, `GLV`, `INSV`, `LRF`, `LRV`, `MODD`, `MOI`, `MQV`) and photo-editor sidecars (`AAE`, `COS`, `NEWER`, `NKA`, `NKSC`, `NXD`, `ONP`) are tracked under milestones 4–5 in [milestone-4-5-formats.md](milestone-4-5-formats.md).
 

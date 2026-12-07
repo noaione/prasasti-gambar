@@ -1,4 +1,4 @@
-use metagambar::{Group, ReadOptions, TagSelector, Value, read_bytes};
+use prasasti_gambar::{Group, ReadOptions, TagSelector, Value, read_bytes};
 
 const PROFILE: &[u8] = include_bytes!("data/structured.icc");
 

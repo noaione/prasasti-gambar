@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 SCHEMA_VERSION = 1
 CASES = Path(__file__).with_name("cases.json")
-RESULTS = REPO / "sandbox/metagambar-conformance"
+RESULTS = REPO / "sandbox/prasasti-gambar-conformance"
 CAPABILITY_KEYS = ("extension", "format", "variant", "metadata", "operation", "profile")
 POSITIVE_OUTCOMES = {"read", "updated", "created"}
 
@@ -126,7 +126,7 @@ def prepare(case: Case, oracle: Oracle, scratch: Path) -> dict[str, object]:
 def capture_case(case: Case, oracle: Oracle, fixture_root: Path, pins: dict[str, dict[str, str]]) -> dict[str, object]:
     capability = {key: case.get(key, "default") for key in CAPABILITY_KEYS}
     record: dict[str, object] = {"id": case["id"], "capability": capability}
-    with TemporaryDirectory(prefix="metagambar-") as directory:
+    with TemporaryDirectory(prefix="prasasti-gambar-") as directory:
         scratch = Path(directory)
         inputs = {}
         for filename in case["fixtures"]:
@@ -271,7 +271,7 @@ def compare(reference: Path, candidate: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="metagambar's pinned ExifTool conformance harness")
+    parser = argparse.ArgumentParser(description="prasasti-gambar's pinned ExifTool conformance harness")
     subcommands = parser.add_subparsers(dest="command", required=True)
     inventory = subcommands.add_parser("inventory", help="inventory the pinned ExifTool distribution")
     inventory.add_argument("--reference", type=Path, default=REFERENCE)

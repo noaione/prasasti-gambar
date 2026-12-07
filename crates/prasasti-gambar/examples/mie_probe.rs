@@ -1,5 +1,5 @@
 // scratch: applies ExifTool-style edits, for comparing with the reference
-use metagambar::{Edit, EditPlan, Group, TagSelector, Value, WriteOptions, rewrite};
+use prasasti_gambar::{Edit, EditPlan, Group, TagSelector, Value, WriteOptions, rewrite};
 use std::io::Cursor;
 
 fn main() {
