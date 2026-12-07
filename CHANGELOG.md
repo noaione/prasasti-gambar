@@ -6,6 +6,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-07
+
 ### Added
 
 - **Metadata editing (`prasasti-gambar`):**
