@@ -1,10 +1,10 @@
-//! Python value types wrapping metagambar's metadata model.
+//! Python value types wrapping prasasti-gambar's metadata model.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use metagambar::{
+use prasasti_gambar::{
     Diagnostic, Group, Metadata, Rational, Tag, TagId, TagSelector, Value, WriteReport,
 };
 use pyo3::IntoPyObjectExt;
@@ -117,7 +117,7 @@ pub(crate) fn group_from_str(name: &str) -> PyResult<Group> {
     )))
 }
 
-/// Converts a metagambar `Value` into the matching Python object.
+/// Converts a prasasti-gambar `Value` into the matching Python object.
 pub(crate) fn value_to_py<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<'py, PyAny>> {
     match value {
         Value::Text(text) => text.into_bound_py_any(py),
@@ -144,7 +144,7 @@ pub(crate) fn value_to_py<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound
     }
 }
 
-/// Converts a Python value into a metagambar `Value`.
+/// Converts a Python value into a prasasti-gambar `Value`.
 pub(crate) fn py_to_value(object: &Bound<'_, PyAny>) -> PyResult<Value> {
     if object.is_instance_of::<PyBool>() {
         return Err(PyTypeError::new_err(
@@ -262,7 +262,12 @@ fn parse_tag_id(object: &Bound<'_, PyAny>) -> PyResult<TagId> {
 }
 
 /// Exact integer ratio used for EXIF rational values.
-#[pyclass(frozen, from_py_object, module = "jixelli._jixelli", name = "Rational")]
+#[pyclass(
+    frozen,
+    from_py_object,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "Rational"
+)]
 #[derive(Clone, Copy)]
 pub(crate) struct PyRational {
     pub(crate) inner: Rational,
@@ -324,7 +329,7 @@ impl PyRational {
 #[pyclass(
     frozen,
     from_py_object,
-    module = "jixelli._jixelli",
+    module = "prasasti_gambar._prasasti_gambar",
     name = "TagSelector"
 )]
 #[derive(Clone)]
@@ -476,7 +481,11 @@ impl PyTagSelector {
 }
 
 /// Recoverable metadata diagnostic or warning emitted while reading.
-#[pyclass(frozen, module = "jixelli._jixelli", name = "Diagnostic")]
+#[pyclass(
+    frozen,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "Diagnostic"
+)]
 pub(crate) struct PyDiagnostic {
     pub(crate) inner: Diagnostic,
 }
@@ -523,7 +532,7 @@ impl PyDiagnostic {
 }
 
 /// One decoded metadata tag occurrence.
-#[pyclass(frozen, module = "jixelli._jixelli", name = "Tag")]
+#[pyclass(frozen, module = "prasasti_gambar._prasasti_gambar", name = "Tag")]
 pub(crate) struct PyTag {
     pub(crate) meta: Arc<Metadata>,
     pub(crate) index: usize,
@@ -654,7 +663,7 @@ impl PyTag {
     }
 }
 
-#[pyclass(module = "jixelli._jixelli", name = "_TagIterator")]
+#[pyclass(module = "prasasti_gambar._prasasti_gambar", name = "_TagIterator")]
 pub(crate) struct PyTagIter {
     meta: Arc<Metadata>,
     index: usize,
@@ -680,7 +689,7 @@ impl PyTagIter {
 }
 
 /// Ordered metadata tags and diagnostics extracted from an image or sidecar.
-#[pyclass(frozen, module = "jixelli._jixelli", name = "Metadata")]
+#[pyclass(frozen, module = "prasasti_gambar._prasasti_gambar", name = "Metadata")]
 pub(crate) struct PyMetadata {
     pub(crate) inner: Arc<Metadata>,
 }
@@ -817,7 +826,11 @@ impl PyMetadata {
 }
 
 /// Summary of an applied edit plan.
-#[pyclass(frozen, module = "jixelli._jixelli", name = "WriteReport")]
+#[pyclass(
+    frozen,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "WriteReport"
+)]
 #[derive(Clone)]
 pub(crate) struct PyWriteReport {
     pub(crate) inner: WriteReport,
@@ -831,8 +844,8 @@ impl PyWriteReport {
             .outcomes()
             .iter()
             .map(|outcome| match outcome {
-                metagambar::EditOutcome::Applied => "applied",
-                metagambar::EditOutcome::Absent => "absent",
+                prasasti_gambar::EditOutcome::Applied => "applied",
+                prasasti_gambar::EditOutcome::Absent => "absent",
             })
             .collect()
     }
@@ -866,7 +879,11 @@ impl PyWriteReport {
 }
 
 /// Rewritten bytes paired with the edit report.
-#[pyclass(frozen, module = "jixelli._jixelli", name = "WriteResult")]
+#[pyclass(
+    frozen,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "WriteResult"
+)]
 pub(crate) struct PyWriteResult {
     pub(crate) data: Vec<u8>,
     pub(crate) report: WriteReport,

@@ -1,4 +1,4 @@
-"""Tests for the jixelli.metadata API backed by metagambar."""
+"""Tests for the prasasti_gambar.metadata API backed by prasasti-gambar."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import jixelli
-from jixelli import metadata
+import prasasti_gambar
+from prasasti_gambar import metadata
 
 
 def make_bmp_bytes(width: int = 2, height: int = 2) -> bytes:
@@ -38,13 +38,23 @@ def make_bmp_bytes(width: int = 2, height: int = 2) -> bytes:
 
 
 def sample_jpeg() -> bytes:
-    pixels = bytes([128] * (8 * 8 * 3))
-    return jixelli.encode_jpeg(pixels, 8, 8, quality=90)
+    """8x8 grey JPEG."""
+    return bytes.fromhex(
+        "ffd8ffe000104a46494600010100000100010000ffdb00c5000203030504050505050506050505060606060606060706"
+        "0606060607070707070707070707070808080707070809090807080a090a080a09090a0b090b09090801050b0b100f10"
+        "1310101313181318131e1d20201d1e201d2220221d20332f2a1c1c2a2f3325b32c222cb3252b2c1a1a2c2b3e2336233e"
+        "59515159756b759a9ac3020508080d0b0d0b0c0c0b0f0c0c0c0f0f0e0c0c0e0f100c0f0c0f0c10100c0c0d0d0c0c100f"
+        "0e0e0c0e0e0f0f0d11110d0f0f100f100f0e11110e706e709191c8ffc20011080008000803011100021101031102ffc4"
+        "0026000100000000000000000000000000000000100100000000000000000000000000000000ffda000c030100020003"
+        "000000001fffda00080101000102007fffda00080102000102007fffda00080103000102007fffda0008010100033f02"
+        "7fffda0008010200033f027fffda0008010300033f027fffda0008010100033f217fffda0008010200033f217fffda00"
+        "08010300033f217fffda0008010100033f107fffda0008010200033f107fffda0008010300033f107fffd9"
+    )
 
 
 def sample_jxl_codestream() -> bytes:
-    pixels = bytes([128] * (4 * 4 * 3))
-    return jixelli.encode_jxl(pixels, 4, 4, lossless=True)
+    """4x4 grey lossless JPEG XL codestream."""
+    return bytes.fromhex("ff0a1800068080e246080201005800592002000963d2b1b0380e00029244731a10003905b0")
 
 
 def make_icc_profile(description: str | None) -> bytes:
@@ -76,7 +86,7 @@ def test_metadata_does_not_import_pillow_or_numpy() -> None:
         [
             sys.executable,
             "-c",
-            "import sys, jixelli, jixelli.metadata; assert 'PIL' not in sys.modules and 'numpy' not in sys.modules",
+            "import sys, prasasti_gambar, prasasti_gambar.metadata; assert not {'PIL', 'numpy'} & set(sys.modules)",
         ],
         check=True,
     )
@@ -84,13 +94,13 @@ def test_metadata_does_not_import_pillow_or_numpy() -> None:
 
 
 def test_read_jpeg_buffers_and_streams(tmp_path: Path) -> None:
-    jpeg = jixelli.rewrite_metadata(
+    jpeg = prasasti_gambar.rewrite(
         sample_jpeg(),
         {"IFD0:Artist": "Ada Lovelace", "XMP:Title-fr": "Bonjour"},
     ).data
 
     for source in (jpeg, bytearray(jpeg), memoryview(jpeg), memoryview(bytearray(jpeg))):
-        meta = jixelli.read_metadata(source)
+        meta = prasasti_gambar.read(source)
         artist = meta.get("IFD0:Artist")
         assert artist is not None
         assert artist.value == "Ada Lovelace"
@@ -112,7 +122,7 @@ def test_read_jpeg_buffers_and_streams(tmp_path: Path) -> None:
         handle_meta = metadata.read(handle)
     assert handle_meta.get(metadata.TagSelector.qualified("IFD0", "Artist")) is not None
 
-    path_meta = jixelli.read_metadata_path(path)
+    path_meta = prasasti_gambar.read_path(path)
     assert len(path_meta) == len(list(path_meta))
     assert path_meta["FileType"].value == "JPEG"
     assert next(tag.value for tag in path_meta.select("Artist")) == "Ada Lovelace"
@@ -175,7 +185,7 @@ def test_rewrite_path_and_in_place_atomic(tmp_path: Path) -> None:
     assert report.changed is True
     assert metadata.read_path(dst)["Artist"].value == "Grace Hopper"
 
-    in_place_report = jixelli.rewrite_metadata_path(dst, dst, {"IFD0:Artist": None})
+    in_place_report = prasasti_gambar.rewrite_path(dst, dst, {"IFD0:Artist": None})
     assert in_place_report.changed is True
     assert metadata.read_path(dst).get("IFD0:Artist") is None
 
@@ -198,13 +208,13 @@ def test_in_place_edit_preserves_permissions_and_noop_identity(tmp_path: Path) -
 
 
 def test_write_options_and_sidecars() -> None:
-    xmp = jixelli.create_sidecar(
+    xmp = prasasti_gambar.create_sidecar(
         {"XMP:Title": "Sidecar Title", "XMP:Creator": ["Alice"]},
         format=metadata.SidecarFormat.XMP,
-        xmp_toolkit="jixelli-test",
+        xmp_toolkit="prasasti-test",
     )
     assert xmp.changed is True
-    assert b"jixelli-test" in xmp.data
+    assert b"prasasti-test" in xmp.data
     assert metadata.read(xmp.data)["Title"].value == "Sidecar Title"
 
     exif_sidecar = metadata.create_sidecar(
@@ -280,18 +290,18 @@ def test_error_mapping_and_validation(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         metadata.read_path(tmp_path / "missing.jpg")
 
-    with pytest.raises(jixelli.UnsupportedFormatError):
+    with pytest.raises(prasasti_gambar.UnsupportedFormatError):
         metadata.read(b"not an image at all")
-    with pytest.raises(jixelli.UnsupportedTagError):
+    with pytest.raises(prasasti_gambar.UnsupportedTagError):
         metadata.rewrite(jpg, {"NoSuchTag12345": "x"})
-    with pytest.raises(jixelli.InvalidTagValueError):
+    with pytest.raises(prasasti_gambar.InvalidTagValueError):
         metadata.rewrite(jpg, {"ICC_Profile": b"too-short"})
-    with pytest.raises(jixelli.MetadataLimitError):
+    with pytest.raises(prasasti_gambar.MetadataLimitError):
         metadata.read(
             metadata.rewrite(jpg, {"IFD0:Artist": "Ada"}).data,
             max_metadata_bytes=4,
         )
-    with pytest.raises(jixelli.UnsafeRewriteError):
+    with pytest.raises(prasasti_gambar.UnsafeRewriteError):
         metadata.rewrite(make_bmp_bytes(), {"Artist": "Ada"})
 
 
@@ -361,7 +371,7 @@ def test_clear_all_and_clear_except(tmp_path: Path) -> None:
 def test_has_foreign_icc_rules(tmp_path: Path) -> None:
     plain = sample_jpeg()
     assert metadata.has_foreign_icc(plain) is False
-    assert jixelli.has_foreign_icc(metadata.read(plain)) is False
+    assert prasasti_gambar.has_foreign_icc(metadata.read(plain)) is False
 
     for desc, expected in [
         ("sRGB IEC61966-2.1", False),
@@ -381,7 +391,7 @@ def test_has_foreign_icc_rules(tmp_path: Path) -> None:
 
         p = tmp_path / "img.jpg"
         p.write_bytes(jpg)
-        assert jixelli.has_foreign_icc_path(p) is expected
+        assert prasasti_gambar.has_foreign_icc_path(p) is expected
 
     # Foreign ICC detection works cleanly on Metadata with options rejection check.
     with pytest.raises(TypeError):
@@ -426,7 +436,7 @@ def test_strip_and_strip_path(tmp_path: Path) -> None:
     os.utime(srgb_path, old_ts)
     os.utime(p3_path, old_ts)
 
-    report_srgb = jixelli.strip_metadata_path(
+    report_srgb = prasasti_gambar.strip_path(
         srgb_path,
         keep_icc="foreign",
         preserve_timestamps=True,
@@ -485,7 +495,7 @@ def test_filesystem_pseudo_tags_and_policies(tmp_path: Path) -> None:
     src = tmp_path / "photo.jpg"
     src.write_bytes(jpeg)
 
-    with pytest.raises(jixelli.UnsupportedTagError):
+    with pytest.raises(prasasti_gambar.UnsupportedTagError):
         metadata.rewrite(jpeg, {"System:FileModifyDate": "now"})
 
     meta_fs = metadata.read_path(src, filesystem_tags=True)
@@ -529,9 +539,9 @@ def test_filesystem_pseudo_tags_and_policies(tmp_path: Path) -> None:
     if hasattr(os, "symlink"):
         link = tmp_path / "link.jpg"
         link.symlink_to(src)
-        with pytest.raises(jixelli.UnsafeRewriteError):
+        with pytest.raises(prasasti_gambar.UnsafeRewriteError):
             metadata.rewrite_path(link, link, {"IFD0:Artist": "Blocked"}, follow_symlinks=False)
-        with pytest.raises(jixelli.UnsafeRewriteError):
+        with pytest.raises(prasasti_gambar.UnsafeRewriteError):
             metadata.strip_path(link, link, follow_symlinks=False)
 
         metadata.rewrite_path(link, link, {"IFD0:Artist": "Followed"}, follow_symlinks=True)
@@ -620,7 +630,7 @@ def test_batch_workflows(tmp_path: Path) -> None:
     jpg_path.write_bytes(gps_jpeg)
     bmp_path.write_bytes(make_bmp_bytes())
 
-    reads = jixelli.read_metadata_batch(
+    reads = prasasti_gambar.read_batch(
         [jpg_path, bmp_path, missing_path],
         geolocation_database=geo_db,
     )
@@ -638,10 +648,10 @@ def test_batch_workflows(tmp_path: Path) -> None:
     )
     assert [r.ok for r in rewrites] == [True, False, False]
     assert rewrites[0].value is not None and rewrites[0].value.changed
-    assert isinstance(rewrites[1].error, jixelli.UnsafeRewriteError)
+    assert isinstance(rewrites[1].error, prasasti_gambar.UnsafeRewriteError)
     assert isinstance(rewrites[2].error, FileNotFoundError)
     assert metadata.read_path(jpg_out)["Artist"].value == "Batch"
 
-    strips = jixelli.strip_metadata_batch([jpg_out, bmp_path, missing_path])
+    strips = prasasti_gambar.strip_batch([jpg_out, bmp_path, missing_path])
     assert [r.ok for r in strips] == [True, False, False]
     assert metadata.read_path(jpg_out).get("Artist") is None

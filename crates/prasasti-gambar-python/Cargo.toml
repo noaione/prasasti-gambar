@@ -1,0 +1,22 @@
+[package]
+name = "prasasti-gambar-python"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Python bindings to prasasti-gambar"
+
+[dependencies]
+# Python bridge
+pyo3.workspace = true
+
+# Metadata
+prasasti-gambar = { path = "../prasasti-gambar" }
+
+[lib]
+name = "_prasasti_gambar"
+crate-type = ["cdylib"]

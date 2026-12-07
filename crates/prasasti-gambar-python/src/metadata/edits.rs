@@ -1,6 +1,6 @@
 //! Edit builders and Python-to-EditPlan parsing.
 
-use metagambar::{Edit, EditPlan};
+use prasasti_gambar::{Edit, EditPlan};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyIterator, PyString, PyTuple};
@@ -8,7 +8,12 @@ use pyo3::types::{PyAny, PyDict, PyIterator, PyString, PyTuple};
 use super::types::{PyTag, PyTagSelector, parse_keep_selector, parse_selector, py_to_value};
 
 /// A single metadata edit operation.
-#[pyclass(frozen, from_py_object, module = "jixelli._jixelli", name = "Edit")]
+#[pyclass(
+    frozen,
+    from_py_object,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "Edit"
+)]
 #[derive(Clone)]
 pub(crate) struct PyEdit {
     pub(crate) inner: Edit,
@@ -112,7 +117,11 @@ impl PyEdit {
 }
 
 /// Ordered collection of metadata edits.
-#[pyclass(from_py_object, module = "jixelli._jixelli", name = "EditPlan")]
+#[pyclass(
+    from_py_object,
+    module = "prasasti_gambar._prasasti_gambar",
+    name = "EditPlan"
+)]
 #[derive(Clone, Default)]
 pub(crate) struct PyEditPlan {
     pub(crate) edits: Vec<Edit>,
@@ -227,7 +236,7 @@ fn parse_edit_vec(object: &Bound<'_, PyAny>) -> PyResult<Vec<Edit>> {
     Ok(out)
 }
 
-/// Converts Python edits into a `metagambar::EditPlan`.
+/// Converts Python edits into a `prasasti_gambar::EditPlan`.
 pub(crate) fn parse_edits(object: &Bound<'_, PyAny>) -> PyResult<EditPlan> {
     Ok(EditPlan::from_iter(parse_edit_vec(object)?))
 }
@@ -235,7 +244,7 @@ pub(crate) fn parse_edits(object: &Bound<'_, PyAny>) -> PyResult<EditPlan> {
 /// Parses either a single keep selector/group or an iterable of them.
 pub(crate) fn parse_keep_selectors(
     object: &Bound<'_, PyAny>,
-) -> PyResult<Vec<metagambar::TagSelector>> {
+) -> PyResult<Vec<prasasti_gambar::TagSelector>> {
     if object.is_none() {
         return Ok(Vec::new());
     }

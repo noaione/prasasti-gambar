@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use metagambar::{ByteOrder, ReadOptions, SidecarFormat, WriteOptions};
+use prasasti_gambar::{ByteOrder, ReadOptions, SidecarFormat, WriteOptions};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict};
@@ -78,7 +78,7 @@ fn i16_opt(dict: &Bound<'_, PyDict>, key: &str) -> PyResult<Option<i16>> {
     }
 }
 
-/// Parses a `ReadOptions` dictionary into `metagambar::ReadOptions`.
+/// Parses a `ReadOptions` dictionary into `prasasti_gambar::ReadOptions`.
 pub(crate) fn parse_read_options(options_dict: &Bound<'_, PyDict>) -> PyResult<ReadOptions> {
     options::check_unknown(options_dict, READ_KEYS, "metadata reader")?;
     let mut parsed = ReadOptions::default();
@@ -118,7 +118,7 @@ pub(crate) fn parse_read_options(options_dict: &Bound<'_, PyDict>) -> PyResult<R
     Ok(parsed)
 }
 
-/// Parses a `WriteOptions` dictionary into `metagambar::WriteOptions`.
+/// Parses a `WriteOptions` dictionary into `prasasti_gambar::WriteOptions`.
 pub(crate) fn parse_write_options(options_dict: &Bound<'_, PyDict>) -> PyResult<WriteOptions> {
     options::check_unknown(options_dict, WRITE_KEYS, "metadata writer")?;
     let mut parsed = WriteOptions::default();

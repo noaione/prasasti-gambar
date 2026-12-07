@@ -1,11 +1,11 @@
-"""Image and sidecar metadata reading, rewriting, and creation via metagambar."""
+"""Image and sidecar metadata reading, rewriting, and creation via prasasti-gambar."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     Diagnostic,
     Edit,
     EditPlan,
@@ -16,44 +16,44 @@ from jixelli._jixelli import (
     WriteReport,
     WriteResult,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     create_sidecar as _create_sidecar,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     has_foreign_icc as _has_foreign_icc,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     has_foreign_icc_path as _has_foreign_icc_path,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     read_metadata as _read_metadata,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     read_metadata_batch as _read_metadata_batch,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     read_metadata_path as _read_metadata_path,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     rewrite_metadata as _rewrite_metadata,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     rewrite_metadata_batch as _rewrite_metadata_batch,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     rewrite_metadata_path as _rewrite_metadata_path,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     strip_metadata as _strip_metadata,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     strip_metadata_batch as _strip_metadata_batch,
 )
-from jixelli._jixelli import (
+from prasasti_gambar._prasasti_gambar import (
     strip_metadata_path as _strip_metadata_path,
 )
-from jixelli._util import native, resolve
-from jixelli.enums import (
+from prasasti_gambar._util import native, resolve
+from prasasti_gambar.enums import (
     EditOutcome,
     KeepIcc,
     MetadataByteOrder,
@@ -174,7 +174,7 @@ class WriteOptions:
     new_exif_byte_order: MetadataByteOrder | str = MetadataByteOrder.BIG
     """Byte order for newly created EXIF directories; existing EXIF preserves its own."""
     xmp_toolkit: str | None = None
-    """Value written to ``x:xmptk`` when rewriting XMP; ``None`` uses metagambar's default."""
+    """Value written to ``x:xmptk`` when rewriting XMP; ``None`` uses prasasti-gambar's default."""
     wrap_jxl_codestream: bool = False
     """Allow metadata edits to wrap a bare JPEG XL codestream in an ISO BMFF container."""
     iptc_time_offset_minutes: int | None = None
@@ -320,7 +320,7 @@ def read_path(
     options: ReadOptions | None = None,
     **overrides: Any,
 ) -> Metadata:
-    """Reads metadata from a file path, using the extension hint as metagambar does."""
+    """Reads metadata from a file path, using the extension hint as prasasti-gambar does."""
     resolved = resolve(options, overrides, ReadOptions, "options")
     return _read_metadata_path(path, resolved.to_native())
 

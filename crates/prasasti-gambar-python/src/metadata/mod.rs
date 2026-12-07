@@ -1,4 +1,4 @@
-//! Native metadata reading, rewriting, and sidecar creation via metagambar.
+//! Native metadata reading, rewriting, and sidecar creation via prasasti-gambar.
 
 mod edits;
 mod options;
@@ -9,7 +9,7 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use metagambar::{
+use prasasti_gambar::{
     BackupPolicy, DestinationPolicy, Edit, EditPlan, Group, Metadata, PathOptions, ReadOptions,
     SymlinkPolicy, TagSelector, Value,
 };
@@ -122,24 +122,28 @@ fn is_buffer(object: &Bound<'_, PyAny>) -> bool {
     PyBuffer::<u8>::get(object).is_ok()
 }
 
-fn meta_err(py: Python<'_>, error: metagambar::Error, stream_error: Option<PyErr>) -> PyErr {
+fn meta_err(py: Python<'_>, error: prasasti_gambar::Error, stream_error: Option<PyErr>) -> PyErr {
     if let Some(py_err) = stream_error {
         return py_err;
     }
     errors::metadata(py, error)
 }
 
-fn read_opt_dict<'py>(options: Option<&Bound<'py, PyDict>>) -> PyResult<metagambar::ReadOptions> {
+fn read_opt_dict<'py>(
+    options: Option<&Bound<'py, PyDict>>,
+) -> PyResult<prasasti_gambar::ReadOptions> {
     match options {
         Some(dict) => parse_read_options(dict),
-        None => Ok(metagambar::ReadOptions::default()),
+        None => Ok(prasasti_gambar::ReadOptions::default()),
     }
 }
 
-fn write_opt_dict<'py>(options: Option<&Bound<'py, PyDict>>) -> PyResult<metagambar::WriteOptions> {
+fn write_opt_dict<'py>(
+    options: Option<&Bound<'py, PyDict>>,
+) -> PyResult<prasasti_gambar::WriteOptions> {
     match options {
         Some(dict) => parse_write_options(dict),
-        None => Ok(metagambar::WriteOptions::default()),
+        None => Ok(prasasti_gambar::WriteOptions::default()),
     }
 }
 
@@ -154,7 +158,7 @@ fn read_metadata(
     let parsed_options = read_opt_dict(options)?;
     if is_buffer(source) {
         let result = buffer::with_bytes(py, source, "source", |bytes| {
-            metagambar::read_bytes(bytes, &parsed_options)
+            prasasti_gambar::read_bytes(bytes, &parsed_options)
         })?;
         return match result {
             Ok(metadata) => Ok(PyMetadata {
@@ -165,7 +169,7 @@ fn read_metadata(
     }
 
     let mut reader = PySeekRead::open(source)?;
-    let result = py.detach(|| metagambar::read(&mut reader, &parsed_options));
+    let result = py.detach(|| prasasti_gambar::read(&mut reader, &parsed_options));
     match result {
         Ok(metadata) => Ok(PyMetadata {
             inner: Arc::new(metadata),
@@ -174,7 +178,7 @@ fn read_metadata(
     }
 }
 
-/// Reads metadata from a file path, using the extension hint as metagambar does.
+/// Reads metadata from a file path, using the extension hint as prasasti-gambar does.
 #[pyfunction]
 #[pyo3(signature = (path, options=None))]
 fn read_metadata_path(
@@ -183,7 +187,7 @@ fn read_metadata_path(
     options: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<PyMetadata> {
     let parsed_options = read_opt_dict(options)?;
-    let result = py.detach(|| metagambar::read_path(&path, &parsed_options));
+    let result = py.detach(|| prasasti_gambar::read_path(&path, &parsed_options));
     match result {
         Ok(metadata) => Ok(PyMetadata {
             inner: Arc::new(metadata),
@@ -208,7 +212,7 @@ fn rewrite_metadata(
         let outcome = buffer::with_bytes(py, source, "source", |bytes| {
             let mut cursor = Cursor::new(bytes);
             let mut output = Vec::new();
-            metagambar::rewrite(&mut cursor, &mut output, &plan, &parsed_options)
+            prasasti_gambar::rewrite(&mut cursor, &mut output, &plan, &parsed_options)
                 .map(|report| (output, report))
         })?;
         return match outcome {
@@ -220,7 +224,7 @@ fn rewrite_metadata(
     let mut reader = PySeekRead::open(source)?;
     let outcome = py.detach(|| {
         let mut output = Vec::new();
-        metagambar::rewrite(&mut reader, &mut output, &plan, &parsed_options)
+        prasasti_gambar::rewrite(&mut reader, &mut output, &plan, &parsed_options)
             .map(|report| (output, report))
     });
     match outcome {
@@ -301,7 +305,7 @@ fn parse_batch_pairs(items: &Bound<'_, PyAny>) -> PyResult<Vec<(PathBuf, PathBuf
 
 fn batch_result_to_py<'py, T, U>(
     py: Python<'py>,
-    items: Vec<metagambar::BatchItem<T>>,
+    items: Vec<prasasti_gambar::BatchItem<T>>,
     convert: impl Fn(T) -> U,
 ) -> PyResult<Bound<'py, PyList>>
 where
@@ -344,7 +348,13 @@ fn rewrite_metadata_path(
     let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
 
     let outcome = py.detach(|| {
-        metagambar::rewrite_path_options(source, destination, &plan, &parsed_options, &path_options)
+        prasasti_gambar::rewrite_path_options(
+            source,
+            destination,
+            &plan,
+            &parsed_options,
+            &path_options,
+        )
     });
 
     match outcome {
@@ -463,7 +473,8 @@ fn has_foreign_icc_path(
 ) -> PyResult<bool> {
     let parsed_options = read_opt_dict(options)?;
     let result = py.detach(|| {
-        metagambar::read_path(&path, &parsed_options).map(|meta| metadata_has_foreign_icc(&meta))
+        prasasti_gambar::read_path(&path, &parsed_options)
+            .map(|meta| metadata_has_foreign_icc(&meta))
     });
     result.map_err(|error| errors::metadata(py, error))
 }
@@ -493,7 +504,7 @@ fn strip_metadata(
             let keep_profile = match keep_mode {
                 KeepIcc::None => false,
                 KeepIcc::All => true,
-                KeepIcc::Foreign => metadata_has_foreign_icc(&metagambar::read_bytes(
+                KeepIcc::Foreign => metadata_has_foreign_icc(&prasasti_gambar::read_bytes(
                     bytes,
                     &ReadOptions::default(),
                 )?),
@@ -501,7 +512,7 @@ fn strip_metadata(
             let plan = strip_plan(extra_keep.clone(), keep_profile);
             let mut cursor = Cursor::new(bytes);
             let mut output = Vec::new();
-            metagambar::rewrite(&mut cursor, &mut output, &plan, &parsed_options)
+            prasasti_gambar::rewrite(&mut cursor, &mut output, &plan, &parsed_options)
                 .map(|report| (output, report))
         })?;
         return match outcome {
@@ -516,14 +527,14 @@ fn strip_metadata(
             KeepIcc::None => false,
             KeepIcc::All => true,
             KeepIcc::Foreign => {
-                let meta = metagambar::read(&mut reader, &ReadOptions::default())?;
+                let meta = prasasti_gambar::read(&mut reader, &ReadOptions::default())?;
                 reader.rewind()?;
                 metadata_has_foreign_icc(&meta)
             }
         };
         let plan = strip_plan(extra_keep, keep_profile);
         let mut output = Vec::new();
-        metagambar::rewrite(&mut reader, &mut output, &plan, &parsed_options)
+        prasasti_gambar::rewrite(&mut reader, &mut output, &plan, &parsed_options)
             .map(|report| (output, report))
     });
     match outcome {
@@ -560,25 +571,27 @@ fn strip_metadata_path(
     let destination = destination.unwrap_or_else(|| source.clone());
     let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
 
-    let outcome = py.detach(|| -> Result<metagambar::WriteReport, metagambar::Error> {
-        metagambar::rewrite_path_with_options(
-            source,
-            destination,
-            &parsed_options,
-            &path_options,
-            |input| {
-                let keep_profile = match keep_mode {
-                    KeepIcc::None => false,
-                    KeepIcc::All => true,
-                    KeepIcc::Foreign => {
-                        let meta = metagambar::read(input, &ReadOptions::default())?;
-                        metadata_has_foreign_icc(&meta)
-                    }
-                };
-                Ok(Cow::Owned(strip_plan(extra_keep, keep_profile)))
-            },
-        )
-    });
+    let outcome = py.detach(
+        || -> Result<prasasti_gambar::WriteReport, prasasti_gambar::Error> {
+            prasasti_gambar::rewrite_path_with_options(
+                source,
+                destination,
+                &parsed_options,
+                &path_options,
+                |input| {
+                    let keep_profile = match keep_mode {
+                        KeepIcc::None => false,
+                        KeepIcc::All => true,
+                        KeepIcc::Foreign => {
+                            let meta = prasasti_gambar::read(input, &ReadOptions::default())?;
+                            metadata_has_foreign_icc(&meta)
+                        }
+                    };
+                    Ok(Cow::Owned(strip_plan(extra_keep, keep_profile)))
+                },
+            )
+        },
+    );
 
     match outcome {
         Ok(report) => Ok(PyWriteReport { inner: report }),
@@ -596,7 +609,7 @@ fn read_metadata_batch<'py>(
 ) -> PyResult<Bound<'py, PyList>> {
     let parsed_paths = parse_batch_paths(paths)?;
     let parsed_options = read_opt_dict(options)?;
-    let results = py.detach(|| metagambar::read_batch(parsed_paths, &parsed_options));
+    let results = py.detach(|| prasasti_gambar::read_batch(parsed_paths, &parsed_options));
     batch_result_to_py(py, results, |metadata| PyMetadata {
         inner: Arc::new(metadata),
     })
@@ -621,7 +634,7 @@ fn rewrite_metadata_batch<'py>(
     let parsed_options = write_opt_dict(options)?;
     let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
     let results =
-        py.detach(|| metagambar::rewrite_batch(pairs, &plan, &parsed_options, &path_options));
+        py.detach(|| prasasti_gambar::rewrite_batch(pairs, &plan, &parsed_options, &path_options));
     batch_result_to_py(py, results, |report| PyWriteReport { inner: report })
 }
 
@@ -652,12 +665,12 @@ fn strip_metadata_batch<'py>(
     let parsed_options = write_opt_dict(options)?;
     let path_options = build_path_options(preserve_timestamps, backup, overwrite, follow_symlinks);
     let results = py.detach(|| {
-        metagambar::rewrite_batch_with(pairs, &parsed_options, &path_options, |_, input| {
+        prasasti_gambar::rewrite_batch_with(pairs, &parsed_options, &path_options, |_, input| {
             let keep_profile = match keep_mode {
                 KeepIcc::None => false,
                 KeepIcc::All => true,
                 KeepIcc::Foreign => {
-                    let meta = metagambar::read(input, &ReadOptions::default())?;
+                    let meta = prasasti_gambar::read(input, &ReadOptions::default())?;
                     metadata_has_foreign_icc(&meta)
                 }
             };
@@ -682,7 +695,7 @@ fn create_sidecar(
 
     let outcome = py.detach(|| {
         let mut output = Vec::new();
-        metagambar::create_sidecar_as(sidecar_format, &mut output, &plan, &parsed_options)
+        prasasti_gambar::create_sidecar_as(sidecar_format, &mut output, &plan, &parsed_options)
             .map(|report| (output, report))
     });
 
