@@ -1651,3 +1651,119 @@ fn writes_and_removes_windows_xp_tags_like_reference() {
     );
     assert!(matches!(err, Err(Error::InvalidValue { .. })));
 }
+
+#[test]
+fn writes_extended_exif_tiff_and_dng_tags_like_reference() {
+    use md5::{Digest, Md5};
+
+    let image = include_bytes!("data/adobe-no-jfif.jpg");
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::named("ProcessingSoftware"), "Tool"),
+        Edit::set(TagSelector::named("DocumentName"), "Scan"),
+        Edit::set(
+            TagSelector::named("TimeZoneOffset"),
+            Value::List(vec![(-5i32).into(), 2i32.into()]),
+        ),
+        Edit::set(TagSelector::named("AmbientTemperature"), 23.5),
+        Edit::set(TagSelector::named("ImageTitle"), "Cover"),
+        Edit::set(TagSelector::named("Photographer"), "Ada"),
+        Edit::set(
+            TagSelector::named("IntergraphMatrix"),
+            Value::List(vec![1.5.into(), (-2.25).into()]),
+        ),
+        Edit::set(TagSelector::named("PanasonicTitle"), "Café"),
+        Edit::set(TagSelector::named("JXLDistance"), 1.5),
+    ]);
+
+    for (order, digest) in [
+        (ByteOrder::Little, "3aca551ce61a7ecac853ebf06d3b12be"),
+        (ByteOrder::Big, "bba935d0677166c669fe6f341faf78e4"),
+    ] {
+        let mut options = WriteOptions::default();
+        options.new_exif_byte_order = order;
+        let mut out = Vec::new();
+        let report = rewrite(&mut Cursor::new(image), &mut out, &plan, &options).unwrap();
+        assert_eq!(report.outcomes(), &[EditOutcome::Applied; 9]);
+        let actual: String = Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(actual, digest);
+
+        let metadata = read_bytes(&out, &ReadOptions::default()).unwrap();
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(Group::Ifd0, "ProcessingSoftware"))
+                .unwrap()
+                .display_value(),
+            "Tool"
+        );
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(Group::ExifIfd, "TimeZoneOffset"))
+                .unwrap()
+                .display_value(),
+            "-5 2"
+        );
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(
+                    Group::ExifIfd,
+                    "AmbientTemperature"
+                ))
+                .unwrap()
+                .display_value(),
+            "23.5 C"
+        );
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(Group::Ifd0, "PanasonicTitle"))
+                .unwrap()
+                .display_value(),
+            "Café"
+        );
+    }
+
+    // SignedLong, hex-digest Byte, and invalid hex digits.
+    let extra = EditPlan::from([
+        Edit::set(TagSelector::named("OffsetSchema"), -128i32),
+        Edit::set(
+            TagSelector::named("RawImageDigest"),
+            "0123456789abcdef0123456789abcdef",
+        ),
+    ]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(image),
+        &mut out,
+        &extra,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    let metadata = read_bytes(&out, &ReadOptions::default()).unwrap();
+    assert_eq!(
+        metadata
+            .get(&TagSelector::qualified(Group::ExifIfd, "OffsetSchema"))
+            .unwrap()
+            .display_value(),
+        "-128"
+    );
+    assert_eq!(
+        metadata
+            .get(&TagSelector::qualified(Group::Ifd0, "RawImageDigest"))
+            .unwrap()
+            .display_value(),
+        "0123456789abcdef0123456789abcdef"
+    );
+
+    let bad_hex = EditPlan::from([Edit::set(TagSelector::named("RawImageDigest"), "zz")]);
+    assert!(matches!(
+        rewrite(
+            &mut Cursor::new(image),
+            &mut Vec::new(),
+            &bad_hex,
+            &WriteOptions::default()
+        ),
+        Err(Error::InvalidValue { .. })
+    ));
+}

@@ -294,6 +294,21 @@ fn set(
             Value::Bytes(bytes) => bytes.clone(),
             _ => return Err(invalid_value(selector, "expected text or UTF-16LE bytes")),
         }
+    } else if matches!(id, 0xc6d2 | 0xc6d3) {
+        match value {
+            Value::Text(text) if !text.as_bytes().contains(&0) => [text.as_bytes(), b"\0"].concat(),
+            Value::Bytes(bytes) => bytes.clone(),
+            _ => return Err(invalid_value(selector, "expected UTF-8 text or bytes")),
+        }
+    } else if matches!(id, 0xc719 | 0xc71c | 0xc71d | 0xc7a7) {
+        match value {
+            Value::Text(text) => decode_hex(text)
+                .ok_or_else(|| invalid_value(selector, "expected even-length hex digits"))?,
+            Value::Bytes(bytes) => bytes.clone(),
+            _ => kind
+                .encode(value, tiff.order)
+                .ok_or_else(|| invalid_value(selector, "value does not fit the TIFF field type"))?,
+        }
     } else if matches!(id, 0x87af..=0x87b1)
         && let Value::Bytes(bytes) = value
     {
@@ -534,6 +549,10 @@ impl Plan<'_> {
             let entry = directory_mut(&mut tiff.root, group, order, false)?.entry(id)?;
             Some(if matches!(id, 0x9c9b..=0x9c9f) {
                 super::interpret::decode_utf16le_nul(&entry.data)
+            } else if matches!(id, 0xc6d2 | 0xc6d3) {
+                super::field::text(&entry.data)
+            } else if matches!(id, 0xc719 | 0xc71c | 0xc71d | 0xc7a7) {
+                entry.data.iter().map(|b| format!("{b:02x}")).collect()
             } else {
                 raw_text(&entry.kind.decode(&entry.data, order))
             })
@@ -903,6 +922,20 @@ fn invalid_value(tag: &TagSelector, reason: &'static str) -> Error {
         tag: tag.clone(),
         reason,
     }
+}
+
+fn decode_hex(text: &str) -> Option<Vec<u8>> {
+    let (pairs, rem) = text.as_bytes().as_chunks::<2>();
+    if !rem.is_empty() {
+        return None;
+    }
+    pairs
+        .iter()
+        .map(|pair| {
+            let pair = std::str::from_utf8(pair).ok()?;
+            u8::from_str_radix(pair, 16).ok()
+        })
+        .collect()
 }
 
 fn validate_value(

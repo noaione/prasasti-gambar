@@ -138,17 +138,51 @@ impl Kind {
             Value::List(_) => return None,
             item => std::slice::from_ref(item),
         };
+        let signed = |item: &Value| -> Option<i64> {
+            match item {
+                Value::Signed(value) => Some(*value),
+                Value::Unsigned(value) => i64::try_from(*value).ok(),
+                _ => None,
+            }
+        };
         let mut output = Vec::new();
         for item in items {
             match self {
                 Self::Byte => output.push(u8::try_from(item.as_u64()?).ok()?),
+                Self::SignedByte => output.push(i8::try_from(signed(item)?).ok()? as u8),
                 Self::Short => output.extend(order.put16(u16::try_from(item.as_u64()?).ok()?)),
+                Self::SignedShort => {
+                    output.extend(order.put16(i16::try_from(signed(item)?).ok()? as u16))
+                }
                 Self::Long => output.extend(order.put32(u32::try_from(item.as_u64()?).ok()?)),
+                Self::SignedLong => {
+                    output.extend(order.put32(i32::try_from(signed(item)?).ok()? as u32))
+                }
+                Self::Float => {
+                    let number = item.as_f64().filter(|number| number.is_finite())?;
+                    output.extend(order.put32((number as f32).to_bits()));
+                }
+                Self::Double => {
+                    let number = item.as_f64().filter(|number| number.is_finite())?;
+                    output.extend(order.put64(number.to_bits()));
+                }
                 Self::Rational | Self::SignedRational => {
                     let value = match item {
                         Value::Rational(value) if value.denominator > 0 => *value,
                         Value::Unsigned(value) => Rational::new(i64::try_from(*value).ok()?, 1),
                         Value::Signed(value) => Rational::new(*value, 1),
+                        Value::Float(number) if number.is_finite() => {
+                            let max = if matches!(self, Self::Rational) {
+                                if *number < 0.0 {
+                                    return None;
+                                }
+                                u32::MAX
+                            } else {
+                                i32::MAX as u32
+                            };
+                            let (numerator, denominator) = crate::number::rationalize(*number, max);
+                            Rational::new(numerator, denominator)
+                        }
                         _ => return None,
                     };
                     let pair = if matches!(self, Self::Rational) {
@@ -214,6 +248,13 @@ impl ByteOrder {
     }
 
     pub(crate) fn put32(self, value: u32) -> [u8; 4] {
+        match self {
+            Self::Little => value.to_le_bytes(),
+            Self::Big => value.to_be_bytes(),
+        }
+    }
+
+    pub(crate) fn put64(self, value: u64) -> [u8; 8] {
         match self {
             Self::Little => value.to_le_bytes(),
             Self::Big => value.to_be_bytes(),
