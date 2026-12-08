@@ -138,7 +138,7 @@ fn escape(text: &str) -> String {
 }
 
 /// The reference's `FormatXMPDate`.
-fn format_date(value: &str) -> Option<String> {
+pub(crate) fn format_date(value: &str) -> Option<String> {
     let bytes = value.as_bytes();
     let digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
     // `(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}:\d{2}(:\d{2}(\.\d*)?)?)(.*)`, unanchored

@@ -2690,3 +2690,106 @@ fn reads_lfr_alias_and_embedded_lytro_preview() {
         .unwrap();
     assert_eq!(image.binary_value().unwrap(), Some(preview.as_slice()));
 }
+
+#[test]
+fn reads_and_writes_extended_png_textual_dates_and_chunks() {
+    use prasasti_gambar::{EditOutcome, ReadOptions};
+
+    let chunk = |id: &[u8; 4], payload: &[u8]| -> Vec<u8> {
+        let mut body = id.to_vec();
+        body.extend_from_slice(payload);
+        let mut out = u32::try_from(payload.len()).unwrap().to_be_bytes().to_vec();
+        out.extend_from_slice(&body);
+        out.extend_from_slice(&crc32fast::hash(&body).to_be_bytes());
+        out
+    };
+
+    let image = include_bytes!("data/animated.png");
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::named("CreationTime"), "2020:01:02 03:04:05"),
+        Edit::set(
+            TagSelector::qualified(Group::Png, "CreateDate"),
+            "2020:01:02 03:04:05+02:00",
+        ),
+        Edit::set(
+            TagSelector::qualified(Group::Png, "ModDate"),
+            "2021:05:06 07:08:09Z",
+        ),
+        Edit::set(TagSelector::named("TimeStamp"), "2022:01:01 00:00:00"),
+    ]);
+    let mut out = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(image),
+        &mut out,
+        &plan,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(report.outcomes(), &[EditOutcome::Applied; 4]);
+    // Matches ExifTool 13.64 byte for byte.
+    assert_eq!(md5_hex(&out), "e61011d45baa6d4503fe27026fad5fb2");
+
+    let metadata = read_bytes(&out, &ReadOptions::default()).unwrap();
+    for (name, expected) in [
+        ("CreationTime", "2020:01:02 03:04:05"),
+        ("CreateDate", "2020:01:02 03:04:05+02:00"),
+        ("ModDate", "2021:05:06 07:08:09Z"),
+        ("TimeStamp", "2022:01:01 00:00:00"),
+    ] {
+        assert_eq!(
+            metadata
+                .get(&TagSelector::qualified(Group::Png, name))
+                .unwrap()
+                .display_value(),
+            expected
+        );
+    }
+
+    // Read RFC-1123 Creation Time, unknown tEXt keys, cICP, sCAL, sTER, and vpAg.
+    let iend = image.len() - 12;
+    let mut extended = image[..iend].to_vec();
+    extended.extend(chunk(b"cICP", &[9, 16, 9, 1]));
+    extended.extend(chunk(b"sCAL", b"\x010.001\x000.002"));
+    extended.extend(chunk(b"sTER", &[1]));
+    extended.extend(chunk(b"vpAg", &[0, 0, 0, 100, 0, 0, 0, 200, 1]));
+    extended.extend(chunk(
+        b"tEXt",
+        b"Creation Time\0Mon, 1 Jan 2018 12:10:22 EST",
+    ));
+    extended.extend(chunk(b"tEXt", b"foo bar\0hello world"));
+    extended.extend(&image[iend..]);
+
+    let meta = read_bytes(&extended, &ReadOptions::default()).unwrap();
+    for (name, expected) in [
+        ("ColorPrimaries", "BT.2020, BT.2100"),
+        ("TransferCharacteristics", "SMPTE ST 2084, ITU BT.2100 PQ"),
+        (
+            "MatrixCoefficients",
+            "BT.2020 non-constant luminance, BT.2100 YCbCr",
+        ),
+        ("VideoFullRangeFlag", "1"),
+        ("SubjectUnits", "meters"),
+        ("SubjectPixelWidth", "0.001"),
+        ("SubjectPixelHeight", "0.002"),
+        ("StereoMode", "Diverging-fuse Layout"),
+        ("VirtualImageWidth", "100"),
+        ("VirtualImageHeight", "200"),
+        ("VirtualPageUnits", "1"),
+        ("CreationTime", "2018:01:01 12:10:22-05:00"),
+        ("FooBar", "hello world"),
+    ] {
+        assert_eq!(
+            meta.get(&TagSelector::qualified(Group::Png, name))
+                .unwrap_or_else(|| panic!("{name}"))
+                .display_value(),
+            expected,
+            "{name}"
+        );
+    }
+    assert_eq!(
+        meta.get(&TagSelector::qualified(Group::Png, "ColorPrimaries"))
+            .unwrap()
+            .location(),
+        "PNG-cICP"
+    );
+}

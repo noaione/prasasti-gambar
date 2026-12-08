@@ -8,7 +8,7 @@ use std::ops::Range;
 use super::blocks::{self, Family, compress, decompress};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
-    WriteOptions, WriteReport, exif, photoshop, xmp,
+    WriteOptions, WriteReport, exif, icc, photoshop, xmp,
 };
 
 const PNG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
@@ -209,6 +209,7 @@ const TEXT_KEYS: &[(&str, &str)] = &[
     ("Author", "Author"),
     ("Description", "Description"),
     ("Copyright", "Copyright"),
+    ("Creation Time", "CreationTime"),
     ("Software", "Software"),
     ("Disclaimer", "Disclaimer"),
     ("Warning", "PNGWarning"),
@@ -223,7 +224,137 @@ const TEXT_KEYS: &[(&str, &str)] = &[
     ("URL", "URL"),
     ("parameters", "Parameters"),
     ("aesthetic_score", "AestheticScore"),
+    ("create-date", "CreateDate"),
+    ("modify-date", "ModDate"),
+    ("TimeStamp", "TimeStamp"),
 ];
+
+fn normalize_text_name(key: &[u8]) -> String {
+    let mut out = String::with_capacity(key.len());
+    let mut upper = true;
+    for ch in key.iter().copied().map(char::from) {
+        if ch.is_ascii_whitespace() {
+            upper = true;
+        } else if upper {
+            out.extend(ch.to_uppercase());
+            upper = false;
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn convert_png_date(raw: &str) -> Option<String> {
+    const MONTHS: [(&str, u8); 12] = [
+        ("jan", 1),
+        ("feb", 2),
+        ("mar", 3),
+        ("apr", 4),
+        ("may", 5),
+        ("jun", 6),
+        ("jul", 7),
+        ("aug", 8),
+        ("sep", 9),
+        ("oct", 10),
+        ("nov", 11),
+        ("dec", 12),
+    ];
+    const ZONES: [(&str, &str); 38] = [
+        ("UT", "+00:00"),
+        ("GMT", "+00:00"),
+        ("UTC", "+00:00"),
+        ("EST", "-05:00"),
+        ("EDT", "-04:00"),
+        ("CST", "-06:00"),
+        ("CDT", "-05:00"),
+        ("MST", "-07:00"),
+        ("MDT", "-06:00"),
+        ("PST", "-08:00"),
+        ("PDT", "-07:00"),
+        ("A", "-01:00"),
+        ("B", "-02:00"),
+        ("C", "-03:00"),
+        ("D", "-04:00"),
+        ("E", "-05:00"),
+        ("F", "-06:00"),
+        ("G", "-07:00"),
+        ("H", "-08:00"),
+        ("I", "-09:00"),
+        ("K", "-10:00"),
+        ("L", "-11:00"),
+        ("M", "-12:00"),
+        ("N", "+01:00"),
+        ("O", "+02:00"),
+        ("P", "+03:00"),
+        ("Q", "+04:00"),
+        ("R", "+05:00"),
+        ("S", "+06:00"),
+        ("T", "+07:00"),
+        ("U", "+08:00"),
+        ("V", "+09:00"),
+        ("W", "+10:00"),
+        ("X", "+11:00"),
+        ("Y", "+12:00"),
+        ("Z", "+00:00"),
+        ("GMT+0", "+00:00"),
+        ("UTC+0", "+00:00"),
+    ];
+    static DATE_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(
+            r"(?i)(\d+)\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*(\d+)\s+(\d+):(\d{2})(:\d{2})?\s*(\S*)",
+        )
+        .expect("valid PNG date regex")
+    });
+    let caps = DATE_RE.captures(raw)?;
+    let day: u32 = caps[1].parse().ok()?;
+    let month = MONTHS
+        .iter()
+        .find(|(name, _)| caps[2].eq_ignore_ascii_case(name))?
+        .1;
+    let mut year: u32 = caps[3].parse().ok()?;
+    if year < 100 {
+        year += if year > 70 { 1900 } else { 2000 };
+    }
+    let hour: u32 = caps[4].parse().ok()?;
+    let minute = &caps[5];
+    let second = caps.get(6).map_or(":00", |m| m.as_str());
+    let tz_raw = caps[7].trim();
+    let tz = if tz_raw.is_empty() {
+        String::new()
+    } else if let Some((_, offset)) = ZONES
+        .iter()
+        .find(|(name, _)| tz_raw.eq_ignore_ascii_case(name))
+    {
+        (*offset).to_owned()
+    } else if let Some((sign, rest)) = tz_raw
+        .strip_prefix('+')
+        .map(|r| ("+", r))
+        .or_else(|| tz_raw.strip_prefix('-').map(|r| ("-", r)))
+    {
+        let rest = rest.strip_suffix(':').unwrap_or(rest);
+        let digits: String = rest
+            .chars()
+            .filter(|c| c.is_ascii_digit() || *c == ':')
+            .collect();
+        let (hh, mm) = if let Some((h, m)) = digits.split_once(':') {
+            (h, m)
+        } else if digits.len() >= 3 {
+            (&digits[..digits.len() - 2], &digits[digits.len() - 2..])
+        } else {
+            return None;
+        };
+        if mm.len() != 2 || hh.is_empty() {
+            return None;
+        }
+        format!("{sign}{hh}:{mm}")
+    } else {
+        return None;
+    };
+    Some(format!(
+        "{year:04}:{month:02}:{day:02} {hour:02}:{minute}{second}{tz}"
+    ))
+}
 
 pub(crate) fn read(
     input: &mut (impl Read + Seek),
@@ -276,21 +407,38 @@ pub(crate) fn read(
                 && let Some(block) = raw_profile(&decoded)
             {
                 extract_profile(raw_kind, &block, at, &mut output, options);
-            } else if let Some((_, name)) = TEXT_KEYS
-                .iter()
-                .find(|(k, _)| key.eq_ignore_ascii_case(k.as_bytes()))
-            {
-                let value = if &chunk.id == b"iTXt" {
+            } else {
+                let raw_text = if &chunk.id == b"iTXt" {
                     String::from_utf8_lossy(&decoded).into_owned()
                 } else {
                     decoded.into_iter().map(char::from).collect()
                 };
-                let name = if lang.is_empty() {
-                    (*name).to_owned()
-                } else {
-                    format!("{name}-{lang}")
+                let (base, value) = match TEXT_KEYS
+                    .iter()
+                    .find(|(k, _)| key.eq_ignore_ascii_case(k.as_bytes()))
+                {
+                    Some((k, name)) => {
+                        let converted = if k.eq_ignore_ascii_case("Creation Time") {
+                            convert_png_date(&raw_text).unwrap_or(raw_text)
+                        } else if k.eq_ignore_ascii_case("create-date")
+                            || k.eq_ignore_ascii_case("modify-date")
+                        {
+                            xmp::convert_date(&raw_text, false).unwrap_or(raw_text)
+                        } else {
+                            raw_text
+                        };
+                        ((*name).to_owned(), converted)
+                    }
+                    None => (normalize_text_name(key), raw_text),
                 };
-                add_tag(&mut output, &name, value, None);
+                if !base.is_empty() {
+                    let name = if lang.is_empty() {
+                        base
+                    } else {
+                        format!("{base}-{lang}")
+                    };
+                    add_tag(&mut output, &name, value, None);
+                }
             }
             continue;
         }
@@ -307,7 +455,8 @@ pub(crate) fn read(
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 network_header(&chunk.id, &data, &mut output)?;
             }
-            b"IHDR" | b"bKGD" | b"acTL" | b"pHYs" | b"gAMA" | b"sRGB" | b"cHRM" | b"tIME" => {
+            b"IHDR" | b"bKGD" | b"acTL" | b"pHYs" | b"gAMA" | b"sRGB" | b"cHRM" | b"cICP"
+            | b"sCAL" | b"sTER" | b"vpAg" | b"tIME" => {
                 let data = blocks::bytes(input, chunk.data.clone(), &mut budget)?;
                 header_tags(&chunk.id, &data, &mut output)?;
             }
@@ -623,6 +772,66 @@ fn header_tags(id: &[u8; 4], data: &[u8], output: &mut Metadata) -> Result<(), E
                 );
             }
         }
+        (b"cICP", &[primaries, transfer, matrix, full_range]) => {
+            fn lookup(table: &[(u32, &'static str)], value: u8) -> Option<&'static str> {
+                table
+                    .iter()
+                    .find(|(id, _)| *id == u32::from(value))
+                    .map(|(_, label)| *label)
+            }
+            for (name, value, display) in [
+                (
+                    "ColorPrimaries",
+                    primaries,
+                    lookup(icc::PRIMARIES, primaries),
+                ),
+                (
+                    "TransferCharacteristics",
+                    transfer,
+                    lookup(icc::TRANSFER, transfer),
+                ),
+                ("MatrixCoefficients", matrix, lookup(icc::MATRIX, matrix)),
+                ("VideoFullRangeFlag", full_range, None),
+            ] {
+                add_tag(output, name, u32::from(value), display);
+                output.tags.last_mut().expect("PNG tag").location = Some("PNG-cICP".into());
+            }
+        }
+        (b"sCAL", [unit, rest @ ..]) => {
+            if let Some((width, height)) = split(rest) {
+                let unit_label = match *unit {
+                    1 => Some("meters"),
+                    2 => Some("radians"),
+                    _ => None,
+                };
+                add_tag(output, "SubjectUnits", u32::from(*unit), unit_label);
+                add_tag(
+                    output,
+                    "SubjectPixelWidth",
+                    width.iter().copied().map(char::from).collect::<String>(),
+                    None,
+                );
+                add_tag(
+                    output,
+                    "SubjectPixelHeight",
+                    height.iter().copied().map(char::from).collect::<String>(),
+                    None,
+                );
+            }
+        }
+        (b"sTER", &[mode]) => {
+            let display = match mode {
+                0 => Some("Cross-fuse Layout"),
+                1 => Some("Diverging-fuse Layout"),
+                _ => None,
+            };
+            add_tag(output, "StereoMode", u32::from(mode), display);
+        }
+        (b"vpAg", data) if data.len() == 9 => {
+            add_tag(output, "VirtualImageWidth", be32(data), None);
+            add_tag(output, "VirtualImageHeight", be32(&data[4..]), None);
+            add_tag(output, "VirtualPageUnits", u32::from(data[8]), None);
+        }
         (b"IHDR", _) => return Err(Error::InvalidContainer("invalid PNG image header")),
         _ => {}
     }
@@ -655,7 +864,7 @@ fn metadata_chunk(chunk: &Chunk, key: &[u8]) -> Option<Family> {
     }
 }
 
-fn encode_text(key: &[u8], value: Option<&String>) -> Result<Vec<u8>, Error> {
+fn encode_text(key: &[u8], value: Option<&str>) -> Result<Vec<u8>, Error> {
     let Some(value) = value else {
         return Ok(Vec::new());
     };
@@ -1118,7 +1327,8 @@ pub(crate) fn rewrite(
         .zip(&keys)
         .map(|(chunk, key)| metadata_chunk(chunk, key))
         .collect();
-    let mut text = std::collections::BTreeMap::new();
+    let mut text: std::collections::BTreeMap<&str, Option<String>> =
+        std::collections::BTreeMap::new();
     let mut native = NativeChunks::new();
     let mut requested_icc_name = None;
     let mut shared = Vec::new();
@@ -1215,7 +1425,14 @@ pub(crate) fn rewrite(
                 .iter()
                 .any(|stored| stored.eq_ignore_ascii_case(key.as_bytes()));
             let value = match edit {
-                Edit::Set(_, Value::Text(value)) if !value.contains('\0') => Some(value),
+                Edit::Set(_, Value::Text(value)) if !value.contains('\0') => {
+                    let stored = if *key == "create-date" || *key == "modify-date" {
+                        xmp::format_date(value).unwrap_or_else(|| value.clone())
+                    } else {
+                        value.clone()
+                    };
+                    Some(stored)
+                }
                 Edit::Set(..) => {
                     return Err(Error::InvalidValue {
                         tag: selector.clone(),
@@ -1447,11 +1664,11 @@ pub(crate) fn rewrite(
         for (index, stored) in keys.iter().enumerate() {
             if stored.eq_ignore_ascii_case(key.as_bytes()) {
                 found = true;
-                replacements[index] = Some(encode_text(stored, value)?);
+                replacements[index] = Some(encode_text(stored, value.as_deref())?);
             }
         }
-        if !found && value.is_some() {
-            added[first_data].push(encode_text(key.as_bytes(), value)?);
+        if !found && let Some(value) = value.as_deref() {
+            added[first_data].push(encode_text(key.as_bytes(), Some(value))?);
         }
     }
     if let Some(bytes) = time {

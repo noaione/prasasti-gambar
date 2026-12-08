@@ -15,7 +15,9 @@ use crate::{Group, Metadata, Tag, Value};
 
 use self::parse::{Event, Parser, Property};
 
-pub(crate) use write::{Carrier, apply, empty_in_place, empty_packet, shadows, writes};
+pub(crate) use write::{
+    Carrier, apply, empty_in_place, empty_packet, format_date, shadows, writes,
+};
 
 /// The `x:xmptk` value a rewrite writes.
 pub(crate) fn toolkit(options: &crate::WriteOptions) -> String {
