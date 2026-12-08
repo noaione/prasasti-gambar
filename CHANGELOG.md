@@ -6,6 +6,23 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Supports writing, editing, preserving, and removing Windows Explorer XP tags
+  (`XPTitle`, `XPComment`, `XPAuthor`, `XPKeywords`, `XPSubject`) as
+  little-endian UTF-16 (`UCS-2`) in `IFD0`.
+- Adds write support for missing EXIF, TIFF, DNG, CinemaDNG, depth, and JPEG
+  XL EXIF tags (including `ProcessingSoftware`, `DocumentName`,
+  `TimeZoneOffset`, `AmbientTemperature`..`CameraElevationAngle`, EXIF 2.32+
+  authorship tags such as `ImageTitle` and `Photographer`,
+  `IntergraphMatrix`, `PanasonicTitle`/`2`, hex-encoded raw digests,
+  `JXLDistance`/`JXLEffort`/`JXLDecodeSpeed`, and `OffsetSchema`) alongside
+  signed integer, `Float`, `Double`, and floating-point rational encoding.
+- Reads and writes PNG `CreationTime` (`Creation Time`), `CreateDate`
+  (`create-date`), `ModDate` (`modify-date`), and `TimeStamp` textual chunks,
+  exposes unrecognized PNG textual keywords, and parses `cICP`, `sCAL`,
+  `sTER`, and `vpAg` chunks.
+
 ## [0.0.1] - 2026-12-07
 
 ### Added
