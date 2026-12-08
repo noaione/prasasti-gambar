@@ -382,24 +382,27 @@ pub(super) fn convert(tag: &mut Tag, order: ByteOrder) -> Option<String> {
     warning
 }
 
+/// Decodes little-endian UTF-16 (`UCS-2`) bytes up to the first NUL unit.
+pub(super) fn decode_utf16le_nul(bytes: &[u8]) -> String {
+    char::decode_utf16(
+        bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .take_while(|unit| *unit != 0),
+    )
+    .map(|ch| ch.unwrap_or(char::REPLACEMENT_CHARACTER))
+    .collect()
+}
+
 /// The reference's value conversions for what the cases above leave as
 /// read, and its rule that undefined data is text unless the tag is binary.
 fn reference_values(tag: &mut Tag, id: u16, flags: u8) {
     let stored = tag.stored.as_deref().unwrap_or_default();
     let converted = match id {
         // Windows XP tags: UCS-2, little-endian, up to the first NUL
-        0x4747 | 0x9c9b..=0x9c9f => Some(Value::Text(
-            char::decode_utf16(
-                stored
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|pair| u16::from_le_bytes(*pair))
-                    .take_while(|unit| *unit != 0),
-            )
-            .map(|char| char.unwrap_or(char::REPLACEMENT_CHARACTER))
-            .collect(),
-        )),
+        0x4747 | 0x9c9b..=0x9c9f => Some(Value::Text(decode_utf16le_nul(stored))),
         0x9290..=0x9292 => Some(Value::Text(
             fix_utf8(stored).trim_end_matches(' ').to_owned(),
         )),

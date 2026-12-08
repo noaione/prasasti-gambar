@@ -284,7 +284,17 @@ fn set(
         return Ok(false);
     }
     let tiff = tiff.get_or_insert_with(|| fresh(options.new_exif_byte_order, density));
-    let bytes = if matches!(id, 0x87af..=0x87b1)
+    let bytes = if matches!(id, 0x9c9b..=0x9c9f) {
+        match value {
+            Value::Text(text) => text
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .flat_map(u16::to_le_bytes)
+                .collect(),
+            Value::Bytes(bytes) => bytes.clone(),
+            _ => return Err(invalid_value(selector, "expected text or UTF-16LE bytes")),
+        }
+    } else if matches!(id, 0x87af..=0x87b1)
         && let Value::Bytes(bytes) = value
     {
         let (data, source) = match (id, bytes.as_slice()) {
@@ -522,7 +532,11 @@ impl Plan<'_> {
         let existing = tiff.as_mut().and_then(|tiff| {
             let order = tiff.order;
             let entry = directory_mut(&mut tiff.root, group, order, false)?.entry(id)?;
-            Some(raw_text(&entry.kind.decode(&entry.data, order)))
+            Some(if matches!(id, 0x9c9b..=0x9c9f) {
+                super::interpret::decode_utf16le_nul(&entry.data)
+            } else {
+                raw_text(&entry.kind.decode(&entry.data, order))
+            })
         });
         // a value that is not there is never created by `-=` or a shift
         let Some(old) = existing else {

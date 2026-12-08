@@ -1557,3 +1557,97 @@ fn prefers_first_file_comment_over_later_com_segment() {
         ["Hi!", "later"]
     );
 }
+
+#[test]
+fn writes_and_removes_windows_xp_tags_like_reference() {
+    use md5::{Digest, Md5};
+
+    let image = include_bytes!("data/adobe-no-jfif.jpg");
+    let plan = EditPlan::from([
+        Edit::set(TagSelector::named("XPTitle"), "Héllo 世界"),
+        Edit::set(TagSelector::named("XPComment"), "Note"),
+        Edit::set(TagSelector::named("XPAuthor"), "Alice"),
+        Edit::set(TagSelector::named("XPKeywords"), "a;b"),
+        Edit::set(TagSelector::named("XPSubject"), ""),
+    ]);
+
+    for (order, digest) in [
+        (ByteOrder::Little, "f04378276bc762e048af090094e3eff8"),
+        (ByteOrder::Big, "013b7934a56aa615ebae75c9f8aac52f"),
+    ] {
+        let mut options = WriteOptions::default();
+        options.new_exif_byte_order = order;
+        let mut out = Vec::new();
+        let report = rewrite(&mut Cursor::new(image), &mut out, &plan, &options).unwrap();
+        assert_eq!(report.outcomes(), &[EditOutcome::Applied; 5]);
+        let actual: String = Md5::digest(&out)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(actual, digest);
+
+        let metadata = read_bytes(&out, &ReadOptions::default()).unwrap();
+        for (name, expected) in [
+            ("XPTitle", "Héllo 世界"),
+            ("XPComment", "Note"),
+            ("XPAuthor", "Alice"),
+            ("XPKeywords", "a;b"),
+            ("XPSubject", ""),
+        ] {
+            let tag = metadata
+                .get(&TagSelector::qualified(Group::Ifd0, name))
+                .unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(tag.display_value(), expected, "{name}");
+        }
+
+        // Edit::clear_except preserves raw UTF-16LE bytes through Edit::copy.
+        let mut kept = Vec::new();
+        let keep_plan = EditPlan::from([Edit::clear_except([TagSelector::named("XPTitle")])]);
+        rewrite(&mut Cursor::new(&out), &mut kept, &keep_plan, &options).unwrap();
+        let kept_meta = read_bytes(&kept, &ReadOptions::default()).unwrap();
+        assert_eq!(
+            kept_meta
+                .get(&TagSelector::qualified(Group::Ifd0, "XPTitle"))
+                .unwrap()
+                .display_value(),
+            "Héllo 世界"
+        );
+        assert!(kept_meta.get(&TagSelector::named("XPAuthor")).is_none());
+
+        // Edit::remove_items matches decoded UTF-16LE text, and Edit::remove deletes.
+        let mut trimmed = Vec::new();
+        let remove_plan = EditPlan::from([
+            Edit::remove_items(TagSelector::named("XPTitle"), "Nope"),
+            Edit::remove_items(TagSelector::named("XPComment"), "Note"),
+            Edit::remove(TagSelector::named("XPAuthor")),
+        ]);
+        let report = rewrite(&mut Cursor::new(&out), &mut trimmed, &remove_plan, &options).unwrap();
+        assert_eq!(
+            report.outcomes(),
+            &[
+                EditOutcome::Absent,
+                EditOutcome::Applied,
+                EditOutcome::Applied
+            ]
+        );
+        let trimmed_meta = read_bytes(&trimmed, &ReadOptions::default()).unwrap();
+        assert_eq!(
+            trimmed_meta
+                .get(&TagSelector::named("XPTitle"))
+                .unwrap()
+                .display_value(),
+            "Héllo 世界"
+        );
+        assert!(trimmed_meta.get(&TagSelector::named("XPComment")).is_none());
+        assert!(trimmed_meta.get(&TagSelector::named("XPAuthor")).is_none());
+    }
+
+    let invalid = EditPlan::from([Edit::set(TagSelector::named("XPTitle"), 42u32)]);
+    let err = rewrite(
+        &mut Cursor::new(image),
+        &mut Vec::new(),
+        &invalid,
+        &WriteOptions::default(),
+    );
+    assert!(matches!(err, Err(Error::InvalidValue { .. })));
+}
