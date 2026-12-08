@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet!
+
+## [0.0.2] - 2026-12-08
+
 ### Added
 
 - Supports writing, editing, preserving, and removing Windows Explorer XP tags
