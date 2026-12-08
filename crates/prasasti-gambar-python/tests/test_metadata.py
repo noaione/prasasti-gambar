@@ -655,3 +655,25 @@ def test_batch_workflows(tmp_path: Path) -> None:
     strips = prasasti_gambar.strip_batch([jpg_out, bmp_path, missing_path])
     assert [r.ok for r in strips] == [True, False, False]
     assert metadata.read_path(jpg_out).get("Artist") is None
+
+
+def test_writes_xp_and_extended_exif_tags() -> None:
+    edited = metadata.rewrite(
+        sample_jpeg(),
+        {
+            "XPTitle": "Manga Cover",
+            "XPAuthor": "著者",
+            "XPKeywords": "manga;cover",
+            "ProcessingSoftware": "nao-manga-rls",
+            "ImageTitle": "Volume 1",
+            "AmbientTemperature": 22.5,
+        },
+    )
+    assert edited.report.changed
+    read_back = metadata.read(edited.data)
+    assert read_back["IFD0:XPTitle"].display_value == "Manga Cover"
+    assert read_back["IFD0:XPAuthor"].display_value == "著者"
+    assert read_back["IFD0:XPKeywords"].display_value == "manga;cover"
+    assert read_back["IFD0:ProcessingSoftware"].display_value == "nao-manga-rls"
+    assert read_back["ExifIFD:ImageTitle"].display_value == "Volume 1"
+    assert read_back["ExifIFD:AmbientTemperature"].display_value == "22.5 C"
