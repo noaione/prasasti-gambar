@@ -809,6 +809,7 @@ pub(crate) fn convert_date(value: &str, unsure: bool) -> Option<String> {
 /// Parses an integer rational (`numerator/denominator`) without reducing it.
 fn parse_rational(value: &str) -> Option<crate::Rational> {
     let (numerator, denominator) = value.split_once('/')?;
+    let numerator = numerator.strip_prefix('+').unwrap_or(numerator);
     let integer = |text: &str| {
         let digits = text.strip_prefix('-').unwrap_or(text);
         (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -824,6 +825,7 @@ fn parse_rational(value: &str) -> Option<crate::Rational> {
 /// The reference's `ConvertRational`.
 fn convert_rational(value: &str) -> Option<Value> {
     let (numerator, denominator) = value.split_once('/')?;
+    let numerator = numerator.strip_prefix('+').unwrap_or(numerator);
     let integer = |text: &str| {
         let digits = text.strip_prefix('-').unwrap_or(text);
         (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -1812,6 +1814,8 @@ mod tests {
             Some("2008:10:20 19:54:15Z")
         );
         assert_eq!(convert_rational("1/4"), Some(Value::Float(0.25)));
+        assert_eq!(convert_rational("+1/4"), Some(Value::Float(0.25)));
+        assert_eq!(convert_rational("1/+4"), None);
         assert_eq!(convert_rational("1/0"), Some(Value::Text("inf".into())));
         assert_eq!(standard_lang("EN-us"), "en-US");
     }
