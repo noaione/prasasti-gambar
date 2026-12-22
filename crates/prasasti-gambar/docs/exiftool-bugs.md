@@ -25,7 +25,13 @@ modules change nothing below.
 | Fails with `XMP format error` when removing the data moves some extended XMP into the box | `-JPEGReconstructionData=` on a transcode of `t/images/ExtendedXMP.jpg` | One XMP packet with both parts |
 | Keeps `xmpNote:HasExtendedXMP` after moving the extension into the box | `-JPEGReconstructionData=` on a transcode of `t/images/Google.jpg` | No pointer to an extension that is gone |
 
-### behaviour we keep, but say out loud
+## offsets in the `EXIF` of a HEIC file, 13.70
+
+| what ExifTool does | how to reproduce | expected, and what we do |
+|---|---|---|
+| Counts the position of the `EXIF` item twice in offset tags such as `StripOffsets` and `PreviewJXLStart`, so they can point past the end of the file and `-PreviewJXL` fails with `Error reading PreviewJXL from file` | a HEIC made by `heif-enc` from a JPEG with a JPEG XL strip in IFD1 | The position of the data in the file, and the preview |
+
+## JPEG XL reconstruction data: behaviour we keep, but say out loud
 
 Removing `JPEGReconstructionData` leaves a plain JPEG XL file, which has no
 place for IPTC, comments, other APP segments or a trailer. ExifTool drops them

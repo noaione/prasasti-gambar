@@ -65,6 +65,9 @@ struct Directory<'a> {
     /// as a preview: its offset, size, offset tag and metadata name.
     preview: Option<(u64, usize, u16, &'static str)>,
     preview_data: Option<Cow<'a, [u8]>>,
+    /// The name of strips that hold a JPEG XL image (DNG 1.7): `EmbeddedJXL`
+    /// for the full image, else `PreviewJXL`.
+    jxl: Option<&'static str>,
     /// An uncompressed reduced-resolution image rebuilt as a TIFF file, and
     /// its name (ThumbnailTIFF or PreviewTIFF).
     rebuilt: Option<(&'static str, Vec<u8>)>,
@@ -82,18 +85,22 @@ impl<'a> Directory<'a> {
             thumbnail: None,
             preview: None,
             preview_data: None,
+            jxl: None,
             rebuilt: None,
             panasonic: false,
         }
     }
 
-    /// The reference's name for this directory's JPEG preview.
+    /// The reference's name for this directory's JPEG or JXL image.
     fn preview_name(&self) -> Option<&'static str> {
-        self.preview.map(|(_, _, _, name)| name)
+        self.jxl.or(self.preview.map(|(_, _, _, name)| name))
     }
 
     /// The offset and length tags of the preview.
     fn preview_tags(&self) -> Option<(u16, u16)> {
+        if self.jxl.is_some() {
+            return Some((0x0111, 0x0117));
+        }
         let (_, _, tag, _) = self.preview?;
         Some(if tag == 0x0111 {
             (0x0111, 0x0117)
@@ -613,6 +620,15 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                 Group::Ifd0 => matches!(self.tiff_type, Some("ARW" | "SR2")),
                 _ => false,
             };
+        // strips of JPEG XL data are named whatever the file type
+        let jxl =
+            (integer(0x0103) == Some(52546) && directory.entry(0x0111).is_some()).then(|| {
+                if integer(0x00fe) == Some(0) {
+                    "EmbeddedJXL"
+                } else {
+                    "PreviewJXL"
+                }
+            });
         let location = directory.location.as_deref();
         let pair = match (preview, self.tiff_type, group, location) {
             (true, _, _, Some("SubIFD2")) => Some((0x0111, 0x0117, "JpgFromRaw")),
@@ -626,12 +642,18 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
             }
             _ => pointer.then_some((0x0201, 0x0202, "PreviewImage")),
         };
+        // the reference extracts a JXL preview but not the full image
+        let pair = match jxl {
+            Some(name) => (name == "PreviewJXL").then_some((0x0111, 0x0117, name)),
+            None => pair,
+        };
         if let Some((start, length, name)) = pair
             && let (Some(offset), Some(size)) = (integer(start), integer(length))
             && let Ok(size) = usize::try_from(size)
         {
             directory.preview = Some((offset, size, start, name));
         }
+        directory.jxl = jxl;
 
         let next = if linked {
             self.link(&fields[head + width * count..])
@@ -1550,14 +1572,22 @@ fn collect_tags(
         && !image.is_empty()
         && &image[..] != b"none"
     {
-        let mut image = image.to_vec();
-        if image.get(1..4) == Some(&[0xd8, 0xff, 0xdb]) {
-            // the reference repairs a damaged first SOI byte
-            image[0] = 0xff;
+        if name == "PreviewJXL" && !is_jxl(image) {
+            output.diagnostics.push(crate::Diagnostic {
+                location: None,
+                offset: base,
+                message: "[minor] PreviewJXL is not a valid JXL image".into(),
+            });
+        } else {
+            let mut image = image.to_vec();
+            if image.get(1..4) == Some(&[0xd8, 0xff, 0xdb]) {
+                // the reference repairs a damaged first SOI byte
+                image[0] = 0xff;
+            }
+            let mut tag = Tag::new(directory.group, name, Value::Bytes(image));
+            tag.location = directory.location.clone();
+            output.tags.push(tag);
         }
-        let mut tag = Tag::new(directory.group, name, Value::Bytes(image));
-        tag.location = directory.location.clone();
-        output.tags.push(tag);
     }
     if let Some((name, image)) = &directory.rebuilt {
         let mut tag = Tag::new(directory.group, *name, Value::Bytes(image.clone()));
@@ -1586,6 +1616,12 @@ fn collect_tags(
             (embedded, nested),
         );
     }
+}
+
+/// A bare codestream or a JXL container.
+fn is_jxl(data: &[u8]) -> bool {
+    data.starts_with(b"\xff\x0a")
+        || data.starts_with(b"\0\0\0\x0cJXL \r\n") && data.get(16..24) == Some(b"ftypjxl ")
 }
 
 /// The metadata of a JPEG preview inside a RAW file at `offset`, or None

@@ -432,10 +432,13 @@ pub(crate) fn read(
             } else if family == Family::Exif && !jxl {
                 let start = output.tags.len();
                 family.extract(&data, at, &mut output, options);
-                if let Some(relative) = output.tags[start..]
-                    .iter_mut()
-                    .find(|tag| tag.group == Group::Ifd0 && tag.name() == "StripOffsets")
-                {
+                if let Some(relative) = output.tags[start..].iter_mut().find(|tag| {
+                    tag.group == Group::Ifd0
+                        && matches!(
+                            tag.name(),
+                            "StripOffsets" | "PreviewJXLStart" | "EmbeddedJXLStart"
+                        )
+                }) {
                     relative.converted = relative
                         .raw_value()
                         .as_u64()

@@ -9,6 +9,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Reads Hasselblad maker notes.
+- Reads JPEG XL images stored in TIFF and DNG strips, also inside `EXIF`
+  blocks: `PreviewJXLStart`, `PreviewJXLLength` and the `PreviewJXL` image, or
+  `EmbeddedJXLStart` and `EmbeddedJXLLength` for the full image. These strips
+  were called `StripOffsets` and `StripByteCounts` before.
 - Reads and writes JPEG XL files made from a JPEG (with a `jbrd` box) as
   ExifTool 13.70 does: the JPEG's comments, IPTC, extended XMP and trailers are
   read, edits keep the original JPEG rebuildable, and
