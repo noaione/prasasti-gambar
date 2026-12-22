@@ -96,18 +96,25 @@ impl Exif<'_> {
     /// Edit metadata blocks in the existing directories below IFD0.
     pub(crate) fn edit_nested_tiff_blocks(
         &mut self,
-        mut edit: impl FnMut(u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
+        mut edit: impl FnMut(&str, u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
     ) -> Result<bool, Error> {
+        fn name<'a>(directory: &'a Directory<'_>) -> &'a str {
+            let group = directory.group.name();
+            directory.location.as_deref().unwrap_or(group)
+        }
+
+        /// `path` names the directory as the reference's warnings do.
         fn visit(
             directory: &mut Directory<'_>,
+            path: &str,
             root: bool,
             changed: &mut bool,
-            edit: &mut impl FnMut(u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
+            edit: &mut impl FnMut(&str, u16, Kind, &[u8]) -> Result<Option<(Kind, Vec<u8>)>, Error>,
         ) -> Result<(), Error> {
             for mut entry in std::mem::take(&mut directory.entries) {
                 if !root
                     && matches!(entry.id, 0x02bc | 0x83bb | 0x8649 | 0x8773)
-                    && let Some((kind, data)) = edit(entry.id, entry.kind, &entry.data)?
+                    && let Some((kind, data)) = edit(path, entry.id, entry.kind, &entry.data)?
                 {
                     *changed = true;
                     if !data.is_empty() {
@@ -116,22 +123,27 @@ impl Exif<'_> {
                     continue;
                 }
                 if let Some(child) = &mut entry.child {
-                    visit(child, false, changed, edit)?;
+                    let path = format!("{path}-{}", name(child));
+                    visit(child, &path, false, changed, edit)?;
                 }
                 for (_, child) in &mut entry.sub_ifds {
-                    visit(child, false, changed, edit)?;
+                    let path = format!("{path}-{}", name(child));
+                    visit(child, &path, false, changed, edit)?;
                 }
                 directory.entries.push(entry);
             }
             if let Some(next) = &mut directory.next {
-                visit(next, false, changed, edit)?;
+                // the next IFD takes the place of this one in the path
+                let parent = path.rfind('-').map_or("", |at| &path[..=at]);
+                let path = format!("{parent}{}", name(next));
+                visit(next, &path, false, changed, edit)?;
             }
             Ok(())
         }
 
         let mut changed = false;
         if self.has_nested_tiff_blocks() {
-            visit(&mut self.root, true, &mut changed, &mut edit)?;
+            visit(&mut self.root, "IFD0", true, &mut changed, &mut edit)?;
         }
         Ok(changed)
     }

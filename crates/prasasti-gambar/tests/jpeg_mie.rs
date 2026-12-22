@@ -310,7 +310,28 @@ fn writes_mie_tags_in_stacked_documents_like_the_reference() {
     let (out, report) = write("mie-stacked.jpg", &combined()).unwrap();
     assert_eq!(out, data("mie-stacked-edited.jpg"));
     assert_eq!(report.outcomes(), outcomes("110111100111"));
-    assert!(report.warnings().is_empty());
+    // the XMP of the trailer is not at its standard place, so it is left alone
+    assert_eq!(
+        report.warnings(),
+        ["Not editing non-standard XMP at JPEG-Trailer-MIE-XMP"]
+    );
+}
+
+#[test]
+fn leaves_xmp_in_a_trailer_alone() {
+    let plan = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Xmp, "Format"),
+        "image/png",
+    )]);
+    let (out, report) = write("mie-stacked.jpg", &plan).unwrap();
+    // the file gets its own XMP, the trailer keeps the old value
+    let count = |needle: &[u8]| out.windows(needle.len()).filter(|w| *w == needle).count();
+    assert_eq!(count(b"<dc:format>image/png</dc:format>"), 1);
+    assert_eq!(count(b"<dc:format>image/jpeg</dc:format>"), 1);
+    assert_eq!(
+        report.warnings(),
+        ["Not editing non-standard XMP at JPEG-Trailer-MIE-XMP"]
+    );
 }
 
 #[test]

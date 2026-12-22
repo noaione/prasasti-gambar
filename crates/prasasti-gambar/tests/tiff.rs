@@ -156,7 +156,7 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
         (
             original,
             Edit::set(TagSelector::named("Title"), "Updated"),
-            "269db004410c463b66d7e14eb53d31fa",
+            "8b2f5cc457da316604764e51defe11d2",
         ),
         (
             original,
@@ -166,12 +166,12 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
         (
             original,
             Edit::remove(title),
-            "06614d73c13cc1970087e6cf1d2563f8",
+            "60a78d9a83e0f2938d2209902a187d84",
         ),
         (
             original,
             Edit::set(TagSelector::qualified(Group::Xmp, "Description"), "Added"),
-            "330d0ba05036546a1632d09a064af339",
+            "d9adc56b2e87b1f56bbbbafeb54afb2d",
         ),
         (
             original,
@@ -181,7 +181,7 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
         (
             xml,
             Edit::set(TagSelector::named("Title"), "Updated"),
-            "269db004410c463b66d7e14eb53d31fa",
+            "d65cba6e7fb9d9cca72ca8cfe2674fa7",
         ),
     ] {
         let mut out = Vec::new();
@@ -279,7 +279,7 @@ fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    assert_eq!(actual, "98f9f9cb50093801c402eb2f43b5d0bb");
+    assert_eq!(actual, "6a7c68243b8c3f06325c596c47c861af");
 }
 
 #[test]
@@ -648,12 +648,18 @@ fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     let mut output = Vec::new();
     let report = rewrite(&mut Cursor::new(source), &mut output, &edits, &options).unwrap();
-    assert_eq!(report.warnings(), ["[minor] Adjusted AFCP offsets by 1041"]);
+    assert_eq!(
+        report.warnings(),
+        [
+            "Not editing non-standard XMP at TIFF-IFD1-XMP",
+            "[minor] Adjusted AFCP offsets by 1041"
+        ]
+    );
     let digest: String = Md5::digest(&output)
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    assert_eq!(digest, "ba55f6bac89beeb1ed29050fb355b75f");
+    assert_eq!(digest, "0b43ecf567a62f4d5cabaf4d663d3d3c");
 
     let info = read_bytes(&output, &ReadOptions::default()).unwrap();
     assert!(info.diagnostics().is_empty());
@@ -668,7 +674,7 @@ fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
         info.select(&title)
             .map(|tag| tag.display_value())
             .collect::<Vec<_>>(),
-        ["Updated"; 2]
+        ["Updated", "Page Two"]
     );
     let caption = TagSelector::qualified(Group::Iptc, "Caption-Abstract");
     assert_eq!(
@@ -913,13 +919,13 @@ fn creates_ifd0_blocks_from_ifd1_and_routes_unqualified_artist() {
             Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Edited"),
         ],
     );
-    assert_eq!(md5_hex(&out_both), "4acc0a180728bcc52edb3e24f2a06cc6");
+    assert_eq!(md5_hex(&out_both), "b4fd7a34eea081a461dd1e114b315430");
 
     let out_artist = edited_with_toolkit(
         &source,
         [Edit::set(TagSelector::named("Artist"), "NewArtist")],
     );
-    assert_eq!(md5_hex(&out_artist), "88f32a9703f5bc283e50338042f44453");
+    assert_eq!(md5_hex(&out_artist), "8b27fc9231bcac4d3a579e358dbab827");
     let reread = read_bytes(&out_artist, &ReadOptions::default()).unwrap();
     assert!(
         reread
@@ -1172,7 +1178,7 @@ fn preserves_three_pages_and_nested_subifds_with_numbered_iptc_and_xmp() {
             Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "Edited"),
         ],
     );
-    assert_eq!(md5_hex(&out), "f4464ca224f8d7789cccc875ebf8c3ce");
+    assert_eq!(md5_hex(&out), "5b132ef6ceb0d89837bc53bd3fdce4a6");
 }
 
 #[test]
@@ -1335,7 +1341,7 @@ fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
             Edit::set(TagSelector::qualified(Group::Iptc, "Keywords"), "edited"),
         ],
     );
-    assert_eq!(md5_hex(&out), "c04319d8234469c43f2403d5f764929e");
+    assert_eq!(md5_hex(&out), "1880f77c6ed8cd2e89c51957117aac16");
 }
 
 #[test]

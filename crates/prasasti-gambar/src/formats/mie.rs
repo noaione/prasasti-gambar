@@ -1384,6 +1384,7 @@ pub(crate) fn rewrite(
         xmp: &xmp_edits,
         xmp_edit_only: &xmp_edit_only,
         toolkit: &toolkit,
+        trailing: None,
     };
     let mut report = crate::WriteReport {
         outcomes: vec![EditOutcome::Absent; edits.len()],

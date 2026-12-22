@@ -840,6 +840,7 @@ pub(crate) fn rewrite(
             xmp: &xmp_edits,
             xmp_edit_only: &xmp_edit_only,
             toolkit: &toolkit,
+            trailing: Some("PSD"),
         }),
         mie: &mie_plan,
         soft: &soft_plan,

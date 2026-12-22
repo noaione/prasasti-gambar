@@ -21,6 +21,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Follows ExifTool 13.70 (was 13.64).
+- Writes no longer add or change XMP at a non-standard place: inside a MIE
+  trailer on JPEG, TIFF or PSD files, or in a TIFF directory other than `IFD0`.
+  A warning says it was left alone.
 - Sony's `Shutter` maker-note tag is now `ShutterType`.
 
 ## [0.0.2] - 2026-12-08

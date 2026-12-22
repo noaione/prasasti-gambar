@@ -25,6 +25,9 @@ pub(in crate::formats) struct MetaEdits<'a> {
     pub xmp: &'a [&'a Edit],
     pub xmp_edit_only: &'a [bool],
     pub toolkit: &'a str,
+    /// The file type the MIE document trails, `None` for a MIE file. XMP is
+    /// not at its standard place in a trailer, so the reference leaves it.
+    pub trailing: Option<&'static str>,
 }
 
 #[derive(Clone)]
@@ -772,6 +775,12 @@ impl Writer<'_, '_> {
                 None => kept(),
             },
             (b"XMP", Some(meta)) if !meta.xmp.is_empty() => {
+                if let Some(host) = meta.trailing {
+                    self.warn(format!(
+                        "Not editing non-standard XMP at {host}-Trailer-MIE-XMP"
+                    ));
+                    return Ok(old.map(<[u8]>::to_vec));
+                }
                 let carrier = if compact {
                     xmp::Carrier::ReadOnly
                 } else {

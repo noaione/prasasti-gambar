@@ -652,31 +652,19 @@ fn rewrite_source(
     {
         false
     } else {
-        tiff.edit_nested_tiff_blocks(|id, kind, contents| match id {
-            0x02bc if clear_pos.is_some() && !keep_xmp && xmp_selected.is_empty() => {
+        tiff.edit_nested_tiff_blocks(|path, id, kind, contents| match id {
+            0x02bc if clear_pos.is_some() && !keep_xmp => {
                 nested_cleared = true;
                 Ok(Some((kind, Vec::new())))
             }
+            // only IFD0 is a standard place for XMP, and the reference edits
+            // no other
             0x02bc if !xmp_selected.is_empty() => {
-                if clear_pos.is_some() && !keep_xmp {
-                    nested_cleared = true;
+                let warning = format!("Not editing non-standard XMP at TIFF-{path}-XMP");
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
                 }
-                let (packet, applied) = xmp::apply(
-                    if clear_pos.is_some() && !keep_xmp {
-                        None
-                    } else {
-                        Some(contents)
-                    },
-                    &xmp_selected,
-                    &xmp_edit_only,
-                    &toolkit,
-                    xmp::Carrier::Tiff,
-                    &mut warnings,
-                )?;
-                save_outcomes(&mut outcomes, &xmp_edits, applied);
-                Ok(packet
-                    .map(|packet| (exif::Kind::Byte, packet.packet))
-                    .or_else(|| (clear_pos.is_some() && !keep_xmp).then(|| (kind, Vec::new()))))
+                Ok(None)
             }
             0x83bb if clear_pos.is_some() && !keep_iptc && iptc_selected.is_empty() => {
                 nested_cleared = true;
@@ -887,6 +875,7 @@ fn rewrite_source(
             xmp: &xmp_selected,
             xmp_edit_only: &xmp_edit_only,
             toolkit: &toolkit,
+            trailing: Some("TIFF"),
         }),
         mie: &mie_plan,
         soft: &soft_plan,
