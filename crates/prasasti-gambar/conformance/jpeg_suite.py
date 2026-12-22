@@ -4006,7 +4006,7 @@ def brotli_cases() -> list[Scenario]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.64")
+    parser = argparse.ArgumentParser(description="Compare the native JPEG/EXIF slice with ExifTool 13.70")
     name = "jpeg_conformance.exe" if os.name == "nt" else "jpeg_conformance"
     parser.add_argument("--adapter", type=Path, default=REPO / "target/debug/examples" / name)
     parser.add_argument("--reference", type=Path, default=REFERENCE)

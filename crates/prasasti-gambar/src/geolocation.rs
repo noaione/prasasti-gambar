@@ -570,14 +570,14 @@ mod tests {
     #[test]
     fn matches_reference_geolocation_database_when_present() {
         let db_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../sandbox/exiftool-13.64/lib/Image/ExifTool/Geolocation.dat");
+            .join("../../sandbox/exiftool-13.70/lib/Image/ExifTool/Geolocation.dat");
         if !db_path.is_file() {
             return;
         }
         let gps_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+            .join("../../sandbox/exiftool-13.70/t/images/GPS.jpg");
         let google_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../sandbox/exiftool-13.64/t/images/Google.jpg");
+            .join("../../sandbox/exiftool-13.70/t/images/Google.jpg");
 
         let options = crate::ReadOptions {
             geolocation_database: Some(db_path),

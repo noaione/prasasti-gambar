@@ -1,4 +1,4 @@
-// Generated from ExifTool 13.64 by tools/gen_mrc.pl.
+// Generated from ExifTool 13.70 by tools/gen_mrc.pl.
 
 use super::{Field, Kind};
 

@@ -19,7 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 CRATE = ROOT / "crates/prasasti-gambar"
-EXIFTOOL = ROOT / "sandbox/exiftool-13.64/lib"
+EXIFTOOL = ROOT / "sandbox/exiftool-13.70/lib"
 OUTPUT = CRATE / "src/xmp/catalog.rs"
 TAG_LOOKUP = EXIFTOOL / "Image/ExifTool/TagLookup.pm"
 
@@ -238,7 +238,7 @@ def main() -> None:
         )
 
     out = [
-        "//! XMP namespaces and tags as ExifTool 13.64 defines them, with structure",
+        "//! XMP namespaces and tags as ExifTool 13.70 defines them, with structure",
         "//! fields flattened. Generated from its tag tables; data only.",
         "",
         "use super::{Convert::*, Entry, Kind::*, List::*, Print::*};",

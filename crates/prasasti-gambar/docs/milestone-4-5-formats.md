@@ -1,6 +1,6 @@
 # milestone 4 and 5 format inventory
 
-This document lists all ExifTool 13.64 extensions assigned to [milestone 4](README.md#milestones) (remaining writable and creatable non-camera formats) and [milestone 5](README.md#milestones) (remaining readable formats), drawn from the pinned [extension baseline](exiftool-13.64-formats.tsv) (`334` extensions total).
+This document lists all ExifTool 13.70 extensions assigned to [milestone 4](README.md#milestones) (remaining writable and creatable non-camera formats) and [milestone 5](README.md#milestones) (remaining readable formats), drawn from the pinned [extension baseline](exiftool-13.70-formats.tsv) (`334` extensions total).
 
 Non-image, text-only/markup document, and ZIP-dependent formats remain in the tables below so no baseline format is silently dropped; each row carries an explicit `applicable` or `not applicable` status.
 
@@ -12,10 +12,10 @@ Non-image, text-only/markup document, and ZIP-dependent formats remain in the ta
 | [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 45 | 1 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; `EIP` requires ZIP so it is `not applicable`). |
 | Milestone 4 (writable / creatable) | 43 | 20 | 23 | Non-camera write/create formats: Adobe PDF/PS/EPS/PSD/InDesign, standalone MIE, vendor XMP sidecars (`NKSC`, `NXD`), and ISO BMFF / QuickTime tracks (`MSF3` + video/audio variants). |
 | Milestone 5 (readable only) | 162 | 15 | 147 | Medical/scientific imaging, ITC/PFM2, and photo-editor sidecars; ZIP packages (`36`), non-image text/markup/PalmDB docs (`12`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |
-| **Total ExifTool 13.64 baseline** | **334** | **163** | **171** | Covers all `334` rows in [exiftool-13.64-formats.tsv](exiftool-13.64-formats.tsv) (`35` applicable and `170` not applicable inside milestones 4–5). |
+| **Total ExifTool 13.70 baseline** | **334** | **163** | **171** | Covers all `334` rows in [exiftool-13.70-formats.tsv](exiftool-13.70-formats.tsv) (`35` applicable and `170` not applicable inside milestones 4–5). |
 
 > [!NOTE]
-> A handful of read-only inputs exercised by ExifTool's test fixtures are recognized by content rather than a dedicated entry in `exiftool-13.64-formats.tsv`: generic `XML` is already read by `src/formats/sidecar.rs` (milestone 2), while non-image telemetry/executables (`GPX`, `KML`, `IGC`, `LOG`, `ELF`, `Mach-O`) fall under milestone 5 (`not applicable`).
+> A handful of read-only inputs exercised by ExifTool's test fixtures are recognized by content rather than a dedicated entry in `exiftool-13.70-formats.tsv`: generic `XML` is already read by `src/formats/sidecar.rs` (milestone 2), while non-image telemetry/executables (`GPX`, `KML`, `IGC`, `LOG`, `ELF`, `Mach-O`) fall under milestone 5 (`not applicable`).
 
 ## applicability rules
 

@@ -1,6 +1,6 @@
 #!/usr/bin/perl
-# Run with the pinned ExifTool 13.64 lib directory on Perl's @INC.
-# perl -Isandbox/exiftool-13.64/lib crates/prasasti-gambar/tools/gen_dicom.pl > crates/prasasti-gambar/src/formats/dicom/catalog.rs
+# Run with the pinned ExifTool 13.70 lib directory on Perl's @INC.
+# perl -Isandbox/exiftool-13.70/lib crates/prasasti-gambar/tools/gen_dicom.pl > crates/prasasti-gambar/src/formats/dicom/catalog.rs
 use strict;
 use warnings;
 use Image::ExifTool::DICOM;
@@ -23,7 +23,7 @@ sub info {
     return sprintf '(b%s, %s, %s)', quote($vr), quote($name), $binary ? 'true' : 'false';
 }
 
-print "// Generated from the ExifTool 13.64 DICOM tables by tools/gen_dicom.pl.\n\n";
+print "// Generated from the ExifTool 13.70 DICOM tables by tools/gen_dicom.pl.\n\n";
 print "pub(super) type TagInfo = (&'static [u8; 2], &'static str, bool);\n\n";
 print "#[rustfmt::skip]\n";
 

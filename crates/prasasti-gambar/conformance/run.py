@@ -175,7 +175,7 @@ def uncovered(cases: list[Case], records: Sequence[dict[str, object]]) -> dict[s
         for case, record in zip(cases, records, strict=True)
         if record["status"] == "captured" and case["expected"] in POSITIVE_OUTCOMES
     }
-    formats = tsv("exiftool-13.64-formats.tsv")
+    formats = tsv("exiftool-13.70-formats.tsv")
     return {
         operation: [
             row["extension"]
@@ -294,7 +294,7 @@ def main() -> int:
             return compare(options.reference, options.candidate)
         oracle = Oracle(options.reference)
         if options.command == "inventory":
-            build_inventory(oracle, options.output, tsv("exiftool-13.64-formats.tsv"))
+            build_inventory(oracle, options.output, tsv("exiftool-13.70-formats.tsv"))
             print(f"Inventory written to {options.output}")
             return 0
         output = options.output or RESULTS / f"{options.suite}.json"

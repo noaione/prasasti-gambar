@@ -6,7 +6,7 @@ use prasasti_gambar::{Group, ReadOptions, TagSelector, read_bytes, read_path};
 
 #[test]
 fn path_reads_include_opt_in_filesystem_tags() {
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     let folder = std::env::temp_dir().join(format!("prasasti-gambar-stat-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("sample.jpg");
@@ -91,7 +91,7 @@ fn mixes_permissions_with_embedded_edits_in_one_staged_update() {
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join("source.jpg");
     let dest = folder.join("output.jpg");
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     fs::write(&path, jpeg).unwrap();
     let permissions = TagSelector::qualified(Group::System, "FilePermissions");
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
@@ -211,7 +211,7 @@ fn backup_and_destination_policies_enforce_safety() {
     let folder = temp_test_dir("policies");
     let src = folder.join("photo.jpg");
     let backup = folder.join("photo.jpg_original");
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     fs::write(&src, jpeg).unwrap();
 
     // Pseudo-only edits in place leave contents alone, so no _original backup is created.
@@ -313,7 +313,7 @@ fn symlink_policy_follows_or_refuses_symlinks() {
     let real = folder.join("real.jpg");
     let link = folder.join("link.jpg");
     let out = folder.join("out.jpg");
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     fs::write(&real, jpeg).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
 
@@ -368,7 +368,7 @@ fn batch_read_and_rewrite_isolate_failures() {
     let missing = folder.join("missing.jpg");
     fs::write(
         &jpg,
-        include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg"),
+        include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg"),
     )
     .unwrap();
     fs::write(&bmp, minimal_bmp()).unwrap();

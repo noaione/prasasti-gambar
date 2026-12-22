@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main() -> None:
     root = Path(sys.argv[1])
-    print("// Generated from ExifTool 13.64 by tools/gen_imaging_names.py.")
+    print("// Generated from ExifTool 13.70 by tools/gen_imaging_names.py.")
     for kind, module in (("CZI", "ZISRAW"), ("LIF", "LIF")):
         source = (root / f"{module}.pm").read_text()
         body = source.split("sub ShortenTagNames", 1)[1].split("return $_;", 1)[0]

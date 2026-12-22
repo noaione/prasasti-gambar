@@ -1,6 +1,6 @@
 extension	read	write	create	detection_candidates
 360	1	1	0	MOV
-3FR	1	0	0	TIFF
+3FR	1	1	0	TIFF
 3G2	1	1	0	MOV
 3GP	1	1	0	MOV
 3GP2	1	1	0	MOV

@@ -14,6 +14,7 @@ mod detect;
 pub(crate) mod flir;
 mod fujifilm;
 mod ge;
+mod hasselblad;
 mod jvc;
 mod kodak;
 mod layout;

@@ -2,9 +2,9 @@
 
 ## reference
 
-Use ExifTool 13.64 from the repository root at
-`sandbox/exiftool-13.64/exiftool`. It corresponds to [upstream revision
-`3d7a0538324e9b04aa8930201b007009491321d2`](https://github.com/exiftool/exiftool/tree/3d7a0538324e9b04aa8930201b007009491321d2).
+Use ExifTool 13.70 from the repository root at
+`sandbox/exiftool-13.70/exiftool`. It corresponds to [upstream revision
+`a990b69be950be44677e70a216420584e1d13685`](https://github.com/exiftool/exiftool/tree/a990b69be950be44677e70a216420584e1d13685).
 Check `-ver` before each run. Set `LC_ALL=C` and `TZ=UTC`, replace
 user configuration with `-config` as the first CLI option (the harness passes
 [toolkit.config](../conformance/toolkit.config), which makes the reference name
@@ -12,7 +12,7 @@ user configuration with `-config` as the first CLI option (the harness passes
 OS, Perl version, optional modules, and reference data. Extraction modes that
 depend on optional resources get their own profiles and fixtures.
 
-The [extension baseline](exiftool-13.64-formats.tsv) comes from
+The [extension baseline](exiftool-13.70-formats.tsv) comes from
 `Image::ExifTool::GetFileType`, `CanWrite`, and `CanCreate`. The read and write
 columns were checked against `-listf` and `-listwf`. Detection candidates are
 extension-based hints from the API. Record detected formats from real inputs
@@ -24,7 +24,7 @@ exceptions from the API documentation and upstream tests.
 
 Run from the workspace root with Python 3.12 or newer and Perl. The reference
 path is a full ExifTool distribution with its `lib`, `t` and `html` directories.
-Use `--reference` to supply another path to version 13.64. The commands write
+Use `--reference` to supply another path to version 13.70. The commands write
 generated files under the ignored `sandbox/prasasti-gambar-conformance` directory.
 
 ```sh
@@ -195,7 +195,7 @@ or `--adapter` for a non-default Cargo target directory.
 
 | Set | Location | Scope |
 | --- | --- | --- |
-| Reference fixtures | `sandbox/exiftool-13.64/t/images` | 195 bundled fixture files pinned in the [upstream fixture manifest](upstream-fixtures.tsv). The accompanying 115 Perl test scripts and their expected outputs supply read, edit and create scenarios. Carry applicable scenarios into the differential suite. |
+| Reference fixtures | `sandbox/exiftool-13.70/t/images` | 201 bundled fixture files pinned in the [upstream fixture manifest](upstream-fixtures.tsv). The accompanying 117 Perl test scripts and their expected outputs supply read, edit and create scenarios. Carry applicable scenarios into the differential suite. |
 | MakerNote JPEGs | `sandbox/exiftool-raw-collection/makernotes-jpeg` | All 109 archives from the [ExifTool sample page](https://exiftool.org/sample_images.html) are saved in `makernotes-archives` and pinned in [the archive manifest](makernotes-archives.tsv). They hold 7,119 files named `.jpg`. ExifTool identifies 7,118 replacement JPEGs with original camera metadata and reports one empty `FujiFilmISPro.jpg`. Keep that file as a negative case. |
 | Native camera RAW | `sandbox/exiftool-raw-collection/native-raw` | 34 files from the [PIXLS.US RAW collection](https://raw.pixls.us/) selected from rows marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). [The RAW manifest](native-raw.tsv) records the source, published SHA-256, byte count, model, variant and ExifTool's detected type. It includes CR2/sRAW, CR3/CRAW, RAF variants, proprietary RAW and DNG. The `3978.dng` entry is identified as JPEG and exercises extension/signature disagreement. |
 
@@ -277,10 +277,10 @@ and SHA-256.
 
 ```sh
 export LC_ALL=C TZ=UTC
-oracle=./sandbox/exiftool-13.64/exiftool
+oracle=./sandbox/exiftool-13.70/exiftool
 "$oracle" -config '' -ver
 "$oracle" -config '' -j -a -G0:1:2:3:4:5:6:7:8:9 -s -struct \
-  -api StructFormat=JSONQ -n sandbox/exiftool-13.64/t/images/Canon.jpg
+  -api StructFormat=JSONQ -n sandbox/exiftool-13.70/t/images/Canon.jpg
 ```
 
 Normalize declared environmental fields, such as source path, access time or

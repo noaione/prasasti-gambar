@@ -341,7 +341,7 @@ mod tests {
     /// A VRD record as the reference's WrapDR4 makes one, around the DR4
     /// sample, with an IHL block after it.
     fn wrapped_dr4(ihl_signature: &[u8; 30]) -> Vec<u8> {
-        let dr4 = include_bytes!("../../../../../sandbox/exiftool-13.64/t/images/CanonVRD.dr4");
+        let dr4 = include_bytes!("../../../../../sandbox/exiftool-13.70/t/images/CanonVRD.dr4");
         let size = |n: usize| u32::try_from(n).unwrap().to_be_bytes();
         let mut body = vec![0xff, 0xff, 0, 0xf7];
         body.extend(size(dr4.len() + 8));

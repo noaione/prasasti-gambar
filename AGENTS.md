@@ -2,7 +2,7 @@
 
 ## project
 
-`prasasti-gambar` reads and writes image metadata, following ExifTool 13.64.
+`prasasti-gambar` reads and writes image metadata, following ExifTool 13.70.
 
 - `crates/prasasti-gambar`: pure Rust library. its docs are in `crates/prasasti-gambar/docs`.
 - `crates/prasasti-gambar-python`: the pyo3 module (`src/`) and the Python
@@ -53,7 +53,7 @@ cd crates/prasasti-gambar-python
 ../../.venv/bin/python -m pytest -q
 ```
 
-- the Rust tests need ExifTool 13.64 in `sandbox/exiftool-13.64`.
+- the Rust tests need ExifTool 13.70 in `sandbox/exiftool-13.70`.
 - add a regression test for every bug you fix.
 
 ## docs

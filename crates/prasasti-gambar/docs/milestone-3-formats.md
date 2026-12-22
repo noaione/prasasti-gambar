@@ -51,7 +51,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `3FR` | `R--` | TIFF (`RAW_TYPES`) | Hasselblad RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2851.3fr` matches. |
+| `3FR` | `RW-` | TIFF (`RAW_TYPES`) | Hasselblad RAW format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2851.3fr` matches; ExifTool 13.70 writes 3FR, ours are unverified. |
 | `ARW` | `RW-` | TIFF (`RAW_TYPES`) | Sony Alpha RAW format | `formats/tiff.rs, exif/mod.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES` with IFD0 `0x201`/`0x202` `PreviewImage` pointer; SR2Private and the decrypted SR2SubIFD read; `1582.arw` matches; Sony RAW writes open. |
 | `DCR` | `R--` | TIFF (`RAW_TYPES`) | Kodak Digital Camera RAW | `formats/tiff.rs, exif/kodak.rs` | `partial` | `applicable` | The Kodak DCS760C `1347.dcr` matches grouped reads and expansion-table extraction. Other DCR variants remain unverified. |
 | `ERF` | `RW-` | TIFF (`RAW_TYPES`) | Epson Raw Format | `formats/tiff.rs` | `partial` | `applicable` | Extension typed in `RAW_TYPES`; `2680.erf` matches; Epson RAW writes open. |

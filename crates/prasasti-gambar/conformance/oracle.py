@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-VERSION = "13.64"
+VERSION = "13.70"
 REPO = Path(__file__).resolve().parents[3]
 DOCS = REPO / "crates/prasasti-gambar/docs"
 REFERENCE = REPO / f"sandbox/exiftool-{VERSION}"

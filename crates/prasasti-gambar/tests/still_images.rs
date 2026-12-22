@@ -2326,7 +2326,7 @@ fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
     use prasasti_gambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
     use std::io::Cursor;
 
-    let jxl_bare = include_bytes!("../../../sandbox/exiftool-13.64/t/images/JXL.jxl");
+    let jxl_bare = include_bytes!("../../../sandbox/exiftool-13.70/t/images/JXL.jxl");
     let mid = jxl_bare.len() / 2;
     let mk_box = |id: &[u8; 4], body: &[u8]| {
         let mut out = u32::try_from(8 + body.len())
@@ -2534,7 +2534,7 @@ fn edits_multiframe_apng_gif_comment_priority_and_webp_anim() {
     assert_eq!(md5_hex(&out_webp), "4f22414459b25f6e773d54a54874e1d7");
 
     // J2C multi-CME Latin registration + Priority => 0 first comment wins.
-    let j2c_bare = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c");
+    let j2c_bare = include_bytes!("../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c");
     let siz_len = usize::from(u16::from_be_bytes([j2c_bare[4], j2c_bare[5]]));
     let split = 4 + siz_len;
     let cme_body = b"\x00\x01Caf\xe9";
@@ -2562,37 +2562,37 @@ fn honors_stage_one_extension_aliases() {
     let cases = [
         (
             "jpe",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/Writer.jpg").as_slice(),
             ("JPEG", "jpg", "image/jpeg"),
         ),
         (
             "mpo",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/Writer.jpg").as_slice(),
             ("MPO", "mpo", "image/jpeg"),
         ),
         (
             "jpf",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.jp2").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/Jpeg2000.jp2").as_slice(),
             ("JP2", "jp2", "image/jp2"),
         ),
         (
             "j2k",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c").as_slice(),
             ("J2C", "j2c", "image/x-j2c"),
         ),
         (
             "jpc",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/Jpeg2000.j2c").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c").as_slice(),
             ("J2C", "j2c", "image/x-j2c"),
         ),
         (
             "dib",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/BMP.bmp").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/BMP.bmp").as_slice(),
             ("DIB", "dib", "image/bmp"),
         ),
         (
             "cur",
-            include_bytes!("../../../sandbox/exiftool-13.64/t/images/ICO.ico").as_slice(),
+            include_bytes!("../../../sandbox/exiftool-13.70/t/images/ICO.ico").as_slice(),
             ("CUR", "cur", "image/x-cursor"),
         ),
         (
@@ -2628,7 +2628,7 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
         std::process::id()
     ));
     std::fs::create_dir_all(&dir).unwrap();
-    let input = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
+    let input = include_bytes!("../../../sandbox/exiftool-13.70/t/images/Writer.jpg");
     let options = WriteOptions::default();
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let edit = EditPlan::from([Edit::set(artist.clone(), "Metagambar")]);
@@ -2669,8 +2669,8 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
 fn reads_lfr_alias_and_embedded_lytro_preview() {
     use prasasti_gambar::read_path;
 
-    let mut bytes = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Lytro.lfp").to_vec();
-    let preview = include_bytes!("../../../sandbox/exiftool-13.64/t/images/Writer.jpg");
+    let mut bytes = include_bytes!("../../../sandbox/exiftool-13.70/t/images/Lytro.lfp").to_vec();
+    let preview = include_bytes!("../../../sandbox/exiftool-13.70/t/images/Writer.jpg");
     bytes.extend_from_slice(b"\x89LFC\r\n\x1a\n\0\0\0\0");
     bytes.extend_from_slice(&u32::try_from(preview.len()).unwrap().to_be_bytes());
     bytes.extend_from_slice(&[0; 80]);

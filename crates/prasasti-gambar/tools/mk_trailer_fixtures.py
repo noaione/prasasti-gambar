@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-IMAGES = ROOT / "sandbox/exiftool-13.64/t/images"
+IMAGES = ROOT / "sandbox/exiftool-13.70/t/images"
 DATA = Path(__file__).resolve().parent.parent / "tests/data"
 BASE = bytes.fromhex("ffd8ffc0000b080008001001011100ffda0008010100003f002142ffd9")
 

@@ -4,7 +4,7 @@ portmanteau of [`metadata`](https://www.merriam-webster.com/dictionary/metadata)
 and [`gambar`](https://dictionary.cambridge.org/dictionary/indonesian-english/gambar)
 
 A pure-rust library for reading, writing, stripping, and creating image and sidecar
-metadata with ExifTool 13.64 parity.
+metadata with ExifTool 13.70 parity.
 
 It supports EXIF, IPTC, Photoshop IRB, XMP, ICC profiles, JUMBF/C2PA manifests, and
 trailing MIE/soft-edit blocks without decoding pixel data or using external binaries.

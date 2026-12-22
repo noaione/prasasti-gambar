@@ -85,7 +85,7 @@ The crate is MPL-2.0. ExifTool is distributed under Perl's licensing terms.
 Record provenance for tag data and fixtures and review the terms before
 checking in or redistributing upstream tables, code, or fixture derivatives.
 The compatibility harness can query the external reference locally to produce
-test observations and versioned inventories. [ExifTool 13.64 license terms](https://github.com/exiftool/exiftool/blob/13.64/README#L171)
+test observations and versioned inventories. [ExifTool 13.70 license terms](https://github.com/exiftool/exiftool/blob/13.70/README#L171)
 
 The JPEG and EXIF implementation uses the standard marker layout, TIFF
 directory types and Exif tag definitions. [ITU-T JPEG APP marker assignments](https://www.itu.int/epublications/publication/itu-t-t-86-v2-2024-02-information-technology-digital-compression-and-coding-of-continuous-tone-still-images-appn-markers),

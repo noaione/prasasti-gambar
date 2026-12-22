@@ -8,7 +8,7 @@
 
 exiftool-like image and sidecar metadata reader, writer, stripper, and sidecar
 builder in pure Rust, with a typed Python package (`prasasti_gambar`) on top.
-behaviour follows ExifTool 13.64 without decoding pixel data, spawning external
+behaviour follows ExifTool 13.70 without decoding pixel data, spawning external
 binaries, or importing Pillow or NumPy.
 
 - `crates/prasasti-gambar`: the pure Rust library, see
@@ -159,10 +159,10 @@ more examples and details in
 | guide | what's inside |
 | --- | --- |
 | [Python metadata guide](https://github.com/noaione/prasasti-gambar/blob/master/docs/metadata.md) | Python reader, rewriter, stripping, sidecar, selector, and batch examples |
-| [Rust library readme](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/README.md) | pure Rust API, writer behaviour, and ExifTool 13.64 latency benchmarks |
+| [Rust library readme](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/README.md) | pure Rust API, writer behaviour, and ExifTool 13.70 latency benchmarks |
 | [Supported formats](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/docs/formats.md) | every readable, writable, partial, trailer, and sidecar format |
 | [Architecture](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/docs/architecture.md) | Rust crate layout and internals |
-| [Conformance](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/docs/conformance.md) | ExifTool 13.64 test oracle and fixture setup |
+| [Conformance](https://github.com/noaione/prasasti-gambar/blob/master/crates/prasasti-gambar/docs/conformance.md) | ExifTool 13.70 test oracle and fixture setup |
 
 ## building from source
 
@@ -177,10 +177,10 @@ uv run --no-project --python ../../.venv maturin develop
 uv run --no-project --python ../../.venv python -m pytest -q
 ```
 
-the Rust tests read ExifTool 13.64's sample files:
+the Rust tests read ExifTool 13.70's sample files:
 
 ```sh
-git clone --depth 1 --branch 13.64 https://github.com/exiftool/exiftool sandbox/exiftool-13.64
+git clone --depth 1 --branch 13.70 https://github.com/exiftool/exiftool sandbox/exiftool-13.70
 cargo test -p prasasti-gambar
 ```
 

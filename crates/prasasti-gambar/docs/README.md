@@ -1,13 +1,13 @@
 # prasasti-gambar implementation plan
 
 Metagambar will read, edit, and create metadata in every format supported by
-ExifTool 13.64. ExifTool covers images, camera RAW, audio, video, documents,
+ExifTool 13.70. ExifTool covers images, camera RAW, audio, video, documents,
 archives, fonts, executables, and sidecars. This includes the metadata formats,
 vendor MakerNotes, embedded documents, and per-format operations ExifTool
 supports. The reference version is the distribution already in
-`sandbox/exiftool-13.64`.
+`sandbox/exiftool-13.70`.
 
-[Format baseline](exiftool-13.64-formats.tsv) ·
+[Format baseline](exiftool-13.70-formats.tsv) ·
 [Rust API and internals](architecture.md) ·
 [Conformance and fixtures](conformance.md) ·
 [Deferred work](deferred.md)
@@ -32,8 +32,8 @@ supports. The reference version is the distribution already in
   data, and filesystem pseudo-tags. Perl configuration, scripting, and CLI
   presentation are separate interface questions.
 
-The [extension baseline](exiftool-13.64-formats.tsv) records all 334 readable and
-111 writable extensions advertised by the reference CLI, plus the 12 reported
+The [extension baseline](exiftool-13.70-formats.tsv) records all 334 readable and
+112 writable extensions advertised by the reference CLI, plus the 12 reported
 by `CanCreate`. Extensions can alias one handler or route to multiple handlers.
 Creation and update flags are independent. These are reference capabilities.
 The implementation coverage matrix will track verification by detected format,
@@ -70,7 +70,7 @@ Milestone 3 is paused.
 
 ## references
 
-- [ExifTool 13.64 source and upstream fixtures](https://github.com/exiftool/exiftool/tree/13.64)
+- [ExifTool 13.70 source and upstream fixtures](https://github.com/exiftool/exiftool/tree/13.70)
 - [ExifTool library API](https://exiftool.org/ExifTool.html)
 - [ExifTool application documentation](https://exiftool.org/exiftool_pod.html)
 - [ExifTool tag tables](https://exiftool.org/TagNames/)

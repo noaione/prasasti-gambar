@@ -75,7 +75,7 @@ fn reads_the_first_frame_of_a_sequence() {
 
 #[test]
 fn joins_flir_app1_segments_in_a_jpeg() {
-    let data = include_bytes!("../../../sandbox/exiftool-13.64/t/images/FLIR.jpg");
+    let data = include_bytes!("../../../sandbox/exiftool-13.70/t/images/FLIR.jpg");
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     let model = metadata
         .get(&TagSelector::qualified(Group::Flir, "CameraModel"))

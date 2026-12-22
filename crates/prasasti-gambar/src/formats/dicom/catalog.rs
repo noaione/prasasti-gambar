@@ -1,4 +1,4 @@
-// Generated from the ExifTool 13.64 DICOM tables by tools/gen_dicom.pl.
+// Generated from the ExifTool 13.70 DICOM tables by tools/gen_dicom.pl.
 
 pub(super) type TagInfo = (&'static [u8; 2], &'static str, bool);
 

@@ -7,6 +7,7 @@ pub(super) use tables::{LENS_TYPE, read};
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;
 
+use crate::makernotes::{Block, Tags, label};
 use crate::number::perl;
 use crate::{Group, Metadata, Tag, TagSelector, Value};
 
@@ -402,9 +403,165 @@ pub(super) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
     tags
 }
 
+/// Where a lens-correction packet keeps each curve: (int16 offset, count) of
+/// the vignetting, axis, distortion and second distortion curves.
+type Curves = [Option<(usize, usize)>; 4];
+
+/// The reference's SetupVignettingCorr. The version byte does not say which of
+/// the four layouts a packet has, so each is recognized by its structure and
+/// the 16384 center of its distortion curve.
+fn curves(r: Block, model: &str) -> Option<Curves> {
+    let size = r.len();
+    if size < 200 {
+        return None;
+    }
+    let word = |index: usize| r.u16(index * 2).and_then(|v| usize::try_from(v).ok());
+    let center = |index: usize| word(index) == Some(16384);
+    let stored = word(1) == Some(size);
+    let gap = word(8) == Some(0);
+    let flat = if word(2) == Some(352) && center(545) {
+        Some((246, 523, 545, 22))
+    } else if stored && !gap && center(366) {
+        Some((67, 183, 366, 40))
+    } else if stored && gap && center(368) {
+        Some((69, 185, 368, 16))
+    } else {
+        None
+    };
+    if let Some((vignetting, axis, distortion, most)) = flat {
+        // the knot count varies: count the ascending run of the axis
+        let mut knots = 0;
+        let mut previous = 0;
+        while knots < most
+            && let Some(knot) = word(axis + knots)
+            && knot > previous
+        {
+            previous = knot;
+            knots += 1;
+        }
+        if knots < 4 || (distortion + knots + 1) * 2 > size {
+            return None;
+        }
+        return Some([
+            Some((vignetting, knots + 1)),
+            Some((axis, knots)),
+            Some((distortion, knots + 1)),
+            None,
+        ]);
+    }
+    // the original EOS R6 with an adapted EF lens: a count, two distortion
+    // curves and the axis, separated by zero padding
+    if !(model.ends_with("EOS R6")
+        && word(0).is_some_and(|v| v & 0xff == 96)
+        && stored
+        && center(416))
+    {
+        return None;
+    }
+    let count = word(415).filter(|count| (5..=25).contains(count))?;
+    let skip_zeros = |mut index: usize| {
+        while word(index) == Some(0) {
+            index += 1;
+        }
+        index
+    };
+    let second = skip_zeros(416 + count);
+    let axis = skip_zeros(second + count);
+    let knots = count - 1;
+    let ascending = word(axis)? > 0 && word(axis + 1)? > word(axis)?;
+    (center(second) && (axis + knots) * 2 <= size && ascending).then_some([
+        None,
+        Some((axis, knots)),
+        Some((416, count)),
+        Some((second, count)),
+    ])
+}
+
+/// Canon's VignettingCorr (`known`) and VignettingCorrUnknown (tag 0x4015).
+fn vignetting_corr(r: Block, model: &str, known: bool, out: &mut Tags) {
+    if let Some(v) = r.u8(0) {
+        out.add("VignettingCorrVersion", v);
+    }
+    if known {
+        for (at, name) in [
+            (4, "PeripheralLighting"),
+            (6, "DistortionCorrection"),
+            (8, "ChromaticAberrationCorr"),
+            (10, "ChromaticAberrationCorr"),
+        ] {
+            if let Some(v) = r.i16(at) {
+                let off_on = match v {
+                    0 => Some("Off"),
+                    1 => Some("On"),
+                    _ => None,
+                };
+                out.add(name, v).set_print(label(off_on, v));
+            }
+        }
+        for (at, name) in [
+            (12, "PeripheralLightingValue"),
+            (18, "DistortionCorrectionValue"),
+            (22, "OriginalImageWidth"),
+            (24, "OriginalImageHeight"),
+        ] {
+            if let Some(v) = r.i16(at) {
+                out.add(name, v);
+            }
+        }
+    }
+    let Some(curves) = curves(r, model) else {
+        return;
+    };
+    let names = [
+        "VignettingCorrParams",
+        "DistortionCorrAxis",
+        "DistortionCorrParams",
+        "DistortionCorrParams2",
+    ];
+    // only the unknown table has the second distortion curve
+    let tags = if known { 3 } else { 4 };
+    for (name, curve) in names.into_iter().zip(curves).take(tags) {
+        let Some((at, count)) = curve else {
+            continue;
+        };
+        // a curve cut short by the end of the packet keeps the words it has
+        let count = count.min(r.len().saturating_sub(at * 2) / 2);
+        if let Some(words) = r.values(at * 2, count, 2, Block::i16)
+            && !words.is_empty()
+        {
+            out.add(name, words);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_lens_correction_curves() {
+        // a FLAT2 packet of six knots: its own size at word 1, a nonzero word
+        // 8, the axis at word 183 and the distortion center at word 366
+        let mut packet = vec![0u8; 800];
+        let mut set = |index: usize, value: u16| {
+            packet[index * 2..index * 2 + 2].copy_from_slice(&value.to_le_bytes());
+        };
+        set(1, 800);
+        set(8, 1);
+        for knot in 0..6 {
+            set(183 + knot, 300 * (knot as u16 + 1));
+        }
+        set(366, 16384);
+        let block = Block::new(&packet, crate::ByteOrder::Little);
+        assert_eq!(
+            curves(block, "Canon EOS R7"),
+            Some([Some((67, 7)), Some((183, 6)), Some((366, 7)), None])
+        );
+        assert_eq!(
+            curves(Block::new(&packet[..198], crate::ByteOrder::Little), ""),
+            None
+        );
+    }
 
     #[test]
     fn converts_like_the_reference() {

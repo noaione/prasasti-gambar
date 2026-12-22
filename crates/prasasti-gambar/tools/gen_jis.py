@@ -1,7 +1,7 @@
 """Writes src/exif/jis.rs, the JIS X 0208 to Unicode table, from ExifTool's
 Charset/JIS.pm (itself from Unicode's JIS0208.TXT).
 
-usage: python3 tools/gen_jis.py sandbox/exiftool-13.64/lib/Image/ExifTool/Charset/JIS.pm
+usage: python3 tools/gen_jis.py sandbox/exiftool-13.70/lib/Image/ExifTool/Charset/JIS.pm
 """
 
 from __future__ import annotations

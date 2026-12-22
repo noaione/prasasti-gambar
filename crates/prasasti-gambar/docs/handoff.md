@@ -461,7 +461,7 @@ milestone 2 gate. The active ones are required for closeout and tracked in
 
 ### additional still-image formats from the reference inventory
 
-The [ExifTool 13.64 inventory](exiftool-13.64-formats.tsv) groups aliases by
+The [ExifTool 13.64 inventory](exiftool-13.70-formats.tsv) groups aliases by
 detection candidate. These entries need explicit coverage because an existing
 candidate handler can still reject their signatures or miss their variant rules.
 

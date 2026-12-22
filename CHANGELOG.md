@@ -6,7 +6,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet!
+### Added
+
+- Reads Hasselblad maker notes.
+- Reads and writes the XMP `dcterms` namespace (`Provenance`, `CreateDate`,
+  `ModifyDate`) and the Camera Raw `AILook` tags.
+- Reads the lens-correction curves of newer Canon bodies
+  (`VignettingCorrParams`, `DistortionCorrAxis`, `DistortionCorrParams`).
+- Adds the new FujiFilm, Sony, Canon, Nikon and Panasonic tags, values and
+  lens names of ExifTool 13.70.
+
+### Changed
+
+- Follows ExifTool 13.70 (was 13.64).
+- Sony's `Shutter` maker-note tag is now `ShutterType`.
 
 ## [0.0.2] - 2026-12-08
 

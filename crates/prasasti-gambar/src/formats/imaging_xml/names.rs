@@ -1,4 +1,4 @@
-// Generated from ExifTool 13.64 by tools/gen_imaging_names.py.
+// Generated from ExifTool 13.70 by tools/gen_imaging_names.py.
 
 #[rustfmt::skip]
 pub(super) const CZI: &[(&str, &str, bool)] = &[

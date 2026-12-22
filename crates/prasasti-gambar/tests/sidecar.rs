@@ -751,7 +751,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     assert_eq!(orientation.family(), "EXIF");
 
     let xml_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP.xml"),
+        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP.xml"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -786,7 +786,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     );
 
     let xmp_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP.xmp"),
+        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP.xmp"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -823,7 +823,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     );
 
     let xmp2_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.64/t/images/XMP2.xmp"),
+        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP2.xmp"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -850,7 +850,7 @@ fn selection_helpers_filter_location_document_id_and_priority() {
         Edit::set(TagSelector::qualified(Group::Xmp, "City"), "New Town"),
         Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Ada"),
     ]);
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.64/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     rewrite(
         &mut std::io::Cursor::new(jpeg.as_slice()),
         &mut out,

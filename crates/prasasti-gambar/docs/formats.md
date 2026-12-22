@@ -43,7 +43,7 @@ the `XML:SEAL` group.
 | Format | Identifiers / Extensions | Read | Write | Create | Notes |
 | --- | --- | --- | --- | --- | --- |
 | XMP sidecar | `XMP` | Yes | Yes | Yes | Packeted (`<?xpacket?>`) and wrapperless RDF/XML XMP packets |
-| Nikon sidecars | `NKSC`, `NXD` | Yes | Yes | Yes | `NKSC` is identified by its extension in `read_path` and `NXD` by its `BASIC_PARAM` namespace. Edits to the XMP form match ExifTool 13.64 under both extensions. Creation uses the XMP sidecar writer |
+| Nikon sidecars | `NKSC`, `NXD` | Yes | Yes | Yes | `NKSC` is identified by its extension in `read_path` and `NXD` by its `BASIC_PARAM` namespace. Edits to the XMP form match ExifTool 13.70 under both extensions. Creation uses the XMP sidecar writer |
 | EXIF sidecar | `EXIF` (`ExifMeta` / standalone EXIF TIFF) | Yes | Yes | Yes | Refuses deleting the entire sidecar on `ClearExif`/`ClearAll` |
 | EXV sidecar | `EXV` (`\xff\x01Exiv2`) | Yes | Yes | Yes | Holds any JPEG-writable metadata segment (`EXIF`, `IPTC`, `XMP`, `ICC`, etc.) |
 | ICC profile | `ICC`, `ICM` | Yes | Yes | Yes | Refuses deleting the entire profile unless `ICC_Profile` is kept via `ClearExcept` |
@@ -77,7 +77,7 @@ write/strip attempts.
 | Sony PMP | `PMP` | DSC-F1 proprietary camera header tags (make, shutter, aperture, zoom, flash) |
 | Apple PICT | `PICT` | PICT v1/v2 frame headers and QuickTime image preview opcode payloads |
 | QuickTime Image | `QTIF` (`qtif`) | Image description atoms, color profile (`colr`) atoms |
-| Multi-Sequence Format v3 | `MSF3` (`msf3`) | Primary image metadata, picture-track headers and timing. ExifTool 13.64 refuses writes to this brand. |
+| Multi-Sequence Format v3 | `MSF3` (`msf3`) | Primary image metadata, picture-track headers and timing. ExifTool 13.70 refuses writes to this brand. |
 | iTunes Cover Flow | `ITC` | Library and track IDs, artwork metadata and embedded image bytes |
 | Zeiss Integrated Software RAW | `CZI` | Version, file GUIDs, XML block and flattened microscopy tags |
 | Leica Image File | `LIF` | UTF-16 XML header and timestamps |
