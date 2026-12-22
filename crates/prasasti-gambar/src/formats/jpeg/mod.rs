@@ -13,7 +13,8 @@ mod write;
 
 use crate::{exif, icc, photoshop, xmp};
 
-pub(crate) use write::rewrite;
+pub(crate) use mpf::image_starts;
+pub(crate) use write::{rewrite, super_segment as join_extended_xmp};
 
 pub(super) const EXIF_ID: &[u8] = b"Exif\0\0";
 

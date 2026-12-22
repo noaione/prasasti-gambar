@@ -10,7 +10,8 @@ supports. The reference version is the distribution already in
 [Format baseline](exiftool-13.70-formats.tsv) ·
 [Rust API and internals](architecture.md) ·
 [Conformance and fixtures](conformance.md) ·
-[Deferred work](deferred.md)
+[Deferred work](deferred.md) ·
+[ExifTool bugs we do not copy](exiftool-bugs.md)
 
 ## parity contract
 

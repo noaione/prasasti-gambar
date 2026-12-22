@@ -480,7 +480,11 @@ pub(crate) fn rewrite(
             &xmp_edits,
             &edit_only,
             &toolkit,
-            xmp::Carrier::Segment(MAX_SEGMENT_DATA - XMP_ID.len()),
+            if options.compact_xmp {
+                xmp::Carrier::CompactSegment(MAX_SEGMENT_DATA - XMP_ID.len())
+            } else {
+                xmp::Carrier::Segment(MAX_SEGMENT_DATA - XMP_ID.len())
+            },
             &mut warnings,
         )?;
         new_xmp = packet;
@@ -910,7 +914,7 @@ type Chunks<'a> = (u32, BTreeMap<u32, &'a [u8]>);
 
 /// Joins the main XMP segments and the extended XMP their GUID names, as
 /// the reference does before rewriting.
-fn super_segment(
+pub(crate) fn super_segment(
     main: &[(usize, Vec<u8>)],
     extended: &[(usize, Vec<u8>)],
     warnings: &mut Vec<String>,

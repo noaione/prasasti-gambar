@@ -1058,8 +1058,13 @@ pub(crate) enum Carrier {
     /// A size-limited segment such as JPEG APP1: large properties go last
     /// and may move to extended XMP.
     Segment(usize),
+    /// A segment whose packet will be compressed: never padded.
+    CompactSegment(usize),
     /// A block inside another file: padded, no limit.
     Embedded,
+    /// As `Embedded`, and rewritten without an edit too, to make one packet of
+    /// a packet and its extension.
+    Rejoined,
     /// A classic TIFF tag, written as an XMP packet.
     Tiff,
     /// PNG packets are read-only and omit padding.
@@ -1087,8 +1092,9 @@ pub(crate) fn apply(
     warnings: &mut Vec<String>,
 ) -> Result<(Option<Rewritten>, Vec<bool>), Error> {
     let max_len = match carrier {
-        Carrier::Segment(max) => Some(max),
+        Carrier::Segment(max) | Carrier::CompactSegment(max) => Some(max),
         Carrier::Embedded
+        | Carrier::Rejoined
         | Carrier::Tiff
         | Carrier::ReadOnly
         | Carrier::File
@@ -1267,7 +1273,7 @@ pub(crate) fn apply(
     // writes never keep the extended XMP marker; it is recreated when needed
     packet.capture.remove("xmpNote:HasExtendedXMP");
     let mut applied = vec![false; edits.len()];
-    let mut changed = false;
+    let mut changed = matches!(carrier, Carrier::Rejoined);
     let mut lang_state = LangState::default();
     for change in plain.into_iter().chain(langs) {
         let done = if is_struct(change.target.entry) {
@@ -1301,7 +1307,9 @@ pub(crate) fn apply(
     let mut out = serialized.text;
     // an XMP file is never padded
     let no_padding = match room {
-        Some(room) => out.len() + 101 * PADDING_LINES > room,
+        Some(room) => {
+            matches!(carrier, Carrier::CompactSegment(_)) || out.len() + 101 * PADDING_LINES > room
+        }
         None => matches!(carrier, Carrier::File | Carrier::ReadOnly),
     };
     out.push_str(RDF_CLOSE);

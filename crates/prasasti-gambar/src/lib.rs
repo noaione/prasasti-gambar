@@ -435,6 +435,8 @@ pub struct WriteOptions {
     /// written without an explicit zone. `None` uses the system's local zone
     /// on the supplied date, or the current local offset for a time alone.
     pub iptc_time_offset_minutes: Option<i16>,
+    /// Leaves JPEG XMP unpadded, for a packet that will be compressed.
+    pub(crate) compact_xmp: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

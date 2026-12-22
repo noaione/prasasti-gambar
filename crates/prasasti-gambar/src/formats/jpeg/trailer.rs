@@ -554,7 +554,7 @@ pub(in crate::formats) struct TrailerEdits<'a> {
 }
 type AfcpEntry<'a> = (&'a [u8], &'a [u8]);
 
-fn afcp_start(footer: &[u8]) -> Option<u64> {
+pub(in crate::formats) fn afcp_start(footer: &[u8]) -> Option<u64> {
     let offset = footer.get(4..8)?.try_into().ok()?;
     Some(u64::from(if *footer.get(3)? == b'!' {
         u32::from_be_bytes(offset)

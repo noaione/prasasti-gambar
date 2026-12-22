@@ -2,6 +2,8 @@
 
 use std::io::{Read, Seek, SeekFrom, Write};
 
+mod jbrd;
+
 use super::{
     blocks::{self, Family},
     boxes::{self, BoxHeader, u32be},
@@ -392,7 +394,31 @@ pub(crate) fn read(
     let mut budget = options.max_metadata_bytes;
     let mut codestream = false;
     let mut documents = 0;
-    for item in &list {
+    let reconstruction = if jxl {
+        jbrd::Layout::find(input, &list)?
+    } else {
+        None
+    };
+    for (index, item) in list.iter().enumerate() {
+        if let Some(layout) = &reconstruction
+            && index == layout.image()
+            && !jbrd::read(input, &list, layout, &mut output, options)
+        {
+            // the deferred boxes are still worth reading on their own
+            for &at in layout.deferred() {
+                let item = &list[at];
+                if let Some((family, prefix)) = lookup(input, item, jxl)? {
+                    let (data, at, _) = metadata(input, item, family, prefix, jxl, &mut budget)?;
+                    family.extract(&data, at, &mut output, options);
+                }
+            }
+        }
+        if reconstruction
+            .as_ref()
+            .is_some_and(|layout| layout.defers(index))
+        {
+            continue;
+        }
         if let Some((family, prefix)) = lookup(input, item, jxl)? {
             let (data, at, _) = metadata(input, item, family, prefix, jxl, &mut budget)?;
             if family == Family::Iptc {
@@ -783,7 +809,7 @@ impl<'a> ColorEdit<'a> {
 }
 
 /// Whether the edit deletes a JXL file's JPEG reconstruction data, the only
-/// thing the reference lets one do with it.
+/// edit of the data itself.
 fn removes_reconstruction(edit: &Edit) -> bool {
     matches!(edit, Edit::Remove(selector)
         if selector.group.is_none_or(|group| group == Group::Jpeg2000)
@@ -851,6 +877,13 @@ pub(crate) fn rewrite(
     if !edits.is_empty() && list.iter().any(|item| &item.id == b"ftbl") {
         return Err(Error::UnsafeRewrite("fragmented JPX files are read-only"));
     }
+    if jxl && let Some(layout) = jbrd::Layout::find(input, &list)? {
+        return if edits.iter().any(removes_reconstruction) {
+            jbrd::remove(input, output, &list, &layout, edits, options)
+        } else {
+            jbrd::rewrite(input, output, &list, &layout, len, edits, options)
+        };
+    }
     let mut budget = ReadOptions::default().max_metadata_bytes;
     let mut kinds = Vec::new();
     let mut headers = Vec::new();
@@ -901,8 +934,6 @@ pub(crate) fn rewrite(
     let have_xml = !jxl && list.iter().any(|item| &item.id == b"xml ");
     let have_jumb = is_jumb.iter().any(|&flag| flag);
     let mut remove_jumb = false;
-    let reconstructs = jxl && list.iter().any(|item| &item.id == b"jbrd");
-    let mut remove_jbrd = false;
     for (index, edit) in edits.iter().enumerate() {
         if edit.is_clear_all() {
             if !jxl && !edit.keeps_block(crate::KeepBlock::Jp2Xml) {
@@ -937,11 +968,8 @@ pub(crate) fn rewrite(
         if jumbf::removes_all(edit) {
             continue;
         }
+        // no reconstruction data here, or none that the reference reads
         if jxl && removes_reconstruction(edit) {
-            if reconstructs {
-                outcomes[index] = EditOutcome::Applied;
-                remove_jbrd = true;
-            }
             continue;
         }
         // a JXL profile lives in the codestream, which the reference leaves alone
@@ -1076,15 +1104,6 @@ pub(crate) fn rewrite(
             "IFD0 pointer references previous IFD0 directory",
         ));
     }
-    // the JPEG is rebuilt from the codestream, `jbrd` and these boxes byte for
-    // byte, which a change to them would break
-    // shortcut: the reference rewrites `jbrd` to match instead; port its
-    // `Write_jbrd` to edit these files without giving up the JPEG
-    if reconstructs && !remove_jbrd && !changes.is_empty() {
-        return Err(Error::UnsafeRewrite(
-            "the original JPEG could not be rebuilt after this edit; also remove JPEGReconstructionData to allow it",
-        ));
-    }
     if list.iter().any(|item| &item.id == b"chck") {
         return Err(Error::UnsafeRewrite("JPEG 2000 digital signature"));
     }
@@ -1131,13 +1150,6 @@ pub(crate) fn rewrite(
             boxes::append(&mut first, b"xml ", xml)?;
             first.extend(additions);
             additions = first;
-        }
-    }
-    if remove_jbrd {
-        for (item, replacement) in list.iter().zip(&mut replacements) {
-            if &item.id == b"jbrd" {
-                *replacement = Some(Vec::new());
-            }
         }
     }
     if remove_jumb {
