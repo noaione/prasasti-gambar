@@ -3,6 +3,7 @@
 
 mod clear_all;
 mod dicom;
+mod exif_strips;
 mod filesystem;
 mod fits_pfm;
 mod flir;

@@ -65,6 +65,7 @@ fn apply_block(
     {
         let mut layout = Layout::segment(tiff.order);
         layout.webp = webp;
+        layout.block = tiff.block;
         Some(serialize(tiff, &mut layout)?)
     } else {
         None
@@ -208,6 +209,7 @@ pub(crate) fn apply_file(
         webp: false,
         last_ifd: 0,
         source,
+        block: None,
     };
     let bytes = serialize(tiff, &mut layout)?;
     Ok((
@@ -1139,6 +1141,9 @@ struct Layout<'a> {
     /// Where the last IFD of the main chain was written.
     last_ifd: u32,
     source: Option<&'a [u8]>,
+    /// The EXIF block being rewritten, whose strips and tiles move with it;
+    /// `None` for a whole TIFF file.
+    block: Option<&'a [u8]>,
 }
 
 impl Layout<'_> {
@@ -1152,6 +1157,7 @@ impl Layout<'_> {
             webp: false,
             last_ifd: 0,
             source: None,
+            block: None,
         }
     }
 }
@@ -1212,14 +1218,18 @@ fn write_directory(
     bytes: &mut Vec<u8>,
 ) -> Result<u32, Error> {
     let order = layout.order;
-    // The caller appends strips and tiles after writing the TIFF directories.
-    let image_ids: &[(u16, u16)] = if layout.image.is_some()
-        && matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd)
-    {
-        super::IMAGE_FIELDS
-    } else {
-        &[]
-    };
+    // The caller appends a TIFF file's strips and tiles after the directories;
+    // those inside an EXIF block are appended here.
+    let image_ids: &[(u16, u16)] =
+        if !matches!(directory.group, Group::Ifd0 | Group::Ifd1 | Group::SubIfd) {
+            &[]
+        } else if layout.image.is_some() {
+            super::IMAGE_FIELDS
+        } else if layout.block.is_some() {
+            &[(0x0111, 0x0117), (0x0144, 0x0145)]
+        } else {
+            &[]
+        };
     for entry in &directory.entries {
         if image_ids.iter().any(|(offsets, _)| *offsets == entry.id) {
             continue;
@@ -1364,6 +1374,25 @@ fn write_directory(
     // ExifTool queues pages innermost first and each page's offsets in reverse tag order.
     if let Some(blocks) = &mut layout.image {
         blocks.extend(image.into_iter().rev());
+    } else if let Some(block) = layout.block {
+        for (mut at, kind, starts, sizes) in image {
+            for (start, size) in starts.into_iter().zip(sizes) {
+                let data = start
+                    .checked_add(size)
+                    .and_then(|end| {
+                        block.get(usize::try_from(start).ok()?..usize::try_from(end).ok()?)
+                    })
+                    .ok_or(Error::UnsafeRewrite("image data outside the EXIF block"))?;
+                let offset = append(bytes, data, layout.limit)?;
+                if matches!(kind, Kind::Short) {
+                    let offset = u16::try_from(offset).map_err(|_| Error::ExifTooLarge)?;
+                    bytes[at..at + 2].copy_from_slice(&order.put16(offset));
+                } else {
+                    bytes[at..at + 4].copy_from_slice(&order.put32(offset));
+                }
+                at += kind.width();
+            }
+        }
     }
     Ok(start as u32)
 }
