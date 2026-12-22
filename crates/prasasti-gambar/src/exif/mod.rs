@@ -1390,6 +1390,10 @@ fn collect_tags(
             }
             continue;
         }
+        if entry.id == 0xc7d5 && entry.data.starts_with(b"Nikon\0") {
+            crate::makernotes::nikon_nef_info(&entry.data, parent, output, options);
+            continue;
+        }
         if entry.id == 0xc4a5
             && matches!(
                 directory.group,

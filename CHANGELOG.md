@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Reads Hasselblad maker notes.
+- Reads the `NEFInfo` block of Nikon NEF and NRW files (distortion, vignette,
+  chromatic aberration and optical center shift).
 - Reads and writes the XMP `dcterms` namespace (`Provenance`, `CreateDate`,
   `ModifyDate`) and the Camera Raw `AILook` tags.
 - Reads the lens-correction curves of newer Canon bodies

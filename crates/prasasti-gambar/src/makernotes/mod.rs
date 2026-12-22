@@ -179,6 +179,43 @@ pub(crate) fn extract(
     }
 }
 
+/// Reads Nikon's NEFInfo (tag 0xc7d5 of a NEF or NRW): a `Nikon` header and
+/// a TIFF block of its own, which its offsets count from.
+pub(crate) fn nikon_nef_info(
+    data: &[u8],
+    parent: &Parent<'_>,
+    output: &mut Metadata,
+    options: &ReadOptions,
+) {
+    let Some(tiff) = data.strip_prefix(b"Nikon\0").and_then(|rest| rest.get(4..)) else {
+        return;
+    };
+    let order = match tiff.get(..2) {
+        Some(b"II") => ByteOrder::Little,
+        Some(b"MM") => ByteOrder::Big,
+        _ => return,
+    };
+    let layout = Layout {
+        start: 8,
+        base: 0,
+        order,
+        file: 0,
+        entry_based: false,
+        block: None,
+        tiff_type: parent.tiff_type,
+        software: &parent.software,
+    };
+    vendors::read(
+        detect::Table::NikonNEFInfo,
+        tiff,
+        0,
+        &layout,
+        parent,
+        output,
+        options.unknown_tags,
+    );
+}
+
 /// Reads the records of a Canon CRW file's CIFF heap (see `canonraw`).
 pub(crate) fn canon_raw(
     records: &[u8],
