@@ -58,6 +58,7 @@ const GROUPS: &[(&str, Group)] = &[
     ("exiftool", Group::ExifTool),
     ("svg", Group::Svg),
     ("jumbf", Group::Jumbf),
+    ("seal", Group::Seal),
     ("gif", Group::Gif),
     ("jpeg2000", Group::Jpeg2000),
     ("quicktime", Group::QuickTime),

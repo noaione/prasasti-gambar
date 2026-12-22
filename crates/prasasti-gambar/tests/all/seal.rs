@@ -1,4 +1,9 @@
-use prasasti_gambar::{Metadata, read_bytes};
+use std::io::Cursor;
+
+use prasasti_gambar::{
+    Edit, EditOutcome, EditPlan, Group, Metadata, TagSelector, WriteOptions, WriteReport,
+    read_bytes, rewrite,
+};
 
 const SEAL: &[u8] = br#"<seal seal="1" ka="rsa" uid="0007" s="mock" info="Image &amp; text"/>"#;
 
@@ -109,4 +114,106 @@ fn reads_seal_from_xmp_and_pdf() {
     data.push(b'\n');
     data.extend(&pdf[end..]);
     check(&data);
+}
+
+fn sample(name: &str) -> Vec<u8> {
+    let data = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
+    std::fs::read(format!("{data}/{name}")).unwrap()
+}
+
+fn carriers() -> Vec<(&'static str, Vec<u8>)> {
+    let jpeg = sample("adobe-no-jfif.jpg");
+    let mut segment = b"SEAL\0".to_vec();
+    segment.extend(SEAL);
+    let mut app8 = jpeg[..2].to_vec();
+    app8.extend([0xff, 0xe8]);
+    app8.extend((segment.len() as u16 + 2).to_be_bytes());
+    app8.extend(&segment);
+    app8.extend(&jpeg[2..]);
+
+    let png = sample("animated.png");
+    let mut chunk = b"seAl".to_vec();
+    chunk.extend(SEAL);
+    let end = png.len() - 12;
+    let mut sealed = png[..end].to_vec();
+    sealed.extend((SEAL.len() as u32).to_be_bytes());
+    sealed.extend(&chunk);
+    sealed.extend(crc32fast::hash(&chunk).to_be_bytes());
+    sealed.extend(&png[end..]);
+
+    let mut webp = sample("simple.webp");
+    webp.extend(b"SEAL");
+    webp.extend((SEAL.len() as u32).to_le_bytes());
+    webp.extend(SEAL);
+    webp.resize(webp.len().next_multiple_of(2), 0);
+    let size = webp.len() as u32 - 8;
+    webp[4..8].copy_from_slice(&size.to_le_bytes());
+
+    // IFD0 with a one-pixel image and the SEAL entry, the data after it
+    let data_at = 8 + 2 + 12 * 5 + 4;
+    let mut tiff = b"II*\0\x08\0\0\0\x05\0".to_vec();
+    for (tag, kind, count, value) in [
+        (0x0100u16, 3u16, 1u32, 1u32),
+        (0x0101, 3, 1, 1),
+        (0x0111, 4, 1, data_at),
+        (0x0117, 4, 1, 1),
+        (0xcea1, 2, SEAL.len() as u32 + 1, data_at + 2),
+    ] {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend(kind.to_le_bytes());
+        tiff.extend(count.to_le_bytes());
+        tiff.extend(value.to_le_bytes());
+    }
+    tiff.extend([0, 0, 0, 0, 0x7f, 0]);
+    tiff.extend(SEAL);
+    tiff.push(0);
+
+    vec![
+        ("jpeg", app8),
+        ("png", sealed),
+        ("webp", webp),
+        ("tiff", tiff),
+    ]
+}
+
+fn write(data: &[u8], edits: Vec<Edit>) -> (Vec<u8>, WriteReport) {
+    let mut output = Vec::new();
+    let report = rewrite(
+        &mut Cursor::new(data),
+        &mut output,
+        &edits.into_iter().collect::<EditPlan>(),
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    (output, report)
+}
+
+fn has_seal(data: &[u8]) -> bool {
+    data.windows(5).any(|window| window == b"<seal") || data.windows(8).any(|w| w == b"&lt;seal")
+}
+
+#[test]
+fn clears_seals() {
+    let group = || Edit::remove(TagSelector::qualified(Group::Seal, "All"));
+    for (name, data) in carriers() {
+        for edit in [Edit::ClearAll, group()] {
+            let (output, report) = write(&data, vec![edit.clone()]);
+            assert!(!has_seal(&output), "{name} {edit:?}");
+            assert_eq!(report.outcomes(), [EditOutcome::Applied], "{name} {edit:?}");
+        }
+    }
+}
+
+#[test]
+fn seal_group_reaches_xmp() {
+    let group = || Edit::remove(TagSelector::qualified(Group::Seal, "All"));
+    let packet = br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:seal="http://ns.seal/2024/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" dc:format="x"><seal:seal>&lt;seal seal="1"/&gt;</seal:seal></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    let (output, report) = write(packet, vec![group()]);
+    assert!(!has_seal(&output));
+    assert_eq!(report.outcomes(), [EditOutcome::Applied]);
+    // nothing to delete, and nothing added
+    let jpeg = sample("adobe-no-jfif.jpg");
+    let (output, report) = write(&jpeg, vec![group()]);
+    assert_eq!(output, jpeg);
+    assert_eq!(report.outcomes(), [EditOutcome::Absent]);
 }

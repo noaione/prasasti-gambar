@@ -234,6 +234,8 @@ pub(crate) fn rewrite(
     let clear_pos = edits.iter().rposition(Edit::is_clear_all);
     let keep_block = |block| clear_pos.is_some_and(|pos| edits[pos].keeps_block(block));
     let mut cleared = vec![false; segments.len()];
+    let remove_seal = edits.iter().any(Edit::removes_seal);
+    let mut had_seal = false;
     let mut initial_exif_segments = Vec::new();
     // the first JFIF APP0 (index, data) and whether an Adobe APP14 exists
     let mut jfif_segment: Option<(usize, Vec<u8>)> = None;
@@ -267,6 +269,10 @@ pub(crate) fn rewrite(
             }
         }
         classes.push(seg_class);
+        if remove_seal && matches!(part.marker, 0xe8 | 0xe9) && bytes.starts_with(b"SEAL\0") {
+            cleared[index] = true;
+            had_seal = true;
+        }
         if cleared[index] {
             if part.marker == 0xe1 && bytes.starts_with(EXIF_ID) {
                 initial_exif_segments.push((index, bytes));
@@ -582,7 +588,8 @@ pub(crate) fn rewrite(
             Family::Comment => Some(has_comment || matches!(edit, Edit::Set(..))),
         }
         .expect("one outcome per routed edit")
-            || xmp_done;
+            || xmp_done
+            || edit.removes_seal() && had_seal;
         outcomes.push(if applied {
             EditOutcome::Applied
         } else {

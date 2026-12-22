@@ -639,6 +639,10 @@ fn rewrite_source(
             outcomes[index] = EditOutcome::Applied;
         }
     }
+    if clear_pos.is_some() && tiff.ifd0_entry(0xcea1).is_some() {
+        raw.push((0xcea1, exif::Kind::Ascii, None));
+        cleared_blocks = true;
+    }
     if let Some(pos) = clear_pos
         && cleared_blocks
     {

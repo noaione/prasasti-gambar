@@ -8,7 +8,7 @@ Non-image, text-only/markup document, and ZIP-dependent formats remain in the ta
 
 | Scope | Extensions | Applicable | Not applicable | Notes |
 | --- | ---: | ---: | ---: | --- |
-| Milestones 1–2 (implemented) | 83 | 83 | 0 | Core still images, JXR, JP2/JXL, still HEIF/AVIF/`MIF3`, read-only rasters, FPX/OLE compound documents (`DOC`/`PPT`/`XLS`/`FLA`/`VSD`/`MAX`), and XMP/EXIF/EXV/ICC/JUMBF/C2PA sidecars. (`SVG`/`INX` XMP `CanCreate` and `VNT` VCard mode remain open edges.) |
+| Milestones 1–2 (implemented) | 83 | 83 | 0 | Core still images, JXR, JP2/JXL, still HEIF/AVIF/`MIF3`, read-only rasters, FPX/OLE compound documents (`DOC`/`PPT`/`XLS`/`FLA`/`VSD`/`MAX`), and XMP/EXIF/EXV/ICC/JUMBF/C2PA sidecars. (The reference cannot write `SVG` or `INX`, so neither do we. `VNT` VCard mode remains an open edge.) |
 | [Milestone 3 (paused camera RAW)](milestone-3-formats.md) | 46 | 45 | 1 | Still camera RAW carriers, MakerNotes, FLIR thermal, and Canon/RAW recipes (`2` read+write, `10` read-only, `16` partial, `18` not implemented; `EIP` requires ZIP so it is `not applicable`). |
 | Milestone 4 (writable / creatable) | 43 | 20 | 23 | Non-camera write/create formats: Adobe PDF/PS/EPS/PSD/InDesign, standalone MIE, vendor XMP sidecars (`NKSC`, `NXD`), and ISO BMFF / QuickTime tracks (`MSF3` + video/audio variants). |
 | Milestone 5 (readable only) | 162 | 15 | 147 | Medical/scientific imaging, ITC/PFM2, and photo-editor sidecars; ZIP packages (`36`), non-image text/markup/PalmDB docs (`12`), audio, video, fonts, archives, executables, and telemetry are `not applicable`. |

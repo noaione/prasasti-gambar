@@ -1339,7 +1339,13 @@ pub(crate) fn rewrite(
     let clear_pos = edits.iter().rposition(Edit::is_clear_all);
     let drop_text = clear_pos.is_some_and(|pos| !edits[pos].keeps_block(crate::KeepBlock::PngText));
     let mut dropped_extra = false;
+    let has_seal = chunks.iter().any(|chunk| &chunk.id == b"seAl");
+    let mut remove_seal = false;
     for (index, edit) in edits.iter().enumerate() {
+        if has_seal && (edit.is_clear_all() || edit.removes_seal()) {
+            remove_seal = true;
+            text_outcomes[index] = EditOutcome::Applied;
+        }
         if edit.is_clear_all() {
             if !edit.keeps_block(crate::KeepBlock::Jumbf)
                 && chunks.iter().any(|chunk| &chunk.id == b"caBX")
@@ -1739,7 +1745,9 @@ pub(crate) fn rewrite(
         }
     }
     let write_chunk = |index: usize, input: &mut _, output: &mut _| -> Result<(), Error> {
-        if remove_jumbf && &chunks[index].id == b"caBX" {
+        if remove_jumbf && &chunks[index].id == b"caBX"
+            || remove_seal && &chunks[index].id == b"seAl"
+        {
             Ok(())
         } else if let Some(bytes) = &replacements[index] {
             io::copy(&mut bytes.as_slice(), output)

@@ -71,6 +71,10 @@ struct Target {
 /// Finds the tag an edit names. Among namespaces that share a name the
 /// reference avoids some; the first remaining one in catalog order wins.
 fn resolve(selector: &TagSelector) -> Option<Target> {
+    // removing the SEAL group takes XMP-seal with it
+    if selector.group == Some(Group::Seal) && selector.name.eq_ignore_ascii_case("All") {
+        return resolve(&TagSelector::qualified(Group::Xmp, "Seal"));
+    }
     if selector.group.is_some_and(|group| group != Group::Xmp) {
         return None;
     }

@@ -387,6 +387,10 @@ pub(crate) fn rewrite(
             || (edit.is_clear_all() && !edit.keeps_block(crate::KeepBlock::Jumbf))
     });
     let remove_jumbf = clear_jumbf && chunks.iter().any(|chunk| &chunk.id == b"C2PA");
+    let remove_seal = chunks.iter().any(|chunk| &chunk.id == b"SEAL")
+        && edits
+            .iter()
+            .any(|edit| edit.is_clear_all() || edit.removes_seal());
     let has_pure_jumbf = edits.iter().any(super::jumbf::removes_all);
     let shared;
     let family_edits = if has_pure_jumbf {
@@ -451,6 +455,7 @@ pub(crate) fn rewrite(
             } else if edit.is_clear_all() {
                 let outcome = family_outcomes.next().expect("one outcome per family edit");
                 if (remove_jumbf && !edit.keeps_block(crate::KeepBlock::Jumbf))
+                    || remove_seal
                     || outcome == crate::EditOutcome::Applied
                 {
                     crate::EditOutcome::Applied
@@ -461,6 +466,8 @@ pub(crate) fn rewrite(
                 let outcome = family_outcomes.next().expect("one outcome per family edit");
                 if changes.iter().any(|(family, ..)| family.writes(edit)) {
                     outcome
+                } else if remove_seal && edit.removes_seal() {
+                    crate::EditOutcome::Applied
                 } else {
                     crate::EditOutcome::Absent
                 }
@@ -537,6 +544,7 @@ pub(crate) fn rewrite(
         match &chunk.id {
             b"VP8X" => continue,
             b"C2PA" if remove_jumbf => continue,
+            b"SEAL" if remove_seal => continue,
             b"ICCP" if new_icc.is_some() => continue,
             b"EXIF" if new_exif.is_some() => {
                 add(&mut pieces, *b"EXIF", new_exif.as_deref());

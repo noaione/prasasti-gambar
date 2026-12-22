@@ -329,6 +329,12 @@ impl Edit {
         Self::Remove(tag)
     }
 
+    /// `SEAL:All`, which reaches every carrier of a SEAL signature.
+    pub(crate) fn removes_seal(&self) -> bool {
+        matches!(self, Self::Remove(tag)
+            if tag.group == Some(Group::Seal) && tag.name.eq_ignore_ascii_case("All"))
+    }
+
     pub fn add_items(tag: TagSelector, value: impl Into<Value>) -> Self {
         Self::AddItems(tag, value.into())
     }
@@ -495,6 +501,24 @@ pub fn rewrite(
         expanded = ExpandedPlan::default();
         &plan.0
     };
+    // the reference deletes XMP-seal along with the SEAL group
+    let mut seal_edits = Vec::new();
+    let mut added = Vec::new();
+    for edit in edits {
+        if edit
+            .selector()
+            .is_some_and(|tag| tag.group == Some(Group::Seal))
+            && !edit.removes_seal()
+        {
+            return Err(Error::UnsupportedTag(edit.selector().unwrap().clone()));
+        }
+        seal_edits.push(edit.clone());
+        if edit.removes_seal() {
+            added.push(seal_edits.len());
+            seal_edits.push(Edit::remove(TagSelector::qualified(Group::Xmp, "Seal")));
+        }
+    }
+    let edits: &[Edit] = &seal_edits;
     let head = head(input)?;
     let report = if jpeg::detect(&head) {
         jpeg::rewrite(input, output, edits, options)
@@ -535,6 +559,12 @@ pub fn rewrite(
     } else {
         sidecar::rewrite(Some(input), output, edits, options)
     }?;
+    let mut report = report;
+    for &index in added.iter().rev() {
+        if report.outcomes.remove(index) == EditOutcome::Applied {
+            report.outcomes[index - 1] = EditOutcome::Applied;
+        }
+    }
     if expanded.map.is_empty() {
         Ok(report)
     } else {

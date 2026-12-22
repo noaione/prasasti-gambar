@@ -1005,6 +1005,10 @@ pub(crate) fn writes(selector: &TagSelector) -> bool {
 }
 
 fn resolve(selector: &TagSelector) -> Result<(Group, u16, Kind), Error> {
+    // the only EXIF tag of the SEAL group, which is only ever removed
+    if selector.group == Some(Group::Seal) && selector.name.eq_ignore_ascii_case("All") {
+        return Ok((Group::Ifd0, 0xcea1, Kind::Ascii));
+    }
     for group in [
         Group::Ifd0,
         Group::ExifIfd,

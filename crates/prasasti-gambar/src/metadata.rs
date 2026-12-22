@@ -59,6 +59,8 @@ pub enum Group {
     ExifTool,
     Svg,
     Jumbf,
+    /// SEAL signatures. Their tags are read as `XML`; this names them for removal.
+    Seal,
     Gif,
     Jpeg2000,
     QuickTime,
@@ -154,6 +156,7 @@ impl Group {
             Self::ExifTool => "ExifTool",
             Self::Svg => "SVG",
             Self::Jumbf => "JUMBF",
+            Self::Seal => "SEAL",
             Self::Gif => "GIF",
             Self::Jpeg2000 => "Jpeg2000",
             Self::QuickTime => "QuickTime",
@@ -760,7 +763,7 @@ fn group_bucket(tag: &Tag) -> u8 {
         | Group::IccCicp
         | Group::IccClrt
         | Group::IccMeta => 1,
-        Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::GeoTiff => 1,
+        Group::Xmp | Group::Xml | Group::Mpf | Group::Jumbf | Group::Seal | Group::GeoTiff => 1,
         // JFIF density has priority -1 and yields to every other location
         Group::Jfif => 4,
     }

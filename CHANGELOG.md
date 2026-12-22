@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Removes `SEAL` signatures with `SEAL:All`, from `APP8`/`APP9`, the `seAl` and
+  `SEAL` chunks, `IFD0` and `XMP-seal`.
 - Writes and removes JPEG comments (`Comment` or `File:Comment`), also in
   JPEG XL files made from a JPEG.
 - Reads Hasselblad maker notes.
@@ -52,6 +54,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   directories or a preview kept elsewhere are still refused.
 - Edits files whose `EXIF` block holds an image in strips or tiles, such as an
   uncompressed thumbnail; they were refused.
+- Clearing a `PNG`, `TIFF` or `WebP` file removes its `SEAL` signature; it was
+  kept.
 - Reads the Content Credentials (C2PA) of TIFF files, and clearing a TIFF file
   or deleting `JUMBF:All` removes them. They were left in the file before.
 - Reads XMP rationals with a leading `+`, such as `+1/2`.

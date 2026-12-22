@@ -118,7 +118,6 @@ The following limits remain documented for future work:
 - Generic QuickTime/MP4 video and audio tracks and timed metadata are outside
   the image and document inventory. ID3 blocks in MIE `Meta` wait for an
   audio metadata reader. MIE trailers preserve those blocks.
-- SEAL group deletion remains open.
 - AES-encrypted PDF strings and streams are written with an IV derived from
   the key and the data, not the reference's random IV, so outputs stay
   deterministic. Their size and decrypted content match the reference; the
