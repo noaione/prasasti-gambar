@@ -4,11 +4,11 @@ use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::jumbf;
+use super::{jumbf, leaf};
 
 use crate::{
-    Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions,
-    WriteReport, exif, icc, iptc, photoshop, xmp,
+    ByteOrder, Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag,
+    WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
 };
 
 pub(super) fn file(kind: &str, extension: &str, mime: &str) -> Metadata {
@@ -90,6 +90,24 @@ pub(super) fn extract_exif(
                         jumbf::extract_block(block, at, &mut documents, &mut found, options);
                         output.tags.splice(position..position, found.tags);
                         output.diagnostics.extend(found.diagnostics);
+                        continue;
+                    }
+                    0x8606 => {
+                        let order = if data.starts_with(b"II") {
+                            ByteOrder::Little
+                        } else {
+                            ByteOrder::Big
+                        };
+                        let warnings =
+                            leaf::extract(&block, order, &mut found, options.unknown_tags);
+                        output.tags.splice(position..position, found.tags);
+                        output
+                            .diagnostics
+                            .extend(warnings.into_iter().map(|message| Diagnostic {
+                                location: None,
+                                offset: at,
+                                message,
+                            }));
                         continue;
                     }
                     0x02bc => Family::Xmp,

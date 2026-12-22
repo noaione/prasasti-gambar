@@ -13,6 +13,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Writes and removes JPEG comments (`Comment` or `File:Comment`), also in
   JPEG XL files made from a JPEG.
 - Reads Hasselblad maker notes.
+- Reads the Leaf camera back data of MOS files.
 - Reads JPEG XL images stored in TIFF and DNG strips, also inside `EXIF`
   blocks: `PreviewJXLStart`, `PreviewJXLLength` and the `PreviewJXL` image, or
   `EmbeddedJXLStart` and `EmbeddedJXLLength` for the full image. These strips

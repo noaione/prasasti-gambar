@@ -25,6 +25,7 @@ mod itc;
 pub(crate) mod jpeg2000;
 mod jumbf;
 mod kyocera;
+mod leaf;
 mod lytro;
 pub(crate) mod mie;
 mod miff;

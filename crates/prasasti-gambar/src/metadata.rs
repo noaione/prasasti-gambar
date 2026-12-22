@@ -80,6 +80,8 @@ pub enum Group {
     /// The header and raw image directories of a FujiFilm RAF file.
     Raf,
     Flir,
+    /// Leaf camera back data in MOS files.
+    Leaf,
     Lytro,
     /// Canon DPP recipe data; `Tag::location` names `CanonVRD` or `CanonDR4`.
     CanonVrd,
@@ -171,6 +173,7 @@ impl Group {
             Self::PanasonicRaw => "PanasonicRaw",
             Self::Raf => "RAF",
             Self::Flir => "FLIR",
+            Self::Leaf => "Leaf",
             Self::Lytro => "Lytro",
             Self::CanonVrd => "CanonVRD",
             Self::SigmaRaw => "SigmaRaw",
@@ -726,6 +729,7 @@ fn group_bucket(tag: &Tag) -> u8 {
         | Group::PanasonicRaw
         | Group::Raf
         | Group::Flir
+        | Group::Leaf
         | Group::Lytro => 1,
         Group::Trailer
         | Group::Afcp

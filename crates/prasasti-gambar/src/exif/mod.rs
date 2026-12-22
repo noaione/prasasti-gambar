@@ -156,7 +156,7 @@ impl<'a> Directory<'a> {
 }
 
 pub(crate) struct Exif<'a> {
-    order: ByteOrder,
+    pub(crate) order: ByteOrder,
     /// BigTIFF, with 64-bit counts and offsets.
     pub(crate) big: bool,
     pub(crate) hdp_version: Option<u8>,
@@ -1366,7 +1366,7 @@ fn collect_tags(
         if (directory.group == Group::Ifd0 || nested)
             && matches!(
                 entry.id,
-                0x02bc | 0x83bb | 0x8568 | 0x8649 | 0x8773 | 0xcd41
+                0x02bc | 0x83bb | 0x8568 | 0x8606 | 0x8649 | 0x8773 | 0xcd41
             )
         {
             embedded.push((

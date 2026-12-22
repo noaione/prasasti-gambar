@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer, jumbf};
+use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer, jumbf, leaf};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -154,6 +154,7 @@ pub(crate) fn read(
         standard_seen |= standard_iptc;
         let mut found = Metadata::default();
         let messages = match id {
+            0x8606 => leaf::extract(&block, tiff.order, &mut found, options.unknown_tags),
             // Content Credentials
             0xcd41 => {
                 jumbf::extract_block(block, 0, &mut documents, &mut found, options);

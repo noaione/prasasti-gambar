@@ -195,7 +195,6 @@ RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 | `3918.raf` | match | none |
 | `1351.srf` | match | SRF0 to SRF6, with SRF1 and SRF2 on decrypted; SRF6's EXIF tags keep IFD0's priority |
 | `3668.srw` | match | grouped reads and the `PreviewImage`/`ThumbnailImage` digests match |
-| `3196.mos` | 113 missing | Leaf tables; Composite:LightValue now matches |
 | `1640.fff` | 215 missing | Hasselblad PLIST XML (`PLIST:XML`), which needs a PLIST reader; the truncated HasselbladXML value is skipped with the reference's minor warning |
 | `4659.cr3`, `8964.cr3` | ~280 missing | CR3 QuickTime movie and track groups (the CTMD Track4 maker notes, and so Composite WB_RGGBLevels, RedBalance and BlueBalance), AvgBitrate, Rotation, and the CanonCustom2 functions (tag 0x0099, which needs a ProcessCanonCustom2 reader); every MakerNotes:Canon tag matches |
 
