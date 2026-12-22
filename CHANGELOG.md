@@ -56,6 +56,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Takes the red and blue balance of FujiFilm RAF files from the first image, as
+  ExifTool does, and lists the composite tags of Contax RAW files in its order.
 - Edits `JPEG` and other files whose `EXIF` holds a maker note from more than
   Canon or Minolta; they were refused. The note keeps the camera's layout once
   every tag in it reads the same after the move. ExifTool rebuilds some notes,

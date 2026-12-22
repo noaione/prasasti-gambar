@@ -1358,9 +1358,10 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
     if any(&|tag| tag.family() == "FlashPix") {
         modules.push("FlashPix");
     }
-    if matches!(file_type.as_str(), "RW2" | "RWL" | "RAW")
-        || any(&|tag| tag.location() == "PanasonicRaw")
-    {
+    // Contax RAW files are of type RAW too
+    let panasonic = matches!(file_type.as_str(), "RW2" | "RWL" | "RAW")
+        && !any(&|tag| tag.location() == "KyoceraRaw");
+    if panasonic || any(&|tag| tag.location() == "PanasonicRaw") {
         modules.push("PanasonicRaw");
     }
     for (module, prefix) in [

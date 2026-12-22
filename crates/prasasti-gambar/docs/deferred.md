@@ -152,11 +152,6 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
 
 ### shared camera tag coverage
 
-- **Composites**: of the maker-note composites only Nikon's AutoFocus and
-  LensSpec exist; LensID and Canon's are camera work. The derived optics
-  composites are built, but take their inputs only from EXIF and XMP, so
-  values the reference reads from maker notes, APP12 or CIFF (an ISO,
-  FocusDistance or ExposureTime only there) still differ.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
   creative filters (FilterInfo) are not read, as they need their own
   processor; `CR3_DEFERRED` in

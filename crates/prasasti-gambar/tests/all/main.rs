@@ -41,6 +41,7 @@ mod onp;
 mod pdf;
 mod postscript;
 mod psd;
+mod raw_composites;
 mod seal;
 mod sidecar;
 mod still_images;

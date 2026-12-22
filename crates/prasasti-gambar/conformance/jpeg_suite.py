@@ -82,42 +82,9 @@ LOCAL_FIXTURES = {
     },
 }
 DEFERRED: tuple[str, ...] = ()
-# the IFD0 thumbnail the reference rebuilds as a TIFF, and the maker-note
-# and lens composites, are not built yet
-DNG_DEFERRED = (
-    "Composite:FocalLength35efl",
-    *(
-        f"Composite:{name}"
-        for name in (
-            "AdvancedSceneMode",
-            "BlueBalance",
-            "CFAPattern",
-            "CircleOfConfusion",
-            "ConditionalFEC",
-            "DOF",
-            "DriveMode",
-            "FOV",
-            "Flash",
-            "FlashType",
-            "HyperfocalDistance",
-            "ISO",
-            "Lens",
-            "Lens35efl",
-            "LensID",
-            "LightValue",
-            "RedBalance",
-            "RedEyeReduction",
-            "ScaleFactor35efl",
-            "ShootingMode",
-            "ShutterCurtainHack",
-            "WB_RGGBLevels",
-        )
-    ),
-)
 # the creative filters (FilterInfo) of newer Canon maker notes need their own
 # processor
 CR3_DEFERRED = (
-    *DNG_DEFERRED,
     *(
         f"MakerNotes:Canon:{name}"
         for name in (
@@ -1186,7 +1153,6 @@ def scenarios() -> list[Scenario]:
                 "DNG.dng",
                 f"jpeg-grouped-{mode}",
                 include=(*GROUPED, "MakerNotes:"),
-                exclude=DNG_DEFERRED,
             )
             for mode in ("numeric", "display")
         ],
@@ -1196,7 +1162,6 @@ def scenarios() -> list[Scenario]:
                 raw,
                 f"jpeg-grouped-{mode}",
                 include=(*GROUPED, "MakerNotes:"),
-                exclude=DNG_DEFERRED,
             )
             for raw in RAW_FIXTURES
             for mode in ("numeric", "display")
@@ -1262,7 +1227,6 @@ def scenarios() -> list[Scenario]:
                 sample,
                 f"jpeg-grouped-{mode}",
                 include=(*GROUPED, "SigmaRaw:", "MakerNotes:"),
-                exclude=DNG_DEFERRED,
             )
             for sample in ("Sigma.x3f", "SigmaDP2.x3f")
             for mode in ("numeric", "display")

@@ -93,6 +93,8 @@ pub(super) fn read(
                 if *id == 0xc000 {
                     raf_data(data, layout, &mut output);
                 } else if let Some(mut tag) = convert(*id, data, layout, model.as_deref()) {
+                    // the first directory takes precedence
+                    tag.priority = 0;
                     if index > 0 {
                         tag.location = Some(format!("RAF{}", index + 1).into());
                     }
