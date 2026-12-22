@@ -775,12 +775,6 @@ impl Writer<'_, '_> {
                 None => kept(),
             },
             (b"XMP", Some(meta)) if !meta.xmp.is_empty() => {
-                if let Some(host) = meta.trailing {
-                    self.warn(format!(
-                        "Not editing non-standard XMP at {host}-Trailer-MIE-XMP"
-                    ));
-                    return Ok(old.map(<[u8]>::to_vec));
-                }
                 let carrier = if compact {
                     xmp::Carrier::ReadOnly
                 } else {
@@ -801,7 +795,17 @@ impl Writer<'_, '_> {
                     carrier,
                     self.warnings,
                 )?;
-                packet.map(|rewritten| rewritten.packet).or_else(kept)
+                match meta.trailing {
+                    // the reference warns when it would open this XMP, or
+                    // create one here
+                    Some(host) if old.is_some() || packet.is_some() => {
+                        self.warn(format!(
+                            "Not editing non-standard XMP at {host}-Trailer-MIE-XMP"
+                        ));
+                        kept()
+                    }
+                    _ => packet.map(|rewritten| rewritten.packet).or_else(kept),
+                }
             }
             _ => kept(),
         };
