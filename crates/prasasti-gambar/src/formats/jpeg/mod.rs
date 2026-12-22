@@ -11,6 +11,7 @@ pub(super) mod soft;
 pub(super) mod trailer;
 mod write;
 
+use super::crw;
 use crate::{exif, icc, photoshop, xmp};
 
 pub(crate) use mpf::image_starts;
@@ -472,6 +473,19 @@ pub(crate) fn read(
                         "ThumbnailImage",
                         Value::Bytes(image.to_vec()),
                     ));
+                } else if crw::detect(&bytes) {
+                    // old Canon compacts keep a CIFF heap here
+                    let found = crw::read(&mut io::Cursor::new(&bytes[..]), options)?;
+                    let heap = found
+                        .tags
+                        .into_iter()
+                        .filter(|tag| tag.group != Group::File);
+                    output.tags.extend(heap.map(|mut tag| {
+                        // the reference's group for a segment's heap
+                        tag.location = Some("CIFF".into());
+                        tag
+                    }));
+                    output.diagnostics.extend(found.diagnostics);
                 } else {
                     app::app0(&bytes, &mut output);
                 }

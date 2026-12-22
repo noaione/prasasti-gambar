@@ -11,6 +11,7 @@ macro_rules! fixture {
     };
 }
 
+mod camera_composites;
 mod canon_custom2;
 mod clear_all;
 mod cr3_movie;
@@ -41,7 +42,6 @@ mod onp;
 mod pdf;
 mod postscript;
 mod psd;
-mod raw_composites;
 mod seal;
 mod sidecar;
 mod still_images;
