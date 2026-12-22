@@ -11,6 +11,7 @@ macro_rules! fixture {
     };
 }
 
+mod canon_custom2;
 mod clear_all;
 mod dicom;
 mod exif_strips;

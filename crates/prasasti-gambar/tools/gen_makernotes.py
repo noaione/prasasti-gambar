@@ -1319,6 +1319,8 @@ def process(table: dict[str, Any]) -> str | None:
         return "serial"
     if proc.endswith("CanonCustom::ProcessCanonCustom"):
         return "custom"
+    if proc.endswith("CanonCustom::ProcessCanonCustom2"):
+        return "custom2"
     if proc.endswith("PLIST::ProcessBinaryPLIST"):
         return "plist"
     if proc.endswith("Nikon::ProcessNikonCaptureOffsets"):
@@ -1957,6 +1959,12 @@ class Generator:
         target = "value" if phase == "Value" else "printed"
         if "list" in conv:
             collection = conv["list"]
+            # per-element formulas, ported by hand in makernotes/canon
+            if self.vendor == "canon" and info["name"] in ("ShutterSpeedRange", "ApertureRange"):
+                if phase == "Print":
+                    return Value(target, "text", lets=["let printed = ranged;"])
+                helper = snake(info["name"])
+                return Value(target, "value", lets=[f"let (value, ranged) = {helper}(&{value.var});"])
             if (
                 self.vendor == "pentax"
                 and info["name"] == "AutoBracketing"
@@ -2844,6 +2852,60 @@ class Generator:
             lines += ["_ => {}", "}", "at += 2;", "}"]
         return "\n".join([f"@signature {self.names[name]}", *lines, "}\n"])
 
+    def custom2(self, name: str, table: dict[str, Any]) -> str:
+        """The reference's ProcessCanonCustom2: a size word and a group count,
+        then groups of records holding an ID, a count and signed words."""
+        arms = []
+        for tag_id in sorted(table["tags"], key=float):
+            branches = []
+            for info in table["tags"][tag_id]:
+                condition = self.condition(info.get("condition"), "r.data()", "num")
+                if condition != "false":
+                    printed = info.get("printconv")
+                    listed = not printed or "list" in printed
+                    listed = listed or info.get("count") not in (None, "1")
+                    value = Value("v", "ints" if listed else "int")
+                    tag = self.tag(info, value, raw_value("v", value.kind))
+                    if not listed:
+                        tag = ["let Some(&v) = v.first() else { return };", *tag]
+                    branches.append((condition, tag))
+                if condition == "true":
+                    break
+            body = chain(branches, [])
+            if body:
+                arms += [f"{tag_id} => {{", *body, "}"]
+        return "\n".join(
+            [
+                f"@signature {self.names[name]}",
+                "let word = |at: usize| r.u32(at).and_then(|word| usize::try_from(word).ok());",
+                "if r.len() < 8 || r.u16(0).and_then(|size| usize::try_from(size).ok()) != Some(r.len()) { return; }",
+                "let mut at = 8;",
+                "while at + 12 <= r.len() {",
+                "let Some(size) = word(at + 4) else { return };",
+                "if size < 8 { return; }",
+                "at += 12;",
+                "let end = at.saturating_add(size - 8);",
+                "if end > r.len() { return; }",
+                "let mut pos = at;",
+                "while pos + 8 < end {",
+                "let (Some(id), Some(mut num)) = (r.u32(pos), word(pos + 4)) else { return };",
+                "let next = |num: usize| num.saturating_mul(4).saturating_add(pos + 8);",
+                "if next(num) > end { break; }",
+                "// the 1D X Mark III's firmware 1.0.0 miscounts 0x70c",
+                "if id == 0x70c && num == 0x66 && next(num) + 8 < end && word(next(num) + 4) == Some(0x70f) { num += 1; }",
+                "let Some(v) = r.values(pos + 8, num, 4, Block::i32) else { return };",
+                "match id {",
+                *arms,
+                "_ => {}",
+                "}",
+                "pos = next(num);",
+                "}",
+                "at = end;",
+                "}",
+                "}\n",
+            ]
+        )
+
     def offsets(self, name: str, table: dict[str, Any]) -> str:
         """The reference's ProcessNikonCaptureOffsets: a count, then 12-byte
         records holding a 32-bit tag ID and a 32-bit value."""
@@ -3188,6 +3250,8 @@ class Generator:
                     functions.append(self.serial(name, table))
                 case "custom":
                     functions.append(self.custom(name, table))
+                case "custom2":
+                    functions.append(self.custom2(name, table))
                 case "plist":
                     functions.append(self.plist(name, table))
                 case "offsets":

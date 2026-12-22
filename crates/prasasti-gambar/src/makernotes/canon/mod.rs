@@ -7,8 +7,9 @@ pub(super) use tables::{LENS_TYPE, read};
 use std::f64::consts::LN_2;
 use std::sync::LazyLock;
 
+use crate::makernotes::convert::exposure_time;
 use crate::makernotes::{Block, Tags, label};
-use crate::number::perl;
+use crate::number::{general, perl};
 use crate::{Group, Metadata, Tag, TagSelector, Value};
 
 /// Canon's EV code: 1/32 steps, where 0x0c and 0x14 mean thirds.
@@ -126,6 +127,69 @@ pub(super) fn optical_zoom(code: i64) -> String {
     } else {
         code.to_string()
     }
+}
+
+/// `CanonCustom2`'s ShutterSpeedRange: three words are an on/off switch and
+/// two APEX codes in eighths, four or six are times in 1/2400 stops.
+pub(super) fn shutter_speed_range(words: &[i64]) -> (Value, String) {
+    let limits: &[&str] = match words.len() {
+        3 => &["", "Hi", "Lo"],
+        4 => &["Manual: Hi", "Lo", "Auto: Hi", "Lo"],
+        _ => &[
+            "Mech Shutter: Hi",
+            "Lo",
+            "Elec 1st Curtain: Hi",
+            "Lo",
+            "Elec Shutter: Hi",
+            "Lo",
+        ],
+    };
+    let seconds = |code: i64| match words.len() {
+        3 => (-(code as f64 / 8.0 - 7.0) * LN_2).exp(),
+        _ => (-(code as f64) / (1600.0 * LN_2)).exp(),
+    };
+    range(words, limits, seconds, exposure_time)
+}
+
+/// ApertureRange, laid out as ShutterSpeedRange is.
+pub(super) fn aperture_range(words: &[i64]) -> (Value, String) {
+    let limits: &[&str] = match words.len() {
+        3 => &["", "Closed", "Open"],
+        _ => &["Manual: Closed", "Open", "Auto: Closed", "Open"],
+    };
+    let number = |code: i64| match words.len() {
+        3 => ((code as f64 / 8.0 - 1.0) * LN_2 / 2.0).exp(),
+        _ => (code as f64 / 2400.0).exp(),
+    };
+    range(words, limits, number, |value| general(value, 2))
+}
+
+/// The value and the print of a list of limits; one with no label is the
+/// on/off switch.
+fn range(
+    words: &[i64],
+    labels: &[&str],
+    convert: impl Fn(i64) -> f64,
+    show: impl Fn(f64) -> String,
+) -> (Value, String) {
+    let (values, printed): (Vec<Value>, Vec<String>) = words
+        .iter()
+        .zip(labels)
+        .map(|(&word, &label)| {
+            if label.is_empty() {
+                let switch = match word {
+                    0 => "Disable".into(),
+                    1 => "Enable".into(),
+                    other => format!("Unknown ({other})"),
+                };
+                (Value::Signed(word), switch)
+            } else {
+                let value = convert(word);
+                (Value::Float(value), format!("{label} {}", show(value)))
+            }
+        })
+        .unzip();
+    (Value::List(values), printed.join("; "))
 }
 
 /// Whether a target exposure time is a real one: zero only counts on
