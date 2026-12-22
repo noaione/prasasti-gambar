@@ -576,17 +576,21 @@ fn preview(
 /// it points at the new start.
 pub(crate) fn relocate(
     data: &[u8],
-    from: u64,
-    to: u64,
+    (from, to): (u64, u64),
     order: ByteOrder,
     make: &str,
     model: &str,
     source: Option<&[u8]>,
+    embedded: bool,
 ) -> Option<Vec<u8>> {
     if !make.starts_with("Canon") {
-        let layout = detect::detect(data, make, model)?;
-        return (layout.table == Some(detect::Table::MinoltaMain))
-            .then(|| relocate_minolta(data, from, to, order, source))?;
+        let note = detect::detect(data, make, model)?;
+        if note.table == Some(detect::Table::MinoltaMain) {
+            return relocate_minolta(data, from, to, order, source);
+        }
+        // shortcut: in a whole TIFF or RAW file the notes also point at image
+        // data, which needs each maker's own rules
+        return embedded.then(|| relocate_checked(data, from, to, order, &note, make, model))?;
     }
     let mut note = data.to_vec();
     // a footer from an earlier write points at the old start
@@ -647,6 +651,128 @@ pub(crate) fn relocate(
     }
     note.extend(footer(to)?);
     Some(note)
+}
+
+/// Moves another maker's note. Offsets counted from the TIFF header follow it
+/// and those counted from the note stay. Makers do not all do as their layout
+/// says, so both are tried: the result is read back, and the note is refused
+/// unless every tag is as it was.
+fn relocate_checked(
+    data: &[u8],
+    from: u64,
+    to: u64,
+    order: ByteOrder,
+    note: &layout::Note,
+    make: &str,
+    model: &str,
+) -> Option<Vec<u8>> {
+    let parent = Parent {
+        make: make.into(),
+        model: model.into(),
+        block: None,
+        tiff_type: "",
+        software: String::new(),
+        exif_order: order,
+    };
+    let read = |data: &[u8], at: u64| {
+        let mut found = Metadata::default();
+        let options = ReadOptions {
+            unknown_tags: true,
+            ..ReadOptions::default()
+        };
+        extract(data, at, 0, order, &parent, &mut found, &options);
+        found.tags
+    };
+    // text, binary and unknown notes hold no offsets the reference moves
+    if note.table.is_none() {
+        return Some(data.to_vec());
+    }
+    let layout = note.locate(data, from, 0, order, &parent)?;
+    let delta = i64::try_from(to).ok()? - i64::try_from(from).ok()?;
+    let values = outside_values(data, &layout).unwrap_or_default();
+    // a value outside the note would not move with it
+    let inside = |start: u64, length: u64| {
+        start >= from && start.saturating_add(length) <= from + data.len() as u64
+    };
+    for (at, size) in &values {
+        let offset = i64::from(layout.order.u32(&data[*at..]));
+        let position = u64::try_from(layout.base.checked_add(offset)?).ok()?;
+        if !inside(position, *size) {
+            return None;
+        }
+    }
+    let old = read(data, from);
+    let unchanged = |moved: &[u8], base: i64| {
+        // the reader repairs a base that is off, which would hide offsets left
+        // behind, so the base has to be where it should
+        let found = note.locate(moved, to, 0, order, &parent)?;
+        let new = read(moved, to);
+        let same = found.base == base
+            && found.start == layout.start
+            && old.len() == new.len()
+            && old.iter().zip(&new).all(|(a, b)| {
+                let pointer = a.name().ends_with("Start") || a.name().ends_with("Offset");
+                // a preview the note points at has to be inside it
+                let preview = a
+                    .name()
+                    .strip_suffix("Start")
+                    .and_then(|stem| {
+                        let length = format!("{stem}Length");
+                        old.iter().find(|tag| tag.name() == length)
+                    })
+                    .and_then(|tag| tag.value().as_u64())
+                    .zip(a.value().as_u64());
+                a.name() == b.name()
+                    && !preview.is_some_and(|(length, at)| length > 0 && !inside(at, length))
+                    && (a.value() == b.value()
+                        || pointer
+                            && a.value()
+                                .as_u64()
+                                .zip(b.value().as_u64())
+                                .is_some_and(|(a, b)| a.checked_add_signed(delta) == Some(b)))
+            });
+        Some(same)
+    };
+    let stays = || {
+        let base = layout.base.checked_add(delta)?;
+        unchanged(data, base)?.then(|| data.to_vec())
+    };
+    let follows = || {
+        let mut moved = data.to_vec();
+        for (at, _) in &values {
+            let offset = i64::from(layout.order.u32(&data[*at..]));
+            let new = u32::try_from(offset.checked_add(delta)?).ok()?;
+            moved[*at..*at + 4].copy_from_slice(&layout.order.put32(new));
+        }
+        unchanged(&moved, layout.base)?.then_some(moved)
+    };
+    if matches!(note.base, layout::Base::Start(_)) {
+        stays().or_else(follows)
+    } else {
+        follows().or_else(stays)
+    }
+}
+
+/// Where each value the note's IFD stores elsewhere has its offset, and the
+/// value's size. `None` when the note is not an IFD.
+fn outside_values(data: &[u8], layout: &Layout) -> Option<Vec<(usize, u64)>> {
+    let ifd = data.get(layout.start..)?;
+    let count = usize::from(layout.order.u16(ifd.get(..2)?));
+    let mut found = Vec::new();
+    for index in 0..count {
+        let at = 2 + 12 * index;
+        let field = ifd.get(at..at + 12)?;
+        let (kind, items) = (layout.order.u16(&field[2..]), layout.order.u32(&field[4..]));
+        // zero padding
+        if kind == 0 && items == 0 {
+            continue;
+        }
+        let size = u64::from(items).checked_mul(Kind::from_id(kind)?.width() as u64)?;
+        if size > 4 {
+            found.push((layout.start + at + 8, size));
+        }
+    }
+    Some(found)
 }
 
 /// Minolta's original IFD keeps offsets relative to the containing TIFF,
@@ -1340,11 +1466,11 @@ mod tests {
     #[test]
     fn relocates_canon_offsets_and_footer() {
         let order = ByteOrder::Little;
-        let moved = relocate(&note(100), 100, 136, order, "Canon", "", None).unwrap();
+        let moved = relocate(&note(100), (100, 136), order, "Canon", "", None, false).unwrap();
         assert_eq!(order.u32(&moved[10..]), 154);
         assert_eq!(&moved[26..], b"II\x2a\0\x88\0\0\0");
         // moving again replaces the footer instead of adding one
-        let again = relocate(&moved, 136, 140, order, "Canon", "", None).unwrap();
+        let again = relocate(&moved, (136, 140), order, "Canon", "", None, false).unwrap();
         assert_eq!(again.len(), moved.len());
         assert_eq!(order.u32(&again[10..]), 158);
         assert_eq!(&again[30..], &order.put32(140));
@@ -1356,12 +1482,12 @@ mod tests {
         // the 350D's values start six bytes after its IFD, not four
         let moved = relocate(
             &note(100),
-            100,
-            136,
+            (100, 136),
             order,
             "Canon",
             "Canon EOS 350D DIGITAL",
             None,
+            false,
         )
         .unwrap();
         assert_eq!(order.u32(&moved[10..]), 156);
@@ -1455,8 +1581,8 @@ mod tests {
     #[test]
     fn refuses_what_cannot_move() {
         let order = ByteOrder::Little;
-        assert!(relocate(&note(100), 100, 136, order, "NIKON", "", None).is_none());
+        assert!(relocate(&note(100), (100, 136), order, "NIKON", "", None, false).is_none());
         // a value before the note would stay where it is
-        assert!(relocate(&note(50), 100, 136, order, "Canon", "", None).is_none());
+        assert!(relocate(&note(50), (100, 136), order, "Canon", "", None, false).is_none());
     }
 }

@@ -1273,12 +1273,12 @@ fn write_directory(
             let data = if (directory.group, entry.id) == (Group::ExifIfd, 0x927c) {
                 relocated = crate::makernotes::relocate(
                     &entry.data,
-                    entry.offset,
-                    bytes.len() as u64,
+                    (entry.offset, bytes.len() as u64),
                     order,
                     &layout.make,
                     &layout.model,
                     layout.source,
+                    layout.image.is_none(),
                 )
                 .ok_or(Error::UnsafeRewrite(
                     "EXIF contains offsets in an unsupported image or MakerNote block",

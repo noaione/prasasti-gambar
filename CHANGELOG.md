@@ -45,6 +45,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Edits `JPEG` and other files whose `EXIF` holds a maker note from more than
+  Canon or Minolta; they were refused. The note keeps the camera's layout once
+  every tag in it reads the same after the move. ExifTool rebuilds some notes,
+  so those files are not byte-identical to its output. Notes with nested
+  directories or a preview kept elsewhere are still refused.
 - Reads the Content Credentials (C2PA) of TIFF files, and clearing a TIFF file
   or deleting `JUMBF:All` removes them. They were left in the file before.
 - Reads XMP rationals with a leading `+`, such as `+1/2`.

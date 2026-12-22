@@ -18,6 +18,7 @@ mod jpeg_mie;
 mod jpeg_trailers;
 mod jxl_jbrd;
 mod jxl_preview;
+mod maker_note_moves;
 mod mie_file;
 mod mrc;
 mod msf3;
