@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Reads Hasselblad maker notes.
+- Reports `JPEGReconstructionData` for JPEG XL files that can rebuild their
+  original JPEG, and removing it drops the data.
 - Reads Photoshop notes from PSD and PSB files (`NoteCount`, `NoteAuthors`,
   `NoteTexts` and the rest), and `ClippingPathFlatness` and
   `ClippingPathFillRule` next to the clipping path name.
@@ -36,6 +38,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Reads XMP rationals with a leading `+`, such as `+1/2`.
 - Reads PSD layer blocks signed `8B64`, which have an 8-byte size.
+- Editing the EXIF or XMP of a JPEG XL file with JPEG reconstruction data no
+  longer silently breaks the reconstruction. The edit is refused unless
+  `JPEGReconstructionData` is removed with it.
 - Reads HEIC files from Xiaomi phones that count more item extents than they
   store.
 - Adding EXIF or XMP to a HEIF or AVIF file no longer reuses the ID of an

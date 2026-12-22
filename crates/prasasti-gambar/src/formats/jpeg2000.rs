@@ -479,6 +479,10 @@ pub(crate) fn read(
                     &mut documents,
                 )?;
             }
+            b"jbrd" if jxl => {
+                tag(&mut output, "JPEGReconstructionData", "Exists", None);
+                output.tags.last_mut().expect("pushed").location = Some("JXL".into());
+            }
             b"xml " | b"jp2i" if !jxl => {
                 let data = blocks::bytes(input, item.data.clone(), &mut budget)?;
                 if &item.id == b"jp2i" {
@@ -778,6 +782,14 @@ impl<'a> ColorEdit<'a> {
     }
 }
 
+/// Whether the edit deletes a JXL file's JPEG reconstruction data, the only
+/// thing the reference lets one do with it.
+fn removes_reconstruction(edit: &Edit) -> bool {
+    matches!(edit, Edit::Remove(selector)
+        if selector.group.is_none_or(|group| group == Group::Jpeg2000)
+            && selector.name.eq_ignore_ascii_case("JPEGReconstructionData"))
+}
+
 pub(crate) fn rewrite(
     input: &mut (impl Read + Seek),
     output: &mut impl Write,
@@ -795,7 +807,7 @@ pub(crate) fn rewrite(
         let mut positions = Vec::new();
         for (index, edit) in edits.iter().enumerate() {
             // alignment: Jpeg2000.pm leaves jumb boxes untouched on JUMBF:All=.
-            if !jumbf::removes_all(edit) {
+            if !jumbf::removes_all(edit) && !removes_reconstruction(edit) {
                 kept.push(edit.clone());
                 positions.push(index);
             }
@@ -889,6 +901,8 @@ pub(crate) fn rewrite(
     let have_xml = !jxl && list.iter().any(|item| &item.id == b"xml ");
     let have_jumb = is_jumb.iter().any(|&flag| flag);
     let mut remove_jumb = false;
+    let reconstructs = jxl && list.iter().any(|item| &item.id == b"jbrd");
+    let mut remove_jbrd = false;
     for (index, edit) in edits.iter().enumerate() {
         if edit.is_clear_all() {
             if !jxl && !edit.keeps_block(crate::KeepBlock::Jp2Xml) {
@@ -921,6 +935,13 @@ pub(crate) fn rewrite(
         }
         // alignment: Jpeg2000.pm leaves jumb boxes untouched on JUMBF:All=.
         if jumbf::removes_all(edit) {
+            continue;
+        }
+        if jxl && removes_reconstruction(edit) {
+            if reconstructs {
+                outcomes[index] = EditOutcome::Applied;
+                remove_jbrd = true;
+            }
             continue;
         }
         // a JXL profile lives in the codestream, which the reference leaves alone
@@ -1055,6 +1076,15 @@ pub(crate) fn rewrite(
             "IFD0 pointer references previous IFD0 directory",
         ));
     }
+    // the JPEG is rebuilt from the codestream, `jbrd` and these boxes byte for
+    // byte, which a change to them would break
+    // shortcut: the reference rewrites `jbrd` to match instead; port its
+    // `Write_jbrd` to edit these files without giving up the JPEG
+    if reconstructs && !remove_jbrd && !changes.is_empty() {
+        return Err(Error::UnsafeRewrite(
+            "the original JPEG could not be rebuilt after this edit; also remove JPEGReconstructionData to allow it",
+        ));
+    }
     if list.iter().any(|item| &item.id == b"chck") {
         return Err(Error::UnsafeRewrite("JPEG 2000 digital signature"));
     }
@@ -1101,6 +1131,13 @@ pub(crate) fn rewrite(
             boxes::append(&mut first, b"xml ", xml)?;
             first.extend(additions);
             additions = first;
+        }
+    }
+    if remove_jbrd {
+        for (item, replacement) in list.iter().zip(&mut replacements) {
+            if &item.id == b"jbrd" {
+                *replacement = Some(Vec::new());
+            }
         }
     }
     if remove_jumb {
