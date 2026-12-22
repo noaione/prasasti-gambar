@@ -2793,3 +2793,31 @@ fn reads_and_writes_extended_png_textual_dates_and_chunks() {
         "PNG-cICP"
     );
 }
+
+// items 1 to 3 and an entity group 4: a new item cannot reuse the group's ID,
+// which breaks the HDR image in Safari; ExifTool 13.70 gives it 5
+#[test]
+fn numbers_new_heif_items_past_entity_groups() {
+    let source = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../sandbox/exiftool-13.70/t/images/QuickTime.avif"
+    ))
+    .unwrap();
+    let plan = EditPlan::from([Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "x")]);
+    let mut output = Vec::new();
+    rewrite(
+        &mut Cursor::new(source),
+        &mut output,
+        &plan,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    // the version 2 `infe` of each item: ID, protection index, then type
+    let item = |id: u16| {
+        let mut entry = b"infe\x02\0\0\x01".to_vec();
+        entry.extend(id.to_be_bytes());
+        entry.extend(b"\0\0mime");
+        output.windows(entry.len()).any(|found| found == entry)
+    };
+    assert!(item(5) && !item(4));
+}

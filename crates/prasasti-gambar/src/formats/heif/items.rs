@@ -320,6 +320,24 @@ impl Meta {
         self.primary.or_else(|| self.info.keys().next().copied())
     }
 
+    /// The IDs of the entity groups, which share their numbers with items.
+    fn group_ids(&self) -> Result<Vec<u64>, Error> {
+        let Some(child) = self.child(b"grpl") else {
+            return Ok(Vec::new());
+        };
+        let data = range(&self.data, child.data.clone());
+        boxes::scan(&mut Cursor::new(data), 0..data.len() as u64)?
+            .iter()
+            .filter(|group| !matches!(&group.id, b"free" | b"skip"))
+            .map(|group| {
+                // the ID follows the version and flags of the full box
+                let body = range(data, group.data.clone());
+                let id = body.get(4..8).ok_or(MALFORMED)?;
+                Ok(u64::from(u32be(id)))
+            })
+            .collect()
+    }
+
     fn is_primary_metadata(&self, id: u64) -> bool {
         self.references.get(&id).is_none_or(|targets| {
             self.primary()
@@ -931,6 +949,7 @@ impl Meta {
             .chain(locations.entries.iter().map(|item| item.id))
             .max()
             .unwrap_or(0);
+        let groups = self.group_ids()?;
         let mut new_items = Vec::new();
         let mut patches = Vec::new();
         for (family, data) in changes {
@@ -956,7 +975,12 @@ impl Meta {
                     bytes,
                 });
             } else if !bytes.is_empty() {
-                last_id = last_id.checked_add(1).ok_or(MALFORMED)?;
+                loop {
+                    last_id = last_id.checked_add(1).ok_or(MALFORMED)?;
+                    if !groups.contains(&last_id) {
+                        break;
+                    }
+                }
                 new_items.push((last_id, family));
                 locations.entries.push(Location {
                     id: last_id,
