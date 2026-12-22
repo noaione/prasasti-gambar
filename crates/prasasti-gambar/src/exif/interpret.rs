@@ -1997,7 +1997,8 @@ fn optics(
         .get(&TagSelector::named("ISO"))
         .filter(|tag| tag.name() == "ISO")
     {
-        Some(tag) if matches!(tag.value(), Value::List(_)) => None,
+        // a maker note's list, as Nikon's `0 200`, has its own print
+        Some(tag) if tag.group == Group::Xmp && matches!(tag.value(), Value::List(_)) => None,
         Some(tag) => to_float(&tag.display_value()).or(maker_iso),
         None => maker_iso,
     };

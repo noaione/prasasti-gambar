@@ -9,6 +9,7 @@ mod boxes;
 mod canon_vrd;
 mod cr3;
 mod crw;
+pub(crate) use blocks::duration;
 mod dicom;
 mod fits;
 pub(crate) mod flif;

@@ -152,6 +152,11 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
 
 ### shared camera tag coverage
 
+- **Composites** match on every sample but one: `OriginalDecisionData` of the
+  EOS 1D Mark III and relatives is not built, as it needs a walk of its own
+  records in the file.
+- **APP12 picture information**: the `picture info` text of old compact
+  cameras (Agfa, Epson, Olympus) is not read; `ExifTool.jpg` holds a sample.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
   creative filters (FilterInfo) are not read, as they need their own
   processor; `CR3_DEFERRED` in

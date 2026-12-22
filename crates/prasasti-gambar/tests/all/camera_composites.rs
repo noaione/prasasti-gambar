@@ -35,6 +35,17 @@ fn shown(data: &[u8], name: &str) -> String {
 }
 
 #[test]
+fn builds_composites_from_maker_notes() {
+    let apple = fixture!("../../sandbox/exiftool-13.70/t/images/Apple.jpg");
+    assert_eq!(shown(apple, "RunTimeSincePowerUp"), "11:02:52");
+    let kodak = fixture!("../../sandbox/exiftool-13.70/t/images/Kodak.jpg");
+    assert_eq!(shown(kodak, "DateCreated"), "2002:05:01");
+    // the maker note's ISO is a list, `0 200`
+    let nikon = fixture!("../../sandbox/exiftool-13.70/t/images/NikonD70.jpg");
+    assert_eq!(shown(nikon, "LightValue"), "9.6");
+}
+
+#[test]
 fn reads_the_ciff_heap_of_a_jpeg() {
     let data = fixture!("../../sandbox/exiftool-13.70/t/images/ExifTool.jpg");
     let found = read_bytes(data, &ReadOptions::default()).unwrap();

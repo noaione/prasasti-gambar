@@ -373,6 +373,24 @@ pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
         })
     };
     let mut tags = canon::composites(output, scale);
+    if let (Some(time), Some(rate)) = (find("Apple", "RunTimeValue"), find("Apple", "RunTimeScale"))
+        && let (Some(time), Some(rate)) = (time.value().as_f64(), rate.value().as_f64())
+        && rate != 0.0
+    {
+        let seconds = time / rate;
+        let value = Value::Float(seconds);
+        let mut tag = Tag::new(Group::Composite, "RunTimeSincePowerUp", value);
+        tag.display = Some(crate::formats::duration(seconds));
+        tags.push(("Apple-RunTimeSincePowerUp", tag));
+    }
+    if let (Some(year), Some(day)) = (
+        find("Kodak", "YearCreated"),
+        find("Kodak", "MonthDayCreated"),
+    ) {
+        let date = format!("{}:{}", year.value(), day.value());
+        let tag = Tag::new(Group::Composite, "DateCreated", date.into());
+        tags.push(("Kodak-DateCreated", tag));
+    }
     if let (Some(as_shot), Some(black)) = (
         find("Samsung", "WB_RGGBLevelsUncorrected"),
         find("Samsung", "WB_RGGBLevelsBlack"),

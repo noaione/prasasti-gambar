@@ -545,7 +545,7 @@ pub(super) fn unix_date(seconds: u32) -> String {
 }
 
 /// The reference's `ConvertDuration`.
-pub(super) fn duration(time: f64) -> String {
+pub(crate) fn duration(time: f64) -> String {
     if time == 0.0 {
         return "0 s".into();
     }

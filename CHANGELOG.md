@@ -16,6 +16,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Reads the Leaf camera back data of MOS files.
 - Reads the `CIFF` data in the `APP0` segment of JPEG files from old Canon
   compacts.
+- Builds the `RunTimeSincePowerUp` (Apple) and `DateCreated` (Kodak) composite
+  tags.
 - Reads the movie tracks of CR3 files: the full-size JPEG, the preview, the
   sample layout and Canon's timed metadata (exposure, maker notes and lens
   correction curves).
@@ -58,6 +60,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Builds `LightValue` when the `ISO` comes from a Nikon maker note.
 - Takes the red and blue balance of FujiFilm RAF files from the first image, as
   ExifTool does, and lists the composite tags of Contax RAW files in its order.
 - Edits `JPEG` and other files whose `EXIF` holds a maker note from more than
