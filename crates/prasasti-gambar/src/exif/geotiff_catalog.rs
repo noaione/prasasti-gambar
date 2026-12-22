@@ -1,4 +1,4 @@
-//! Key names and numeric labels from ExifTool 13.64 Image::ExifTool::GeoTiff.
+//! Key names and numeric labels from ExifTool 13.70 Image::ExifTool::GeoTiff.
 pub(super) type Definition = (u16, &'static str, &'static [(u16, &'static str)]);
 pub(super) const KEYS: &[Definition] = &[
     (1, "GeoTiffVersion", &[]),
@@ -503,8 +503,9 @@ const LABELS_6: &[(u16, &str)] = &[
 const LABELS_7: &[(u16, &str)] = &[
     (2100, "GGRS87 Greek Grid"),
     (2176, "ETRS89 Poland CS2000 zone 5"),
-    (2177, "ETRS89 Poland CS2000 zone 7"),
-    (2178, "ETRS89 Poland CS2000 zone 8"),
+    (2177, "ETRS89 Poland CS2000 zone 6"),
+    (2178, "ETRS89 Poland CS2000 zone 7"),
+    (2179, "ETRS89 Poland CS2000 zone 8"),
     (2180, "ETRS89 Poland CS92"),
     (2204, "NAD27 Tennessee"),
     (2205, "NAD83 Kentucky North"),
@@ -1082,6 +1083,14 @@ const LABELS_7: &[(u16, &str)] = &[
     (32058, "NAD27 Wyoming West"),
     (32059, "NAD27 Puerto Rico"),
     (32060, "NAD27 St Croix"),
+    (32064, "NAD27 BLM 14N ftUS"),
+    (32065, "NAD27 BLM 15N ftUS"),
+    (32066, "NAD27 BLM 16N ftUS"),
+    (32067, "NAD27 BLM 17N ftUS"),
+    (32074, "NAD27 BLM 14N feet"),
+    (32075, "NAD27 BLM 15N feet"),
+    (32076, "NAD27 BLM 16N feet"),
+    (32077, "NAD27 BLM 17N feet"),
     (32100, "NAD83 Montana"),
     (32104, "NAD83 Nebraska"),
     (32107, "NAD83 Nevada East"),

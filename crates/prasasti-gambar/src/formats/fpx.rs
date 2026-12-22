@@ -183,7 +183,6 @@ const IMAGE_INFO: &[(u32, &str)] = &[
     (0x2600_0007, "ISO"),
     (0x2600_0008, "Opto-ElectricConvFactor"),
     (0x2700_0000, "FilmBrand"),
-    // the reference defines FilmCategory twice; the plain one wins
     (0x2700_0001, "FilmCategory"),
     (0x2700_0002, "FilmSize"),
     (0x2700_0003, "FilmRollNumber"),
@@ -427,6 +426,18 @@ fn image_value(name: &str, value: Value) -> (Value, Option<String>) {
                 (6, "Centimeter Scale"),
                 (7, "Millimeter Scale"),
                 (8, "Micrometer Scale"),
+            ],
+            &value,
+        ),
+        "FilmCategory" => lookup(
+            &[
+                (1, "Negative B&W"),
+                (2, "Negative Color"),
+                (3, "Reversal B&W"),
+                (4, "Reversal Color"),
+                (5, "Chromagenic"),
+                (6, "Internegative B&W"),
+                (7, "Internegative Color"),
             ],
             &value,
         ),

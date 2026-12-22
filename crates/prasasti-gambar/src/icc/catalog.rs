@@ -1,4 +1,4 @@
-//! ICC tag signatures and value names as ExifTool 13.64 spells them.
+//! ICC tag signatures and value names as ExifTool 13.70 spells them.
 
 /// (signature, name, kept as binary)
 pub(super) const TAGS: &[([u8; 4], &str, bool)] = &[
@@ -437,6 +437,7 @@ pub(super) const MANUFACTURERS: &[([u8; 4], &str)] = &[
     (*b"scrn", "Dainippon Screen"),
     (*b"sdp ", "Scitex Corporation, Ltd."),
     (*b"siwi", "SIWI GRAFIKA CORPORATION"),
+    (*b"vivo", "Vivo Mobile Communication Co., Ltd"),
     (*b"yxym", "YxyMaster GmbH"),
 ];
 

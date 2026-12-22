@@ -52,6 +52,7 @@ pub(super) fn name(id: u16) -> Option<&'static str> {
         0x0121 => "Multishot",
         0x0127 => "JpgFromRaw2",
         0x013b => "Artist",
+        0x1106 => "FocusPosition",
         0x8298 => "Copyright",
         _ => return None,
     })
@@ -81,6 +82,7 @@ const PREFERRED: &[&str] = &[
     "CropRight",
     "Gamma",
     "Multishot",
+    "FocusPosition",
 ];
 
 /// Whether an unqualified name only edits XMP because the reference

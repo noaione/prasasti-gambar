@@ -17,6 +17,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   (`VignettingCorrParams`, `DistortionCorrAxis`, `DistortionCorrParams`).
 - Adds the new FujiFilm, Sony, Canon, Nikon and Panasonic tags, values and
   lens names of ExifTool 13.70.
+- Adds Panasonic RW2 `FocusPosition`, the NAD27 BLM GeoTIFF zones, the `vivo`
+  ICC manufacturer and FlashPix `FilmCategory` names.
 
 ### Changed
 
@@ -25,6 +27,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
   trailer on JPEG, TIFF or PSD files, or in a TIFF directory other than `IFD0`.
   A warning says it was left alone.
 - Sony's `Shutter` maker-note tag is now `ShutterType`.
+- The ETRS89 Poland CS2000 GeoTIFF zones 6 to 8 have corrected numbers.
+
+### Fixed
+
+- Reads XMP rationals with a leading `+`, such as `+1/2`.
 
 ## [0.0.2] - 2026-12-08
 
