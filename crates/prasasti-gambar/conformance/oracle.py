@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tomllib
 import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,6 +19,9 @@ REPO = Path(__file__).resolve().parents[3]
 DOCS = REPO / "crates/prasasti-gambar/docs"
 REFERENCE = REPO / f"sandbox/exiftool-{VERSION}"
 CORPUS = REPO / "sandbox/exiftool-raw-collection"
+CONFIG = Path(__file__).with_name("toolkit.config")
+with (REPO / "Cargo.toml").open("rb") as manifest:
+    TOOLKIT = f"prasasti-gambar {tomllib.load(manifest)['workspace']['package']['version']}"
 PROFILES = {
     "default": (),
     "grouped-display": ("-a", "-G0:1:2:3:4:5:6:7:8:9", "-s"),
@@ -147,7 +151,7 @@ class Oracle:
         if perl is None or not self.executable.is_file():
             raise ReferenceError(f"reference requires Perl and {self.executable}")
         self.perl = perl
-        self.env = {**os.environ, "LC_ALL": "C", "TZ": timezone}
+        self.env = {**os.environ, "LC_ALL": "C", "TZ": timezone, "PRASASTI_GAMBAR_TOOLKIT": TOOLKIT}
         self.env.pop("PERL5OPT", None)
         local_perl = REPO / "sandbox/prasasti-gambar-perl/lib/perl5"
         if local_perl.is_dir():
@@ -176,7 +180,7 @@ class Oracle:
             raise ReferenceError(str(exc)) from exc
 
     def cli(self, args: Sequence[str], cwd: Path, *, stable_hash: bool = False) -> subprocess.CompletedProcess[bytes]:
-        return self.run((self.executable, "-config", "", *args), cwd, stable_hash=stable_hash)
+        return self.run((self.executable, "-config", CONFIG, *args), cwd, stable_hash=stable_hash)
 
     def read(self, profile: str, args: Sequence[str], cwd: Path) -> tuple[dict[str, object], dict[str, object]]:
         xisf = profile.startswith("xisf-structured-")

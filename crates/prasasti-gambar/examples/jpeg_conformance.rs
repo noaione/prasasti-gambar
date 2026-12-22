@@ -370,10 +370,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .collect::<Result<_, _>>()?;
             let mut input = File::open(path)?;
             let mut output = Vec::new();
-            // the reference names itself as the XMP toolkit; matching it keeps
-            // the output bytes comparable
             let mut options = WriteOptions::default();
-            options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
             options.wrap_jxl_codestream =
                 request["wrap_jxl_codestream"].as_bool().unwrap_or_default();
             let report = match rewrite(&mut input, &mut output, &edits, &options) {

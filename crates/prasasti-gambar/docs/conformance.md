@@ -5,8 +5,10 @@
 Use ExifTool 13.64 from the repository root at
 `sandbox/exiftool-13.64/exiftool`. It corresponds to [upstream revision
 `3d7a0538324e9b04aa8930201b007009491321d2`](https://github.com/exiftool/exiftool/tree/3d7a0538324e9b04aa8930201b007009491321d2).
-Check `-ver` before each run. Set `LC_ALL=C` and `TZ=UTC`, disable
-user configuration with `-config ''` as the first CLI option, and record the
+Check `-ver` before each run. Set `LC_ALL=C` and `TZ=UTC`, replace
+user configuration with `-config` as the first CLI option (the harness passes
+[toolkit.config](../conformance/toolkit.config), which makes the reference name
+`prasasti-gambar x.y.z` as the XMP toolkit, as the library does), and record the
 OS, Perl version, optional modules, and reference data. Extraction modes that
 depend on optional resources get their own profiles and fixtures.
 
