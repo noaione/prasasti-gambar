@@ -36,6 +36,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - Reads XMP rationals with a leading `+`, such as `+1/2`.
 - Reads PSD layer blocks signed `8B64`, which have an 8-byte size.
+- Reads HEIC files from Xiaomi phones that count more item extents than they
+  store.
 - Adding EXIF or XMP to a HEIF or AVIF file no longer reuses the ID of an
   entity group for the new item, which broke HDR images in Safari.
 

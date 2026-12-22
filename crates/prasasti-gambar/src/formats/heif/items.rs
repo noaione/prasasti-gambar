@@ -111,6 +111,11 @@ impl Locations {
                     offset: uint(&mut data, table.offset_width)?,
                     length: uint(&mut data, table.length_width)?,
                 });
+                // without lengths only one extent can cover the item, and
+                // some Xiaomi files store one but count more
+                if table.length_width == 0 {
+                    break;
+                }
             }
             table.entries.push(Location {
                 id,
@@ -1360,5 +1365,20 @@ impl Meta {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // version 0, 4-byte offsets, no lengths: item 1 counts two extents and
+    // stores one
+    #[test]
+    fn reads_one_extent_when_extents_have_no_length() {
+        let data = [0, 0, 0, 0, 0x40, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 0, 1, 0];
+        let table = Locations::parse(&data).unwrap();
+        assert_eq!(table.entries[0].extents.len(), 1);
+        assert_eq!(table.entries[0].extents[0].offset, 256);
     }
 }
