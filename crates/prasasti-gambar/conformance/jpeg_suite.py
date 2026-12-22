@@ -3903,7 +3903,28 @@ def candidate_observation(scenario: Scenario, adapter: Path, scratch: Path) -> d
 
 # native RAW reads compare every tag; the entries here are reference deltas
 # still open, each named in docs/deferred.md
-NATIVE_RAW_DEFERRED: dict[str, tuple[str, ...]] = {}
+NATIVE_RAW_DEFERRED: dict[str, tuple[str, ...]] = {
+    # the reference's -struct keeps only the last item of a PLIST list, see
+    # docs/exiftool-bugs.md
+    "1640.fff": tuple(
+        f"PLIST:XML:ImageSettingsImageCorrection{name}"
+        for name in (
+            "ClosedLoopCalibMColor",
+            "ClosedLoopCalibVNeutral",
+            "ColorCorr",
+            "DotColor",
+            "EndPoints",
+            "GradationSliders",
+            "Gray",
+            "GrayScale",
+            "Highlight",
+            "KeyGuideX",
+            "KeyGuideY",
+            "Shadow",
+            "USMColFactor",
+        )
+    ),
+}
 # the reference's FileType where the extension does not name it
 NATIVE_RAW_TYPES = {
     "1958.tif": "Canon 1D RAW",

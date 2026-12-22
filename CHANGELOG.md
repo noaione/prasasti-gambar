@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
   JPEG XL files made from a JPEG.
 - Reads Hasselblad maker notes.
 - Reads the Leaf camera back data of MOS files.
+- Reads the XML property list of Hasselblad FFF and X2D files (`PLIST:XML`).
 - Reads JPEG XL images stored in TIFF and DNG strips, also inside `EXIF`
   blocks: `PreviewJXLStart`, `PreviewJXLLength` and the `PreviewJXL` image, or
   `EmbeddedJXLStart` and `EmbeddedJXLLength` for the full image. These strips

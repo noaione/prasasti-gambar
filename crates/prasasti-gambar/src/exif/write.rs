@@ -1054,6 +1054,7 @@ fn fresh(order: ByteOrder, density: Option<Density>) -> Exif<'static> {
     }
     root.entries.push(short(0x0213, 1, order));
     Exif {
+        truncated_xml: None,
         order,
         big: false,
         hdp_version: None,

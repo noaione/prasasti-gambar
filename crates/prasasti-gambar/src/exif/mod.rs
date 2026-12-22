@@ -168,6 +168,8 @@ pub(crate) struct Exif<'a> {
     pub(crate) tiff_type: Option<&'static str>,
     /// What a tolerant read skipped, in the reference's words.
     pub(crate) warnings: Vec<String>,
+    /// As `Parser::truncated_xml`.
+    pub(crate) truncated_xml: Option<(u64, usize)>,
 }
 
 /// Where an entry sits: its directory's group, name and extent, its index
@@ -217,6 +219,9 @@ struct Parser<'r, F> {
     /// When reading, the reference's warnings: a damaged entry or
     /// subdirectory is skipped with one, where a write refuses the block.
     warnings: Option<Vec<String>>,
+    /// Where a HasselbladXML value that runs past the file starts, and the
+    /// size it states.
+    truncated_xml: Option<(u64, usize)>,
     field_bytes: usize,
     field_limit: usize,
     offset_base: u64,
@@ -348,9 +353,8 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
             let data = match (self.bytes)(offset, size) {
                 Ok(data) => data,
                 // the reference's TruncateOK: the Hasselblad X2D writes a
-                // wrong HasselbladXML size, so a short value is only minor
-                // shortcut: the partial value is dropped, as there is no PLIST
-                // reader for it; read it when the PLIST XML reader exists
+                // wrong HasselbladXML size, so a short value is only minor,
+                // and the file reader takes what is there
                 Err(_) if self.tiff_type.is_some() && id == 0xc519 => {
                     let message = format!(
                         "[minor] Error reading value for {name} entry {index}, ID 0x{id:04x} HasselbladXML"
@@ -359,7 +363,9 @@ impl<'a, F: FnMut(u64, usize) -> Result<Cow<'a, [u8]>, Error>> Parser<'_, F> {
                         || message,
                         Error::InvalidExif("offset outside the TIFF file"),
                     )?;
-                    return Ok(Step::Skip);
+                    self.truncated_xml = Some((offset, size));
+                    // the entry keeps its place among the tags, with no value
+                    Cow::Borrowed(&[][..])
                 }
                 // a TIFF file stops the directory at a value it cannot read
                 Err(_) if self.tiff_type.is_some() => {
@@ -865,6 +871,7 @@ impl<'a> Exif<'a> {
             visited: HashMap::new(),
             tracking,
             warnings: tolerant.then(Vec::new),
+            truncated_xml: None,
             field_bytes: 0,
             field_limit,
             offset_base,
@@ -892,6 +899,7 @@ impl<'a> Exif<'a> {
             block: None,
             tiff_type,
             warnings: parser.warnings.unwrap_or_default(),
+            truncated_xml: parser.truncated_xml,
         })
     }
 }
@@ -1366,7 +1374,7 @@ fn collect_tags(
         if (directory.group == Group::Ifd0 || nested)
             && matches!(
                 entry.id,
-                0x02bc | 0x83bb | 0x8568 | 0x8606 | 0x8649 | 0x8773 | 0xcd41
+                0x02bc | 0x83bb | 0x8568 | 0x8606 | 0x8649 | 0x8773 | 0xc519 | 0xcd41
             )
         {
             embedded.push((

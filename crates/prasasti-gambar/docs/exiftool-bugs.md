@@ -42,3 +42,9 @@ modules change nothing below.
 Removing `JPEGReconstructionData` leaves a plain JPEG XL file, which has no
 place for IPTC, comments, other APP segments or a trailer. ExifTool drops them
 silently. We drop them too and return a warning.
+
+## lists in a property list under `-struct`, 13.70
+
+| what ExifTool does | how to reproduce | expected, and what we do |
+|---|---|---|
+| Keeps only the last item of a `PLIST` list with `-struct`; without it every item is there | `-struct -j -PLIST:all` on a Hasselblad `FFF`, or on any `.plist` with an array of numbers | Every item |

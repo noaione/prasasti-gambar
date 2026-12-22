@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer, jumbf, leaf};
+use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer, jumbf, leaf, plist};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -155,6 +155,25 @@ pub(crate) fn read(
         let mut found = Metadata::default();
         let messages = match id {
             0x8606 => leaf::extract(&block, tiff.order, &mut found, options.unknown_tags),
+            // HasselbladXML, after four bytes of its own
+            0xc519 => {
+                let mut block = block;
+                // a value that states more than the file holds is read as far
+                // as it goes, as the reference does
+                if block.is_empty()
+                    && let Some((at, size)) = tiff.truncated_xml
+                    && at < len
+                    && let size = size.min((len - at).try_into().unwrap_or(usize::MAX))
+                    && size as u64 <= budget
+                {
+                    budget -= size as u64;
+                    input.seek(SeekFrom::Start(at))?;
+                    block = vec![0; size];
+                    input.read_exact(&mut block)?;
+                }
+                plist::extract(block.get(4..).unwrap_or_default(), &mut found);
+                Vec::new()
+            }
             // Content Credentials
             0xcd41 => {
                 jumbf::extract_block(block, 0, &mut documents, &mut found, options);

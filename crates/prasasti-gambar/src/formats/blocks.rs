@@ -4,7 +4,7 @@ use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{jumbf, leaf};
+use super::{jumbf, leaf, plist};
 
 use crate::{
     ByteOrder, Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag,
@@ -108,6 +108,11 @@ pub(super) fn extract_exif(
                                 offset: at,
                                 message,
                             }));
+                        continue;
+                    }
+                    0xc519 => {
+                        plist::extract(block.get(4..).unwrap_or_default(), &mut found);
+                        output.tags.splice(position..position, found.tags);
                         continue;
                     }
                     0x02bc => Family::Xmp,

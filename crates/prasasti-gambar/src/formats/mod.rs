@@ -38,6 +38,7 @@ mod openexr;
 pub(crate) mod pdf;
 mod photocd;
 mod pict;
+mod plist;
 mod pmp;
 pub(crate) mod png;
 pub(crate) mod postscript;

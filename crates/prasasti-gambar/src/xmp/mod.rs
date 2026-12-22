@@ -1417,6 +1417,22 @@ pub(crate) fn extract(data: &[u8], output: &mut Metadata) -> Vec<String> {
     extract_document(data, output, false)
 }
 
+/// The leaf elements of an XML document: the names that lead to each, and
+/// its unescaped text.
+pub(crate) fn elements(data: &[u8]) -> Vec<(Vec<String>, String)> {
+    let lookup = lookup();
+    let mut parser = Parser::new(data, &lookup.uri2ns, &|_| false);
+    parser.element(0, data.len(), &mut Vec::new());
+    parser
+        .events
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Property(property) => Some((property.props, parse::unescape(&property.value))),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(crate) fn extract_seal(data: &[u8], output: &mut Metadata) {
     let data = decode(data);
     let lookup = lookup();
