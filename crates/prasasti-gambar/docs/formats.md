@@ -96,7 +96,7 @@ write/strip attempts.
 
 | Format | FileType / Extensions | Notes |
 | --- | --- | --- |
-| Canon CR3 | `CR3` | ISO BMFF Canon `CMT1`–`CMT4` EXIF/GPS/MakerNotes, `CNOP`, `THMB` preview, XMP |
+| Canon CR3 | `CR3` | ISO BMFF Canon `CMT1`–`CMT4` EXIF/GPS/MakerNotes, `CNOP`, `THMB` and `PRVW` previews, movie tracks with the full-size JPEG and `CTMD` metadata, XMP |
 | Canon CIFF | `CRW` | CIFF records, Canon MakerNotes, `CanonVRD` trailer, composite fallbacks |
 | FLIR thermal images | `FLIR` (`FFF`), `SEQ` | FFF/AFF headers and records: raw thermal image (TIFF-wrapped when little-endian), embedded image, camera and Planck values, measurements, palette, text and parameters, audio, PiP, GPS and MeterLink; the first SEQ frame. The same records come from the FLIR APP1 segments of JPEG files |
 | Canon DPP recipes | `VRD`, `DR4` | CanonVRD edit data (Ver1, StampTool, Ver2, DLO), DR4 directories, IHL previews and XMP; read-only for now |

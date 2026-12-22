@@ -158,12 +158,9 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
   values the reference reads from maker notes, APP12 or CIFF (an ISO,
   FocusDistance or ExposureTime only there) still differ.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
-  creative filters (FilterInfo) and the CanonCustom2 functions are not
-  read, as both need their own processors; `CR3_DEFERRED` in
-  [jpeg_suite.py](../conformance/jpeg_suite.py) lists them. Remove each
-  from the list as it is fixed.
-- **CR3 movie structure.** The movie header, tracks, Canon timed metadata
-  (CTMD), PRVW and `mdat` stay paused with CR3 (`src/formats/cr3.rs`).
+  creative filters (FilterInfo) are not read, as they need their own
+  processor; `CR3_DEFERRED` in
+  [jpeg_suite.py](../conformance/jpeg_suite.py) lists them.
 - **CanonVRD**: VRD and DR4 files and the CRW trailer read in full
   (`src/makernotes/canonvrd`), as do CanonVRD trailers in JPEG, PSD and
   TIFF-based files and MIE `Canon` groups. VRD/DR4 writes and creation are
@@ -179,7 +176,7 @@ grouped numeric and display reads of the 34 captures in the
 (`native-raw-<stem>-<ext>-{numeric,display}` cases). Per-case exclusions live
 in `NATIVE_RAW_DEFERRED` and should only list items blocked on other work.
 
-The full run matched 60 of 68 grouped reads. The binary cases for CinemaDNG, Nikon NRW, Canon 1D
+The full run matches all 68 grouped reads, with the exclusions below. The binary cases for CinemaDNG, Nikon NRW, Canon 1D
 RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 
 | File | Status | Remaining gaps |
@@ -196,7 +193,7 @@ RAW and Kodak DCR match, along with the `native-raw-7795-mrw-artist` write.
 | `1351.srf` | match | SRF0 to SRF6, with SRF1 and SRF2 on decrypted; SRF6's EXIF tags keep IFD0's priority |
 | `3668.srw` | match | grouped reads and the `PreviewImage`/`ThumbnailImage` digests match |
 | `1640.fff` | match | The 13 `PLIST` lists are left out, as the reference's `-struct` cuts them ([exiftool-bugs.md](exiftool-bugs.md)); binary property lists are not read |
-| `4659.cr3`, `8964.cr3` | ~280 missing | CR3 QuickTime movie and track groups (the CTMD Track4 maker notes, and so Composite WB_RGGBLevels, RedBalance and BlueBalance), AvgBitrate, Rotation, and the CanonCustom2 functions (tag 0x0099, which needs a ProcessCanonCustom2 reader); every MakerNotes:Canon tag matches |
+| `4659.cr3`, `8964.cr3` | match | none |
 
 The maker-note generator translates plain Perl arithmetic on `$val`
 (`+ - * / **`, comparisons, `and`, `? :`, exp/log/abs/int) into Rust

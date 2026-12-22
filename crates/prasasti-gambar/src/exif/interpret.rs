@@ -1,5 +1,5 @@
 use super::field::text;
-use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value};
+use crate::{ByteOrder, Group, Metadata, Tag, TagId, TagSelector, Value, number};
 use std::fmt::Write;
 
 /// Converts a tag in place. Returns a warning the reference gives while
@@ -1264,6 +1264,11 @@ pub(crate) fn composites(output: &mut Metadata) {
         );
         tags.push((1, "FlashPix-PreviewImage", image));
     }
+    // shortcut: only CR3 takes the movie composites here; HEIF appends its own
+    // bitrate after all of them
+    if file_type_is(output, "CR3") {
+        tags.extend(movie_composites(output));
+    }
     let modules = loaded_modules(output);
     let mut pending = Pending {
         output,
@@ -1305,6 +1310,8 @@ struct Pending<'a> {
 
 impl super::schedule::Builder for Pending<'_> {
     fn exists(&self, group: Option<&str>, name: &str) -> bool {
+        // the table spells some groups with two colons, as `QuickTime::Duration`
+        let group = group.map(|group| group.trim_end_matches(':'));
         let matches = |tag: &Tag| {
             tag.name() == name
                 && group.is_none_or(|group| tag.family() == group || tag.location() == group)
@@ -1330,6 +1337,9 @@ impl super::schedule::Builder for Pending<'_> {
 /// file: Exif always, the others when their metadata was read.
 fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
     let mut modules = vec!["Exif"];
+    if file_type_is(output, "CR3") {
+        modules.push("QuickTime");
+    }
     let any = |test: &dyn Fn(&Tag) -> bool| output.tags.iter().any(test);
     let file_type = output
         .get(&TagSelector::qualified(Group::File, "FileType"))
@@ -1381,6 +1391,71 @@ fn loaded_modules(output: &Metadata) -> Vec<&'static str> {
         }
     }
     modules
+}
+
+fn file_type_is(output: &Metadata, kind: &str) -> bool {
+    output
+        .get(&TagSelector::qualified(Group::File, "FileType"))
+        .is_some_and(|tag| tag.value() == &Value::from(kind))
+}
+
+/// The reference's AvgBitrate tag.
+pub(crate) fn bitrate(bytes: u64, seconds: f64) -> Option<Tag> {
+    if bytes == 0 || seconds == 0.0 {
+        return None;
+    }
+    let bps = (bytes as f64 * 8.0 / seconds).round();
+    let (value, unit) = if bps >= 1e9 {
+        (bps / 1e9, "Gbps")
+    } else if bps >= 1e6 {
+        (bps / 1e6, "Mbps")
+    } else if bps >= 1e3 {
+        (bps / 1e3, "kbps")
+    } else {
+        (bps, "bps")
+    };
+    let value = if value >= 100.0 {
+        format!("{value:.0}")
+    } else {
+        number::general(value, 3)
+    };
+    let mut tag = Tag::new(Group::Composite, "AvgBitrate", bps.into());
+    tag.display = Some(format!("{value} {unit}"));
+    Some(tag)
+}
+
+/// AvgBitrate, and Rotation from the matrix of the video track.
+fn movie_composites(output: &Metadata) -> Vec<(u8, &'static str, Tag)> {
+    let movie = |name| output.get(&TagSelector::qualified(Group::QuickTime, name));
+    let mut tags = Vec::new();
+    if let Some(bytes) = movie("MediaDataSize").and_then(|tag| tag.value().as_u64())
+        && let Some(seconds) = movie("Duration").and_then(|tag| tag.value().as_f64())
+        && let Some(tag) = bitrate(bytes, seconds)
+    {
+        tags.push((1, "QuickTime-AvgBitrate", tag));
+    }
+    let video = output
+        .tags
+        .iter()
+        .find(|tag| tag.name() == "HandlerType" && tag.raw_value() == &Value::from("vide"));
+    if let Some(video) = video
+        && let Some(matrix) = output
+            .tags
+            .iter()
+            .find(|tag| tag.name() == "MatrixStructure" && tag.location == video.location)
+    {
+        let matrix = matrix.value().to_string();
+        let mut words = matrix
+            .split(' ')
+            .filter_map(|word| word.parse::<f64>().ok());
+        if let (Some(cos), Some(sin)) = (words.next(), words.next()) {
+            let degrees = sin.atan2(cos).to_degrees().rem_euclid(360.0);
+            let degrees = (degrees * 1000.0 + 0.5).floor() / 1000.0;
+            let tag = Tag::new(Group::Composite, "Rotation", degrees.into());
+            tags.push((1, "QuickTime-Rotation", tag));
+        }
+    }
+    tags
 }
 
 fn get_any<'a>(output: &'a Metadata, name: &str) -> Option<&'a Tag> {

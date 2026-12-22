@@ -220,7 +220,8 @@ fn inspect(image: &Metadata, profile: &str) -> Json {
         occurrences.sort_by_key(|tag| {
             (
                 tag.group() != Group::ExifTool,
-                tag.group() != Group::File,
+                // a track's `File` tags stay where the track is
+                tag.group() != Group::File || tag.location() != tag.family(),
                 groups
                     .iter()
                     .position(|&group| group == (tag.family(), tag.location())),

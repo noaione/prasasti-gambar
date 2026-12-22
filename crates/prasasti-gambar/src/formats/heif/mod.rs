@@ -2,7 +2,7 @@
 
 mod items;
 mod mini;
-mod tracks;
+pub(super) mod tracks;
 
 use std::io::{Read, Seek, SeekFrom, Write};
 
@@ -32,7 +32,7 @@ fn text(data: &[u8]) -> String {
     String::from_utf8_lossy(data).into_owned()
 }
 
-fn quicktime(
+pub(super) fn quicktime(
     output: &mut Metadata,
     location: Option<&str>,
     name: &str,
@@ -183,7 +183,9 @@ pub(crate) fn read(
                 meta.extract(&mut output, options, sequence)?;
                 deferred.push(meta);
             }
-            b"moov" if sequence => seconds = tracks::read(input, item, &mut output, &mut budget)?,
+            b"moov" if sequence => {
+                seconds = tracks::read(input, item, &mut output, &mut budget, None)?
+            }
             b"uuid" if sequence && item.data.end - item.data.start >= 16 => {
                 let start = item.data.start + 16;
                 if blocks::bytes(input, item.data.start..start, &mut budget)? == XMP_UUID {

@@ -3,7 +3,7 @@
 use std::io::{Read, Seek};
 
 use super::{blocks, boxes, quicktime, text};
-use crate::{Diagnostic, Error, Group, Metadata, Tag, Value, number};
+use crate::{Diagnostic, Error, Metadata, Value, exif, number};
 
 const SHORT: Error = Error::InvalidContainer("truncated QuickTime track header");
 const EPOCH: u64 = 2_082_844_800;
@@ -222,6 +222,7 @@ fn handler(data: &[u8], tags: &mut Tags<'_>) -> Result<(), Error> {
         b"pict" => tags.display("HandlerType", text(kind), "Picture"),
         b"vide" => tags.display("HandlerType", text(kind), "Video Track"),
         b"soun" => tags.display("HandlerType", text(kind), "Audio Track"),
+        b"meta" => tags.display("HandlerType", text(kind), "NRT Metadata"),
         _ => tags.add("HandlerType", text(kind)),
     }
     if let Some(vendor) = data.get(12..16).filter(|bytes| *bytes != [0; 4]) {
@@ -239,11 +240,12 @@ fn read_track(
     tags: &mut Tags<'_>,
     scale: u32,
     budget: &mut u64,
+    describe: bool,
 ) -> Result<(), Error> {
     for item in boxes::scan(input, parent.data.clone())? {
         match (&parent.id, &item.id) {
             (b"trak", b"mdia") | (b"mdia", b"minf") | (b"minf", b"stbl") => {
-                read_track(input, &item, tags, scale, budget)?;
+                read_track(input, &item, tags, scale, budget, describe)?;
             }
             (b"trak", b"tkhd") => {
                 track_header(&blocks::bytes(input, item.data, budget)?, tags, scale)?
@@ -266,7 +268,7 @@ fn read_track(
                     format!("{} {} {}", half(&data, 6), half(&data, 8), half(&data, 10)),
                 );
             }
-            (b"stbl", b"stsd") => {
+            (b"stbl", b"stsd") if describe => {
                 // A picture track exposes the sample-entry FourCC. Its codec
                 // configuration is available through the primary item's properties.
                 let end = (item.data.start + 16).min(item.data.end);
@@ -281,11 +283,19 @@ fn read_track(
     Ok(())
 }
 
-pub(super) fn read(
-    input: &mut (impl Read + Seek),
+/// Adds what a track's samples say, after the track's headers; the last
+/// argument is the track's group, as `Track1`.
+pub(in crate::formats) type Samples<'a, R> =
+    dyn FnMut(&mut R, &boxes::BoxHeader, &mut Metadata, &str, &mut u64) -> Result<(), Error> + 'a;
+
+/// The movie header and the tracks of a `moov` box, and the movie's seconds.
+/// With `samples`, sample descriptions are left to it.
+pub(in crate::formats) fn read<R: Read + Seek>(
+    input: &mut R,
     item: &boxes::BoxHeader,
     output: &mut Metadata,
     budget: &mut u64,
+    mut samples: Option<&mut Samples<'_, R>>,
 ) -> Result<f64, Error> {
     let children = boxes::scan(input, item.data.clone())?;
     let (scale, seconds) = if let Some(header) = children.iter().find(|child| &child.id == b"mvhd")
@@ -316,7 +326,11 @@ pub(super) fn read(
             },
             scale,
             budget,
+            samples.is_none(),
         )?;
+        if let Some(samples) = &mut samples {
+            samples(input, track, output, &location, budget)?;
+        }
         for tag in &mut output.tags[first..] {
             tag.priority = 0;
         }
@@ -325,25 +339,5 @@ pub(super) fn read(
 }
 
 pub(super) fn bitrate(output: &mut Metadata, bytes: u64, seconds: f64) {
-    if bytes == 0 || seconds == 0.0 {
-        return;
-    }
-    let bps = (bytes as f64 * 8.0 / seconds).round();
-    let (value, unit) = if bps >= 1e9 {
-        (bps / 1e9, "Gbps")
-    } else if bps >= 1e6 {
-        (bps / 1e6, "Mbps")
-    } else if bps >= 1e3 {
-        (bps / 1e3, "kbps")
-    } else {
-        (bps, "bps")
-    };
-    let value = if value >= 100.0 {
-        format!("{value:.0}")
-    } else {
-        number::general(value, 3)
-    };
-    let mut tag = Tag::new(Group::Composite, "AvgBitrate", bps.into());
-    tag.display = Some(format!("{value} {unit}"));
-    output.tags.push(tag);
+    output.tags.extend(exif::bitrate(bytes, seconds));
 }

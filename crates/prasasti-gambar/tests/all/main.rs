@@ -13,6 +13,7 @@ macro_rules! fixture {
 
 mod canon_custom2;
 mod clear_all;
+mod cr3_movie;
 mod dicom;
 mod exif_strips;
 mod filesystem;

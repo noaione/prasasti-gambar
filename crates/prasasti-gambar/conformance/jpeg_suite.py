@@ -114,51 +114,23 @@ DNG_DEFERRED = (
         )
     ),
 )
-# CR3 movie structure stays with the paused camera work: the movie header,
-# timed track metadata, the PRVW preview, mdat and the QuickTime composites
+# the creative filters (FilterInfo) of newer Canon maker notes need their own
+# processor
 CR3_DEFERRED = (
     *DNG_DEFERRED,
-    *(f"{group}:Track{number}:" for group in ("QuickTime", "MakerNotes", "File") for number in range(1, 5)),
-    "Composite:AvgBitrate",
-    "Composite:Rotation",
-    # Canon maker notes of newer bodies (EOS M50) that need their own
-    # processors: the creative filters (FilterInfo) and CanonCustom2 functions
-    "MakerNotes:Canon:FisheyeFilter",
-    "MakerNotes:Canon:GrainyBWFilter",
-    "MakerNotes:Canon:MiniatureFilter",
-    "MakerNotes:Canon:MiniatureFilterOrientation",
-    "MakerNotes:Canon:MiniatureFilterParameter",
-    "MakerNotes:Canon:MiniatureFilterPosition",
-    "MakerNotes:Canon:PaintingFilter",
-    "MakerNotes:Canon:SoftFocusFilter",
-    "MakerNotes:Canon:ToyCameraFilter",
-    "MakerNotes:Canon:WatercolorFilter",
-    "MakerNotes:CanonCustom:CustomControls",
-    "MakerNotes:CanonCustom:ISOExpansion",
-    "MakerNotes:CanonCustom:RetractLensOnPowerOff",
-    "MakerNotes:CanonCustom:SafetyShift",
-    "MakerNotes:CanonCustom:ShutterReleaseWithoutLens",
     *(
-        f"QuickTime:{name}"
+        f"MakerNotes:Canon:{name}"
         for name in (
-            "MovieHeaderVersion",
-            "CreateDate",
-            "ModifyDate",
-            "TimeScale",
-            "Duration",
-            "PreferredRate",
-            "PreferredVolume",
-            "MatrixStructure",
-            "PreviewTime",
-            "PreviewDuration",
-            "PosterTime",
-            "SelectionTime",
-            "SelectionDuration",
-            "CurrentTime",
-            "NextTrackID",
-            "PreviewImage",
-            "MediaDataSize",
-            "MediaDataOffset",
+            "FisheyeFilter",
+            "GrainyBWFilter",
+            "MiniatureFilter",
+            "MiniatureFilterOrientation",
+            "MiniatureFilterParameter",
+            "MiniatureFilterPosition",
+            "PaintingFilter",
+            "SoftFocusFilter",
+            "ToyCameraFilter",
+            "WatercolorFilter",
         )
     ),
 )
