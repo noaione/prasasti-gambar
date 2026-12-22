@@ -2,20 +2,30 @@ use std::io::Cursor;
 
 use prasasti_gambar::{Edit, EditPlan, Error, Group, TagSelector, Value, read_bytes, rewrite};
 
-const EXPLICIT: &[u8] = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/DICOM.dcm");
-const ACR: &[u8] = include_bytes!("../data/synthetic.acr");
-const IMPLICIT: &[u8] = include_bytes!("../data/implicit-le.dcm");
-const BIG_ENDIAN: &[u8] = include_bytes!("../data/explicit-be.dcm");
-const DEFLATED: &[u8] = include_bytes!("../data/deflated.dcm");
+fn explicit_file() -> &'static [u8] {
+    fixture!("../../sandbox/exiftool-13.70/t/images/DICOM.dcm")
+}
+fn acr_file() -> &'static [u8] {
+    fixture!("tests/data/synthetic.acr")
+}
+fn implicit_file() -> &'static [u8] {
+    fixture!("tests/data/implicit-le.dcm")
+}
+fn big_endian_file() -> &'static [u8] {
+    fixture!("tests/data/explicit-be.dcm")
+}
+fn deflated_file() -> &'static [u8] {
+    fixture!("tests/data/deflated.dcm")
+}
 
 #[test]
 fn reads_dicom_transfer_syntaxes_and_acr_nema() {
     for (bytes, kind, rows, date) in [
-        (EXPLICIT, "DICOM", 256, "2001:03:16"),
-        (IMPLICIT, "DICOM", 2, "2026:12:06"),
-        (BIG_ENDIAN, "DICOM", 2, "2026:12:06"),
-        (DEFLATED, "DICOM", 2, "2026:12:06"),
-        (ACR, "ACR", 2, "2026:12:06"),
+        (explicit_file(), "DICOM", 256, "2001:03:16"),
+        (implicit_file(), "DICOM", 2, "2026:12:06"),
+        (big_endian_file(), "DICOM", 2, "2026:12:06"),
+        (deflated_file(), "DICOM", 2, "2026:12:06"),
+        (acr_file(), "ACR", 2, "2026:12:06"),
     ] {
         let metadata = read_bytes(bytes, &Default::default()).unwrap();
         assert!(metadata.diagnostics().is_empty());
@@ -41,7 +51,7 @@ fn reads_dicom_transfer_syntaxes_and_acr_nema() {
                 .display_value(),
             date
         );
-        if bytes == DEFLATED {
+        if bytes == deflated_file() {
             assert_eq!(
                 metadata
                     .get(&TagSelector::qualified(
@@ -71,7 +81,7 @@ fn reads_dicom_transfer_syntaxes_and_acr_nema() {
 #[test]
 fn bounds_pixel_extraction_and_reports_bad_element_length() {
     let pixel = TagSelector::qualified(Group::Dicom, "PixelData");
-    let metadata = read_bytes(EXPLICIT, &Default::default()).unwrap();
+    let metadata = read_bytes(explicit_file(), &Default::default()).unwrap();
     assert_eq!(
         metadata
             .get(&pixel)
@@ -82,7 +92,7 @@ fn bounds_pixel_extraction_and_reports_bad_element_length() {
         b"17468 28021 31085 20512 30825 27749 25632 29793 15969"
     );
 
-    let mut data = IMPLICIT[..IMPLICIT.len() - 4].to_vec();
+    let mut data = implicit_file()[..implicit_file().len() - 4].to_vec();
     let size = data.len();
     data[size - 4..size].copy_from_slice(&2048u32.to_le_bytes());
     let corrupt = read_bytes(&data, &Default::default()).unwrap();

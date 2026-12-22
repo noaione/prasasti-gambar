@@ -41,10 +41,18 @@ fn display(data: &[u8], group: Group, name: &str) -> Option<String> {
         .map(|tag| tag.display_value())
 }
 
-const OBJSTM: &[u8] = include_bytes!("../data/pdf-objstm.pdf");
-const RC4: &[u8] = include_bytes!("../data/pdf-rc4.pdf");
-const ILLUSTRATOR: &[u8] = include_bytes!("../data/pdf-illustrator.ai");
-const ICC: &[u8] = include_bytes!("../data/pdf-icc.pdf");
+fn objstm_file() -> &'static [u8] {
+    fixture!("tests/data/pdf-objstm.pdf")
+}
+fn rc4_file() -> &'static [u8] {
+    fixture!("tests/data/pdf-rc4.pdf")
+}
+fn illustrator_file() -> &'static [u8] {
+    fixture!("tests/data/pdf-illustrator.ai")
+}
+fn icc_file() -> &'static [u8] {
+    fixture!("tests/data/pdf-icc.pdf")
+}
 
 #[test]
 fn writes_updates_like_the_reference() {
@@ -52,7 +60,7 @@ fn writes_updates_like_the_reference() {
     for (name, data, digests) in [
         (
             "objstm",
-            OBJSTM,
+            objstm_file(),
             [
                 "e7661af4e0c40862f1c2f1c325e3e136",
                 "2ccb0614bd905e699d54edf14d463042",
@@ -61,7 +69,7 @@ fn writes_updates_like_the_reference() {
         ),
         (
             "rc4",
-            RC4,
+            rc4_file(),
             [
                 "865091261773141f481cb11d8ea8f694",
                 "c3abf6501df3f3cf68bdfc6986c15fd6",
@@ -70,7 +78,7 @@ fn writes_updates_like_the_reference() {
         ),
         (
             "illustrator",
-            ILLUSTRATOR,
+            illustrator_file(),
             [
                 "b300412acc8e4144207dfe0bad47ed23",
                 "e199cca08500c610ca05ef9ec92d16b0",
@@ -79,7 +87,7 @@ fn writes_updates_like_the_reference() {
         ),
         (
             "icc",
-            ICC,
+            icc_file(),
             [
                 "4139a8b90f6d7f147bbda418408fea89",
                 "c61a5b57d7e77e922a28c1235d1c8efc",
@@ -99,7 +107,7 @@ fn writes_updates_like_the_reference() {
 
 #[test]
 fn reads_encrypted_documents() {
-    let aes = include_bytes!("../data/pdf-aes256.pdf");
+    let aes = fixture!("tests/data/pdf-aes256.pdf");
     assert_eq!(
         display(aes, Group::Pdf, "Encryption").as_deref(),
         Some("Standard V5.6 (256-bit)")
@@ -109,10 +117,10 @@ fn reads_encrypted_documents() {
         Some("Test IPTC picture")
     );
     assert_eq!(
-        display(RC4, Group::Pdf, "UserAccess").as_deref(),
+        display(rc4_file(), Group::Pdf, "UserAccess").as_deref(),
         Some("Print, Modify, Copy, Annotate, Fill forms, Extract, Assemble, Print high-res")
     );
-    let password = include_bytes!("../data/pdf-password.pdf");
+    let password = fixture!("tests/data/pdf-password.pdf");
     assert!(matches!(
         write(password, Edit::set(TagSelector::named("Title"), "New")),
         Err(Error::UnsafeRewrite(
@@ -124,25 +132,31 @@ fn reads_encrypted_documents() {
 #[test]
 fn reads_illustrator_and_profiles() {
     assert_eq!(
-        display(ILLUSTRATOR, Group::File, "FileType").as_deref(),
+        display(illustrator_file(), Group::File, "FileType").as_deref(),
         Some("AI")
     );
     assert_eq!(
-        display(ILLUSTRATOR, Group::Pdf, "CreatorVersion").as_deref(),
+        display(illustrator_file(), Group::Pdf, "CreatorVersion").as_deref(),
         Some("13")
     );
     assert_eq!(
-        display(ILLUSTRATOR, Group::PostScript, "Title").as_deref(),
+        display(illustrator_file(), Group::PostScript, "Title").as_deref(),
         Some("art.ai")
     );
-    assert_eq!(display(ICC, Group::Pdf, "Title").as_deref(), Some("Äbcd"));
-    assert_eq!(display(ICC, Group::Pdf, "CustomKey").as_deref(), Some("x"));
     assert_eq!(
-        display(ICC, Group::Pdf, "TaggedPDF").as_deref(),
+        display(icc_file(), Group::Pdf, "Title").as_deref(),
+        Some("Äbcd")
+    );
+    assert_eq!(
+        display(icc_file(), Group::Pdf, "CustomKey").as_deref(),
+        Some("x")
+    );
+    assert_eq!(
+        display(icc_file(), Group::Pdf, "TaggedPDF").as_deref(),
         Some("Yes")
     );
     assert_eq!(
-        display(ICC, Group::IccProfile, "ProfileDescription").as_deref(),
+        display(icc_file(), Group::IccProfile, "ProfileDescription").as_deref(),
         Some("Nikon Adobe RGB 4.0.0.3000")
     );
 }

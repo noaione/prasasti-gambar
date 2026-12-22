@@ -9,7 +9,7 @@ fn display(metadata: &Metadata, group: Group, name: &str) -> String {
 
 #[test]
 fn reads_every_record_of_an_fff_file() {
-    let data = include_bytes!("../data/thermal.fff");
+    let data = fixture!("tests/data/thermal.fff");
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     assert_eq!(display(&metadata, Group::File, "FileType"), "FLIR");
     assert_eq!(
@@ -60,7 +60,7 @@ fn reads_every_record_of_an_fff_file() {
 
 #[test]
 fn reads_the_first_frame_of_a_sequence() {
-    let data = include_bytes!("../data/thermal.seq");
+    let data = fixture!("tests/data/thermal.seq");
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     assert_eq!(display(&metadata, Group::File, "FileType"), "SEQ");
     assert_eq!(display(&metadata, Group::Flir, "SensorWidth"), "320");
@@ -75,7 +75,7 @@ fn reads_the_first_frame_of_a_sequence() {
 
 #[test]
 fn joins_flir_app1_segments_in_a_jpeg() {
-    let data = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/FLIR.jpg");
+    let data = fixture!("../../sandbox/exiftool-13.70/t/images/FLIR.jpg");
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     let model = metadata
         .get(&TagSelector::qualified(Group::Flir, "CameraModel"))

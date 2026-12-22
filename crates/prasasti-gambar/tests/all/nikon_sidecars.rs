@@ -33,7 +33,7 @@ fn options() -> WriteOptions {
 
 #[test]
 fn reads_nxd_by_its_namespace() {
-    let data = include_bytes!("../data/nikon.nxd");
+    let data = fixture!("tests/data/nikon.nxd");
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     assert_eq!(file_tags(&metadata), ["NXD", "nxd", "application/rdf+xml"]);
     let title = metadata
@@ -45,19 +45,13 @@ fn reads_nxd_by_its_namespace() {
 #[test]
 fn rewrites_nxd_content_like_an_xmp_file() {
     // ExifTool 13.64 writes this packet as XMP with both .xmp and .nxd names.
-    let data = include_bytes!("../data/nikon.nxd");
+    let data = fixture!("tests/data/nikon.nxd");
     let plan = EditPlan::from([Edit::set(
         TagSelector::qualified(Group::Xmp, "Title"),
         "New",
     )]);
     let mut out = Vec::new();
-    let report = rewrite(
-        &mut Cursor::new(data.as_slice()),
-        &mut out,
-        &plan,
-        &options(),
-    )
-    .unwrap();
+    let report = rewrite(&mut Cursor::new(data), &mut out, &plan, &options()).unwrap();
     assert!(report.changed());
     assert_eq!(md5_hex(&out), "5463d35aa2ea14547075c5f9c952ce55");
     let metadata = read_bytes(&out, &ReadOptions::default()).unwrap();

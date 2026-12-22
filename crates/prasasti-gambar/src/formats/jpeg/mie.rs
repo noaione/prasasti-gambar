@@ -1423,20 +1423,20 @@ mod tests {
     fn rewrites_like_the_reference() {
         let cases: [(&[u8], &[u8]); 4] = [
             (
-                include_bytes!("../../../tests/data/mie/no-meta.bin"),
-                include_bytes!("../../../tests/data/mie/no-meta-edited.bin"),
+                fixture!("tests/data/mie/no-meta.bin"),
+                fixture!("tests/data/mie/no-meta-edited.bin"),
             ),
             (
-                include_bytes!("../../../tests/data/mie/sized-meta.bin"),
-                include_bytes!("../../../tests/data/mie/sized-meta-edited.bin"),
+                fixture!("tests/data/mie/sized-meta.bin"),
+                fixture!("tests/data/mie/sized-meta-edited.bin"),
             ),
             (
-                include_bytes!("../../../tests/data/mie/compressed-meta.bin"),
-                include_bytes!("../../../tests/data/mie/compressed-meta-edited.bin"),
+                fixture!("tests/data/mie/compressed-meta.bin"),
+                fixture!("tests/data/mie/compressed-meta-edited.bin"),
             ),
             (
-                include_bytes!("../../../tests/data/mie/compressed-iptc.bin"),
-                include_bytes!("../../../tests/data/mie/compressed-iptc-edited.bin"),
+                fixture!("tests/data/mie/compressed-iptc.bin"),
+                fixture!("tests/data/mie/compressed-iptc-edited.bin"),
             ),
         ];
         for (before, after) in cases {
@@ -1451,7 +1451,7 @@ mod tests {
 
     #[test]
     fn compresses_iptc_that_was_compressed() {
-        let before = include_bytes!("../../../tests/data/mie/compressed-iptc.bin");
+        let before = fixture!("tests/data/mie/compressed-iptc.bin");
         let long = "grown ".repeat(10);
         let after = edited(before, &keywords(&long));
         let iptc = read_iptc(&after, &mut 1024).unwrap();

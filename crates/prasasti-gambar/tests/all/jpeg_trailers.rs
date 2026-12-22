@@ -5,9 +5,15 @@ use prasasti_gambar::{
     Edit, EditOutcome, EditPlan, Group, TagSelector, Value, read_bytes, rewrite,
 };
 
-const JPEG: &[u8] = include_bytes!("../data/trailer-soft-jpeg.jpg");
-const TIFF: &[u8] = include_bytes!("../data/trailer-soft-tiff.tif");
-const BOUNDARY: &[u8] = include_bytes!("../data/trailer-boundary.jpg");
+fn jpeg_file() -> &'static [u8] {
+    fixture!("tests/data/trailer-soft-jpeg.jpg")
+}
+fn tiff_file() -> &'static [u8] {
+    fixture!("tests/data/trailer-soft-tiff.tif")
+}
+fn boundary_file() -> &'static [u8] {
+    fixture!("tests/data/trailer-boundary.jpg")
+}
 const AFCP_WARNING: &str = "[minor] Adjusted AFCP offsets by -106";
 
 fn tag(group: Group, name: &str) -> TagSelector {
@@ -16,7 +22,7 @@ fn tag(group: Group, name: &str) -> TagSelector {
 
 #[test]
 fn reads_shifted_afcp_and_stops_at_the_reference_boundaries() {
-    let jpeg = read_bytes(JPEG, &Default::default()).unwrap();
+    let jpeg = read_bytes(jpeg_file(), &Default::default()).unwrap();
     assert_eq!(jpeg.diagnostics()[0].message, AFCP_WARNING);
     let tagged = tag(Group::PhotoMechanic, "Tagged");
     let yes = jpeg.get(&tagged).unwrap();
@@ -36,12 +42,12 @@ fn reads_shifted_afcp_and_stops_at_the_reference_boundaries() {
     );
     assert!(jpeg.get(&tag(Group::Trailer, "JSONInfo")).is_some());
 
-    let tiff = read_bytes(TIFF, &Default::default()).unwrap();
+    let tiff = read_bytes(tiff_file(), &Default::default()).unwrap();
     assert!(tiff.diagnostics().is_empty());
     assert!(tiff.get(&tagged).is_none());
     assert!(tiff.get(&tag(Group::Vivo, "JSONInfo")).is_none());
 
-    let boundary = read_bytes(BOUNDARY, &Default::default()).unwrap();
+    let boundary = read_bytes(boundary_file(), &Default::default()).unwrap();
     assert_eq!(boundary.select(&tagged).count(), 1);
 }
 
@@ -53,56 +59,61 @@ fn edits_and_removes_trailers_like_exiftool() {
     // Digests of complete files rewritten by ExifTool 13.64.
     for (source, edit, digest, warnings) in [
         (
-            JPEG,
+            jpeg_file(),
             Edit::set(tag(PhotoMechanic, "Tagged"), "No"),
             "2fc4979811aae4017a6ee7ca2081e6ea",
             &[AFCP_WARNING][..],
         ),
         (
-            JPEG,
+            jpeg_file(),
             Edit::set(tag(FotoStation, "Rotation"), "270"),
             "3bcc65359e82389d1c5888ba8691950f",
             &[AFCP_WARNING],
         ),
         (
-            JPEG,
+            jpeg_file(),
             Edit::set(TagSelector::named("CropLeft"), "32"),
             "405b166100840ea9b6c03568a6df674b",
             &[AFCP_WARNING],
         ),
-        (JPEG, delete(Afcp), "c79212cd1bc3885aae26aabb55812631", &[]),
         (
-            JPEG,
+            jpeg_file(),
+            delete(Afcp),
+            "c79212cd1bc3885aae26aabb55812631",
+            &[],
+        ),
+        (
+            jpeg_file(),
             delete(FotoStation),
             "9272db6b092d6077bad02e9d6816598a",
             &[AFCP_WARNING],
         ),
         (
-            JPEG,
+            jpeg_file(),
             delete(PhotoMechanic),
             "b1d2611c3c56f9545eb263ead4f3ddad",
             &[AFCP_WARNING],
         ),
         (
-            JPEG,
+            jpeg_file(),
             delete(Vivo),
             "67cde618c067ef91b10af889327f0c24",
             &[AFCP_WARNING],
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::set(tag(PhotoMechanic, "Tagged"), "No"),
             "f8aeef2355a959930f1dca29db864d2a",
             &[],
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::set(tag(Ifd0, "Artist"), "New"),
             "e7dc92735c135394fe3475c861fc499a",
             &[],
         ),
         (
-            BOUNDARY,
+            boundary_file(),
             delete(PhotoMechanic),
             "a29add6f9e9a09bf321dd688ce0edec3",
             &[],
@@ -172,13 +183,15 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
     use Group::{Afcp, FotoStation, Iptc, PhotoMechanic, Trailer, Vivo};
 
     // Unpadded PhotoMechanic trailer stays unchanged when an absent tag is deleted or shifted.
-    let (output, report) =
-        run_rewrite(BOUNDARY, vec![Edit::remove(tag(PhotoMechanic, "FrameNum"))]);
+    let (output, report) = run_rewrite(
+        boundary_file(),
+        vec![Edit::remove(tag(PhotoMechanic, "FrameNum"))],
+    );
     assert_eq!(report.outcomes(), &[EditOutcome::Absent]);
-    assert_eq!(output, BOUNDARY);
+    assert_eq!(output, boundary_file());
 
     let (output, report) = run_rewrite(
-        JPEG,
+        jpeg_file(),
         vec![Edit::add_items(tag(PhotoMechanic, "Rating"), 1u32)],
     );
     assert_eq!(report.outcomes(), &[EditOutcome::Absent]);
@@ -186,7 +199,7 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
 
     // Removing a PhotoMechanic dataset with -= rewrites and pads to 2 KB.
     let (output, report) = run_rewrite(
-        JPEG,
+        jpeg_file(),
         vec![Edit::remove_items(tag(PhotoMechanic, "Tagged"), "Yes")],
     );
     assert_eq!(report.outcomes(), &[EditOutcome::Applied]);
@@ -210,7 +223,7 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
 
     // Simultaneous -Trailer:All= and trailer edits delete the trailer cleanly.
     let (output, report) = run_rewrite(
-        JPEG,
+        jpeg_file(),
         vec![
             Edit::set(tag(PhotoMechanic, "Tagged"), "No"),
             Edit::remove(tag(Trailer, "All")),
@@ -225,31 +238,31 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
     // TIFF supports deleting all trailers as well as individual trailer groups.
     for (source, edit, expected, digest) in [
         (
-            TIFF,
+            tiff_file(),
             Edit::remove(tag(Trailer, "All")),
             EditOutcome::Applied,
             "cdada28b39a903ffb7709aa55077f648",
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::remove(tag(Afcp, "All")),
             EditOutcome::Applied,
             "5023ab65b18703017bd377808d10eacf",
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::remove(tag(FotoStation, "All")),
             EditOutcome::Applied,
             "04520c4278526da5f221170da9723ba0",
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::remove(tag(PhotoMechanic, "All")),
             EditOutcome::Applied,
             "c20da58fdfe2f603a72ae8e3f537eac5",
         ),
         (
-            TIFF,
+            tiff_file(),
             Edit::remove(tag(Vivo, "All")),
             EditOutcome::Applied,
             "b5743863c05b750e5d8d163e8d10406d",
@@ -260,7 +273,7 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
         assert_eq!(md5_hex(&output), digest);
     }
 
-    let tiff_orig = include_bytes!("../data/tiff-trailers.tif");
+    let tiff_orig = fixture!("tests/data/tiff-trailers.tif");
     for (edit, digest) in [
         (
             Edit::remove(tag(Trailer, "All")),
@@ -278,12 +291,12 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
 
     // Odd-length TIFF strip + padding byte is unchanged by -Trailer:All=;
     // trailing 0s or unknown bytes are removed and odd strips word-aligned.
-    let pad_only = &TIFF[..124];
+    let pad_only = &tiff_file()[..124];
     let (output, report) = run_rewrite(pad_only, vec![Edit::remove(tag(Trailer, "All"))]);
     assert_eq!(report.outcomes(), &[EditOutcome::Absent]);
     assert_eq!(output, pad_only);
 
-    let clean_odd = &TIFF[..123];
+    let clean_odd = &tiff_file()[..123];
     let (output, report) = run_rewrite(clean_odd, vec![Edit::remove(tag(Trailer, "All"))]);
     assert_eq!(report.outcomes(), &[EditOutcome::Absent]);
     assert_eq!(output, clean_odd);
@@ -349,7 +362,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     }
 
     // Stacked MIE + AFCP and AFCP + MIE
-    let tiff_fixture = include_bytes!("../data/tiff-trailers.tif");
+    let tiff_fixture = fixture!("tests/data/tiff-trailers.tif");
     let afcp_start = tiff_fixture.windows(4).position(|w| w == b"AXS!").unwrap();
     let foto_end = tiff_fixture
         .windows(4)
@@ -364,11 +377,11 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
         .unwrap();
     assert!(afcp_end <= foto_end);
     let afcp_tr = &tiff_fixture[afcp_start..afcp_end];
-    let mie = include_bytes!("../data/mie/no-meta.bin");
+    let mie = fixture!("tests/data/mie/no-meta.bin");
 
     for (blob, expected_warning, cases) in [
         (
-            [BASE, mie.as_slice(), afcp_tr].concat(),
+            [BASE, mie, afcp_tr].concat(),
             "[minor] Adjusted AFCP offsets by -76",
             [
                 (
@@ -386,7 +399,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
             ],
         ),
         (
-            [BASE, afcp_tr, mie.as_slice()].concat(),
+            [BASE, afcp_tr, mie].concat(),
             "[minor] Adjusted AFCP offsets by -106",
             [
                 (
@@ -413,8 +426,8 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     }
 
     // OnePlus + AFCP refuses rewrites (unless deleting Trailer:All=), while AFCP + OnePlus copies verbatim.
-    let oneplus = include_bytes!("../data/oneplus-trailer.bin");
-    let oneplus_afcp = [BASE, oneplus.as_slice(), afcp_tr].concat();
+    let oneplus = fixture!("tests/data/oneplus-trailer.bin");
+    let oneplus_afcp = [BASE, oneplus, afcp_tr].concat();
     let mut out = Vec::new();
     let err = rewrite(
         &mut Cursor::new(&oneplus_afcp),
@@ -430,7 +443,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     let (output, _) = run_rewrite(&oneplus_afcp, vec![Edit::remove(tag(Trailer, "All"))]);
     assert_eq!(output, BASE);
 
-    let afcp_oneplus = [BASE, afcp_tr, oneplus.as_slice()].concat();
+    let afcp_oneplus = [BASE, afcp_tr, oneplus].concat();
     let (output, _) = run_rewrite(&afcp_oneplus, vec![Edit::set(tag(Ifd0, "Artist"), "Ada")]);
     assert_eq!(md5_hex(&output), "f6ef48b9060241c6d81fc829087f30bf");
     let (output, _) = run_rewrite(&afcp_oneplus, vec![Edit::set(tag(Iptc, "City"), "Paris")]);

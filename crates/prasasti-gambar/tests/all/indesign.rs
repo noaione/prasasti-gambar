@@ -9,7 +9,9 @@ use prasasti_gambar::{
     Edit, EditPlan, Error, Group, ReadOptions, TagSelector, WriteOptions, read_bytes, rewrite,
 };
 
-const DOCUMENT: &[u8] = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/InDesign.indd");
+fn document_file() -> &'static [u8] {
+    fixture!("../../sandbox/exiftool-13.70/t/images/InDesign.indd")
+}
 
 fn md5_hex(bytes: &[u8]) -> String {
     Md5::digest(bytes)
@@ -29,7 +31,7 @@ fn title(data: &[u8]) -> Result<Vec<u8>, Error> {
 
 #[test]
 fn names_a_document_without_the_document_tag_ind() {
-    let mut data = DOCUMENT.to_vec();
+    let mut data = document_file().to_vec();
     data[16..24].copy_from_slice(b"XXXXXXXX");
     let metadata = read_bytes(&data, &ReadOptions::default()).unwrap();
     let file_type = metadata
@@ -44,7 +46,7 @@ fn names_a_document_without_the_document_tag_ind() {
 
 #[test]
 fn drops_data_after_the_zero_padding() {
-    let mut data = DOCUMENT.to_vec();
+    let mut data = document_file().to_vec();
     data.push(1);
     data.extend([0; 31]);
     let metadata = read_bytes(&data, &ReadOptions::default()).unwrap();
@@ -57,7 +59,7 @@ fn drops_data_after_the_zero_padding() {
 
 #[test]
 fn warns_and_refuses_a_truncated_document() {
-    let data = &DOCUMENT[..5000];
+    let data = &document_file()[..5000];
     let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
     let messages: Vec<_> = metadata
         .diagnostics()

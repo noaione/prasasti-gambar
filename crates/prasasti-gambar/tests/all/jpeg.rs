@@ -340,7 +340,7 @@ fn xmp_edits_create_then_remove_the_xmp_segment() {
 fn reads_the_mpf_index_and_preview_image() {
     // a JPEG with an MPF index and a second JPEG after it, which the
     // reference reads as below
-    let data = include_bytes!("../data/mpf.jpg");
+    let data = fixture!("tests/data/mpf.jpg");
     let info = read_bytes(data, &ReadOptions::default()).unwrap();
     let mpf: Vec<(&str, String, String)> = info
         .tags()
@@ -387,8 +387,8 @@ fn trailers_are_copied() {
 fn reads_and_edits_duplicate_iptc_resources_in_jpeg_app13() {
     use md5::{Digest, Md5};
 
-    let combined = include_bytes!("../data/jpeg-multiple-iptc-resources.jpg").as_slice();
-    let separate = include_bytes!("../data/jpeg-separate-iptc-resources.jpg").as_slice();
+    let combined = fixture!("tests/data/jpeg-multiple-iptc-resources.jpg");
+    let separate = fixture!("tests/data/jpeg-separate-iptc-resources.jpg");
     let city = TagSelector::qualified(Group::Iptc, "City");
     let digest = TagSelector::named("CurrentIPTCDigest");
     for source in [combined, separate] {
@@ -474,7 +474,7 @@ fn reads_and_edits_duplicate_iptc_resources_in_jpeg_app13() {
 /// image the index points at: the original one after the JPEG, or a fake
 /// one inside the XMP. Returns the file and that image's offset.
 fn mpf_with_xmp(fake_inside: bool) -> (Vec<u8>, usize) {
-    let data = include_bytes!("../data/mpf.jpg");
+    let data = fixture!("tests/data/mpf.jpg");
     // the MPF index ends at 0x6e; its TIFF header is at 28 and the second
     // image's length and start fields are at 0x62 and 0x66
     let mut xmp = b"http://ns.adobe.com/xap/1.0/\0\xff\xd8\xff\xd9".to_vec();
@@ -497,7 +497,7 @@ fn mpf_with_xmp(fake_inside: bool) -> (Vec<u8>, usize) {
 
 #[test]
 fn edits_before_the_mpf_index_keep_its_offsets() {
-    let data = include_bytes!("../data/mpf.jpg");
+    let data = fixture!("tests/data/mpf.jpg");
     // new EXIF goes after JFIF, before the MPF index, so the offsets hold;
     // the reference writes the same bytes for `-Artist=A`
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
@@ -509,7 +509,7 @@ fn edits_before_the_mpf_index_keep_its_offsets() {
         &Default::default(),
     )
     .unwrap();
-    assert_eq!(edited, include_bytes!("../data/mpf-artist.jpg"));
+    assert_eq!(edited, fixture!("tests/data/mpf-artist.jpg"));
     let info = read_bytes(&edited, &ReadOptions::default()).unwrap();
     let preview = info.get(&TagSelector::named("PreviewImage")).unwrap();
     assert_eq!(preview.value(), &Value::Bytes(data[137..].to_vec()));
@@ -610,7 +610,7 @@ fn refuses_to_move_a_trailer_that_maker_notes_may_point_into() {
 
 #[test]
 fn clears_the_mpf_index_and_keeps_the_secondary_image() {
-    let original = include_bytes!("../data/mpf.jpg");
+    let original = fixture!("tests/data/mpf.jpg");
     let selector = TagSelector::qualified(Group::Mpf, "All");
     let edits = EditPlan::from([Edit::remove(selector.clone()), Edit::remove(selector)]);
     let mut edited = Vec::new();
@@ -626,7 +626,7 @@ fn clears_the_mpf_index_and_keeps_the_secondary_image() {
         &[EditOutcome::Applied, EditOutcome::Absent]
     );
     // ExifTool 13.64 -MPF:All= removes the index from the main image.
-    assert_eq!(edited, include_bytes!("../data/mpf-cleared.jpg"));
+    assert_eq!(edited, fixture!("tests/data/mpf-cleared.jpg"));
     assert!(edited.ends_with(&original[137..]));
     let image = read_bytes(&edited, &Default::default()).unwrap();
     assert!(image.tags().iter().all(|tag| tag.group() != Group::Mpf));
@@ -636,7 +636,7 @@ fn clears_the_mpf_index_and_keeps_the_secondary_image() {
 fn extracts_and_preserves_a_google_gain_map_trailer() {
     use md5::{Digest, Md5};
 
-    let source = include_bytes!("../data/google-gain-map.jpg");
+    let source = fixture!("tests/data/google-gain-map.jpg");
     let expected_map = &source[source.len() - 633..];
     let map = TagSelector::qualified(Group::Trailer, "GainMapImage");
     let original = read_bytes(source, &Default::default()).unwrap();
@@ -735,7 +735,7 @@ fn strips_and_adds_metadata_around_an_adobe_app14_segment() {
 fn edits_every_exif_segment_as_the_reference() {
     // Artist in the first EXIF segment, Copyright in the second; the
     // expected files are ExifTool's output for `-Artist=new` and `-Copyright=`
-    let original = include_bytes!("../data/two-exif.jpg");
+    let original = fixture!("tests/data/two-exif.jpg");
     let edit = |edit: Edit| {
         let mut output = Vec::new();
         let report = rewrite(
@@ -748,10 +748,10 @@ fn edits_every_exif_segment_as_the_reference() {
         (output, report)
     };
     let (output, report) = edit(Edit::set(TagSelector::named("Artist"), "new"));
-    assert_eq!(output, include_bytes!("../data/two-exif-artist.jpg"));
+    assert_eq!(output, fixture!("tests/data/two-exif-artist.jpg"));
     assert_eq!(report.warnings(), ["Multiple APP1 EXIF records"]);
     let (output, report) = edit(Edit::remove(TagSelector::named("Copyright")));
-    assert_eq!(output, include_bytes!("../data/two-exif-no-copyright.jpg"));
+    assert_eq!(output, fixture!("tests/data/two-exif-no-copyright.jpg"));
     assert_eq!(report.outcomes(), [EditOutcome::Applied]);
 }
 
@@ -761,7 +761,7 @@ fn edits_split_exif_as_one_block() {
     // header; the expected file is ExifTool's output for `-Artist=x`
     let mut output = Vec::new();
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "x")]);
-    let original = include_bytes!("../data/split-exif.jpg");
+    let original = fixture!("tests/data/split-exif.jpg");
     let report = rewrite(
         &mut Cursor::new(original),
         &mut output,
@@ -769,7 +769,7 @@ fn edits_split_exif_as_one_block() {
         &Default::default(),
     )
     .unwrap();
-    assert_eq!(output, include_bytes!("../data/split-exif-artist.jpg"));
+    assert_eq!(output, fixture!("tests/data/split-exif-artist.jpg"));
     assert_eq!(
         report.warnings(),
         [
@@ -788,38 +788,38 @@ fn edits_each_modern_photoshop_record_and_preserves_legacy_app13() {
         "new",
     );
     let both = EditPlan::from([set_city.clone(), digest.clone()]);
-    let repeated = include_bytes!("../data/dup-app13.jpg").as_slice();
-    let legacy = include_bytes!("../data/legacy-app13.jpg").as_slice();
+    let repeated = fixture!("tests/data/dup-app13.jpg");
+    let legacy = fixture!("tests/data/legacy-app13.jpg");
 
     for (input, plan, expected, duplicate) in [
         (
             repeated,
             EditPlan::from([Edit::remove(city.clone())]),
-            include_bytes!("../data/dup-app13-no-city.jpg").as_slice(),
+            fixture!("tests/data/dup-app13-no-city.jpg"),
             true,
         ),
         (
             repeated,
             EditPlan::from([digest]),
-            include_bytes!("../data/dup-app13-digest.jpg").as_slice(),
+            fixture!("tests/data/dup-app13-digest.jpg"),
             true,
         ),
         (
             repeated,
             both.clone(),
-            include_bytes!("../data/dup-app13-city-and-digest.jpg").as_slice(),
+            fixture!("tests/data/dup-app13-city-and-digest.jpg"),
             true,
         ),
         (
-            include_bytes!("../data/mixed-app13.jpg").as_slice(),
+            fixture!("tests/data/mixed-app13.jpg"),
             EditPlan::from([set_city]),
-            include_bytes!("../data/mixed-app13-city.jpg").as_slice(),
+            fixture!("tests/data/mixed-app13-city.jpg"),
             false,
         ),
         (
             legacy,
             both,
-            include_bytes!("../data/legacy-app13-city-and-digest.jpg").as_slice(),
+            fixture!("tests/data/legacy-app13-city-and-digest.jpg"),
             false,
         ),
     ] {
@@ -863,8 +863,8 @@ fn edits_each_modern_photoshop_record_and_preserves_legacy_app13() {
 fn reads_a_oneplus_trailer_and_copies_it_with_the_trailers_before_it() {
     // an MIE trailer, then a OnePlus one: the reference reads both, and a
     // write copies them unchanged, since it stops at the OnePlus trailer
-    let mie = include_bytes!("../data/mie/no-meta.bin");
-    let one_plus = include_bytes!("../data/oneplus-trailer.bin");
+    let mie = fixture!("tests/data/mie/no-meta.bin");
+    let one_plus = fixture!("tests/data/oneplus-trailer.bin");
     let image = [JPEG, mie, one_plus].concat();
     let metadata = read_bytes(&image, &ReadOptions::default()).unwrap();
     let printed = |name| {
@@ -894,13 +894,13 @@ fn reads_a_oneplus_trailer_and_copies_it_with_the_trailers_before_it() {
         &WriteOptions::default(),
     )
     .unwrap();
-    assert!(output.ends_with(&[mie.as_slice(), one_plus].concat()));
+    assert!(output.ends_with(&[mie, one_plus].concat()));
 }
 
 #[test]
 fn reads_icc_chunk_sets_like_the_reference() {
     // warnings printed by the reference for each chunk layout
-    let icc = include_bytes!("../data/icc-profile.icc");
+    let icc = fixture!("tests/data/icc-profile.icc");
     let (a, b) = icc.split_at(icc.len() / 2);
     let segment = |number: u8, total: u8, data: &[u8]| {
         let mut body = b"ICC_PROFILE\0".to_vec();
@@ -925,7 +925,7 @@ fn reads_icc_chunk_sets_like_the_reference() {
         ),
         (vec![(1, 2, a), (3, 2, b)], None, true),
         (
-            vec![(0, 0, &icc[..])],
+            vec![(0, 0, icc)],
             Some("ICC_Profile chunk count is zero"),
             true,
         ),
@@ -975,11 +975,11 @@ fn extracts_every_mpf_image_and_skips_those_outside_the_file() {
         (names, warnings)
     };
     assert_eq!(
-        images(include_bytes!("../data/mpf-three.jpg")),
+        images(fixture!("tests/data/mpf-three.jpg")),
         (vec!["PreviewImage".into(), "MPImage3".into()], vec![])
     );
     assert_eq!(
-        images(include_bytes!("../data/mpf-preview-outside.jpg")),
+        images(fixture!("tests/data/mpf-preview-outside.jpg")),
         (vec!["MPImage3".into()], vec![])
     );
 }
@@ -987,7 +987,7 @@ fn extracts_every_mpf_image_and_skips_those_outside_the_file() {
 #[test]
 fn reads_damaged_exif_and_its_values_like_the_reference() {
     // values and warnings printed by the reference for this file
-    let image = include_bytes!("../data/exif-damaged.jpg");
+    let image = fixture!("tests/data/exif-damaged.jpg");
     let metadata = read_bytes(image, &ReadOptions::default()).unwrap();
     let warnings: Vec<_> = metadata
         .diagnostics()
@@ -1055,7 +1055,7 @@ fn reads_damaged_exif_and_its_values_like_the_reference() {
 fn builds_the_optics_and_gps_composites_in_reference_order() {
     // the reference's composites for this file, in its order
     let metadata = read_bytes(
-        include_bytes!("../data/exif-optics.jpg"),
+        fixture!("tests/data/exif-optics.jpg"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -1091,7 +1091,7 @@ fn builds_the_optics_and_gps_composites_in_reference_order() {
 #[test]
 fn reads_flashpix_streams_from_fpxr_segments() {
     // the reference's tags and warnings for these segments
-    let metadata = read_bytes(include_bytes!("../data/fpxr.jpg"), &ReadOptions::default()).unwrap();
+    let metadata = read_bytes(fixture!("tests/data/fpxr.jpg"), &ReadOptions::default()).unwrap();
     let warnings: Vec<_> = metadata
         .diagnostics()
         .iter()
@@ -1137,7 +1137,7 @@ fn reads_flashpix_streams_from_fpxr_segments() {
 fn reads_a_thumbnail_stored_past_the_exif_segment() {
     // the reference reads the IFD1 thumbnail from the file at its offset
     let metadata = read_bytes(
-        include_bytes!("../data/thumb-outside.jpg"),
+        fixture!("tests/data/thumb-outside.jpg"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -1155,7 +1155,7 @@ fn reads_a_thumbnail_stored_past_the_exif_segment() {
 fn keeps_every_comment_byte_and_marks_invalid_utf8() {
     // the reference keeps the NUL and its JSON prints "abcd??é"
     let metadata = read_bytes(
-        include_bytes!("../data/com-bytes.jpg"),
+        fixture!("tests/data/com-bytes.jpg"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -1167,7 +1167,7 @@ fn keeps_every_comment_byte_and_marks_invalid_utf8() {
 fn reads_the_uncommon_app_segments_like_the_reference() {
     // printed by the reference with -a -G1 for this file
     let metadata = read_bytes(
-        include_bytes!("../data/app-segments.jpg"),
+        fixture!("tests/data/app-segments.jpg"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -1310,11 +1310,8 @@ fn hex(text: &str) -> Vec<u8> {
 #[test]
 fn reads_stim_and_media_jukebox_segments_like_the_reference() {
     // printed by the reference with -a -G1 for this file
-    let metadata = read_bytes(
-        include_bytes!("../data/app-stim.jpg"),
-        &ReadOptions::default(),
-    )
-    .unwrap();
+    let metadata =
+        read_bytes(fixture!("tests/data/app-stim.jpg"), &ReadOptions::default()).unwrap();
     assert!(metadata.diagnostics().is_empty());
     let tags: Vec<_> = metadata
         .tags()
@@ -1375,30 +1372,32 @@ fn reads_stim_and_media_jukebox_segments_like_the_reference() {
     assert_eq!(tags, expected);
 }
 
-const JUMBF_JPEG: &[u8] = include_bytes!("../data/app11-jumbf.jpg");
+fn jumbf_jpeg_file() -> &'static [u8] {
+    fixture!("tests/data/app11-jumbf.jpg")
+}
 
 fn jumbf_fixture_parts() -> [&'static [u8]; 4] {
     let end = |start| {
         start
             + 2
             + usize::from(u16::from_be_bytes(
-                JUMBF_JPEG[start + 2..start + 4].try_into().unwrap(),
+                jumbf_jpeg_file()[start + 2..start + 4].try_into().unwrap(),
             ))
     };
     let first_end = end(20);
     let second_end = end(first_end);
     [
-        &JUMBF_JPEG[..20],
-        &JUMBF_JPEG[20..first_end],
-        &JUMBF_JPEG[first_end..second_end],
-        &JUMBF_JPEG[second_end..],
+        &jumbf_jpeg_file()[..20],
+        &jumbf_jpeg_file()[20..first_end],
+        &jumbf_jpeg_file()[first_end..second_end],
+        &jumbf_jpeg_file()[second_end..],
     ]
 }
 
 #[test]
 fn reads_fragmented_app11_jumbf_like_exiftool() {
     let mut options = ReadOptions::default();
-    let metadata = read_bytes(JUMBF_JPEG, &options).unwrap();
+    let metadata = read_bytes(jumbf_jpeg_file(), &options).unwrap();
     assert!(metadata.diagnostics().is_empty());
     let tag = |name| metadata.get(&TagSelector::qualified(Group::Jumbf, name));
     let kind = tag("JUMDType").unwrap();
@@ -1444,7 +1443,7 @@ fn reads_fragmented_app11_jumbf_like_exiftool() {
 
     options.extract_jumbf_blocks = true;
     options.unknown_tags = true;
-    let metadata = read_bytes(JUMBF_JPEG, &options).unwrap();
+    let metadata = read_bytes(jumbf_jpeg_file(), &options).unwrap();
     let tag = |name| {
         metadata
             .get(&TagSelector::qualified(Group::Jumbf, name))
@@ -1461,7 +1460,7 @@ fn app11_handles_out_of_order_duplicate_and_missing_packets() {
     let [prefix, first, second, suffix] = jumbf_fixture_parts();
     let jpeg = |packets: &[&[u8]]| [prefix, &packets.concat(), suffix].concat();
     let read = |data: &[u8]| read_bytes(data, &ReadOptions::default()).unwrap();
-    let complete = read(JUMBF_JPEG);
+    let complete = read(jumbf_jpeg_file());
     let reversed = read(&jpeg(&[second, first]));
     assert_eq!(reversed.tags(), complete.tags());
     assert!(reversed.diagnostics().is_empty());
@@ -1480,7 +1479,7 @@ fn app11_handles_out_of_order_duplicate_and_missing_packets() {
     let mut options = ReadOptions::default();
     options.max_metadata_bytes = 18 + (first.len() - 4) as u64;
     assert!(matches!(
-        read_bytes(JUMBF_JPEG, &options),
+        read_bytes(jumbf_jpeg_file(), &options),
         Err(Error::LimitExceeded("JPEG metadata bytes"))
     ));
 }
@@ -1565,7 +1564,7 @@ fn prefers_first_file_comment_over_later_com_segment() {
 fn writes_and_removes_windows_xp_tags_like_reference() {
     use md5::{Digest, Md5};
 
-    let image = include_bytes!("../data/adobe-no-jfif.jpg");
+    let image = fixture!("tests/data/adobe-no-jfif.jpg");
     let plan = EditPlan::from([
         Edit::set(TagSelector::named("XPTitle"), "Héllo 世界"),
         Edit::set(TagSelector::named("XPComment"), "Note"),
@@ -1659,7 +1658,7 @@ fn writes_and_removes_windows_xp_tags_like_reference() {
 fn writes_extended_exif_tiff_and_dng_tags_like_reference() {
     use md5::{Digest, Md5};
 
-    let image = include_bytes!("../data/adobe-no-jfif.jpg");
+    let image = fixture!("tests/data/adobe-no-jfif.jpg");
     let plan = EditPlan::from([
         Edit::set(TagSelector::named("ProcessingSoftware"), "Tool"),
         Edit::set(TagSelector::named("DocumentName"), "Scan"),

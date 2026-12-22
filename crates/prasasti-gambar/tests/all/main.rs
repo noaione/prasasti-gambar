@@ -1,6 +1,16 @@
 //! Every integration test, in one program: a program each copied the whole
 //! library into the build. A new test file needs its `mod` line here.
 
+/// Reads a file when the test runs, so that it is not built into the program.
+/// The path is relative to the crate.
+macro_rules! fixture {
+    ($path:literal) => {
+        &*std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/", $path))
+            .unwrap()
+            .leak()
+    };
+}
+
 mod clear_all;
 mod dicom;
 mod exif_strips;

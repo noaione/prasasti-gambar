@@ -247,14 +247,8 @@ mod tests {
         profile[140..144].copy_from_slice(&12u32.to_be_bytes());
         profile[144..].copy_from_slice(b"text\0\0\0\0abc\0");
         let mut bytes = block(0x040f, &profile);
-        bytes.extend(block(
-            0x0422,
-            include_bytes!("../../tests/data/created.exif"),
-        ));
-        bytes.extend(block(
-            0x0424,
-            include_bytes!("../../tests/data/created.xmp"),
-        ));
+        bytes.extend(block(0x0422, fixture!("tests/data/created.exif")));
+        bytes.extend(block(0x0424, fixture!("tests/data/created.xmp")));
         bytes.extend(block(0x03ee, b"\x02AB\x02C\xe9"));
         bytes.extend(block(0x0bb7, b"\x03xyz\0\0\0\0\0\0"));
         let mut metadata = Metadata::default();

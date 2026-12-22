@@ -2,7 +2,7 @@ use prasasti_gambar::{ReadOptions, TagSelector, read_bytes};
 
 #[test]
 fn reads_fei_frame_headers_without_reading_pixels() {
-    let fixture = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/MRC.mrc");
+    let fixture = fixture!("../../sandbox/exiftool-13.70/t/images/MRC.mrc");
     let metadata = read_bytes(fixture, &ReadOptions::default()).unwrap();
     assert_eq!(metadata.select(&TagSelector::named("TimeStamp")).count(), 1);
 

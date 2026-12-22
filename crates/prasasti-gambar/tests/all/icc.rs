@@ -1,10 +1,12 @@
 use prasasti_gambar::{Group, ReadOptions, TagSelector, Value, read_bytes};
 
-const PROFILE: &[u8] = include_bytes!("../data/structured.icc");
+fn profile_file() -> &'static [u8] {
+    fixture!("tests/data/structured.icc")
+}
 
 #[test]
 fn reads_structured_icc_elements_as_exiftool_does() {
-    let metadata = read_bytes(PROFILE, &ReadOptions::default()).unwrap();
+    let metadata = read_bytes(profile_file(), &ReadOptions::default()).unwrap();
     assert!(metadata.diagnostics().is_empty());
     for (group, name, raw, displayed) in [
         (Group::IccChrm, "ChromaticityChannels", "3", "3"),
@@ -72,7 +74,7 @@ fn reads_structured_icc_elements_as_exiftool_does() {
 
     let mut options = ReadOptions::default();
     options.unknown_tags = true;
-    let metadata = read_bytes(PROFILE, &options).unwrap();
+    let metadata = read_bytes(profile_file(), &options).unwrap();
     let get = |name| {
         metadata
             .get(&TagSelector::qualified(Group::IccProfile, name))
@@ -87,7 +89,7 @@ fn reads_structured_icc_elements_as_exiftool_does() {
 
 #[test]
 fn reports_invalid_icc_dictionary_offsets() {
-    let mut malformed = PROFILE.to_vec();
+    let mut malformed = profile_file().to_vec();
     let position = malformed
         .windows(4)
         .position(|bytes| bytes == b"dict")
@@ -105,7 +107,7 @@ fn reports_invalid_icc_dictionary_offsets() {
 fn prints_unlisted_header_signatures_as_unknown() {
     // printed by the reference for this profile
     let metadata = read_bytes(
-        include_bytes!("../data/icc-unknown.icc"),
+        fixture!("tests/data/icc-unknown.icc"),
         &ReadOptions::default(),
     )
     .unwrap();

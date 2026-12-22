@@ -25,8 +25,8 @@ fn clears_all_jpeg_metadata_segments_and_trailers() {
     let icc = TagSelector::named("ICC_Profile");
 
     // Seed a JPEG with EXIF, IPTC, XMP, and ICC (plus JFIF APP0 if present).
-    let base = include_bytes!("../data/exif-optics.jpg");
-    let icc_bytes = include_bytes!("../data/icc-profile.icc").to_vec();
+    let base = fixture!("tests/data/exif-optics.jpg");
+    let icc_bytes = fixture!("tests/data/icc-profile.icc").to_vec();
     let (seeded, _) = rewrite_vec(
         base,
         EditPlan::from([
@@ -84,10 +84,10 @@ fn clears_all_jpeg_metadata_segments_and_trailers() {
 
     // JPEG COM, MPF, JUMBF, and stacked MIE trailers are all stripped on ClearAll.
     for fixture in [
-        include_bytes!("../data/com-bytes.jpg").as_slice(),
-        include_bytes!("../data/app11-jumbf.jpg").as_slice(),
-        include_bytes!("../data/mpf.jpg").as_slice(),
-        include_bytes!("../data/mie-stacked.jpg").as_slice(),
+        fixture!("tests/data/com-bytes.jpg"),
+        fixture!("tests/data/app11-jumbf.jpg"),
+        fixture!("tests/data/mpf.jpg"),
+        fixture!("tests/data/mie-stacked.jpg"),
     ] {
         let (clean, report) = rewrite_vec(fixture, EditPlan::from([Edit::clear_all()]));
         assert!(report.changed());
@@ -100,8 +100,8 @@ fn clears_all_jpeg_metadata_segments_and_trailers() {
 
 #[test]
 fn clear_all_allows_trailing_edits_and_supports_tag_exceptions() {
-    let base = include_bytes!("../data/exif-optics.jpg");
-    let icc_bytes = include_bytes!("../data/icc-profile.icc").to_vec();
+    let base = fixture!("tests/data/exif-optics.jpg");
+    let icc_bytes = fixture!("tests/data/icc-profile.icc").to_vec();
     let (seeded, _) = rewrite_vec(
         base,
         EditPlan::from([
@@ -173,18 +173,18 @@ fn clear_all_and_keep_icc_across_still_image_carriers() {
     read_all.extract_jumbf_blocks = true;
 
     let carriers: &[(&str, &[u8])] = &[
-        ("PNG-dup-icc", include_bytes!("../data/dup-icc.png")),
+        ("PNG-dup-icc", fixture!("tests/data/dup-icc.png")),
         (
             "PNG-raw-8bim",
-            include_bytes!("../data/raw-photoshop-and-iptc.png"),
+            fixture!("tests/data/raw-photoshop-and-iptc.png"),
         ),
-        ("PNG-jumbf", include_bytes!("../data/png-jumbf.png")),
-        ("GIF", include_bytes!("../data/dup-metadata.gif")),
-        ("WebP", include_bytes!("../data/dup-metadata.webp")),
-        ("JP2", include_bytes!("../data/dup-metadata.jp2")),
-        ("JXL", include_bytes!("../data/dup-metadata.jxl")),
-        ("FLIF", include_bytes!("../data/dup-metadata.flif")),
-        ("AVIF", include_bytes!("../data/classic.avif")),
+        ("PNG-jumbf", fixture!("tests/data/png-jumbf.png")),
+        ("GIF", fixture!("tests/data/dup-metadata.gif")),
+        ("WebP", fixture!("tests/data/dup-metadata.webp")),
+        ("JP2", fixture!("tests/data/dup-metadata.jp2")),
+        ("JXL", fixture!("tests/data/dup-metadata.jxl")),
+        ("FLIF", fixture!("tests/data/dup-metadata.flif")),
+        ("AVIF", fixture!("tests/data/classic.avif")),
     ];
 
     for &(name, data) in carriers {
@@ -244,9 +244,9 @@ fn clear_all_and_keep_icc_across_still_image_carriers() {
     }
 
     // PNG with explicit tIME and tEXt + ICC keeps ICC and drops tIME/tEXt.
-    let icc_bytes = include_bytes!("../data/icc-profile.icc").to_vec();
+    let icc_bytes = fixture!("tests/data/icc-profile.icc").to_vec();
     let (png_seeded, _) = rewrite_vec(
-        include_bytes!("../data/animated.png"),
+        fixture!("tests/data/animated.png"),
         EditPlan::from([
             Edit::set(TagSelector::named("Comment"), "note"),
             Edit::set(
@@ -273,9 +273,9 @@ fn clear_all_and_keep_icc_across_still_image_carriers() {
 #[test]
 fn clear_all_and_keep_icc_on_tiff_netpbm_and_sidecars() {
     // TIFF with MIE trailer & IFD metadata + ICC.
-    let icc_bytes = include_bytes!("../data/icc-profile.icc").to_vec();
+    let icc_bytes = fixture!("tests/data/icc-profile.icc").to_vec();
     let (seeded_tif, _) = rewrite_vec(
-        include_bytes!("../data/pages.tif"),
+        fixture!("tests/data/pages.tif"),
         EditPlan::from([
             Edit::set(
                 TagSelector::qualified(Group::ExifIfd, "DateTimeOriginal"),
@@ -328,7 +328,7 @@ fn clear_all_and_keep_icc_on_tiff_netpbm_and_sidecars() {
     assert!(ppm_meta.get(&TagSelector::named("Comment")).is_none());
 
     // XMP sidecar cleared -> empty output; post-clear Set -> single tag packet.
-    let xmp_sidecar = include_bytes!("../data/created.xmp");
+    let xmp_sidecar = fixture!("tests/data/created.xmp");
     let (xmp_empty, xmp_report) = rewrite_vec(xmp_sidecar, EditPlan::from([Edit::clear_all()]));
     assert!(xmp_report.changed());
     assert!(xmp_empty.is_empty());
@@ -347,7 +347,7 @@ fn clear_all_and_keep_icc_on_tiff_netpbm_and_sidecars() {
     );
 
     // ICC sidecar: ClearAll refuses deleting the whole profile; ClearExcept([ICC_Profile]) keeps it.
-    let icc_sidecar = include_bytes!("../data/icc-profile.icc");
+    let icc_sidecar = fixture!("tests/data/icc-profile.icc");
     let mut err_out = Vec::new();
     let err = rewrite(
         &mut Cursor::new(icc_sidecar),

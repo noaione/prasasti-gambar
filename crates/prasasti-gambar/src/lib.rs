@@ -1,5 +1,16 @@
 //! Native still-image and sidecar metadata reading and editing.
 
+#[cfg(test)]
+/// Reads a file when the test runs, so that it is not built into the program.
+/// The path is relative to the crate.
+macro_rules! fixture {
+    ($path:literal) => {
+        &*std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/", $path))
+            .unwrap()
+            .leak()
+    };
+}
+
 mod exif;
 mod filesystem;
 mod formats;

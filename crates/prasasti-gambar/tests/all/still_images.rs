@@ -21,57 +21,57 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (data, kind, digest) in [
         (
-            include_bytes!("../data/animated.png").as_slice(),
+            fixture!("tests/data/animated.png"),
             "APNG",
             "dea645d6bbe4149db1cd10c959fe3453",
         ),
         (
-            include_bytes!("../data/classic.avif").as_slice(),
+            fixture!("tests/data/classic.avif"),
             "AVIF",
             "72fdc5df155dc07a4c18d5f634031070",
         ),
         (
-            include_bytes!("../data/animated.webp").as_slice(),
+            fixture!("tests/data/animated.webp"),
             "Extended WEBP",
             "c7132fdc29a5d78fa0bdb672cdd5662e",
         ),
         (
-            include_bytes!("../data/simple.webp").as_slice(),
+            fixture!("tests/data/simple.webp"),
             "WEBP (lossless)",
             "834d2dd1d480f7b0076ebee4b4d64a8a",
         ),
         (
-            include_bytes!("../data/simple.flif").as_slice(),
+            fixture!("tests/data/simple.flif"),
             "FLIF",
             "3a18038815176628c9276d01f1a1bed4",
         ),
         (
-            include_bytes!("../data/animated-rgba.flif").as_slice(),
+            fixture!("tests/data/animated-rgba.flif"),
             "FLIF",
             "9dde8901bcabc5333a8d407b5699b010",
         ),
         (
-            include_bytes!("../data/animated-gray16.flif").as_slice(),
+            fixture!("tests/data/animated-gray16.flif"),
             "FLIF",
             "deb93edd622346b493e15ed868b02716",
         ),
         (
-            include_bytes!("../data/simple.jng").as_slice(),
+            fixture!("tests/data/simple.jng"),
             "JNG",
             "90f51361c1647c8a9902b99e2bfa3680",
         ),
         (
-            include_bytes!("../data/animated.mng").as_slice(),
+            fixture!("tests/data/animated.mng"),
             "MNG",
             "b0fccaf291520231911005fe35543d2e",
         ),
         (
-            include_bytes!("../data/alpha.jng").as_slice(),
+            fixture!("tests/data/alpha.jng"),
             "JNG",
             "a0ac07f05f300a94cbf9960931370600",
         ),
         (
-            include_bytes!("../data/mixed-animation.mng").as_slice(),
+            fixture!("tests/data/mixed-animation.mng"),
             "MNG",
             "478e6e24bc15770ce1622539dc958bfc",
         ),
@@ -96,7 +96,7 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
         if matches!(kind, "JNG" | "MNG") {
             assert_eq!(image_chunks(&output), image_chunks(data));
         }
-        if data == include_bytes!("../data/mixed-animation.mng") {
+        if data == fixture!("tests/data/mixed-animation.mng") {
             assert_eq!(
                 report.warnings(),
                 ["[minor] Text/EXIF chunk(s) found after MNG IDAT (can't be moved)"]
@@ -130,13 +130,13 @@ fn writes_exif_and_xmp_into_still_image_carrier_variants() {
 fn reads_animated_flif_headers() {
     for (source, format, frames, depth) in [
         (
-            include_bytes!("../data/animated-rgba.flif").as_slice(),
+            fixture!("tests/data/animated-rgba.flif"),
             "RGBA Animation (interlaced)",
             "3",
             "8",
         ),
         (
-            include_bytes!("../data/animated-gray16.flif").as_slice(),
+            fixture!("tests/data/animated-gray16.flif"),
             "Grayscale Animation (non-interlaced)",
             "2",
             "16",
@@ -273,14 +273,14 @@ fn edits_partial_apng_frames_with_and_without_a_separate_poster() {
     // Digests are whole ExifTool 13.64 output files with the same edits.
     for (data, frames, plays, created, replaced) in [
         (
-            include_bytes!("../data/apng-partial.png").as_slice(),
+            fixture!("tests/data/apng-partial.png"),
             3,
             "3",
             "707ddb6540156c2396324531fbb20eb3",
             "e4623bf3ee42bcf4561abb15bfccbb0b",
         ),
         (
-            include_bytes!("../data/apng-poster.png").as_slice(),
+            fixture!("tests/data/apng-poster.png"),
             2,
             "inf",
             "950fc345ea5c24ab18ffbead4b75b89b",
@@ -323,7 +323,7 @@ fn edits_partial_apng_frames_with_and_without_a_separate_poster() {
 fn adds_comment_xmp_and_icc_to_an_animated_gif() {
     use prasasti_gambar::Value;
 
-    let original = include_bytes!("../data/animated.gif");
+    let original = fixture!("tests/data/animated.gif");
     let mut profile = vec![0; 132];
     profile[..4].copy_from_slice(&132u32.to_be_bytes());
     profile[12..24].copy_from_slice(b"mntrRGB XYZ ");
@@ -380,7 +380,7 @@ fn adds_comment_xmp_and_icc_to_an_animated_gif() {
 
 #[test]
 fn upgrades_gif87a_with_a_local_palette_when_adding_a_comment() {
-    let input = include_bytes!("../data/gif87a-local.gif");
+    let input = fixture!("tests/data/gif87a-local.gif");
     let comment = TagSelector::qualified(Group::File, "Comment");
     let mut output = Vec::new();
     rewrite(
@@ -410,7 +410,7 @@ fn upgrades_gif87a_with_a_local_palette_when_adding_a_comment() {
 
 #[test]
 fn reads_and_preserves_interleaved_gif_application_extensions() {
-    let input = include_bytes!("../data/gif-interleaved-extensions.gif");
+    let input = fixture!("tests/data/gif-interleaved-extensions.gif");
     let info = read_bytes(input, &Default::default()).unwrap();
     let tag = |name| info.get(&TagSelector::qualified(Group::Gif, name)).unwrap();
     for (name, expected) in [
@@ -465,17 +465,12 @@ fn reads_and_removes_jumbf_in_still_image_variants() {
     let mut options = prasasti_gambar::ReadOptions::default();
     options.extract_jumbf_blocks = true;
     let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
-    let jpeg = read_bytes(include_bytes!("../data/app11-jumbf.jpg"), &options).unwrap();
+    let jpeg = read_bytes(fixture!("tests/data/app11-jumbf.jpg"), &options).unwrap();
     let expected = jpeg.get(&raw).unwrap().binary_value().unwrap();
-    let gif = include_bytes!("../data/gif-jumbf.gif");
-    let png = include_bytes!("../data/png-jumbf.png");
-    let webp = include_bytes!("../data/webp-jumbf.webp");
-    for input in [
-        gif.as_slice(),
-        include_bytes!("../data/svg-jumbf.svg"),
-        png,
-        webp,
-    ] {
+    let gif = fixture!("tests/data/gif-jumbf.gif");
+    let png = fixture!("tests/data/png-jumbf.png");
+    let webp = fixture!("tests/data/webp-jumbf.webp");
+    for input in [gif, fixture!("tests/data/svg-jumbf.svg"), png, webp] {
         let metadata = read_bytes(input, &options).unwrap();
         assert!(metadata.diagnostics().is_empty());
         assert_eq!(
@@ -519,14 +514,8 @@ fn reads_and_removes_jumbf_in_still_image_variants() {
             .any(|tag| tag.group() == Group::Jumbf)
     );
     for (input, reference) in [
-        (
-            png.as_slice(),
-            include_bytes!("../data/animated.png").as_slice(),
-        ),
-        (
-            webp.as_slice(),
-            include_bytes!("../data/animated.webp").as_slice(),
-        ),
+        (png, fixture!("tests/data/animated.png")),
+        (webp, fixture!("tests/data/animated.webp")),
     ] {
         output.clear();
         let report = rewrite(
@@ -548,7 +537,7 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
     let mut read_options = prasasti_gambar::ReadOptions::default();
     read_options.extract_jumbf_blocks = true;
     let raw = TagSelector::qualified(Group::Jumbf, "JUMBF");
-    let jpeg = read_bytes(include_bytes!("../data/app11-jumbf.jpg"), &read_options).unwrap();
+    let jpeg = read_bytes(fixture!("tests/data/app11-jumbf.jpg"), &read_options).unwrap();
     let jumb_box = jpeg.get(&raw).unwrap().binary_value().unwrap().unwrap();
     let make_box = |id: &[u8; 4], body: &[u8]| -> Vec<u8> {
         let mut out = u32::try_from(body.len() + 8)
@@ -560,12 +549,9 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
         out
     };
 
-    let jp2 = include_bytes!("../data/resolution.jp2");
-    let jxl = include_bytes!("../data/dup-xmp.jxl");
-    for carrier in [
-        [jp2.as_slice(), jumb_box].concat(),
-        [jxl.as_slice(), jumb_box].concat(),
-    ] {
+    let jp2 = fixture!("tests/data/resolution.jp2");
+    let jxl = fixture!("tests/data/dup-xmp.jxl");
+    for carrier in [[jp2, jumb_box].concat(), [jxl, jumb_box].concat()] {
         let metadata = read_bytes(&carrier, &read_options).unwrap();
         assert!(metadata.diagnostics().is_empty());
         assert!(metadata.get(&raw).is_none());
@@ -618,8 +604,8 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
     let brob_bad = make_box(b"brob", b"jumb\xff\xff\xff");
 
     for carrier in [
-        [jxl.as_slice(), &brob_jumb, jumb_box].concat(),
-        [jp2.as_slice(), &brob_jumb, jumb_box].concat(),
+        [jxl, &brob_jumb, jumb_box].concat(),
+        [jp2, &brob_jumb, jumb_box].concat(),
     ] {
         let metadata = read_bytes(&carrier, &Default::default()).unwrap();
         assert!(metadata.diagnostics().is_empty());
@@ -630,11 +616,7 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
         assert_eq!(title.display_value(), "demo");
     }
 
-    let case_read = read_bytes(
-        &[jxl.as_slice(), &brob_case, jumb_box].concat(),
-        &Default::default(),
-    )
-    .unwrap();
+    let case_read = read_bytes(&[jxl, &brob_case, jumb_box].concat(), &Default::default()).unwrap();
     assert_eq!(
         case_read
             .diagnostics()
@@ -651,8 +633,7 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
         [2, 1]
     );
 
-    let corrupt_read =
-        read_bytes(&[jxl.as_slice(), &brob_bad].concat(), &Default::default()).unwrap();
+    let corrupt_read = read_bytes(&[jxl, &brob_bad].concat(), &Default::default()).unwrap();
     assert_eq!(
         corrupt_read
             .diagnostics()
@@ -667,10 +648,7 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
 
     // ExifTool leaves JUMBF boxes intact on -JUMBF:All= and preserves them during EXIF/XMP edits.
     let remove = EditPlan::from([Edit::remove(TagSelector::qualified(Group::Jumbf, "All"))]);
-    for carrier in [
-        [jp2.as_slice(), jumb_box].concat(),
-        [jxl.as_slice(), jumb_box].concat(),
-    ] {
+    for carrier in [[jp2, jumb_box].concat(), [jxl, jumb_box].concat()] {
         let mut output = Vec::new();
         let report = rewrite(
             &mut Cursor::new(&carrier),
@@ -690,14 +668,8 @@ fn reads_jumbf_and_brob_boxes_in_jp2_and_jxl() {
     let mut write_options = WriteOptions::default();
     write_options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (carrier, expected) in [
-        (
-            [jp2.as_slice(), jumb_box].concat(),
-            "afebe89dacd2c37f5384db86de2d4b3f",
-        ),
-        (
-            [jxl.as_slice(), jumb_box].concat(),
-            "6e5f9e7cf72f9df763b3620b2502ab78",
-        ),
+        ([jp2, jumb_box].concat(), "afebe89dacd2c37f5384db86de2d4b3f"),
+        ([jxl, jumb_box].concat(), "6e5f9e7cf72f9df763b3620b2502ab78"),
     ] {
         let mut output = Vec::new();
         let report = rewrite(
@@ -731,28 +703,28 @@ fn rewrites_legacy_png_raw_profiles() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (input, edit, expected) in [
         (
-            include_bytes!("../data/raw-app1.png").as_slice(),
+            fixture!("tests/data/raw-app1.png"),
             artist.clone(),
             "2dbcac3a642f4f85ec355917ba42b045",
         ),
         (
-            include_bytes!("../data/raw-exif.png").as_slice(),
+            fixture!("tests/data/raw-exif.png"),
             artist,
             "49bb8dc72f25d3417fb116c89fdadab1",
         ),
         (
-            include_bytes!("../data/raw-xmp.png").as_slice(),
+            fixture!("tests/data/raw-xmp.png"),
             title,
             "c6569709b30c80d12dd68a138677b001",
         ),
         (
-            include_bytes!("../data/raw-icm.png").as_slice(),
+            fixture!("tests/data/raw-icm.png"),
             icc,
             "d3619f3b4257663970048cac392aa6ca",
         ),
         // without a group: PNG text first, then the XMP copy in the raw profile
         (
-            include_bytes!("../data/raw-xmp.png").as_slice(),
+            fixture!("tests/data/raw-xmp.png"),
             Edit::set(TagSelector::named("Make"), "Nikon"),
             "17e17ae3f7262ce552c2e45890732c62",
         ),
@@ -774,7 +746,7 @@ fn rewrites_legacy_png_raw_profiles() {
         assert_eq!(image_chunks(&output), image_chunks(input));
     }
 
-    let input = include_bytes!("../data/raw-exif.png");
+    let input = fixture!("tests/data/raw-exif.png");
     let mut output = Vec::new();
     let report = rewrite(
         &mut Cursor::new(input),
@@ -796,24 +768,24 @@ fn edits_each_repeated_png_metadata_chunk() {
     let city = TagSelector::qualified(Group::Iptc, "City");
     for (input, edit, expected) in [
         (
-            include_bytes!("../data/dup-xmp.png").as_slice(),
+            fixture!("tests/data/dup-xmp.png"),
             Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new"),
-            include_bytes!("../data/dup-xmp-title.png").as_slice(),
+            fixture!("tests/data/dup-xmp-title.png"),
         ),
         (
-            include_bytes!("../data/dup-exif.png").as_slice(),
+            fixture!("tests/data/dup-exif.png"),
             Edit::ClearExif,
-            include_bytes!("../data/dup-exif-cleared.png").as_slice(),
+            fixture!("tests/data/dup-exif-cleared.png"),
         ),
         (
-            include_bytes!("../data/dup-iptc.png").as_slice(),
+            fixture!("tests/data/dup-iptc.png"),
             Edit::set(city, "new"),
-            include_bytes!("../data/dup-iptc-city.png").as_slice(),
+            fixture!("tests/data/dup-iptc-city.png"),
         ),
         (
-            include_bytes!("../data/dup-icc.png").as_slice(),
+            fixture!("tests/data/dup-icc.png"),
             Edit::remove(TagSelector::named("ICC_Profile")),
-            include_bytes!("../data/dup-icc-removed.png").as_slice(),
+            fixture!("tests/data/dup-icc-removed.png"),
         ),
     ] {
         let mut output = Vec::new();
@@ -830,7 +802,7 @@ fn edits_each_repeated_png_metadata_chunk() {
     // the reference fails on any other edit of repeated EXIF
     let edit = Edit::set(TagSelector::named("Artist"), "new");
     let result = rewrite(
-        &mut Cursor::new(include_bytes!("../data/dup-exif.png")),
+        &mut Cursor::new(fixture!("tests/data/dup-exif.png")),
         &mut Vec::new(),
         &EditPlan::from([edit]),
         &options,
@@ -845,7 +817,7 @@ fn edits_each_repeated_png_metadata_chunk() {
 fn writes_native_png_density_color_and_timestamp() {
     use prasasti_gambar::Value;
 
-    let source = include_bytes!("../data/animated.png");
+    let source = fixture!("tests/data/animated.png");
     let png = |name| TagSelector::qualified(Group::Png, name);
     let density = png("PixelsPerUnitX");
     let time = png("ModifyDate");
@@ -915,11 +887,7 @@ fn writes_native_png_density_color_and_timestamp() {
 
 #[test]
 fn reads_jpeg_2000_capture_and_display_resolution_boxes() {
-    let info = read_bytes(
-        include_bytes!("../data/resolution.jp2"),
-        &Default::default(),
-    )
-    .unwrap();
+    let info = read_bytes(fixture!("tests/data/resolution.jp2"), &Default::default()).unwrap();
     for (name, value) in [
         ("CaptureYResolution", "150"),
         ("CaptureXResolution", "300"),
@@ -937,7 +905,7 @@ fn reads_jpeg_2000_capture_and_display_resolution_boxes() {
 
 #[test]
 fn edits_jpeg_xl_without_changing_codestream_fragments() {
-    let source = include_bytes!("../data/split.jxl");
+    let source = fixture!("tests/data/split.jxl");
     let mut options = WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
@@ -954,13 +922,13 @@ fn edits_jpeg_xl_without_changing_codestream_fragments() {
             .collect::<String>(),
         "4ddc0ead10e7195ed37166e19130d303"
     );
-    assert_eq!(&output[..source.len()], source.as_slice());
+    assert_eq!(&output[..source.len()], source);
 }
 
 #[test]
 fn edits_avif_grid_metadata_and_preserves_every_tile() {
     check_avif_media(
-        include_bytes!("../data/grid.avif"),
+        fixture!("tests/data/grid.avif"),
         "d3a6bb15ea6480877f084640586e8e6c",
         [128, 128],
     );
@@ -968,7 +936,7 @@ fn edits_avif_grid_metadata_and_preserves_every_tile() {
 
 #[test]
 fn reads_content_light_and_preserves_hdr_avif_media() {
-    let input = include_bytes!("../data/hdr.avif");
+    let input = fixture!("tests/data/hdr.avif");
     let image = read_bytes(input, &Default::default()).unwrap();
     for (name, value) in [
         ("MaxContentLightLevel", "1000"),
@@ -985,7 +953,7 @@ fn reads_content_light_and_preserves_hdr_avif_media() {
 fn reads_hdr_avif_crop_and_pixel_aspect_ratio() {
     // avifenc --depth 10 --cicp 9/16/9 -r limited --clli 1000,250
     // --pasp 4,3 --crop 0,0,20,10 on a generated 24x16 RGBA image.
-    let input = include_bytes!("../data/hdr-cropped.avif");
+    let input = fixture!("tests/data/hdr-cropped.avif");
     let image = read_bytes(input, &Default::default()).unwrap();
     assert!(image.diagnostics().is_empty());
     for (name, value, display) in [
@@ -1059,12 +1027,12 @@ fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (source, compressed_xmp_offset, expected) in [
         (
-            include_bytes!("../data/avif-multiple-images.avif").as_slice(),
+            fixture!("tests/data/avif-multiple-images.avif"),
             None,
             Some("11314f56a532aa800805b882d0706fad"),
         ),
         (
-            include_bytes!("../data/avif-compressed-xmp.avif").as_slice(),
+            fixture!("tests/data/avif-compressed-xmp.avif"),
             Some((1214usize, 1510usize)),
             None,
         ),
@@ -1100,7 +1068,7 @@ fn reads_separate_avif_metadata_and_edits_only_the_primary_image() {
 
 #[test]
 fn keeps_unreadable_avif_xmp_while_editing_other_items() {
-    let source = include_bytes!("../data/avif-compressed-xmp.avif");
+    let source = fixture!("tests/data/avif-compressed-xmp.avif");
     let mut invalid_zlib = source.to_vec();
     assert_eq!(invalid_zlib[1214], 0x78);
     invalid_zlib[1214] = 0;
@@ -1171,7 +1139,7 @@ fn keeps_unreadable_avif_xmp_while_editing_other_items() {
 
 #[test]
 fn reads_heic_thumbnail_and_alpha_associations() {
-    let source = include_bytes!("../data/heic-multiple-images.heic");
+    let source = fixture!("tests/data/heic-multiple-images.heic");
     let title = TagSelector::qualified(Group::Xmp, "Title");
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let info = read_bytes(source, &Default::default()).unwrap();
@@ -1256,12 +1224,12 @@ fn edits_heic_with_exif_and_xmp_on_both_images() {
     // ExifTool directory address collision before the edit relocates its items.
     for (source, collision, digest) in [
         (
-            include_bytes!("../data/heic-multiple-exif.heic").as_slice(),
+            fixture!("tests/data/heic-multiple-exif.heic"),
             false,
             "8ccc544dd0d1666eccee666864002291",
         ),
         (
-            include_bytes!("../data/heic-exif-offset-collision.heic").as_slice(),
+            fixture!("tests/data/heic-exif-offset-collision.heic"),
             true,
             "3b7e41eaefc8a4589553d8b71d86ed82",
         ),
@@ -1321,7 +1289,7 @@ fn check_avif_media(source: &[u8], expected: &str, dimensions: [u64; 2]) {
 
 #[test]
 fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
-    let source = include_bytes!("../data/multi-extent.avif");
+    let source = fixture!("tests/data/multi-extent.avif");
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let title = TagSelector::qualified(Group::Xmp, "Title");
     let info = read_bytes(source, &Default::default()).unwrap();
@@ -1366,7 +1334,7 @@ fn reads_multipart_avif_xmp_and_matches_its_write_policy() {
 fn reads_quicktime_image_files_and_refuses_edits() {
     // a JPEG sample description, an ICC profile and the image atom; the values
     // are ExifTool 13.64's for the same file
-    let data = include_bytes!("../data/simple.qtif");
+    let data = fixture!("tests/data/simple.qtif");
     let info = read_bytes(data, &Default::default()).unwrap();
     for (name, value) in [
         ("CompressorID", "jpeg"),
@@ -1425,18 +1393,18 @@ fn no_op_edits_match_the_reference_on_unsupported_families() {
     // deleting a tag the carrier cannot hold changes nothing, as in the reference
     let city = TagSelector::qualified(Group::Iptc, "City");
     unchanged(
-        include_bytes!("../data/simple.webp"),
+        fixture!("tests/data/simple.webp"),
         Edit::remove(city.clone()),
     );
     // a JPEG XL profile is part of the codestream, which the reference leaves alone
     let profile = Value::Bytes(vec![0; 132]);
     unchanged(
-        include_bytes!("../data/split.jxl"),
+        fixture!("tests/data/split.jxl"),
         Edit::set(TagSelector::named("ICC_Profile"), profile),
     );
 
     // text after the image data is reported even when nothing is written
-    let source = include_bytes!("../data/animated.png");
+    let source = fixture!("tests/data/animated.png");
     let end = source.len() - 12;
     let mut late = source[..end].to_vec();
     let body = b"tEXtComment\0late";
@@ -1459,27 +1427,27 @@ fn edits_each_repeated_flif_and_gif_metadata_block() {
     let icc = Edit::remove(TagSelector::named("ICC_Profile"));
     for (source, edit, expected, warning) in [
         (
-            include_bytes!("../data/dup-metadata.flif").as_slice(),
+            fixture!("tests/data/dup-metadata.flif"),
             title.clone(),
-            include_bytes!("../data/dup-metadata-title.flif").as_slice(),
+            fixture!("tests/data/dup-metadata-title.flif"),
             None,
         ),
         (
-            include_bytes!("../data/dup-metadata.gif").as_slice(),
+            fixture!("tests/data/dup-metadata.gif"),
             title,
-            include_bytes!("../data/dup-metadata-title.gif").as_slice(),
+            fixture!("tests/data/dup-metadata-title.gif"),
             None,
         ),
         (
-            include_bytes!("../data/dup-metadata.flif").as_slice(),
+            fixture!("tests/data/dup-metadata.flif"),
             icc.clone(),
-            include_bytes!("../data/dup-metadata-no-icc.flif").as_slice(),
+            fixture!("tests/data/dup-metadata-no-icc.flif"),
             Some("ICC_Profile deleted. Image colors may be affected"),
         ),
         (
-            include_bytes!("../data/dup-metadata.gif").as_slice(),
+            fixture!("tests/data/dup-metadata.gif"),
             icc,
-            include_bytes!("../data/dup-metadata-no-icc.gif").as_slice(),
+            fixture!("tests/data/dup-metadata-no-icc.gif"),
             Some("ICC_Profile deleted. Image colors may be affected"),
         ),
     ] {
@@ -1505,7 +1473,7 @@ fn edits_each_repeated_flif_and_gif_metadata_block() {
 
 #[test]
 fn repeated_flif_exif_requires_clearing_before_recreating_it() {
-    let source = include_bytes!("../data/dup-metadata.flif");
+    let source = fixture!("tests/data/dup-metadata.flif");
     let mut output = Vec::new();
     let artist = Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "C");
     let options = WriteOptions::default();
@@ -1528,7 +1496,7 @@ fn repeated_flif_exif_requires_clearing_before_recreating_it() {
         &options,
     )
     .unwrap();
-    let expected = include_bytes!("../data/dup-metadata-reset-exif.flif");
+    let expected = fixture!("tests/data/dup-metadata-reset-exif.flif");
     assert_eq!(&output[..12], &expected[..12]);
     let flif_exif = |bytes: &[u8]| -> (Vec<u8>, usize) {
         let mut pos = 12;
@@ -1559,7 +1527,7 @@ fn repeated_flif_exif_requires_clearing_before_recreating_it() {
 
 #[test]
 fn gif_refuses_to_emit_xmp_containing_a_nul() {
-    let source = include_bytes!("../data/nul-xmp.gif");
+    let source = fixture!("tests/data/nul-xmp.gif");
     let edit = Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new");
     let mut output = Vec::new();
     assert!(matches!(
@@ -1578,37 +1546,37 @@ fn gif_refuses_to_emit_xmp_containing_a_nul() {
 
 #[test]
 fn edits_repeated_webp_metadata_and_writes_the_actual_riff_length() {
-    let source = include_bytes!("../data/dup-metadata.webp");
+    let source = fixture!("tests/data/dup-metadata.webp");
     let mut options = WriteOptions::default();
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     let profile = TagSelector::named("ICC_Profile");
     for (edit, expected, warning) in [
         (
             Edit::set(TagSelector::qualified(Group::Xmp, "Title"), "new"),
-            include_bytes!("../data/dup-metadata-title.webp").as_slice(),
+            fixture!("tests/data/dup-metadata-title.webp"),
             "Duplicate 'XMP ' chunk",
         ),
         (
             Edit::set(
                 profile.clone(),
-                prasasti_gambar::Value::Bytes(include_bytes!("../data/structured.icc").to_vec()),
+                prasasti_gambar::Value::Bytes(fixture!("tests/data/structured.icc").to_vec()),
             ),
-            include_bytes!("../data/dup-metadata-one-icc.webp").as_slice(),
+            fixture!("tests/data/dup-metadata-one-icc.webp"),
             "Duplicate 'ICCP' chunk",
         ),
         (
             Edit::remove(profile),
-            include_bytes!("../data/dup-metadata-no-icc.webp").as_slice(),
+            fixture!("tests/data/dup-metadata-no-icc.webp"),
             "ICC_Profile deleted. Image colors may be affected",
         ),
         (
             Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "new"),
-            include_bytes!("../data/dup-metadata-artist.webp").as_slice(),
+            fixture!("tests/data/dup-metadata-artist.webp"),
             "Duplicate 'EXIF' chunk",
         ),
         (
             Edit::ClearExif,
-            include_bytes!("../data/dup-metadata-no-exif.webp").as_slice(),
+            fixture!("tests/data/dup-metadata-no-exif.webp"),
             "Duplicate 'EXIF' chunk",
         ),
     ] {
@@ -1647,7 +1615,7 @@ fn edits_metadata_on_a_mixed_webp_animation_with_transparency() {
         chunks
     }
 
-    let source = include_bytes!("../data/webp-mixed-icc.webp");
+    let source = fixture!("tests/data/webp-mixed-icc.webp");
     let metadata = read_bytes(source, &Default::default()).unwrap();
     let display = |name| {
         metadata
@@ -1705,52 +1673,52 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
         Edit::ClearExif,
         Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "C"),
     ]);
-    let jp2 = include_bytes!("../data/dup-metadata.jp2").as_slice();
-    let jxl = include_bytes!("../data/dup-metadata.jxl").as_slice();
+    let jp2 = fixture!("tests/data/dup-metadata.jp2");
+    let jxl = fixture!("tests/data/dup-metadata.jxl");
     for (input, plan, expected, warnings) in [
         (
             jp2,
             EditPlan::from([title.clone()]),
-            include_bytes!("../data/dup-metadata-title.jp2").as_slice(),
+            fixture!("tests/data/dup-metadata-title.jp2"),
             &[][..],
         ),
         (
             jp2,
             EditPlan::from([artist]),
-            include_bytes!("../data/dup-metadata-artist.jp2").as_slice(),
+            fixture!("tests/data/dup-metadata-artist.jp2"),
             &[],
         ),
         (
             jp2,
             reset.clone(),
-            include_bytes!("../data/dup-metadata-reset.jp2").as_slice(),
+            fixture!("tests/data/dup-metadata-reset.jp2"),
             &["[minor] Not recreating EXIF in uuid (should be in UUID-EXIF)"],
         ),
         (
-            include_bytes!("../data/dup-header.jp2").as_slice(),
+            fixture!("tests/data/dup-header.jp2"),
             EditPlan::from([Edit::set(
                 TagSelector::qualified(Group::Jpeg2000, "ColorSpace"),
                 17u32,
             )]),
-            include_bytes!("../data/dup-header-grayscale.jp2").as_slice(),
+            fixture!("tests/data/dup-header-grayscale.jp2"),
             &[],
         ),
         (
-            include_bytes!("../data/dup-xmp.jxl").as_slice(),
+            fixture!("tests/data/dup-xmp.jxl"),
             EditPlan::from([title.clone()]),
-            include_bytes!("../data/dup-xmp-title.jxl").as_slice(),
+            fixture!("tests/data/dup-xmp-title.jxl"),
             &[],
         ),
         (
             jxl,
             EditPlan::from([Edit::ClearExif]),
-            include_bytes!("../data/dup-metadata-no-exif.jxl").as_slice(),
+            fixture!("tests/data/dup-metadata-no-exif.jxl"),
             &[],
         ),
         (
             jxl,
             reset,
-            include_bytes!("../data/dup-metadata-reset.jxl").as_slice(),
+            fixture!("tests/data/dup-metadata-reset.jxl"),
             &[],
         ),
     ] {
@@ -1777,7 +1745,7 @@ fn edits_each_repeated_jp2_and_jxl_metadata_box() {
 
 #[test]
 fn reads_fragmented_jpx_and_refuses_even_no_op_edits() {
-    let source = include_bytes!("../data/fragmented.jpx");
+    let source = fixture!("tests/data/fragmented.jpx");
     let metadata = read_bytes(source, &Default::default()).unwrap();
     let tag = |name| metadata.get(&TagSelector::named(name)).unwrap();
     assert_eq!(tag("FileType").display_value(), "JPX");
@@ -1832,17 +1800,17 @@ fn edits_contiguous_jpeg_2000_variants() {
     // ExifTool 13.64 whole-file digests for -EXIF:Artist=Variant -XMP:Title=Variant.
     for (source, file_type, expected) in [
         (
-            include_bytes!("../data/contiguous.jpf").as_slice(),
+            fixture!("tests/data/contiguous.jpf"),
             "JPX",
             "97c0ec60027be769a14d70d019947262",
         ),
         (
-            include_bytes!("../data/high-throughput.jph").as_slice(),
+            fixture!("tests/data/high-throughput.jph"),
             "JPH",
             "4d3d2ce94bc274840b7a05e2b261e9fe",
         ),
         (
-            include_bytes!("../data/single-page.jpm").as_slice(),
+            fixture!("tests/data/single-page.jpm"),
             "JPM",
             "db45135765379815bbc8da1d0dd5749c",
         ),
@@ -1902,11 +1870,11 @@ fn edits_jxl_with_extended_and_end_of_file_codestream_boxes() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (source, expected) in [
         (
-            include_bytes!("../data/extended-contiguous.jxl").as_slice(),
+            fixture!("tests/data/extended-contiguous.jxl"),
             "bdf4c94bb583d68d7eee534d83dc0980",
         ),
         (
-            include_bytes!("../data/extended-to-end.jxl").as_slice(),
+            fixture!("tests/data/extended-to-end.jxl"),
             "236fa186509403ff0deeae56dfbb773c",
         ),
     ] {
@@ -1934,7 +1902,7 @@ fn edits_jxl_with_extended_and_end_of_file_codestream_boxes() {
 
 #[test]
 fn reads_quicktime_sample_description_child_atoms() {
-    let data = include_bytes!("../data/sample-description.qtif");
+    let data = fixture!("tests/data/sample-description.qtif");
     let info = read_bytes(data, &Default::default()).unwrap();
     for (name, raw, display) in [
         ("ColorProfiles", "nclx".into(), "nclx"),
@@ -1962,8 +1930,8 @@ fn edits_iptc_in_a_png_raw_photoshop_profile() {
     let city = TagSelector::qualified(Group::Iptc, "City");
     let set = Edit::set(city.clone(), "New");
     let remove = Edit::remove(city);
-    let raw = include_bytes!("../data/raw-photoshop.png").as_slice();
-    let no_city = include_bytes!("../data/raw-photoshop-no-city.png").as_slice();
+    let raw = fixture!("tests/data/raw-photoshop.png");
+    let no_city = fixture!("tests/data/raw-photoshop-no-city.png");
 
     // The two-frame image is kept byte for byte outside the changed metadata.
     // ExifTool adds a dedicated IPTC profile when it sets a value here.
@@ -1971,26 +1939,26 @@ fn edits_iptc_in_a_png_raw_photoshop_profile() {
         (
             raw,
             set.clone(),
-            include_bytes!("../data/raw-photoshop-city.png").as_slice(),
+            fixture!("tests/data/raw-photoshop-city.png"),
             &["[minor] Creating non-standard IPTC in PNG"][..],
         ),
         (
             no_city,
             set,
-            include_bytes!("../data/raw-photoshop-insert-city.png").as_slice(),
+            fixture!("tests/data/raw-photoshop-insert-city.png"),
             &["[minor] Creating non-standard IPTC in PNG"],
         ),
         (raw, remove.clone(), no_city, &[]),
         (
-            include_bytes!("../data/raw-photoshop-and-iptc.png").as_slice(),
+            fixture!("tests/data/raw-photoshop-and-iptc.png"),
             remove.clone(),
             no_city,
             &[],
         ),
         (
-            include_bytes!("../data/raw-photoshop-iptc-only.png").as_slice(),
+            fixture!("tests/data/raw-photoshop-iptc-only.png"),
             remove,
-            include_bytes!("../data/animated.png").as_slice(),
+            fixture!("tests/data/animated.png"),
             &[],
         ),
     ] {
@@ -2012,7 +1980,7 @@ fn edits_iptc_in_a_png_raw_photoshop_profile() {
 fn reads_openexr_parts_with_separate_attributes_and_main_dimensions() {
     // A 3x2 part and a 1x1 part, combined with exrmultipart and annotated
     // with exrstdattr. ExifTool 13.64 labels the two groups Main and Doc1.
-    let data = include_bytes!("../data/multipart.exr");
+    let data = fixture!("tests/data/multipart.exr");
     let name = TagSelector::qualified(Group::OpenExr, "Name");
     let mut options = prasasti_gambar::ReadOptions::default();
     let main = read_bytes(data, &options).unwrap();
@@ -2158,7 +2126,7 @@ fn reads_compound_document_titles_in_the_declared_code_page() {
         (1200, b"\xa9\x03e\0\0", "Ωe"),
         (50001, b"abc", "abc"),
     ] {
-        let mut data = include_bytes!("../data/compound-title.ppt").to_vec();
+        let mut data = fixture!("tests/data/compound-title.ppt").to_vec();
         data[code_page..code_page + 2].copy_from_slice(&page.to_le_bytes());
         data[title_length..title]
             .copy_from_slice(&u32::try_from(encoded.len() + 1).unwrap().to_le_bytes());
@@ -2180,13 +2148,13 @@ fn reads_compound_document_titles_in_the_declared_code_page() {
 fn extracts_pict_quicktime_preview_after_bitmap_opcodes() {
     // The 512-byte file header precedes the upstream PICT resource's clip
     // and packed bitmap opcodes, a comment, a QuickTime JPEG opcode, and OpEndPic.
-    let data = include_bytes!("../data/quicktime-preview.pict");
+    let data = fixture!("tests/data/quicktime-preview.pict");
     let preview = TagSelector::qualified(Group::File, "PreviewImage");
     let mut options = prasasti_gambar::ReadOptions::default();
     assert!(read_bytes(data, &options).unwrap().get(&preview).is_none());
 
     options.unknown_tags = true;
-    for bytes in [data.as_slice(), &data[512..]] {
+    for bytes in [data, &data[512..]] {
         let info = read_bytes(bytes, &options).unwrap();
         assert!(info.diagnostics().is_empty());
         let jpeg = info.get(&preview).unwrap().binary_value().unwrap().unwrap();
@@ -2330,7 +2298,7 @@ fn edits_jxl_partial_codestreams_and_nonzero_exif_offset() {
     use prasasti_gambar::{Edit, EditPlan, Group, TagSelector, WriteOptions, read_bytes, rewrite};
     use std::io::Cursor;
 
-    let jxl_bare = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/JXL.jxl");
+    let jxl_bare = fixture!("../../sandbox/exiftool-13.70/t/images/JXL.jxl");
     let mid = jxl_bare.len() / 2;
     let mk_box = |id: &[u8; 4], body: &[u8]| {
         let mut out = u32::try_from(8 + body.len())
@@ -2538,7 +2506,7 @@ fn edits_multiframe_apng_gif_comment_priority_and_webp_anim() {
     assert_eq!(md5_hex(&out_webp), "4f22414459b25f6e773d54a54874e1d7");
 
     // J2C multi-CME Latin registration + Priority => 0 first comment wins.
-    let j2c_bare = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c");
+    let j2c_bare = fixture!("../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c");
     let siz_len = usize::from(u16::from_be_bytes([j2c_bare[4], j2c_bare[5]]));
     let split = 4 + siz_len;
     let cme_body = b"\x00\x01Caf\xe9";
@@ -2566,42 +2534,42 @@ fn honors_stage_one_extension_aliases() {
     let cases = [
         (
             "jpe",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Writer.jpg").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/Writer.jpg"),
             ("JPEG", "jpg", "image/jpeg"),
         ),
         (
             "mpo",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Writer.jpg").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/Writer.jpg"),
             ("MPO", "mpo", "image/jpeg"),
         ),
         (
             "jpf",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Jpeg2000.jp2").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/Jpeg2000.jp2"),
             ("JP2", "jp2", "image/jp2"),
         ),
         (
             "j2k",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c"),
             ("J2C", "j2c", "image/x-j2c"),
         ),
         (
             "jpc",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/Jpeg2000.j2c"),
             ("J2C", "j2c", "image/x-j2c"),
         ),
         (
             "dib",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/BMP.bmp").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/BMP.bmp"),
             ("DIB", "dib", "image/bmp"),
         ),
         (
             "cur",
-            include_bytes!("../../../../sandbox/exiftool-13.70/t/images/ICO.ico").as_slice(),
+            fixture!("../../sandbox/exiftool-13.70/t/images/ICO.ico"),
             ("CUR", "cur", "image/x-cursor"),
         ),
         (
             "wdp",
-            include_bytes!("../data/alpha.jxr").as_slice(),
+            fixture!("tests/data/alpha.jxr"),
             ("WDP", "wdp", "image/vnd.ms-photo"),
         ),
     ];
@@ -2632,7 +2600,7 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
         std::process::id()
     ));
     std::fs::create_dir_all(&dir).unwrap();
-    let input = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Writer.jpg");
+    let input = fixture!("../../sandbox/exiftool-13.70/t/images/Writer.jpg");
     let options = WriteOptions::default();
     let artist = TagSelector::qualified(Group::Ifd0, "Artist");
     let edit = EditPlan::from([Edit::set(artist.clone(), "Metagambar")]);
@@ -2673,9 +2641,8 @@ fn reads_and_rewrites_jpeg_camera_aliases() {
 fn reads_lfr_alias_and_embedded_lytro_preview() {
     use prasasti_gambar::read_path;
 
-    let mut bytes =
-        include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Lytro.lfp").to_vec();
-    let preview = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/Writer.jpg");
+    let mut bytes = fixture!("../../sandbox/exiftool-13.70/t/images/Lytro.lfp").to_vec();
+    let preview = fixture!("../../sandbox/exiftool-13.70/t/images/Writer.jpg");
     bytes.extend_from_slice(b"\x89LFC\r\n\x1a\n\0\0\0\0");
     bytes.extend_from_slice(&u32::try_from(preview.len()).unwrap().to_be_bytes());
     bytes.extend_from_slice(&[0; 80]);
@@ -2693,7 +2660,7 @@ fn reads_lfr_alias_and_embedded_lytro_preview() {
     let image = metadata
         .get(&TagSelector::qualified(Group::Lytro, "EmbeddedImage"))
         .unwrap();
-    assert_eq!(image.binary_value().unwrap(), Some(preview.as_slice()));
+    assert_eq!(image.binary_value().unwrap(), Some(preview));
 }
 
 #[test]
@@ -2709,7 +2676,7 @@ fn reads_and_writes_extended_png_textual_dates_and_chunks() {
         out
     };
 
-    let image = include_bytes!("../data/animated.png");
+    let image = fixture!("tests/data/animated.png");
     let plan = EditPlan::from([
         Edit::set(TagSelector::named("CreationTime"), "2020:01:02 03:04:05"),
         Edit::set(

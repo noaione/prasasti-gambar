@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn warns_on_corrupt_compressed_xmp_and_preserves_it_during_other_edits() {
-        let mut source = include_bytes!("../../../tests/data/slim-compressed.avif").to_vec();
+        let mut source = fixture!("tests/data/slim-compressed.avif").to_vec();
         let mut input = Cursor::new(&source);
         let entries = boxes::scan(&mut input, 0..source.len() as u64).unwrap();
         let mini = Mini::load(&mut input, &entries[1]).unwrap();
@@ -618,8 +618,8 @@ mod tests {
 
     #[test]
     fn edits_mini_orientation_and_routes_the_exif_copy() {
-        let basic = include_bytes!("../../../tests/data/slim.avif").as_slice();
-        let compressed = include_bytes!("../../../tests/data/slim-compressed.avif").as_slice();
+        let basic = fixture!("tests/data/slim.avif");
+        let compressed = fixture!("tests/data/slim-compressed.avif");
         let named = TagSelector::named("Orientation");
         let mini = TagSelector::qualified(Group::Mini, "Orientation");
         let exif = TagSelector::qualified(Group::Ifd0, "Orientation");
@@ -702,7 +702,7 @@ mod tests {
     #[test]
     fn streams_a_mini_image_larger_than_the_metadata_budget() {
         // heif-enc --mini -A -q 60 on an 8x8 RGB gradient.
-        let compact = include_bytes!("../../../tests/data/slim.avif");
+        let compact = fixture!("tests/data/slim.avif");
         let mut input = Cursor::new(compact);
         let entries = boxes::scan(&mut input, 0..compact.len() as u64).unwrap();
         let box_header = &entries[1];

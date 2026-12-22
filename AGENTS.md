@@ -55,6 +55,8 @@ cd crates/prasasti-gambar-python
 
 - the Rust tests need ExifTool 13.70 in `sandbox/exiftool-13.70`.
 - add a regression test for every bug you fix.
+- load test files with `fixture!`, not `include_bytes!`: every file size would
+  compile the generic readers and writers again.
 - integration tests are modules of `crates/prasasti-gambar/tests/all`; list a new
   file in its `main.rs`, or it never runs.
 
