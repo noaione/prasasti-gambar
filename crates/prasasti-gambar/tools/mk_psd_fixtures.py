@@ -19,7 +19,9 @@ def pascal(data: bytes) -> bytes:
     return text + b"\0" * (len(text) % 2)
 
 
-def note(kind: bytes, rect: tuple[int, ...], author: bytes, date: bytes, text: bytes) -> bytes:
+def note(
+    kind: bytes, rect: tuple[int, ...], author: bytes, date: bytes, text: bytes
+) -> bytes:
     body = kind + b"\0" * 4 + pack(">4i", *rect) + b"\0" * 26
     body += pascal(author) + pascal(b"") + pascal(date)
     body += pack(">I4sI", len(text) + 12, b"txtC", len(text)) + text
