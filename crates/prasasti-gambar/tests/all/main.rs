@@ -12,6 +12,7 @@ mod imaging_xml;
 mod indesign;
 mod itc;
 mod jpeg;
+mod jpeg_comment;
 mod jpeg_google;
 mod jpeg_mie;
 mod jpeg_trailers;

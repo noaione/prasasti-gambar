@@ -53,6 +53,21 @@ fn insertion(segments: &[Segment], classes: &[Option<Class>], cleared: &[bool], 
         )
 }
 
+/// A comment over as many COM segments as it needs.
+fn comment_segments(mut text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len() + 4);
+    loop {
+        let (chunk, rest) = text.split_at(text.len().min(MAX_SEGMENT_DATA));
+        out.extend([0xff, 0xfe]);
+        out.extend((chunk.len() as u16 + 2).to_be_bytes());
+        out.extend(chunk);
+        text = rest;
+        if text.is_empty() {
+            return out;
+        }
+    }
+}
+
 /// Writes TIFF data over as many EXIF APP1 segments as it needs, like the
 /// reference's `WriteMultiSegment`: a continuation never starts with a TIFF
 /// header, which would read as a separate EXIF block. Returns the segments
@@ -117,6 +132,8 @@ enum Family {
     Mie,
     /// FotoStation and PhotoMechanic soft edits, and trailer groups
     Soft,
+    /// The COM segments
+    Comment,
 }
 
 /// Routes an edit in the reference's preferred order: EXIF, then IPTC, then
@@ -166,6 +183,12 @@ fn route(edit: &Edit) -> Result<Family, Error> {
             Some(Group::Trailer) => return Ok(Family::Trailer),
             _ => {}
         }
+    }
+    // the reference's File:Comment, which also updates a MIE trailer's
+    if selector.group.is_none_or(|group| group == Group::File)
+        && selector.name.eq_ignore_ascii_case("Comment")
+    {
+        return Ok(Family::Comment);
     }
     if exif::writes(selector) {
         Ok(Family::Exif)
@@ -514,6 +537,24 @@ pub(crate) fn rewrite(
         !adobe,
         &mut warnings,
     )?;
+    // the last comment edit wins; `Some(None)` deletes the comment
+    let mut comment = None;
+    for edit in select(Family::Comment) {
+        comment = Some(match edit {
+            Edit::Set(_, Value::Text(text)) => Some(text.as_bytes()),
+            Edit::Set(selector, _) => {
+                return Err(Error::InvalidValue {
+                    tag: selector.clone(),
+                    reason: "a JPEG comment takes a string",
+                });
+            }
+            _ => None,
+        });
+    }
+    let comments: Vec<usize> = (0..segments.len())
+        .filter(|&index| segments[index].marker == 0xfe)
+        .collect();
+    let has_comment = comments.iter().any(|&index| !cleared[index]);
     let (mut exif_outcomes, mut iptc_outcomes, (), mut icc_outcomes) = (
         exif_applied.iter().copied(),
         iptc_applied.into_iter(),
@@ -530,7 +571,7 @@ pub(crate) fn rewrite(
     for (index, applied) in jfif_indices.iter().zip(&jfif_applied) {
         applied_xmp[*index] |= applied;
     }
-    for (route, xmp_done) in routes.iter().zip(applied_xmp) {
+    for ((route, xmp_done), edit) in routes.iter().zip(applied_xmp).zip(active_edits) {
         let applied = match route {
             Family::Exif => exif_outcomes.next(),
             Family::Iptc => iptc_outcomes.next(),
@@ -538,6 +579,7 @@ pub(crate) fn rewrite(
             Family::Icc => icc_outcomes.next(),
             Family::Xmp => Some(false),
             Family::Trailer | Family::Mpf | Family::Mie | Family::Soft => Some(false),
+            Family::Comment => Some(has_comment || matches!(edit, Edit::Set(..))),
         }
         .expect("one outcome per routed edit")
             || xmp_done;
@@ -709,6 +751,28 @@ pub(crate) fn rewrite(
             }
             // a new JFIF segment goes first, after the start of image
             None => splices.push((2, 2, bytes)),
+        }
+    }
+    if let Some(comment) = comment {
+        // the new comment takes the first old one's place, else it follows the
+        // APP segments
+        let at = comments
+            .first()
+            .copied()
+            .or_else(|| {
+                segments
+                    .iter()
+                    .position(|part| !matches!(part.marker, 0xe0..=0xef))
+            })
+            .map_or(
+                segments.last().expect("header ends at SOS or EOI").start,
+                |index| segments[index].start,
+            );
+        splices.push((at, at, comment.map_or_else(Vec::new, comment_segments)));
+        for &index in &comments {
+            if !cleared[index] {
+                splices.push((segments[index].start, segments[index].data.end, Vec::new()));
+            }
         }
     }
     if clear_mpf {

@@ -25,6 +25,12 @@ modules change nothing below.
 | Fails with `XMP format error` when removing the data moves some extended XMP into the box | `-JPEGReconstructionData=` on a transcode of `t/images/ExtendedXMP.jpg` | One XMP packet with both parts |
 | Keeps `xmpNote:HasExtendedXMP` after moving the extension into the box | `-JPEGReconstructionData=` on a transcode of `t/images/Google.jpg` | No pointer to an extension that is gone |
 
+## MPF offsets in a plain JPEG, 13.70
+
+| what ExifTool does | how to reproduce | expected, and what we do |
+|---|---|---|
+| Leaves `MPImageStart` where the other images were when an edit moves them | `-Artist=me` on `tests/data/mpf-three.jpg` | Offsets that point at the images |
+
 ## offsets in the `EXIF` of a HEIC file, 13.70
 
 | what ExifTool does | how to reproduce | expected, and what we do |
