@@ -29,3 +29,4 @@ mod seal;
 mod sidecar;
 mod still_images;
 mod tiff;
+mod tiff_c2pa;

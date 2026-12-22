@@ -1364,7 +1364,10 @@ fn collect_tags(
             continue;
         }
         if (directory.group == Group::Ifd0 || nested)
-            && matches!(entry.id, 0x02bc | 0x83bb | 0x8568 | 0x8649 | 0x8773)
+            && matches!(
+                entry.id,
+                0x02bc | 0x83bb | 0x8568 | 0x8649 | 0x8773 | 0xcd41
+            )
         {
             embedded.push((
                 entry.id,

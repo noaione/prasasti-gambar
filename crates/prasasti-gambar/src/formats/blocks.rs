@@ -4,6 +4,8 @@ use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
+use super::jumbf;
+
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, WriteOptions,
     WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -83,6 +85,13 @@ pub(super) fn extract_exif(
             for (id, _, position, block) in embedded.into_iter().rev() {
                 let mut found = Metadata::default();
                 match id {
+                    0xcd41 => {
+                        let mut documents = 0;
+                        jumbf::extract_block(block, at, &mut documents, &mut found, options);
+                        output.tags.splice(position..position, found.tags);
+                        output.diagnostics.extend(found.diagnostics);
+                        continue;
+                    }
                     0x02bc => Family::Xmp,
                     0x83bb => Family::Iptc,
                     0x8649 => Family::Irb,

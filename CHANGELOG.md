@@ -43,6 +43,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Reads the Content Credentials (C2PA) of TIFF files, and clearing a TIFF file
+  or deleting `JUMBF:All` removes them. They were left in the file before.
 - Reads XMP rationals with a leading `+`, such as `+1/2`.
 - Reads PSD layer blocks signed `8B64`, which have an 8-byte size.
 - Editing the EXIF or XMP of a JPEG XL file with JPEG reconstruction data no

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 
-use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer};
+use super::{blocks, jpeg::mie, jpeg::soft, jpeg::trailer, jumbf};
 use crate::{
     Diagnostic, Edit, EditOutcome, Error, Group, Metadata, ReadOptions, Tag, TagSelector, Value,
     WriteOptions, WriteReport, exif, icc, iptc, photoshop, xmp,
@@ -148,11 +148,21 @@ pub(crate) fn read(
     let mut icc_count = 0;
     let mut standard_seen = false;
     let mut blocks = Vec::new();
+    let mut documents = 0;
     for (id, directory, at, block) in embedded {
         let standard_iptc = id == 0x83bb && directory == Group::Ifd0 && !standard_seen;
         standard_seen |= standard_iptc;
         let mut found = Metadata::default();
         let messages = match id {
+            // Content Credentials
+            0xcd41 => {
+                jumbf::extract_block(block, 0, &mut documents, &mut found, options);
+                found
+                    .diagnostics
+                    .drain(..)
+                    .map(|item| item.message)
+                    .collect()
+            }
             0x02bc => xmp::extract(&block, &mut found),
             0x83bb if block.is_empty() => vec!["[minor] Empty IPTC-NAA data".into()],
             0x83bb if standard_iptc => {
@@ -373,8 +383,16 @@ fn rewrite_source(
         })
         .collect();
     let soft_plan = soft::plan(&soft_edits, &soft_secondary)?;
+    // the reference deletes the JUMBF of a TIFF file, unlike its other blocks
+    let jumbf_removals: Vec<usize> = (0..edits.len())
+        .filter(|&index| {
+            Some(index) == clear_pos && !edits[index].keeps_block(crate::KeepBlock::Jumbf)
+                || index >= active_offset && jumbf::removes_all(&edits[index])
+        })
+        .collect();
     for (index, edit) in edits.iter().enumerate() {
         if edit.is_clear_all()
+            || jumbf::removes_all(edit)
             || is_clear_trailer(edit)
             || edit.selector().is_some_and(|selector| {
                 selector.group == Some(Group::Mie) || selector.group.is_some() && soft::takes(edit)
@@ -614,6 +632,12 @@ fn rewrite_source(
         icc_deleted_warned = true;
         warnings.push(icc::DELETED_WARNING.to_owned());
         raw.push((0x8773, exif::Kind::Undefined, None));
+    }
+    if !jumbf_removals.is_empty() && tiff.ifd0_entry(0xcd41).is_some() {
+        raw.push((0xcd41, exif::Kind::Undefined, None));
+        for &index in &jumbf_removals {
+            outcomes[index] = EditOutcome::Applied;
+        }
     }
     if let Some(pos) = clear_pos
         && cleared_blocks
