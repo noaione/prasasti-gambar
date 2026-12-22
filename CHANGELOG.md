@@ -9,6 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Reads Hasselblad maker notes.
+- Reads Photoshop notes from PSD and PSB files (`NoteCount`, `NoteAuthors`,
+  `NoteTexts` and the rest), and `ClippingPathFlatness` and
+  `ClippingPathFillRule` next to the clipping path name.
 - Reads the `NEFInfo` block of Nikon NEF and NRW files (distortion, vignette,
   chromatic aberration and optical center shift).
 - Reads and writes the XMP `dcterms` namespace (`Provenance`, `CreateDate`,
@@ -32,6 +35,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Reads XMP rationals with a leading `+`, such as `+1/2`.
+- Reads PSD layer blocks signed `8B64`, which have an 8-byte size.
 
 ## [0.0.2] - 2026-12-08
 

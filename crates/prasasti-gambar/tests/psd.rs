@@ -73,6 +73,37 @@ fn reads_layers_of_psd_and_psb() {
     }
 }
 
+// psd-notes.psd is built by tools/mk_psd_fixtures.py; the values are the
+// ones ExifTool 13.70 prints for it
+#[test]
+fn reads_the_clipping_path_and_notes() {
+    let metadata = read_bytes(
+        include_bytes!("data/psd-notes.psd"),
+        &ReadOptions::default(),
+    )
+    .unwrap();
+    assert!(metadata.diagnostics().is_empty());
+    for (name, value) in [
+        ("ClippingPathName", "Path 1"),
+        ("ClippingPathFlatness", "1.5"),
+        ("ClippingPathFillRule", "Nonzero Winding"),
+        ("NoteCount", "2"),
+        ("NoteTypes", "Text, Sound"),
+        ("NoteAuthors", "Ana, Ben"),
+        (
+            "NoteDates",
+            "2026:12:22 10:15:30+07:00, 2026:01:01 00:00:00Z",
+        ),
+        ("NoteRectangles", "10 -5 42 27, 0 0 1 1"),
+        ("NoteTexts", "first\nsecond \u{1f600}, plain"),
+    ] {
+        let found = metadata
+            .get(&TagSelector::qualified(Group::Photoshop, name))
+            .unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(found.display_value(), value, "{name}");
+    }
+}
+
 #[test]
 fn names_a_template_by_its_extension() {
     let folder = std::env::temp_dir().join(format!("prasasti-gambar-psdt-{}", std::process::id()));

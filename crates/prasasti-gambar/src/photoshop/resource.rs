@@ -72,7 +72,7 @@ fn resolution(out: &mut Out<'_>, data: &[u8]) {
 pub(super) fn resource(out: &mut Out<'_>, data: &[u8]) -> Option<()> {
     match out.1 {
         0x03ed => resolution(out, data),
-        0x03ee | 0x0bb7 => {
+        0x03ee => {
             let mut names = Vec::new();
             let mut input = data;
             while let Some((&len, tail)) = input.split_first() {
@@ -80,17 +80,27 @@ pub(super) fn resource(out: &mut Out<'_>, data: &[u8]) -> Option<()> {
                     break;
                 };
                 names.push(name.iter().copied().map(char::from).collect::<String>());
-                if out.1 == 0x0bb7 {
-                    break;
-                }
                 input = remaining;
             }
-            let name = if out.1 == 0x0bb7 {
-                "ClippingPathName"
-            } else {
-                "AlphaChannelsNames"
-            };
-            out.push(name, names.join(", ").into(), None);
+            out.push("AlphaChannelsNames", names.join(", ").into(), None);
+        }
+        0x0bb7 => {
+            let (&len, tail) = data.split_first()?;
+            let (name, rest) = tail.split_at_checked(usize::from(len))?;
+            let name: String = name.iter().copied().map(char::from).collect();
+            out.push("ClippingPathName", name.into(), None);
+            // some software leaves out the flatness and the fill rule
+            if let Some(fixed) = u32_at(rest, 0) {
+                let flatness = (f64::from(fixed.cast_signed()) / 65536.0 * 1e5).round() / 1e5;
+                out.push("ClippingPathFlatness", Value::Float(flatness), None);
+            }
+            if let Some(rule) = u16_at(rest, 4) {
+                out.mapped(
+                    "ClippingPathFillRule",
+                    rule.into(),
+                    &[(0, "Same as Path"), (1, "Even-odd"), (2, "Nonzero Winding")],
+                );
+            }
         }
         0x0406 => {
             let quality = u16_at(data, 0)? as i16;

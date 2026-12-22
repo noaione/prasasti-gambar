@@ -183,7 +183,7 @@ fn push_warnings(output: &mut Metadata, offset: u64, messages: Vec<String>) {
         }));
 }
 
-/// A list tag with one item per layer, printed item by item.
+/// A list tag with one item per layer or note, printed item by item.
 struct LayerList {
     name: &'static str,
     raw: Vec<Value>,
@@ -269,6 +269,197 @@ fn latin(bytes: &[u8]) -> String {
     bytes.iter().copied().map(char::from).collect()
 }
 
+/// Whether a tagged block has an 8-byte size: its `8B64` signature says so,
+/// and some keys always do in a PSB file.
+fn wide_block(psb: bool, signature: &[u8], key: &[u8; 4]) -> bool {
+    signature == b"8B64"
+        || psb
+            && matches!(
+                key,
+                b"LMsk"
+                    | b"Lr16"
+                    | b"Lr32"
+                    | b"Layr"
+                    | b"Mt16"
+                    | b"Mt32"
+                    | b"Mtrn"
+                    | b"Alph"
+                    | b"FMsk"
+                    | b"lnk2"
+                    | b"FEid"
+                    | b"FXid"
+                    | b"PxSD"
+            )
+}
+
+/// Looks for the `Anno` block of Photoshop's notes among the global tagged
+/// blocks, which follow the global layer mask at `at`.
+fn notes(
+    input: &mut (impl Read + Seek),
+    at: u64,
+    end: u64,
+    psb: bool,
+    output: &mut Metadata,
+) -> Result<(), Error> {
+    input.seek(SeekFrom::Start(at))?;
+    let mut mask = [0; 4];
+    if input.read_exact(&mut mask).is_err() {
+        return Ok(());
+    }
+    let mut pos = at + 4 + u64::from(u32::from_be_bytes(mask));
+    while pos.saturating_add(12) <= end {
+        input.seek(SeekFrom::Start(pos))?;
+        let mut head = [0; 8];
+        if input.read_exact(&mut head).is_err() {
+            push_warnings(output, pos, vec!["Error reading resource".into()]);
+            break;
+        }
+        let little = matches!(&head[..4], b"MIB8" | b"46B8");
+        if little {
+            head[..4].reverse();
+            head[4..].reverse();
+        }
+        if !matches!(&head[..4], b"8BIM" | b"8B64") {
+            push_warnings(output, pos, vec!["Bad resource type".into()]);
+            break;
+        }
+        let key: [u8; 4] = head[4..].try_into().expect("4 bytes");
+        let width = if wide_block(psb, &head[..4], &key) {
+            8
+        } else {
+            4
+        };
+        let mut word = [0; 8];
+        if input.read_exact(&mut word[..width]).is_err() {
+            push_warnings(output, pos, vec!["Truncated PSB resource".into()]);
+            break;
+        }
+        if little {
+            word[..width].reverse();
+        }
+        let size = word[..width]
+            .iter()
+            .fold(0u64, |size, byte| size << 8 | u64::from(*byte));
+        pos += 8 + width as u64;
+        if &key == b"Anno" {
+            if size < 0x100_0000 {
+                let mut data = Vec::new();
+                input.by_ref().take(size).read_to_end(&mut data)?;
+                // shortcut: the notes of a little-endian file are skipped
+                if data.len() as u64 == size {
+                    annotations(&data, output);
+                }
+            }
+            break;
+        }
+        pos = pos.saturating_add(size.saturating_add(3) & !3);
+    }
+    Ok(())
+}
+
+/// The reference's `ProcessAnnotations`.
+fn annotations(data: &[u8], output: &mut Metadata) {
+    if data.len() < 8 || be16(data, 0) != 2 || be16(data, 2) != 1 {
+        return;
+    }
+    let count = be32(data, 4);
+    tag(output, "NoteCount", Value::Unsigned(count.into()), None);
+    let mut lists = [
+        "NoteTypes",
+        "NoteAuthors",
+        "NoteDates",
+        "NoteRectangles",
+        "NoteTexts",
+    ]
+    .map(LayerList::new);
+    let mut rest = &data[8..];
+    for _ in 0..count {
+        if rest.len() < 54 {
+            break;
+        }
+        let size = be32(rest, 0) as usize;
+        if size < 54 || size > rest.len() {
+            break;
+        }
+        let (note, next) = rest.split_at(size);
+        rest = next;
+        let kind = match &note[4..8] {
+            b"txtA" => "Text".to_owned(),
+            b"sndA" => "Sound".to_owned(),
+            other => latin(other),
+        };
+        // the author, the name and the date, each padded to an even length
+        let mut at = 54;
+        let strings = [(); 3].map(|()| {
+            let len = usize::from(note.get(at).copied().unwrap_or_default());
+            let text = note.get(at + 1..at + 1 + len).unwrap_or_default();
+            at += len + 1 + usize::from(len % 2 == 0);
+            text
+        });
+        let rectangle = [12, 16, 20, 24]
+            .map(|at| be32(note, at).cast_signed().to_string())
+            .join(" ");
+        let mut text = String::new();
+        if at + 12 <= note.len() && &note[at + 4..at + 8] == b"txtC" {
+            let len = (be32(note, at + 8) as usize).min(note.len() - at - 12);
+            let bytes = &note[at + 12..at + 12 + len];
+            text = match bytes.strip_prefix(b"\xfe\xff") {
+                Some(wide) => char::decode_utf16(
+                    wide.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|pair| u16::from_be_bytes(*pair)),
+                )
+                .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
+                .collect(),
+                None => latin(bytes),
+            }
+            .replace('\r', "\n");
+        }
+        let values = [
+            kind,
+            latin(strings[0]),
+            note_date(&latin(strings[2])),
+            rectangle,
+            text,
+        ];
+        for (list, value) in lists.iter_mut().zip(values) {
+            list.push(Value::Text(value), None);
+        }
+    }
+    for list in lists {
+        list.emit(output);
+    }
+}
+
+/// A note's PDF-format date, `D:YYYYMMDDHHmmSS+HH'mm'`, as EXIF writes it.
+fn note_date(text: &str) -> String {
+    let Some((digits, zone)) = text
+        .strip_prefix("D:")
+        .and_then(|rest| rest.split_at_checked(14))
+        .filter(|(digits, _)| digits.bytes().all(|byte| byte.is_ascii_digit()))
+    else {
+        return text.to_owned();
+    };
+    let mut date = format!(
+        "{}:{}:{} {}:{}:{}",
+        &digits[..4],
+        &digits[4..6],
+        &digits[6..8],
+        &digits[8..10],
+        &digits[10..12],
+        &digits[12..],
+    );
+    if zone.starts_with('Z') {
+        date.push('Z');
+    } else if let [sign @ (b'+' | b'-'), a, b, b'\'', c, d, b'\'', ..] = zone.as_bytes()
+        && [a, b, c, d].iter().all(|digit| digit.is_ascii_digit())
+    {
+        date.extend([*sign, *a, *b, b':', *c, *d].map(char::from));
+    }
+    date
+}
+
 /// The layer and mask section: the layer tags, then the offset of the
 /// image data, as the reference's `ProcessLayersAndMask`.
 fn layers(
@@ -296,6 +487,8 @@ fn layers(
     }
     let end = start + size as u64 + total;
     let mut info_len = word(&head[size..]);
+    // the global layer mask and tagged blocks follow the layer info
+    let global = (start + size as u64 * 2).saturating_add(info_len);
     let count = i16::from_be_bytes([head[size * 2], head[size * 2 + 1]]);
     // the count sits in the 16-bit layer block when the main block is empty
     let mut at = start + size as u64 * 2;
@@ -329,6 +522,7 @@ fn layers(
         .take(info_len.saturating_add(2).min(end.saturating_sub(at)))
         .read_to_end(&mut data)?;
     layer_records(&data, layout.psb, output, options);
+    notes(input, global, end, layout.psb, output)?;
     Ok(Some(end))
 }
 
@@ -404,23 +598,7 @@ fn layer_records(data: &[u8], psb: bool, output: &mut Metadata, options: &ReadOp
                 break;
             }
             let key: [u8; 4] = block[4..8].try_into().expect("4 bytes");
-            let wide = psb
-                && matches!(
-                    &key,
-                    b"LMsk"
-                        | b"Lr16"
-                        | b"Lr32"
-                        | b"Layr"
-                        | b"Mt16"
-                        | b"Mt32"
-                        | b"Mtrn"
-                        | b"Alph"
-                        | b"FMsk"
-                        | b"lnk2"
-                        | b"FEid"
-                        | b"FXid"
-                        | b"PxSD"
-                );
+            let wide = wide_block(psb, &block[..4], &key);
             let mut n = if wide {
                 if pos + 16 > next {
                     break;
