@@ -6,7 +6,7 @@ use prasasti_gambar::{
 };
 
 // written by the reference: `-XMP:Title=x -Subject=a -Make=Canon new.xmp`
-const CREATED: &[u8] = include_bytes!("data/created.xmp");
+const CREATED: &[u8] = include_bytes!("../data/created.xmp");
 
 fn options() -> WriteOptions {
     let mut options = WriteOptions::default();
@@ -63,7 +63,7 @@ fn reads_and_rewrites_a_sidecar() {
 fn restores_group_names_and_printed_values_from_exiftool_xml() {
     // ExifTool 13.64 -X -l -t on a JPEG with EXIF, IPTC and XMP.
     let info = read_bytes(
-        include_bytes!("data/exiftool-export.xml"),
+        include_bytes!("../data/exiftool-export.xml"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -114,12 +114,12 @@ fn creates_and_edits_exif_and_exv_sidecars() {
         (
             SidecarFormat::Exif,
             "EXIF",
-            include_bytes!("data/created.exif").as_slice(),
+            include_bytes!("../data/created.exif").as_slice(),
         ),
         (
             SidecarFormat::Exv,
             "EXV",
-            include_bytes!("data/created.exv").as_slice(),
+            include_bytes!("../data/created.exv").as_slice(),
         ),
     ] {
         let mut created = Vec::new();
@@ -225,7 +225,7 @@ fn rewrites_rdf_xml_without_adding_an_xmp_wrapper() {
     let mut out = Vec::new();
     rewrite(&mut Cursor::new(original), &mut out, &edit, &options()).unwrap();
     // ExifTool 13.64 -XMP:Title=New.
-    assert_eq!(out, include_bytes!("data/updated.rdf.xml"));
+    assert_eq!(out, include_bytes!("../data/updated.rdf.xml"));
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn repairs_simple_xmp_property_paths_when_editing() {
 
 #[test]
 fn decodes_xmp_properties_declared_as_base64() {
-    let packet = include_bytes!("data/typed-base64.xmp");
+    let packet = include_bytes!("../data/typed-base64.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let get = |name| {
         metadata
@@ -347,7 +347,7 @@ fn decodes_xmp_properties_declared_as_base64() {
 #[test]
 fn names_foreign_fields_of_variable_namespace_structures() {
     // printed by the reference with `-struct`
-    let packet = include_bytes!("data/variable-namespace.xmp");
+    let packet = include_bytes!("../data/variable-namespace.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let printed = |name| {
         metadata
@@ -387,7 +387,7 @@ fn names_foreign_fields_of_variable_namespace_structures() {
 #[test]
 fn joins_xmp_lists_the_reference_converts_as_one_string() {
     // printed by the reference, with and without `-n`
-    let packet = include_bytes!("data/raw-join.xmp");
+    let packet = include_bytes!("../data/raw-join.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let get = |name| {
         metadata
@@ -410,7 +410,7 @@ fn joins_xmp_lists_the_reference_converts_as_one_string() {
 
 #[test]
 fn matches_namespace_uris_with_another_version_or_slash() {
-    let packet = include_bytes!("data/versioned-ns.xmp");
+    let packet = include_bytes!("../data/versioned-ns.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let rating = metadata.get(&TagSelector::named("Rating")).unwrap();
     assert_eq!(rating.location(), "XMP-xmp");
@@ -436,14 +436,14 @@ fn matches_namespace_uris_with_another_version_or_slash() {
     rewrite(&mut Cursor::new(packet), &mut updated, &plan, &options()).unwrap();
     assert_eq!(
         String::from_utf8(updated).unwrap(),
-        include_str!("data/versioned-ns-label.xmp")
+        include_str!("../data/versioned-ns-label.xmp")
     );
 }
 
 #[test]
 fn resolves_rdf_node_id_blank_nodes() {
     // printed by the reference with `-struct`
-    let packet = include_bytes!("data/blank-nodes.xmp");
+    let packet = include_bytes!("../data/blank-nodes.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let names: Vec<_> = metadata.tags().iter().map(|tag| tag.name()).collect();
     assert_eq!(
@@ -478,7 +478,7 @@ fn resolves_rdf_node_id_blank_nodes() {
     rewrite(&mut Cursor::new(packet), &mut updated, &plan, &options()).unwrap();
     assert_eq!(
         String::from_utf8(updated).unwrap(),
-        include_str!("data/blank-nodes-label.xmp")
+        include_str!("../data/blank-nodes-label.xmp")
     );
 }
 
@@ -547,7 +547,7 @@ fn names_repaired_iptc_core_tags_by_their_group() {
 #[test]
 fn converts_xmp_values_like_the_reference() {
     // one tag per Perl conversion, printed by the reference with TZ=UTC
-    let packet = include_bytes!("data/xmp-conversions.xmp");
+    let packet = include_bytes!("../data/xmp-conversions.xmp");
     let metadata = read_bytes(packet, &ReadOptions::default()).unwrap();
     let printed: Vec<(&str, String)> = metadata
         .tags()
@@ -694,7 +694,7 @@ fn writes_empty_and_variable_namespace_structures_like_the_reference() {
     );
     assert_eq!(
         String::from_utf8_lossy(&created),
-        String::from_utf8_lossy(include_bytes!("data/structs.xmp"))
+        String::from_utf8_lossy(include_bytes!("../data/structs.xmp"))
     );
 }
 
@@ -702,7 +702,7 @@ fn writes_empty_and_variable_namespace_structures_like_the_reference() {
 fn prints_unlisted_values_of_pass_through_lookups_as_themselves() {
     // printed by the reference: OTHER returns the value, except GPSAltitudeRef's
     let metadata = read_bytes(
-        include_bytes!("data/xmp-other.xmp"),
+        include_bytes!("../data/xmp-other.xmp"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -731,8 +731,8 @@ fn prints_unlisted_values_of_pass_through_lookups_as_themselves() {
 fn rewrites_an_exiftool_xml_export_like_the_reference() {
     // the reference's `-XMP-dc:Description="New caption"` on its own
     // numeric `-X -n` export
-    let export = include_bytes!("data/exiftool-numeric.xml");
-    let expected = include_bytes!("data/exiftool-numeric-updated.xml");
+    let export = include_bytes!("../data/exiftool-numeric.xml");
+    let expected = include_bytes!("../data/exiftool-numeric-updated.xml");
     let plan = EditPlan::from([Edit::set(
         TagSelector::qualified(Group::Xmp, "Description"),
         "New caption",
@@ -751,7 +751,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     assert_eq!(orientation.family(), "EXIF");
 
     let xml_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP.xml"),
+        include_bytes!("../../../../sandbox/exiftool-13.70/t/images/XMP.xml"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -786,7 +786,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     );
 
     let xmp_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP.xmp"),
+        include_bytes!("../../../../sandbox/exiftool-13.70/t/images/XMP.xmp"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -823,7 +823,7 @@ fn rewrites_an_exiftool_xml_export_like_the_reference() {
     );
 
     let xmp2_info = read_bytes(
-        include_bytes!("../../../sandbox/exiftool-13.70/t/images/XMP2.xmp"),
+        include_bytes!("../../../../sandbox/exiftool-13.70/t/images/XMP2.xmp"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -850,7 +850,7 @@ fn selection_helpers_filter_location_document_id_and_priority() {
         Edit::set(TagSelector::qualified(Group::Xmp, "City"), "New Town"),
         Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Ada"),
     ]);
-    let jpeg = include_bytes!("../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
+    let jpeg = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/GPS.jpg");
     rewrite(
         &mut std::io::Cursor::new(jpeg.as_slice()),
         &mut out,
@@ -901,7 +901,7 @@ fn selection_helpers_filter_location_document_id_and_priority() {
         "Ada"
     );
     let heic = read_bytes(
-        include_bytes!("data/heic-multiple-images.heic"),
+        include_bytes!("../data/heic-multiple-images.heic"),
         &ReadOptions::default(),
     )
     .unwrap();

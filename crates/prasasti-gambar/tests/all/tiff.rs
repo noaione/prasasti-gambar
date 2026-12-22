@@ -114,8 +114,8 @@ fn reads_and_edits_duplicate_iptc_and_xmp_across_tiff_pages() {
     use prasasti_gambar::{Edit, Group};
 
     // Both pages carry TIFF IPTC, Photoshop IPTC and a Dublin Core title.
-    let original = include_bytes!("data/tiff-metadata-precedence.tif").as_slice();
-    let xml = include_bytes!("data/tiff-metadata-precedence-xml.tif").as_slice();
+    let original = include_bytes!("../data/tiff-metadata-precedence.tif").as_slice();
+    let xml = include_bytes!("../data/tiff-metadata-precedence-xml.tif").as_slice();
     let city = TagSelector::qualified(Group::Iptc, "City");
     let title = TagSelector::qualified(Group::Xmp, "Title");
     let image = read_bytes(original, &Default::default()).unwrap();
@@ -223,7 +223,7 @@ fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
     use md5::{Digest, Md5};
     use prasasti_gambar::{Edit, Group};
 
-    let original = include_bytes!("data/tiff-multiple-iptc-resources.tif");
+    let original = include_bytes!("../data/tiff-multiple-iptc-resources.tif");
     let city = TagSelector::qualified(Group::Iptc, "City");
     let values = |data: &[u8]| {
         let info = read_bytes(data, &Default::default()).unwrap();
@@ -266,7 +266,7 @@ fn reads_and_edits_multiple_iptc_resources_in_one_photoshop_block() {
     assert_eq!(edited(original, [Edit::remove(keywords)]), original);
 
     let source = read_bytes(
-        include_bytes!("data/tiff-metadata-precedence.tif"),
+        include_bytes!("../data/tiff-metadata-precedence.tif"),
         &Default::default(),
     )
     .unwrap();
@@ -320,7 +320,7 @@ fn preserves_strips_from_later_pages() {
     use prasasti_gambar::{Edit, EditPlan, Group, rewrite};
     use std::io::Cursor;
 
-    let original = include_bytes!("data/pages.tif");
+    let original = include_bytes!("../data/pages.tif");
     let plan = EditPlan::from([Edit::set(TagSelector::named("Artist"), "A")]);
     let mut out = Vec::new();
     rewrite(
@@ -331,7 +331,7 @@ fn preserves_strips_from_later_pages() {
     )
     .unwrap();
     // ExifTool 13.64 -Artist=A on pages.tif.
-    assert_eq!(out, include_bytes!("data/pages-artist.tif"));
+    assert_eq!(out, include_bytes!("../data/pages-artist.tif"));
     let image = read_bytes(&out, &Default::default()).unwrap();
     let strip = |group| {
         image
@@ -388,16 +388,16 @@ fn streams_tiff_with_a_strip_larger_than_the_metadata_budget() {
 #[test]
 fn preserves_strips_in_an_array_of_subifds() {
     check_subifds(
-        include_bytes!("data/subifds.tif"),
-        include_bytes!("data/subifds-artist.tif"),
+        include_bytes!("../data/subifds.tif"),
+        include_bytes!("../data/subifds-artist.tif"),
     );
 }
 
 #[test]
 fn preserves_strips_in_chained_subifds() {
     check_subifds(
-        include_bytes!("data/subifds-chain.tif"),
-        include_bytes!("data/subifds-chain-artist.tif"),
+        include_bytes!("../data/subifds-chain.tif"),
+        include_bytes!("../data/subifds-chain-artist.tif"),
     );
 }
 
@@ -433,7 +433,7 @@ fn edits_iptc_in_existing_tiff_photoshop_resources() {
     use prasasti_gambar::{Edit, EditPlan, Error, Group, rewrite};
     use std::io::Cursor;
 
-    let original = include_bytes!("data/tiff-irb.tif");
+    let original = include_bytes!("../data/tiff-irb.tif");
     let city = TagSelector::qualified(Group::Iptc, "City");
     let plan = EditPlan::from([Edit::set(city.clone(), "Other")]);
     let mut out = Vec::new();
@@ -445,7 +445,7 @@ fn edits_iptc_in_existing_tiff_photoshop_resources() {
     )
     .unwrap();
     // ExifTool 13.64 -IPTC:City=Other on tiff-irb.tif.
-    assert_eq!(out, include_bytes!("data/tiff-irb-city.tif"));
+    assert_eq!(out, include_bytes!("../data/tiff-irb-city.tif"));
     let info = read_bytes(&out, &ReadOptions::default()).unwrap();
     let locations: Vec<_> = info.select(&city).map(|tag| tag.location()).collect();
     assert_eq!(locations, ["IPTC", "IPTC2"]);
@@ -478,29 +478,29 @@ fn rewrites_jpeg_xr_image_and_alpha_offsets() {
             "simple.jxr",
             "JXR",
             "24-bit RGB",
-            include_bytes!("data/simple.jxr").as_slice(),
-            include_bytes!("data/simple-edited.jxr").as_slice(),
+            include_bytes!("../data/simple.jxr").as_slice(),
+            include_bytes!("../data/simple-edited.jxr").as_slice(),
         ),
         (
             "alpha.jxr",
             "JXR",
             "Unknown (F5C7AD2D-6A8D-43DD-A7A8-A29935261AE9)",
-            include_bytes!("data/alpha.jxr").as_slice(),
-            include_bytes!("data/alpha-edited.jxr").as_slice(),
+            include_bytes!("../data/alpha.jxr").as_slice(),
+            include_bytes!("../data/alpha-edited.jxr").as_slice(),
         ),
         (
             "gray16.hdp",
             "HDP",
             "16-bit Gray",
-            include_bytes!("data/gray16.hdp").as_slice(),
-            include_bytes!("data/gray16-edited.hdp").as_slice(),
+            include_bytes!("../data/gray16.hdp").as_slice(),
+            include_bytes!("../data/gray16-edited.hdp").as_slice(),
         ),
         (
             "float-rgb.wdp",
             "WDP",
             "Unknown (E3FED78F-E8DB-4ACF-84C1-E97F6136B327)",
-            include_bytes!("data/float-rgb.wdp").as_slice(),
-            include_bytes!("data/float-rgb-edited.wdp").as_slice(),
+            include_bytes!("../data/float-rgb.wdp").as_slice(),
+            include_bytes!("../data/float-rgb-edited.wdp").as_slice(),
         ),
     ] {
         let file_type = TagSelector::named("FileType");
@@ -539,7 +539,7 @@ fn rejects_jpeg_xr_with_an_out_of_bounds_alpha_plane() {
     use prasasti_gambar::{Edit, EditPlan, Error, rewrite};
     use std::io::Cursor;
 
-    let mut input = include_bytes!("data/alpha.jxr").to_vec();
+    let mut input = include_bytes!("../data/alpha.jxr").to_vec();
     let meta = read_bytes(&input, &Default::default()).unwrap();
     assert_eq!(
         meta.get(&TagSelector::named("AlphaByteCount"))
@@ -575,20 +575,20 @@ fn rewrites_tiff_afcp_and_fotostation_trailers() {
     // A one-pixel TIFF with an odd strip, unknown suffix bytes and AFCP and
     // FotoStation trailers from the reference fixtures. The expected files
     // are complete ExifTool 13.64 rewrites.
-    let source = include_bytes!("data/tiff-trailers.tif");
+    let source = include_bytes!("../data/tiff-trailers.tif");
     let city = TagSelector::qualified(Group::Iptc, "City");
     for (edit, expected) in [
         (
             Edit::set(city.clone(), "New"),
-            include_bytes!("data/tiff-trailers-city.tif").as_slice(),
+            include_bytes!("../data/tiff-trailers-city.tif").as_slice(),
         ),
         (
             Edit::remove(city.clone()),
-            include_bytes!("data/tiff-trailers-no-city.tif").as_slice(),
+            include_bytes!("../data/tiff-trailers-no-city.tif").as_slice(),
         ),
         (
             Edit::set(TagSelector::qualified(Group::Ifd0, "Artist"), "Test name"),
-            include_bytes!("data/tiff-trailers-artist.tif").as_slice(),
+            include_bytes!("../data/tiff-trailers-artist.tif").as_slice(),
         ),
         (
             Edit::remove(TagSelector::qualified(Group::Iptc, "ExpirationTime")),
@@ -599,7 +599,7 @@ fn rewrites_tiff_afcp_and_fotostation_trailers() {
     }
 
     let info = read_bytes(
-        include_bytes!("data/tiff-trailers-city.tif"),
+        include_bytes!("../data/tiff-trailers-city.tif"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -631,8 +631,8 @@ fn edits_tiff_iptc_in_directories_and_shifted_trailers_together() {
     use prasasti_gambar::{Edit, EditPlan, Group, WriteOptions, rewrite};
     use std::io::Cursor;
 
-    let mut source = include_bytes!("data/tiff-metadata-precedence.tif").to_vec();
-    let trailer_fixture = include_bytes!("data/tiff-trailers.tif");
+    let mut source = include_bytes!("../data/tiff-metadata-precedence.tif").to_vec();
+    let trailer_fixture = include_bytes!("../data/tiff-trailers.tif");
     let afcp = trailer_fixture
         .windows(4)
         .position(|bytes| bytes == b"AXS!")
@@ -1311,7 +1311,7 @@ fn reads_and_edits_photoshop_irb_xmp_in_tiff() {
 fn precedes_and_rewrites_multipage_tiff_with_mie_trailer() {
     use prasasti_gambar::{Edit, Group};
 
-    let stacked = include_bytes!("data/mie-stacked.tif");
+    let stacked = include_bytes!("../data/mie-stacked.tif");
     let start = stacked.windows(4).position(|w| w == b"0MIE").unwrap() - 4;
     let mie_tail = &stacked[start..];
 

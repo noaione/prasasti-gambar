@@ -9,7 +9,7 @@ use prasasti_gambar::{
     Edit, EditPlan, Error, Group, ReadOptions, TagSelector, WriteOptions, read_bytes, rewrite,
 };
 
-const DOCUMENT: &[u8] = include_bytes!("../../../sandbox/exiftool-13.70/t/images/InDesign.indd");
+const DOCUMENT: &[u8] = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/InDesign.indd");
 
 fn md5_hex(bytes: &[u8]) -> String {
     Md5::digest(bytes)

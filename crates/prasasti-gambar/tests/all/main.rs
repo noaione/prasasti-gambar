@@ -1,0 +1,31 @@
+//! Every integration test, in one program: a program each copied the whole
+//! library into the build. A new test file needs its `mod` line here.
+
+mod clear_all;
+mod dicom;
+mod filesystem;
+mod fits_pfm;
+mod flir;
+mod fpx_documents;
+mod icc;
+mod imaging_xml;
+mod indesign;
+mod itc;
+mod jpeg;
+mod jpeg_google;
+mod jpeg_mie;
+mod jpeg_trailers;
+mod jxl_jbrd;
+mod jxl_preview;
+mod mie_file;
+mod mrc;
+mod msf3;
+mod nikon_sidecars;
+mod onp;
+mod pdf;
+mod postscript;
+mod psd;
+mod seal;
+mod sidecar;
+mod still_images;
+mod tiff;

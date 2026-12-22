@@ -2,11 +2,11 @@ use std::io::Cursor;
 
 use prasasti_gambar::{Edit, EditPlan, Error, Group, TagSelector, Value, read_bytes, rewrite};
 
-const EXPLICIT: &[u8] = include_bytes!("../../../sandbox/exiftool-13.70/t/images/DICOM.dcm");
-const ACR: &[u8] = include_bytes!("data/synthetic.acr");
-const IMPLICIT: &[u8] = include_bytes!("data/implicit-le.dcm");
-const BIG_ENDIAN: &[u8] = include_bytes!("data/explicit-be.dcm");
-const DEFLATED: &[u8] = include_bytes!("data/deflated.dcm");
+const EXPLICIT: &[u8] = include_bytes!("../../../../sandbox/exiftool-13.70/t/images/DICOM.dcm");
+const ACR: &[u8] = include_bytes!("../data/synthetic.acr");
+const IMPLICIT: &[u8] = include_bytes!("../data/implicit-le.dcm");
+const BIG_ENDIAN: &[u8] = include_bytes!("../data/explicit-be.dcm");
+const DEFLATED: &[u8] = include_bytes!("../data/deflated.dcm");
 
 #[test]
 fn reads_dicom_transfer_syntaxes_and_acr_nema() {

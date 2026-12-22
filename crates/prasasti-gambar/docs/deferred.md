@@ -52,8 +52,8 @@ BMP V5, ICO and exported ExifTool XML, Stage 1 closeout adds and verifies:
   (`TileOffsets`/`TileByteCounts`) with GeoTIFF preservation, big-endian `MM\0*`
   TIFFs, multi-`fdAT` APNG, GIF89a comment priority with plain-text and local
   palette blocks, animated lossless WebP, and sidecar composites (`XMP.xml`,
-  `XMP.xmp`) match ExifTool byte for byte across `tests/still_images.rs`,
-  `tests/tiff.rs`, `tests/jpeg.rs` and `tests/sidecar.rs`.
+  `XMP.xmp`) match ExifTool byte for byte across `tests/all/still_images.rs`,
+  `tests/all/tiff.rs`, `tests/all/jpeg.rs` and `tests/all/sidecar.rs`.
 
 | Carrier | Covered variants |
 | --- | --- |
@@ -77,7 +77,7 @@ secondary Artist on readback and preserves all eight coded item payloads.
 ## 2. jpeg trailers
 
 Complete for non-camera trailers. The cases in
-[jpeg_trailers.rs](../tests/jpeg_trailers.rs) cover FotoStation and
+[jpeg_trailers.rs](../tests/all/jpeg_trailers.rs) cover FotoStation and
 PhotoMechanic soft edits and no-op padding rules, little-endian and big-endian
 AFCP offset recovery, empty IPTC retention in AFCP and FotoStation, whole-group
 removal (`-Trailer:All=` on JPEG and TIFF, including odd-strip padding), stacked
@@ -90,7 +90,7 @@ waits for an audio metadata reader, and camera-specific trailers (`Insta360`,
 ## 3. tiff precedence
 
 Complete. Verified against ExifTool 13.64 in
-[TIFF integration tests](../tests/tiff.rs):
+[TIFF integration tests](../tests/all/tiff.rs):
 
 - The two-page [TIFF fixture](../tests/data/tiff-metadata-precedence.tif)
   verifies both XMP packets and four IPTC copies in native TIFF tags and

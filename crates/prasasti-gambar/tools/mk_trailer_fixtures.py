@@ -1,4 +1,4 @@
-"""Files with stacked JPEG trailers for tests/jpeg_trailers.rs.
+"""Files with stacked JPEG trailers for tests/all/jpeg_trailers.rs.
 
 The trailers are copied from ExifTool's own test images, so the reference
 recognizes them. Run from the repository root:

@@ -55,6 +55,8 @@ cd crates/prasasti-gambar-python
 
 - the Rust tests need ExifTool 13.70 in `sandbox/exiftool-13.70`.
 - add a regression test for every bug you fix.
+- integration tests are modules of `crates/prasasti-gambar/tests/all`; list a new
+  file in its `main.rs`, or it never runs.
 
 ## docs
 
@@ -82,4 +84,4 @@ cd crates/prasasti-gambar-python
 - the user edits files while you work. re-read a file right before editing it and
   never revert their changes.
 - `tests/data/thermal.fff` holds the string `metagambar` (the old crate name);
-  `tests/flir.rs` asserts it.
+  `tests/all/flir.rs` asserts it.

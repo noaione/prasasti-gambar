@@ -134,14 +134,14 @@ same scope as the DNG cases. `cr2-artist` and the `matrix-cr2-*` rows edit
 `CanonRaw.cr2`, whose header and trailing data must survive byte for byte.
 
 The `jpeg-mpf-*` cases read the MPF index of `ExifTool.jpg`; that fixture is
-cut short, so its preview image is checked by `tests/jpeg.rs` on a built
+cut short, so its preview image is checked by `tests/all/jpeg.rs` on a built
 file instead, together with an EXIF edit that must match the reference's
 bytes.
 
 The `xmp-sidecar-*` cases read eight `.xmp` fixtures and edit two: replace a
 value, edit several namespaces at once, remove a list and remove an absent
 tag. Sidecar outputs are compared whole. Creating a sidecar from nothing is
-checked by `tests/sidecar.rs` against a file the reference wrote.
+checked by `tests/all/sidecar.rs` against a file the reference wrote.
 
 The `icc-*` edits embed `ICC_Profile.icc` into files with and without other
 metadata, replace an existing profile, delete one and delete an absent one.

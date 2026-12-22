@@ -6,7 +6,7 @@ use prasasti_gambar::{Edit, EditPlan, Error, Group, TagSelector, read_bytes, rew
 fn reads_picture_sequence_and_rejects_edits_before_output() {
     // Two 64x64 AV1 frames encoded with FFmpeg and SVT-AV1. The ftyp major
     // brand and second word were changed from avis/0 to msf3/avis.
-    let data = include_bytes!("data/picture-sequence.msf3");
+    let data = include_bytes!("../data/picture-sequence.msf3");
     let image = read_bytes(data, &Default::default()).unwrap();
     for (group, name, value) in [
         ("File", "FileType", "AVIF"),
@@ -52,7 +52,7 @@ fn reads_picture_sequence_and_rejects_edits_before_output() {
 
 #[test]
 fn reads_compact_sequence_brand_and_track_dimensions_without_primary_item() {
-    let source = include_bytes!("data/picture-sequence.msf3");
+    let source = include_bytes!("../data/picture-sequence.msf3");
     // Replace the additional compatible brands with padding to preserve all
     // media offsets, then hide the optional primary-item metadata.
     let mut data = source.to_vec();

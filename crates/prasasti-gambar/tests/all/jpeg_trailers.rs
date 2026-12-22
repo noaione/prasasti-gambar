@@ -5,9 +5,9 @@ use prasasti_gambar::{
     Edit, EditOutcome, EditPlan, Group, TagSelector, Value, read_bytes, rewrite,
 };
 
-const JPEG: &[u8] = include_bytes!("data/trailer-soft-jpeg.jpg");
-const TIFF: &[u8] = include_bytes!("data/trailer-soft-tiff.tif");
-const BOUNDARY: &[u8] = include_bytes!("data/trailer-boundary.jpg");
+const JPEG: &[u8] = include_bytes!("../data/trailer-soft-jpeg.jpg");
+const TIFF: &[u8] = include_bytes!("../data/trailer-soft-tiff.tif");
+const BOUNDARY: &[u8] = include_bytes!("../data/trailer-boundary.jpg");
 const AFCP_WARNING: &str = "[minor] Adjusted AFCP offsets by -106";
 
 fn tag(group: Group, name: &str) -> TagSelector {
@@ -260,7 +260,7 @@ fn handles_empty_iptc_soft_noops_and_tiff_trailer_deletion() {
         assert_eq!(md5_hex(&output), digest);
     }
 
-    let tiff_orig = include_bytes!("data/tiff-trailers.tif");
+    let tiff_orig = include_bytes!("../data/tiff-trailers.tif");
     for (edit, digest) in [
         (
             Edit::remove(tag(Trailer, "All")),
@@ -349,7 +349,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     }
 
     // Stacked MIE + AFCP and AFCP + MIE
-    let tiff_fixture = include_bytes!("data/tiff-trailers.tif");
+    let tiff_fixture = include_bytes!("../data/tiff-trailers.tif");
     let afcp_start = tiff_fixture.windows(4).position(|w| w == b"AXS!").unwrap();
     let foto_end = tiff_fixture
         .windows(4)
@@ -364,7 +364,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
         .unwrap();
     assert!(afcp_end <= foto_end);
     let afcp_tr = &tiff_fixture[afcp_start..afcp_end];
-    let mie = include_bytes!("data/mie/no-meta.bin");
+    let mie = include_bytes!("../data/mie/no-meta.bin");
 
     for (blob, expected_warning, cases) in [
         (
@@ -413,7 +413,7 @@ fn handles_le_afcp_stacked_mie_oneplus_vivo_and_samsung_trailers() {
     }
 
     // OnePlus + AFCP refuses rewrites (unless deleting Trailer:All=), while AFCP + OnePlus copies verbatim.
-    let oneplus = include_bytes!("data/oneplus-trailer.bin");
+    let oneplus = include_bytes!("../data/oneplus-trailer.bin");
     let oneplus_afcp = [BASE, oneplus.as_slice(), afcp_tr].concat();
     let mut out = Vec::new();
     let err = rewrite(

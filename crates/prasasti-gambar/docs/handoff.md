@@ -83,7 +83,7 @@ comparisons and applicable payload checks pass.
    for an audio metadata reader, and camera-specific trailers stay paused in
    Milestone 3.
 3. **TIFF precedence.** Complete. All classic TIFF directory and carrier
-   precedence rules match ExifTool 13.64 in `tests/tiff.rs`: two-page and
+   precedence rules match ExifTool 13.64 in `tests/all/tiff.rs`: two-page and
    3-page + nested `SubIFD` IPTC/XMP numbering and writes, `IFD0` IRB-only IPTC
    and digest creation, `IFD1`-only promotion to `IFD0` and unqualified
    `Artist` routing, multi-IFD `0x8773` `ICC_Profile` read/replace/delete and
@@ -347,7 +347,7 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
 - `xmp::apply` without a size limit is the reference's XMP-file mode: no
   padding, no reordering, no extended XMP, and an empty packet stays.
 - The suite reads eight sidecar fixtures and edits two, byte-identical;
-  `tests/sidecar.rs` compares a created sidecar with the reference's.
+  `tests/all/sidecar.rs` compares a created sidecar with the reference's.
 - XMP-exif APEX conversions and `PrintExposureTime` are ported.
 - EXIF writes drop a directory left with only mandatory tags at their
   default values, as the reference's `$allMandatory` does: it must have lost
@@ -385,11 +385,11 @@ open. Keep the JPEG cases' recorded scopes when reporting parity.
   reader](../src/formats/mie.rs) ports `ProcessMIE` and `ProcessMIEGroup`
   element by element, with the reference's group numbering, units, locales,
   formats, compression, stacked documents and warning groups;
-  `tests/jpeg_mie.rs` pins it to the reference's listing. ID3 blocks in
+  `tests/all/jpeg_mie.rs` pins it to the reference's listing. ID3 blocks in
   `Meta` are skipped because there is no ID3 reader; the Canon VRD
   inside `MIE-Canon` reads with the CanonVRD tables. It uses the XMP
   directory to locate Google trailer payloads, in the photo container and
-  the depth-map device container. `tests/jpeg_google.rs` pins item naming,
+  the depth-map device container. `tests/all/jpeg_google.rs` pins item naming,
   length alignment, padding, unknown-data skipping and the warnings to the
   reference's verbose dump, and edits and trailer removal byte for byte. The
   reference's `-b` output repeats the last buffer it read for every Google
@@ -486,7 +486,7 @@ candidate handler can still reject their signatures or miss their variant rules.
 | Sony PMP | The DSC-F1 header as `MakerNotes:Sony`, the reference's own `Make` and `Model`, and the embedded JPEG through the JPEG reader. Both read modes and write refusal match upstream. |
 | PICT, PCT | Version 1 and 2 picture frames at offset 0 or after the 512-byte file header, with extended version 2 resolution. `ReadOptions::unknown_tags` walks the opcodes and reads the QuickTime JPEG preview. Both read modes and write refusal match upstream. The preview and truncated-opcode cases are covered by a local fixture. |
 | QTIF, QTI, QIF | `idsc` sample description, `iicc` profile and `idat` image atoms. Sample descriptions also read color, pixel aspect ratio, gamma and field order child atoms. Local fixtures match the reference's values in both modes, and write refusal matches. |
-| FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. Strings honor the reference's 21 Windows, DOS and Mac single-byte code pages as well as UTF-8 and UTF-16. FlashPix image property sets and JPEG FPXR streams are covered. Word FIB headers and document tables (DOP, comment authors, save history), FLA and Scene7 VNT contents with embedded images, Revit file types and nested embedded-document numbers match in both read modes on the `tests/fpx_documents.rs` fixtures. |
+| FPX and compound binary documents | Sector tables, the directory, SummaryInformation, DocumentSummaryInformation with user-defined properties and hyperlinks, CompObj, ICC, preview and current-user streams, and the file type from the extension or writing application. `FlashPix.ppt` matches in both read modes and on write refusal. Strings honor the reference's 21 Windows, DOS and Mac single-byte code pages as well as UTF-8 and UTF-16. FlashPix image property sets and JPEG FPXR streams are covered. Word FIB headers and document tables (DOP, comment authors, save history), FLA and Scene7 VNT contents with embedded images, Revit file types and nested embedded-document numbers match in both read modes on the `tests/all/fpx_documents.rs` fixtures. |
 
 Camera RAW and camera-specific metadata remain paused in milestone 3.
 PSD, PSB and PSDT are done: resources, layers and trailers read and write

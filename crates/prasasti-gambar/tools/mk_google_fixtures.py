@@ -1,4 +1,4 @@
-"""JPEGs with Google container directories and trailer payloads for tests/jpeg_google.rs.
+"""JPEGs with Google container directories and trailer payloads for tests/all/jpeg_google.rs.
 
 Run: python3 tools/mk_google_fixtures.py <names|shifted|skipped|device|mixed> <output.jpg>
 """

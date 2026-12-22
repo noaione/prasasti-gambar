@@ -1,6 +1,6 @@
 use prasasti_gambar::{Group, ReadOptions, TagSelector, Value, read_bytes};
 
-const PROFILE: &[u8] = include_bytes!("data/structured.icc");
+const PROFILE: &[u8] = include_bytes!("../data/structured.icc");
 
 #[test]
 fn reads_structured_icc_elements_as_exiftool_does() {
@@ -105,7 +105,7 @@ fn reports_invalid_icc_dictionary_offsets() {
 fn prints_unlisted_header_signatures_as_unknown() {
     // printed by the reference for this profile
     let metadata = read_bytes(
-        include_bytes!("data/icc-unknown.icc"),
+        include_bytes!("../data/icc-unknown.icc"),
         &ReadOptions::default(),
     )
     .unwrap();

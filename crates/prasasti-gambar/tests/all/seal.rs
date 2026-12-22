@@ -25,7 +25,7 @@ fn check(data: &[u8]) -> Metadata {
 
 #[test]
 fn reads_seal_from_image_carriers() {
-    let jpeg = include_bytes!("data/adobe-no-jfif.jpg");
+    let jpeg = include_bytes!("../data/adobe-no-jfif.jpg");
     for marker in [0xe8, 0xe9] {
         let mut data = jpeg[..2].to_vec();
         data.extend([0xff, marker]);
@@ -36,7 +36,7 @@ fn reads_seal_from_image_carriers() {
         check(&data);
     }
 
-    let png = include_bytes!("data/animated.png");
+    let png = include_bytes!("../data/animated.png");
     let mut chunk = b"seAl".to_vec();
     chunk.extend(SEAL);
     let end = png.len() - 12;
@@ -47,7 +47,7 @@ fn reads_seal_from_image_carriers() {
     data.extend(&png[end..]);
     check(&data);
 
-    let webp = include_bytes!("data/simple.webp");
+    let webp = include_bytes!("../data/simple.webp");
     let mut data = webp.to_vec();
     data.extend(b"SEAL");
     data.extend((SEAL.len() as u32).to_le_bytes());
@@ -59,7 +59,7 @@ fn reads_seal_from_image_carriers() {
     data[4..8].copy_from_slice(&size.to_le_bytes());
     check(&data);
 
-    let mut data = include_bytes!("data/classic.avif").to_vec();
+    let mut data = include_bytes!("../data/classic.avif").to_vec();
     data.extend(((SEAL.len() + 8) as u32).to_be_bytes());
     data.extend(b"SEAL");
     data.extend(SEAL);
@@ -98,7 +98,7 @@ fn reads_seal_from_xmp_and_pdf() {
         .unwrap();
     assert_eq!(tag.binary_value().unwrap().unwrap(), SEAL);
 
-    let pdf = include_bytes!("data/pdf-objstm.pdf");
+    let pdf = include_bytes!("../data/pdf-objstm.pdf");
     let end = pdf
         .windows(5)
         .rposition(|window| window == b"%%EOF")

@@ -1,4 +1,4 @@
-"""Writes the JPEGs, and their transcodes by libjxl's `cjxl`, for tests/jxl_jbrd.rs.
+"""Writes the JPEGs, and their transcodes by libjxl's `cjxl`, for tests/all/jxl_jbrd.rs.
 
 The JPEGs hold what has to survive a rewrite of the JPEG reconstruction data:
 extended XMP, segments between tables and offsets into the trailer.

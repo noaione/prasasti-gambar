@@ -41,10 +41,10 @@ fn display(data: &[u8], group: Group, name: &str) -> Option<String> {
         .map(|tag| tag.display_value())
 }
 
-const OBJSTM: &[u8] = include_bytes!("data/pdf-objstm.pdf");
-const RC4: &[u8] = include_bytes!("data/pdf-rc4.pdf");
-const ILLUSTRATOR: &[u8] = include_bytes!("data/pdf-illustrator.ai");
-const ICC: &[u8] = include_bytes!("data/pdf-icc.pdf");
+const OBJSTM: &[u8] = include_bytes!("../data/pdf-objstm.pdf");
+const RC4: &[u8] = include_bytes!("../data/pdf-rc4.pdf");
+const ILLUSTRATOR: &[u8] = include_bytes!("../data/pdf-illustrator.ai");
+const ICC: &[u8] = include_bytes!("../data/pdf-icc.pdf");
 
 #[test]
 fn writes_updates_like_the_reference() {
@@ -99,7 +99,7 @@ fn writes_updates_like_the_reference() {
 
 #[test]
 fn reads_encrypted_documents() {
-    let aes = include_bytes!("data/pdf-aes256.pdf");
+    let aes = include_bytes!("../data/pdf-aes256.pdf");
     assert_eq!(
         display(aes, Group::Pdf, "Encryption").as_deref(),
         Some("Standard V5.6 (256-bit)")
@@ -112,7 +112,7 @@ fn reads_encrypted_documents() {
         display(RC4, Group::Pdf, "UserAccess").as_deref(),
         Some("Print, Modify, Copy, Annotate, Fill forms, Extract, Assemble, Print high-res")
     );
-    let password = include_bytes!("data/pdf-password.pdf");
+    let password = include_bytes!("../data/pdf-password.pdf");
     assert!(matches!(
         write(password, Edit::set(TagSelector::named("Title"), "New")),
         Err(Error::UnsafeRewrite(

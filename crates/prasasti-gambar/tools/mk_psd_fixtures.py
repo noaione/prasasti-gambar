@@ -1,4 +1,4 @@
-"""Builds tests/data/psd-notes.psd for tests/psd.rs.
+"""Builds tests/data/psd-notes.psd for tests/all/psd.rs.
 
 A one-pixel PSD with a clipping path resource and, among the global tagged
 blocks, an `8B64` block with an 8-byte size before two Photoshop notes.

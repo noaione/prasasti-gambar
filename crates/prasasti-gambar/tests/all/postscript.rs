@@ -27,9 +27,9 @@ fn write(data: &[u8], group: Group, name: &str, value: &str) -> Result<Vec<u8>, 
     Ok(out)
 }
 
-const PLAIN_PS: &[u8] = include_bytes!("data/postscript-plain.ps");
-const PLAIN_EPS: &[u8] = include_bytes!("data/postscript-plain.eps");
-const DOS_EPS: &[u8] = include_bytes!("data/postscript-dos.eps");
+const PLAIN_PS: &[u8] = include_bytes!("../data/postscript-plain.ps");
+const PLAIN_EPS: &[u8] = include_bytes!("../data/postscript-plain.eps");
+const DOS_EPS: &[u8] = include_bytes!("../data/postscript-dos.eps");
 
 #[test]
 fn creates_blocks_like_the_reference() {
@@ -70,7 +70,7 @@ fn creates_blocks_like_the_reference() {
 
 #[test]
 fn refuses_a_document_before_dsc_3() {
-    let data = include_bytes!("data/postscript-old.ps");
+    let data = include_bytes!("../data/postscript-old.ps");
     assert!(matches!(
         write(data, Group::PostScript, "Title", "New"),
         Err(Error::UnsafeRewrite(

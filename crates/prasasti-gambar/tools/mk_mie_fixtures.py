@@ -1,4 +1,4 @@
-"""JPEGs with MIE trailers for tests/jpeg_mie.rs.
+"""JPEGs with MIE trailers for tests/all/jpeg_mie.rs.
 
 Run: python3 tools/mk_mie_fixtures.py <groups|stacked|damaged> <output.jpg>
 """

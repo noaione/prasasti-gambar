@@ -46,8 +46,8 @@ fn reads_layers_of_psd_and_psb() {
         ("LayerSections", "Layer, Folder (open)"),
     ];
     for (data, kind) in [
-        (include_bytes!("data/psd-layers.psd").as_slice(), "PSD"),
-        (include_bytes!("data/psd-layers.psb").as_slice(), "PSB"),
+        (include_bytes!("../data/psd-layers.psd").as_slice(), "PSD"),
+        (include_bytes!("../data/psd-layers.psb").as_slice(), "PSB"),
     ] {
         let metadata = read_bytes(data, &ReadOptions::default()).unwrap();
         let file_type = metadata
@@ -78,7 +78,7 @@ fn reads_layers_of_psd_and_psb() {
 #[test]
 fn reads_the_clipping_path_and_notes() {
     let metadata = read_bytes(
-        include_bytes!("data/psd-notes.psd"),
+        include_bytes!("../data/psd-notes.psd"),
         &ReadOptions::default(),
     )
     .unwrap();
@@ -109,7 +109,7 @@ fn names_a_template_by_its_extension() {
     let folder = std::env::temp_dir().join(format!("prasasti-gambar-psdt-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("layers.psdt");
-    std::fs::write(&path, include_bytes!("data/psd-layers.psd")).unwrap();
+    std::fs::write(&path, include_bytes!("../data/psd-layers.psd")).unwrap();
     let metadata = prasasti_gambar::read_path(&path, &ReadOptions::default()).unwrap();
     let tags: Vec<_> = metadata.tags()[..3]
         .iter()
@@ -130,11 +130,11 @@ fn writes_layered_psd_and_psb_like_the_reference() {
     options.xmp_toolkit = Some("Image::ExifTool 13.64".into());
     for (data, digest) in [
         (
-            include_bytes!("data/psd-layers.psd").as_slice(),
+            include_bytes!("../data/psd-layers.psd").as_slice(),
             "160629b167a771963c38949d6b296720",
         ),
         (
-            include_bytes!("data/psd-layers.psb").as_slice(),
+            include_bytes!("../data/psd-layers.psb").as_slice(),
             "266c5379c425c2ce00550c09e3ccd8a9",
         ),
     ] {
@@ -147,7 +147,7 @@ fn writes_layered_psd_and_psb_like_the_reference() {
 
 #[test]
 fn refuses_jfif_beyond_sixteen_bits() {
-    let data = include_bytes!("data/adobe-no-jfif.jpg");
+    let data = include_bytes!("../data/adobe-no-jfif.jpg");
     let plan = EditPlan::from([Edit::set(
         TagSelector::qualified(Group::Jfif, "XResolution"),
         70000u32,
@@ -165,7 +165,7 @@ fn refuses_jfif_beyond_sixteen_bits() {
 // Writer.jpg with an Adobe APP14 segment and no JFIF APP0
 #[test]
 fn does_not_create_jfif_beside_adobe_app14() {
-    let data = include_bytes!("data/adobe-no-jfif.jpg");
+    let data = include_bytes!("../data/adobe-no-jfif.jpg");
     let plan = EditPlan::from([Edit::set(
         TagSelector::qualified(Group::Jfif, "XResolution"),
         200u32,
