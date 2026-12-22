@@ -5,6 +5,7 @@ mod tables;
 pub(super) use tables::{LENS_TYPE, read};
 
 use std::f64::consts::LN_2;
+use std::io::{Read, Seek, SeekFrom};
 use std::sync::LazyLock;
 
 use crate::makernotes::convert::exposure_time;
@@ -592,9 +593,70 @@ pub(super) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static
             new("FileNumber", Value::Text(value), display),
         ));
     }
-    // shortcut: OriginalDecisionData reads the record at a non-zero
-    // OriginalDecisionDataOffset; no fixture has one, so it is not built
     tags
+}
+
+/// The reference's ReadODD: the original decision data record at `offset` of
+/// the file, or the warning to give when there is none.
+pub(crate) fn original_decision_data(
+    input: &mut (impl Read + Seek),
+    offset: u64,
+) -> std::io::Result<Result<Vec<u8>, String>> {
+    let invalid = || Ok(Err("Invalid original decision data".to_owned()));
+    let mut data = Vec::new();
+    input.seek(SeekFrom::Start(offset))?;
+    // appends the next `len` bytes; false when the file ends first
+    let mut take = |data: &mut Vec<u8>, len: u64| -> std::io::Result<bool> {
+        Ok(input.by_ref().take(len).read_to_end(data)? as u64 == len)
+    };
+    if !take(&mut data, 8)? || data[..4] != [0xff; 4] || data[5..7] != [0, 0] {
+        return invalid();
+    }
+    let word = |data: &[u8], at: usize, big: bool| {
+        let bytes = data[at..at + 4].try_into().expect("four bytes");
+        if big {
+            u32::from_be_bytes(bytes)
+        } else {
+            u32::from_le_bytes(bytes)
+        }
+    };
+    // the 1Ds writes big-endian, the others little-endian
+    let big = word(&data, 4, false) > 20;
+    match word(&data, 4, big) {
+        // SHA-1, a record count and 32 bytes a record
+        1 | 2 => {
+            if !take(&mut data, 24)? {
+                return invalid();
+            }
+            let count = u64::from(word(&data, 28, big));
+            if count == 0 || count >= 20 || !take(&mut data, count * 32)? {
+                return invalid();
+            }
+        }
+        // three blocks, each after its length
+        3 => {
+            for block in 0..3 {
+                let at = data.len();
+                if !take(&mut data, 4)? {
+                    return invalid();
+                }
+                let mut len = word(&data, at, big);
+                // the third length counts itself
+                if block == 2 && len >= 4 {
+                    len -= 4;
+                }
+                if len > 0x10000 || !take(&mut data, len.into())? {
+                    return invalid();
+                }
+            }
+        }
+        version => {
+            return Ok(Err(format!(
+                "Unsupported original decision data version {version}"
+            )));
+        }
+    }
+    Ok(Ok(data))
 }
 
 /// Where a lens-correction packet keeps each curve: (int16 offset, count) of

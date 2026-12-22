@@ -1,6 +1,10 @@
 //! Composite tags of camera files, and the metadata they come from.
 
-use prasasti_gambar::{Group, ReadOptions, TagSelector, read_bytes};
+use std::io::Cursor;
+
+use prasasti_gambar::{
+    Edit, EditPlan, Group, ReadOptions, TagSelector, Value, WriteOptions, read_bytes, rewrite,
+};
 
 #[test]
 fn fujifilm_balance_comes_from_the_first_raw_image() {
@@ -54,4 +58,49 @@ fn reads_the_ciff_heap_of_a_jpeg() {
         .expect("the heap's sensor size");
     assert_eq!(tag.location(), "CIFF");
     assert_eq!(shown(data, "ScaleFactor35efl"), "6.9");
+}
+
+#[test]
+fn reads_the_original_decision_data() {
+    let data = fixture!("../../sandbox/exiftool-13.70/t/images/Canon1DmkIII.jpg");
+    let name = TagSelector::named("OriginalDecisionData");
+    let found = read_bytes(data, &ReadOptions::default()).unwrap();
+    let Value::Bytes(record) = found.get(&name).unwrap().raw_value() else {
+        panic!("the record is binary");
+    };
+    assert_eq!(record.len(), 512);
+    assert!(record.starts_with(&[0xff, 0xff, 0xff, 0xff, 3, 0, 0, 0]));
+    // a damaged record warns, as the reference does
+    let mut damaged = data.to_vec();
+    damaged[3326] = 0; // OriginalDecisionDataOffset
+    let found = read_bytes(&damaged, &ReadOptions::default()).unwrap();
+    assert!(found.get(&name).is_none());
+    let warned = |d: &prasasti_gambar::Diagnostic| d.message == "Invalid original decision data";
+    assert!(found.diagnostics().iter().any(warned));
+}
+
+#[test]
+fn an_edit_keeps_the_original_decision_data_in_place() {
+    let data = fixture!("../../sandbox/exiftool-13.70/t/images/Canon1DmkIII.jpg");
+    let name = TagSelector::named("OriginalDecisionData");
+    let record = |data: &[u8]| {
+        let found = read_bytes(data, &ReadOptions::default()).unwrap();
+        found.get(&name).map(|tag| tag.raw_value().clone())
+    };
+    // a longer name moves the maker note, and the record with it
+    let artist = Edit::Set(
+        TagSelector::named("Artist"),
+        Value::Text("someone with a longer name than before".into()),
+    );
+    let plan = EditPlan::from([artist]);
+    let mut out = Vec::new();
+    rewrite(
+        &mut Cursor::new(data),
+        &mut out,
+        &plan,
+        &WriteOptions::default(),
+    )
+    .unwrap();
+    assert!(record(&out).is_some());
+    assert_eq!(record(&out), record(data));
 }

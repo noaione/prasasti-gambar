@@ -897,6 +897,9 @@ pub(crate) fn rewrite(
     {
         splices.push(splice);
     }
+    for (first, ..) in &exif_segments {
+        relocate_decision_data(input, &segments[*first], &mut splices)?;
+    }
     // rebuilt trailers were added after the sort
     splices.sort_by_key(|(start, _, _)| *start);
 
@@ -978,6 +981,74 @@ fn relocate_mpf(
     segment.extend(size.to_be_bytes());
     segment.extend(data);
     Ok(Some((part.start, part.data.end, segment)))
+}
+
+/// Points Canon's OriginalDecisionDataOffset at its record again once the
+/// record moves: the offset counts from the start of the file, and the record
+/// moves with the maker note that holds it.
+fn relocate_decision_data(
+    input: &mut (impl Read + Seek),
+    part: &Segment,
+    splices: &mut Vec<(u64, u64, Vec<u8>)>,
+) -> Result<(), Error> {
+    // the entry of tag 0x83, int32u, one value, in either byte order
+    let entries = [
+        ([0x83, 0, 4, 0, 1, 0, 0, 0], false),
+        ([0, 0x83, 0, 4, 0, 0, 0, 1], true),
+    ];
+    let find = |data: &[u8], needle: &[u8]| data.windows(needle.len()).position(|w| w == needle);
+    let mut old = vec![0; (part.data.end - part.start) as usize];
+    input.seek(SeekFrom::Start(part.start))?;
+    input.read_exact(&mut old)?;
+    let Some((entry, big, value)) = entries.iter().find_map(|&(entry, big)| {
+        let value: [u8; 4] = *old.get(find(&old, &entry)? + 8..)?.first_chunk()?;
+        Some((entry, big, value))
+    }) else {
+        return Ok(());
+    };
+    let offset = u64::from(if big {
+        u32::from_be_bytes(value)
+    } else {
+        u32::from_le_bytes(value)
+    });
+    if !(part.start..part.data.end).contains(&offset) {
+        return Ok(());
+    }
+    let Some(record) = crate::makernotes::decision_data(input, offset)?.ok() else {
+        return Ok(());
+    };
+    let own = splices
+        .iter()
+        .position(|(start, end, _)| *start <= part.start && part.start < *end);
+    let start = own.map_or(part.start, |own| splices[own].0);
+    let shift: i64 = splices
+        .iter()
+        .filter(|(_, end, _)| *end <= start)
+        .map(|(start, end, bytes)| bytes.len() as i64 - (end - start) as i64)
+        .sum();
+    let bytes = own.map_or(&old, |own| &splices[own].2);
+    let (Some(at), Some(field)) = (find(bytes, &record), find(bytes, &entry)) else {
+        return Ok(());
+    };
+    let new = start
+        .checked_add_signed(shift)
+        .and_then(|start| u32::try_from(start + at as u64).ok())
+        .ok_or(Error::InvalidJpeg("original decision data offset"))?;
+    if u64::from(new) == offset {
+        return Ok(());
+    }
+    let mut bytes = bytes.clone();
+    let new = if big {
+        new.to_be_bytes()
+    } else {
+        new.to_le_bytes()
+    };
+    bytes[field + 8..field + 12].copy_from_slice(&new);
+    match own {
+        Some(own) => splices[own].2 = bytes,
+        None => splices.push((part.start, part.data.end, bytes)),
+    }
+    Ok(())
 }
 
 /// Extended XMP of one GUID: the full size and the chunks by offset.

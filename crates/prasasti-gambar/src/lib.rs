@@ -163,6 +163,7 @@ fn read_with_extension(
     extension: Option<&str>,
 ) -> Result<Metadata, Error> {
     let mut metadata = read_format(input, options, extension)?;
+    makernotes::original_decision_data(input, &mut metadata)?;
     if let Some(db_path) = &options.geolocation_database {
         let database = GeolocationDatabase::from_path(db_path)?;
         geolocation::enrich(&mut metadata, &database);

@@ -363,6 +363,36 @@ pub(crate) fn sony_sr2(
     );
 }
 
+pub(crate) use canon::original_decision_data as decision_data;
+
+/// Canon's OriginalDecisionData composite, which needs the file itself.
+pub(crate) fn original_decision_data(
+    input: &mut (impl std::io::Read + std::io::Seek),
+    output: &mut Metadata,
+) -> std::io::Result<()> {
+    let offset = output
+        .tags
+        .iter()
+        .find(|tag| tag.name() == "OriginalDecisionDataOffset")
+        .and_then(|tag| tag.value().as_f64());
+    let Some(offset) = offset.filter(|&offset| offset > 0.0) else {
+        return Ok(());
+    };
+    match canon::original_decision_data(input, offset as u64)? {
+        Ok(data) => output.tags.push(Tag::new(
+            Group::Composite,
+            "OriginalDecisionData",
+            Value::Bytes(data),
+        )),
+        Err(message) => output.diagnostics.push(crate::Diagnostic {
+            location: None,
+            offset: offset as u64,
+            message,
+        }),
+    }
+    Ok(())
+}
+
 /// The maker-note composites, with the reference's composite table keys.
 pub(crate) fn composites(output: &Metadata, scale: Option<f64>) -> Vec<(&'static str, Tag)> {
     let find = |group: &str, name: &str| {
