@@ -14,6 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   JPEG XL files made from a JPEG.
 - Reads Hasselblad maker notes.
 - Reads the Leaf camera back data of MOS files.
+- Reads the AF tracking history of the EOS R1, R3, R5, R6, R10 and their
+  relatives instead of showing raw bytes.
 - Reads the custom functions of the EOS 1D Mark III and later Canon cameras
   (`CanonCustom`).
 - Reads the XML property list of Hasselblad FFF and X2D files (`PLIST:XML`).

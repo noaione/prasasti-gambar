@@ -83,6 +83,17 @@ LENDERS = {"canonraw": "canon"}
 # Output kinds beyond the value kinds: `filter` keeps the tag when true and
 # `opt-<kind>` is the reference's undef on None.
 PORTS: dict[str, tuple[str, str]] = {
+    "Image::ExifTool::Canon::AFTrackingHistory($val)": (
+        "af_tracking_history($V)",
+        "opt-value",
+    ),
+    **{
+        f"Image::ExifTool::Canon::AFTrackingHistory128($val{layout})": (
+            f"af_tracking_history128($V, {code})",
+            "opt-value",
+        )
+        for code, layout in enumerate(("", ", 1", ", 2"))
+    },
     "sub Image::ExifTool::Nikon::FormatString": ("format_string(&$V)", "text"),
     'unpack "H*", pack "C*", split " ", $val': ("hex_bytes(&$V)", "text"),
     'join(" ", reverse split(" ", $val))': ("reversed_words(&$V)", "text"),
@@ -1556,7 +1567,9 @@ class Generator:
     # conditions
 
     def pattern(self, regex: str, on: str) -> str | None:
-        if re.search(r"\(\?[=!<]|\\[1-9]|\\[zZG]", regex):
+        # in a character class `\1` is a byte, not a back-reference
+        outside = re.sub(r"\[(?:\\.|[^\]\\])*\]", "", regex)
+        if re.search(r"\(\?[=!<]|\\[1-9]|\\[zZG]", outside):
             return None
         regex = re.sub(r"\\0(?![0-7])", r"\\x00", regex)
         regex = re.sub(
@@ -1588,6 +1601,8 @@ class Generator:
         code = re.sub(r"\(\$\$self\{(\w+)\} \|\| 0\)", r"$$self{\1}", code)
         if code == 'GetByteOrder() eq "MM"' and data.startswith("r."):
             return "r.order == ByteOrder::Big"
+        if m := re.fullmatch(r'substr\(\$\$valPt, (0x\w+), 1\) eq "\\0"', code):
+            return f"{data}.get({m[1]}) == Some(&0)"
         if code == r"$$valPt =~ /^02(\d{2})/ and $1 < 11":
             return f"early_color_balance({data})"
         while code.startswith("(") and code.endswith(")") and balanced(code[1:-1]):

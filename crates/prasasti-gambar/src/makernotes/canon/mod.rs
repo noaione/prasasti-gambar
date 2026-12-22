@@ -192,6 +192,136 @@ fn range(
     (Value::List(values), printed.join("; "))
 }
 
+const AF_TARGETS: [&str; 6] = ["n/a", "None", "Head", "Body", "Face", "Eye"];
+
+fn af_target(code: u8) -> String {
+    AF_TARGETS
+        .get(usize::from(code))
+        .map_or_else(|| format!("Unknown ({code})"), |name| (*name).to_owned())
+}
+
+fn ring_word(record: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([record[at], record[at + 1]])
+}
+
+fn signed_word(record: &[u8], at: usize) -> i16 {
+    ring_word(record, at) as i16
+}
+
+fn long(record: &[u8], at: usize) -> u32 {
+    u32::from(ring_word(record, at)) | u32::from(ring_word(record, at + 2)) << 16
+}
+
+fn history(entries: Vec<String>) -> Option<Value> {
+    (!entries.is_empty()).then(|| Value::List(entries.into_iter().map(Value::Text).collect()))
+}
+
+/// The reference's AFTrackingHistory: a ring of 168-byte records, newest
+/// first, one entry per filled record.
+pub(super) fn af_tracking_history(data: &[u8]) -> Option<Value> {
+    let mut first = None;
+    let mut entries = Vec::new();
+    for record in data.as_chunks::<168>().0 {
+        if record[..2] != [0x15, 0] && record[..2] != [0x15, 1] {
+            continue;
+        }
+        if record[0x57] != 0 || record[0x78] != 0 {
+            continue;
+        }
+        let time = i64::from(long(record, 8) as i32);
+        let since = (time - *first.get_or_insert(time)) as f64 / 1000.0;
+        let eye = match record[0x9d] & 3 {
+            1 => "; Left eye",
+            2 => "; Right eye",
+            3 => "; Unresolved eye",
+            _ => "",
+        };
+        let mask = (ring_word(record, 0x92) & 0x7c) >> 2;
+        let parts: Vec<_> = ["Head", "Body", "Face", "Eye", "Both Eyes"]
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| mask & (1 << bit) != 0)
+            .map(|(_, part)| *part)
+            .collect();
+        let distance = match ring_word(record, 0x58) {
+            0 => "n/a".to_owned(),
+            65500.. => "inf".to_owned(),
+            millimetres => format!("{millimetres} mm"),
+        };
+        entries.push(format!(
+            "{since:+.1} ms: {} {}x{} at ({} {}){eye}; parts {}; raw centre {:+} {:+}; \
+             focus {distance} {:+}; samples {:+} {:+} {:+}; timers {} {} ms",
+            af_target(record[0x8f] & 0x0f),
+            ring_word(record, 0x98),
+            ring_word(record, 0x9a),
+            ring_word(record, 0x94),
+            ring_word(record, 0x96),
+            if parts.is_empty() {
+                "none".to_owned()
+            } else {
+                parts.join("+")
+            },
+            signed_word(record, 0x70),
+            signed_word(record, 0x72),
+            signed_word(record, 0x0e),
+            signed_word(record, 0x60),
+            signed_word(record, 0x62),
+            signed_word(record, 0x68),
+            ring_word(record, 0x6e),
+            ring_word(record, 0x6c),
+        ));
+    }
+    history(entries)
+}
+
+/// The rings of the bodies with shorter records: layout 0 is the EOS R3, 1
+/// the R5 and R6, 2 the R10 (64 bytes, no tracked area).
+pub(super) fn af_tracking_history128(data: &[u8], layout: u8) -> Option<Value> {
+    let size = if layout == 2 { 64 } else { 128 };
+    let (mut first, mut previous) = (None, None);
+    let mut entries = Vec::new();
+    for record in data.chunks_exact(size) {
+        if layout == 0 && !matches!(record[0], 0x05 | 0x0d) {
+            break;
+        }
+        let time = long(record, if layout == 1 { 0x0c } else { 8 });
+        // newest first, so the time must not increase
+        if previous.is_some_and(|previous| time > previous || previous - time > 1_000_000) {
+            break;
+        }
+        let mut since = || (f64::from(time) - f64::from(*first.get_or_insert(time))) / 1000.0;
+        if layout == 2 {
+            let (x, y) = (signed_word(record, 0x30), signed_word(record, 0x32));
+            if x.unsigned_abs() > 4000 || y.unsigned_abs() > 4000 {
+                continue;
+            }
+            previous = Some(time);
+            entries.push(format!("{:+.1} ms: raw centre {x:+} {y:+}", since()));
+            continue;
+        }
+        let at = if layout == 0 { 0x4e } else { 0x46 };
+        let [x, y, width, height] = [0, 2, 4, 6].map(|part| ring_word(record, at + part));
+        // the R50 and R8 have records of another layout
+        if [x, y, width, height].iter().any(|&part| part >= 8192) || width == 0 || height == 0 {
+            continue;
+        }
+        previous = Some(time);
+        let area = format!("{width}x{height} at ({x} {y})");
+        entries.push(if layout == 0 {
+            format!(
+                "{:+.1} ms: {} {area}; raw centre {:+} {:+}",
+                since(),
+                af_target(record[0x42]),
+                signed_word(record, 0x70),
+                signed_word(record, 0x72),
+            )
+        } else {
+            format!("{:+.1} ms: {area}", since())
+        });
+    }
+    history(entries)
+}
+
 /// Whether a target exposure time is a real one: zero only counts on
 /// cameras that write it.
 pub(super) fn target_exposure_known(code: i64, model: &str) -> bool {
@@ -650,5 +780,22 @@ mod tests {
         assert_eq!(-level_angle(3566.0) / 10.0, 3.4);
         assert_eq!(level_angle(2.0) / 10.0, 0.2);
         assert_eq!(time_zone(-480.0), "-08:00");
+    }
+
+    #[test]
+    fn a_tracking_ring_lists_its_filled_records() {
+        let mut ring = [0; 256];
+        for (record, time) in ring.chunks_mut(128).zip([5000u32, 3000]) {
+            record[0x0c..0x10].copy_from_slice(&time.to_le_bytes());
+            record[0x46..0x4e].copy_from_slice(&[1, 0, 2, 0, 3, 0, 4, 0]);
+        }
+        let entries = ["+0.0 ms: 3x4 at (1 2)", "-2.0 ms: 3x4 at (1 2)"];
+        let entries = entries.map(|entry| Value::Text(entry.into()));
+        assert_eq!(
+            af_tracking_history128(&ring, 1),
+            Some(Value::List(entries.into()))
+        );
+        assert_eq!(af_tracking_history128(&[0; 128], 1), None);
+        assert_eq!(af_tracking_history(&[0; 336]), None);
     }
 }
