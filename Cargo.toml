@@ -47,4 +47,4 @@ codegen-units = 1
 debug = "limited"
 
 [profile.dev]
-debug = "full"
+debug = "line-tables-only"
