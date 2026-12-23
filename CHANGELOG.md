@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Nothing yet!
+
+## [0.0.3] - 2026-12-23
+
 ### Added
 
 - Removes `SEAL` signatures with `SEAL:All`, from `APP8`/`APP9`, the `seAl` and
