@@ -82,25 +82,6 @@ LOCAL_FIXTURES = {
     },
 }
 DEFERRED: tuple[str, ...] = ()
-# the creative filters (FilterInfo) of newer Canon maker notes need their own
-# processor
-CR3_DEFERRED = (
-    *(
-        f"MakerNotes:Canon:{name}"
-        for name in (
-            "FisheyeFilter",
-            "GrainyBWFilter",
-            "MiniatureFilter",
-            "MiniatureFilterOrientation",
-            "MiniatureFilterParameter",
-            "MiniatureFilterPosition",
-            "PaintingFilter",
-            "SoftFocusFilter",
-            "ToyCameraFilter",
-            "WatercolorFilter",
-        )
-    ),
-)
 # camera RAW files with upstream fixtures
 RAW_FIXTURES = (
     "CanonRaw.cr2",
@@ -1217,7 +1198,6 @@ def scenarios() -> list[Scenario]:
                 "CanonRaw.cr3",
                 f"jpeg-grouped-{mode}",
                 include=(*GROUPED, "MakerNotes:", "QuickTime:", "XMP:"),
-                exclude=CR3_DEFERRED,
             )
             for mode in ("numeric", "display")
         ],

@@ -709,12 +709,8 @@ conformance diff needs, so milestone 3 is built in three layers:
 - Canon CR3 reads match for the ISO BMFF layer (`src/formats/cr3.rs`):
   `ftyp`, Canon's `uuid` box (CNCV, CMT1 IFD0, CMT2 ExifIFD and CMT4 GPS
   as TIFF blocks with their own root IFD through `exif::extract_as`, CMT3
-  as the Canon maker note, THMB) and the XMP `uuid` box. The movie header,
-  tracks, timed metadata, PRVW, `mdat` and the QuickTime composites are
-  excluded (`CR3_DEFERRED`) while camera work is paused. General QuickTime
-  infrastructure remains open. `CR3_DEFERRED` also lists the
-  Canon creative-filter and CanonCustom2 tags of the EOS M50 note, which
-  need their own processors; listed in deferred work. CR3 writes are refused.
+  as the Canon maker note, THMB), the XMP `uuid` box, the movie tracks, timed
+  metadata, PRVW and `mdat`. CR3 writes are refused.
 - Kyocera RAW reads match for the Contax N Digital. The parser recognizes
   the reversed Make field and reads the fixed big-endian header, including
   the camera's ISO, shutter and aperture value conversions.

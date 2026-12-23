@@ -121,3 +121,10 @@ fn reads_the_picture_info_of_app12() {
     // the key is `Q`, too short for a tag name
     assert_eq!(shown("TagQ"), "96");
 }
+
+#[test]
+fn reads_the_creative_filters_of_a_cr3() {
+    let data = fixture!("../../sandbox/exiftool-13.70/t/images/CanonRaw.cr3");
+    assert_eq!(shown(data, "ToyCameraFilter"), "Off");
+    assert_eq!(shown(data, "MiniatureFilterOrientation"), "Horizontal");
+}

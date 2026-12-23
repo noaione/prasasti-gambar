@@ -659,6 +659,78 @@ pub(crate) fn original_decision_data(
     Ok(Ok(data))
 }
 
+/// The reference's ProcessFilters: the settings of the creative filters, a
+/// list of filters that each hold a list of parameters.
+fn filter_info(r: Block, out: &mut Tags) {
+    let word = |at| r.u32(at).and_then(|word| usize::try_from(word).ok());
+    let Some(filters) = word(4) else { return };
+    let mut at = 8;
+    for filter in 0..filters {
+        // the filter's number, its size from there, and a parameter count
+        let (Some(size), Some(parameters)) = (word(at + 4), word(at + 8)) else {
+            out.warn(&format!("[minor] Truncated data for filter {filter}"));
+            return;
+        };
+        let next = (at + 4).saturating_add(size);
+        if next > r.len() {
+            out.warn(&format!(
+                "[minor] Invalid size ({size}) for filter {filter}"
+            ));
+            return;
+        }
+        at += 12;
+        for parameter in 0..parameters {
+            let truncated =
+                |what| format!("[minor] Truncated {what} for filter {filter} param {parameter}");
+            // the reference wants room for one value before reading the head
+            if at + 12 > r.len() {
+                out.warn(&truncated("data"));
+                return;
+            }
+            let (Some(id), Some(count)) = (word(at), word(at + 4)) else {
+                return;
+            };
+            at += 8;
+            let Some(value) = r.values(at, count, 4, Block::i32) else {
+                out.warn(&truncated("value"));
+                return;
+            };
+            at += 4 * count;
+            filter_parameter(id, value.into(), out);
+        }
+        at = next;
+    }
+}
+
+fn filter_parameter(id: usize, value: Value, out: &mut Tags) {
+    let name = match id {
+        0x101 => "GrainyBWFilter",
+        0x201 => "SoftFocusFilter",
+        0x301 => "ToyCameraFilter",
+        0x401 => "MiniatureFilter",
+        0x402 => "MiniatureFilterOrientation",
+        0x403 => "MiniatureFilterPosition",
+        0x404 => "MiniatureFilterParameter",
+        0x501 => "FisheyeFilter",
+        0x601 => "PaintingFilter",
+        0x701 => "WatercolorFilter",
+        _ => return,
+    };
+    let text = value.to_string();
+    let printed = match (id, text.as_str()) {
+        (0x403 | 0x404, _) => None,
+        (0x402, "0") => Some("Horizontal".to_owned()),
+        (0x402, "1") => Some("Vertical".to_owned()),
+        (0x402, other) => Some(format!("Unknown ({other})")),
+        (_, "-1") => Some("Off".to_owned()),
+        (_, other) => Some(format!("On ({other})")),
+    };
+    let tag = out.add(name, value);
+    if let Some(printed) = printed {
+        tag.set_print(printed);
+    }
+}
+
 /// Where a lens-correction packet keeps each curve: (int16 offset, count) of
 /// the vignetting, axis, distortion and second distortion curves.
 type Curves = [Option<(usize, usize)>; 4];

@@ -155,10 +155,6 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
 - **Original decision data** follows its offset in JPEG edits. No sample has
   it in a CR2, where the record sits outside the maker note: a CR2 edit is
   not known to keep it.
-- **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
-  creative filters (FilterInfo) are not read, as they need their own
-  processor; `CR3_DEFERRED` in
-  [jpeg_suite.py](../conformance/jpeg_suite.py) lists them.
 - **CanonVRD**: VRD and DR4 files and the CRW trailer read in full
   (`src/makernotes/canonvrd`), as do CanonVRD trailers in JPEG, PSD and
   TIFF-based files and MIE `Canon` groups. VRD/DR4 writes and creation are

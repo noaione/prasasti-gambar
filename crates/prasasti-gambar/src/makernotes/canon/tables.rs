@@ -4,9 +4,9 @@ use std::sync::LazyLock;
 
 use super::{
     af_tracking_history, af_tracking_history128, after_length, aperture, aperture_range,
-    camera_info_timestamp, camera_iso, ev, exposure, firmware, iso, level_angle, long_table,
-    optical_zoom, print_af_points_1d, self_timer, shutter_speed_range, target_exposure_known,
-    time_zone, vignetting_corr,
+    camera_info_timestamp, camera_iso, ev, exposure, filter_info, firmware, iso, level_angle,
+    long_table, optical_zoom, print_af_points_1d, self_timer, shutter_speed_range,
+    target_exposure_known, time_zone, vignetting_corr,
 };
 use crate::makernotes::convert::{
     decode_bits, exposure_time, file_number, focus_distance, integers, plus_sign, print_fraction,
@@ -10600,7 +10600,9 @@ pub(super) fn main(e: &Entry, cx: &mut Context, out: &mut Tags) {
         0x4021 => {
             multi_exp(e.block, cx, out);
         }
-        0x4024 => {}
+        0x4024 => {
+            filter_info(e.block, out);
+        }
         0x4025 => {
             hdr_info(e.block, cx, out);
         }

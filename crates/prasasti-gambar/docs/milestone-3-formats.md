@@ -15,7 +15,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | **Total milestone 3** | **46** | **45** | **1** | Matches the `46` paused milestone 3 extensions counted in [milestone-4-5-formats.md](milestone-4-5-formats.md). |
 
 > [!NOTE]
-> Embedded vendor MakerNote tables are generated for 20 vendors under `src/makernotes/` (Apple, Canon, Casio, FLIR, FujiFilm, GE, JVC, Kodak, Minolta, Motorola, Nikon, Olympus, Panasonic, Pentax, Ricoh, Samsung, Sanyo, Sigma, Sony, plus CanonRaw, MinoltaRaw, and PhaseOne). Remaining gaps across implemented formats include encrypted Nikon offset tables, the creative filters of newer Canon bodies (`CR3_DEFERRED`), M-RAW/FujiIFD/RAFData in `RAF`, and the [34 native RAW samples](native-raw.tsv).
+> Embedded vendor MakerNote tables are generated for 20 vendors under `src/makernotes/` (Apple, Canon, Casio, FLIR, FujiFilm, GE, JVC, Kodak, Minolta, Motorola, Nikon, Olympus, Panasonic, Pentax, Ricoh, Samsung, Sanyo, Sigma, Sony, plus CanonRaw, MinoltaRaw, and PhaseOne). Remaining gaps across implemented formats include encrypted Nikon offset tables, M-RAW/FujiIFD/RAFData in `RAF`, and the [34 native RAW samples](native-raw.tsv).
 
 ## formats by status
 
@@ -32,7 +32,7 @@ Out of the `46` milestone 3 formats, `45` are `applicable` and `1` is `not appli
 | Extension | R/W/C | Carrier | Description | Implementation | Implementation status | Applicability | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CIFF` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Camera Image File Format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | Detected by magic via `crw.rs` and reported as `CRW`; writes refused. |
-| `CR3` | `RW-` | ISO BMFF (`ftypcrx `) | Canon RAW 3 format | `formats/cr3.rs` | `implemented (read-only)` | `applicable` | `ftyp`, Canon `uuid` (`CNCV`/`CMT1`–`CMT4`/`THMB`), XMP and preview `uuid`, movie tracks, `CTMD` and `mdat` (`CanonRaw.cr3`, `4659.cr3`, `8964.cr3`); creative filters (`CR3_DEFERRED`) open; writes refused. |
+| `CR3` | `RW-` | ISO BMFF (`ftypcrx `) | Canon RAW 3 format | `formats/cr3.rs` | `implemented (read-only)` | `applicable` | `ftyp`, Canon `uuid` (`CNCV`/`CMT1`–`CMT4`/`THMB`), XMP and preview `uuid`, movie tracks, `CTMD` and `mdat` (`CanonRaw.cr3`, `4659.cr3`, `8964.cr3`); writes refused. |
 | `CRW` | `RW-` | CIFF (`HEAPCCDR`/`HEAPJPGM`) | Canon RAW format | `formats/crw.rs, makernotes/canonraw` | `implemented (read-only)` | `applicable` | CIFF heap, `canonraw` table, and the CanonVRD trailer (edit data, IHL, XMP) tested (`CanonRaw.crw`); writes refused; `2073.crw` matches. |
 | `FLIR` | `R--` | FLIR | FLIR File Format | `formats/flir.rs, makernotes/flir` | `implemented (read-only)` | `applicable` | FFF header and every record ProcessFLIR reads (raw thermal image with its TIFF header, embedded image, camera, measurement, palette, text, parameter, audio, paint, PiP, GPS and MeterLink records) match on a synthetic little-endian file (`tests/data/thermal.fff`); the same reader takes FLIR APP1 segments in JPEG (`FLIR.jpg`). Writes are refused, as in ExifTool. |
 | `FPF` | `R--` | FPF | FLIR Public Image Format | `formats/fpf.rs` | `implemented (read-only)` | `applicable` | Thermal image headers and write refusal match on `FLIR.fpf`. |

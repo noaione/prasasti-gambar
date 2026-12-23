@@ -2323,6 +2323,9 @@ class Generator:
         if table.endswith(("::Canon::VignettingCorr", "::Canon::VignettingCorrUnknown")):
             known = str(table.endswith("::VignettingCorr")).lower()
             return [f"vignetting_corr({block}, cx.model, {known}, out);"]
+        # ProcessFilters walks its own records, read by hand
+        if table.endswith("::Canon::FilterInfo"):
+            return [f"filter_info({block}, out);"]
         if (
             self.vendor == "olympus"
             and table.endswith("::Olympus::TextInfo")
