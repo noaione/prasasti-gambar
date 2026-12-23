@@ -859,8 +859,62 @@ fn find(data: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
-/// APP12: Photoshop's "Save for Web" Ducky blocks.
+/// The `[picture info]` text of old compact cameras (Agfa, Epson, Olympus).
+fn picture_info(data: &[u8], output: &mut Metadata) {
+    for (key, value) in crate::formats::text_pairs(&String::from_utf8_lossy(data)) {
+        let name = match key {
+            "TimeDate" => "DateTimeOriginal".into(),
+            "Shutter" | "shtr" => "ExposureTime".into(),
+            "Serial#" => "SerialNumber".into(),
+            "ExpBias" => "ExposureCompensation".into(),
+            "FWare" => "FirmwareVersion".into(),
+            "Ytarget" => "YTarget".into(),
+            "ylevel" => "YLevel".into(),
+            "Type" => "CameraType".into(),
+            _ => crate::formats::text_tag_name(key),
+        };
+        let number = |text: &str| crate::number::numify(text);
+        let (value, display) = match key {
+            "FNumber" => {
+                // Agfa leads with an 'F'
+                let value = value.trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == ' ');
+                let shown = format!("{:.1}", number(value));
+                (Value::Text(value.into()), Some(shown))
+            }
+            "Aperture" => (
+                Value::Text(value.into()),
+                Some(format!("{:.1}", number(value))),
+            ),
+            "TimeDate" if value.bytes().all(|byte| byte.is_ascii_digit()) => {
+                (Value::Text(crate::number::unix_time(number(value))), None)
+            }
+            "Shutter" | "shtr" => {
+                let seconds = number(value) * 1e-6;
+                let shown = crate::xmp::print_exposure_time(seconds);
+                (Value::Float(seconds), Some(shown))
+            }
+            "Flash" | "Macro" => {
+                let shown = match value {
+                    "0" => "Off".to_owned(),
+                    "1" => "On".to_owned(),
+                    other => format!("Unknown ({other})"),
+                };
+                (Value::Text(value.into()), Some(shown))
+            }
+            "ImageSize" => (Value::Text(value.into()), Some(value.replace('-', "x"))),
+            _ => (Value::Text(value.into()), None),
+        };
+        push(output, Group::PictureInfo, &name, value, display);
+    }
+}
+
+/// APP12: camera picture information, or Photoshop's "Save for Web" Ducky
+/// blocks.
 pub(super) fn app12(data: &[u8], offset: u64, output: &mut Metadata) {
+    if find(data, b"[picture info]").is_some() || find(data, b"Type=").is_some() {
+        picture_info(data, output);
+        return;
+    }
     let Some(data) = data.strip_prefix(b"Ducky") else {
         return;
     };

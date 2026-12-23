@@ -86,6 +86,7 @@ const GROUPS: &[(&str, Group)] = &[
     ("arot", Group::Arot),
     ("jpeg-hdr", Group::JpegHdr),
     ("ducky", Group::Ducky),
+    ("pictureinfo", Group::PictureInfo),
     ("adobecm", Group::AdobeCm),
     ("adobe", Group::Adobe),
     ("graphconv", Group::GraphConv),

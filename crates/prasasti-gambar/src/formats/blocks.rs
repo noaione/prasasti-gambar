@@ -3,6 +3,9 @@
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use super::{jumbf, leaf, plist};
 
@@ -542,6 +545,50 @@ pub(super) fn unix_date(seconds: u32) -> String {
         month + 1,
         day + 1
     )
+}
+
+/// The `tag=value` pairs of the text some cameras write, as the reference's
+/// ProcessAPP12 finds them: a value ends at a line end, the next pair or a
+/// `[section]`.
+pub(crate) fn text_pairs(data: &str) -> impl Iterator<Item = (&str, &str)> {
+    static TOKEN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\[[^\]\r\n]*\]|([\w#-]+)=").expect("camera text tokens"));
+    let mut tokens = TOKEN.captures_iter(data).peekable();
+    std::iter::from_fn(move || {
+        loop {
+            let token = tokens.next()?;
+            let Some(key) = token.get(1) else { continue };
+            let start = token.get(0).expect("whole match").end();
+            let end = tokens
+                .peek()
+                .map_or(data.len(), |next| next.get(0).expect("whole match").start());
+            let value = data[start..end]
+                .split(['\r', '\n', '\0'])
+                .next()
+                .unwrap_or_default()
+                .trim_end();
+            if !value.is_empty() {
+                return Some((key.as_str(), value));
+            }
+        }
+    })
+}
+
+/// The reference's name for a `text_pairs` key it has no entry for: letters,
+/// digits, `-` and `_` only, capitalized, and `Tag` before a short or
+/// non-alphabetic one.
+pub(crate) fn text_tag_name(key: &str) -> String {
+    let mut name: String = key
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    if let Some(first) = name.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    if name.len() < 2 || !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        name.insert_str(0, "Tag");
+    }
+    name
 }
 
 /// The reference's `ConvertDuration`.

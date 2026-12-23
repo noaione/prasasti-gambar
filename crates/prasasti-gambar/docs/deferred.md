@@ -155,8 +155,6 @@ buffering and camera-derived composite gaps in fixtures such as BPG.
 - **Original decision data** follows its offset in JPEG edits. No sample has
   it in a CR2, where the record sits outside the maker note: a CR2 edit is
   not known to keep it.
-- **APP12 picture information**: the `picture info` text of old compact
-  cameras (Agfa, Epson, Olympus) is not read; `ExifTool.jpg` holds a sample.
 - **Canon maker notes of newer bodies**: on `CanonRaw.cr3` (EOS M50) the
   creative filters (FilterInfo) are not read, as they need their own
   processor; `CR3_DEFERRED` in

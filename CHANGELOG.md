@@ -21,6 +21,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Reads the original decision data of the EOS 1D Mark III and relatives
   (`OriginalDecisionData`). JPEG edits that move the record now update
   `OriginalDecisionDataOffset`, so it is no longer lost.
+- Reads the `[picture info]` text in the `APP12` segment of old compact
+  cameras (Agfa, Epson, Olympus).
 - Reads the movie tracks of CR3 files: the full-size JPEG, the preview, the
   sample layout and Canon's timed metadata (exposure, maker notes and lens
   correction curves).

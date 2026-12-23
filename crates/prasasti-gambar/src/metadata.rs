@@ -97,6 +97,7 @@ pub enum Group {
     Arot,
     JpegHdr,
     Ducky,
+    PictureInfo,
     AdobeCm,
     Adobe,
     GraphConv,
@@ -187,6 +188,7 @@ impl Group {
             Self::Arot => "AROT",
             Self::JpegHdr => "JPEG-HDR",
             Self::Ducky => "Ducky",
+            Self::PictureInfo => "PictureInfo",
             Self::AdobeCm => "AdobeCM",
             Self::Adobe => "Adobe",
             Self::GraphConv => "GraphConv",
@@ -228,6 +230,7 @@ impl Group {
             Self::Spiff => "APP8",
             Self::Arot => "APP10",
             Self::JpegHdr => "APP11",
+            Self::PictureInfo => "APP12",
             Self::AdobeCm => "APP13",
             Self::Adobe => "APP14",
             Self::GraphConv => "APP15",
@@ -753,8 +756,8 @@ fn group_bucket(tag: &Tag) -> u8 {
         | Group::Stim => 1,
         // read last at the default priority, so the reference keeps it
         Group::Mie => 0,
-        // the reference reads Ducky at priority zero
-        Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
+        // the reference reads Ducky and PictureInfo at priority zero
+        Group::PictureInfo | Group::Ducky | Group::PostScript | Group::Pdf | Group::PdfUpdate => 3,
         // EXIF tags of the same name win over the maker note's
         Group::MakerNotes | Group::CanonVrd => 2,
         // the reference reads these at priority zero, so the first one found wins

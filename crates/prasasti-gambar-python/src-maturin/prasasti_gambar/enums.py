@@ -117,6 +117,7 @@ class MetadataGroup(StrEnum):
     AROT = "AROT"
     JPEG_HDR = "JPEG-HDR"
     DUCKY = "Ducky"
+    PICTURE_INFO = "PictureInfo"
     ADOBE_CM = "AdobeCM"
     ADOBE = "Adobe"
     GRAPH_CONV = "GraphConv"

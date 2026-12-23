@@ -104,3 +104,20 @@ fn an_edit_keeps_the_original_decision_data_in_place() {
     assert!(record(&out).is_some());
     assert_eq!(record(&out), record(data));
 }
+
+#[test]
+fn reads_the_picture_info_of_app12() {
+    let data = fixture!("../../sandbox/exiftool-13.70/t/images/ExifTool.jpg");
+    let found = read_bytes(data, &ReadOptions::default()).unwrap();
+    let shown = |name| {
+        let tag = TagSelector::qualified(Group::PictureInfo, name);
+        found.get(&tag).unwrap().display_value()
+    };
+    assert_eq!(shown("DateTimeOriginal"), "1998:12:31 15:17:20");
+    assert_eq!(shown("ExposureTime"), "1/155");
+    assert_eq!(shown("FNumber"), "11.0");
+    assert_eq!(shown("ImageSize"), "1280x960");
+    assert_eq!(shown("SerialNumber"), "#00000001");
+    // the key is `Q`, too short for a tag name
+    assert_eq!(shown("TagQ"), "96");
+}

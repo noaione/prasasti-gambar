@@ -65,34 +65,12 @@ fn quality(value: i64, camera: &str) -> String {
 }
 
 fn text_info(data: &[u8], camera_type: fn(&str) -> Option<&'static str>, out: &mut Tags) {
-    static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"\[[^\]\r\n]*\]|([\w#-]+)=").expect("Olympus text info tokens")
-    });
-    let data = String::from_utf8_lossy(data);
-    let mut tokens = TOKEN.captures_iter(&data).peekable();
-    while let Some(token) = tokens.next() {
-        let Some(key) = token.get(1) else { continue };
-        let start = token.get(0).expect("whole match").end();
-        let end = tokens
-            .peek()
-            .map_or(data.len(), |next| next.get(0).expect("whole match").start());
-        let value = data[start..end]
-            .split(['\r', '\n', '\0'])
-            .next()
-            .unwrap_or_default()
-            .trim_end();
-        if value.is_empty() {
-            continue;
-        }
-        if key.as_str() == "Type" {
+    for (key, value) in crate::formats::text_pairs(&String::from_utf8_lossy(data)) {
+        if key == "Type" {
             out.add("CameraType", value)
                 .set_print(label(camera_type(value), value));
         } else {
-            let mut name = key.as_str().to_owned();
-            if let Some(first) = name.get_mut(..1) {
-                first.make_ascii_uppercase();
-            }
-            out.add(&name, value);
+            out.add(&crate::formats::text_tag_name(key), value);
         }
     }
 }
