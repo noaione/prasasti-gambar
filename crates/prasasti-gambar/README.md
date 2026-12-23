@@ -126,6 +126,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     and trailers across supported carriers; `Edit::clear_except` preserves the
     named blocks verbatim (such as `ICC_Profile`, `XMP:All`, `Photoshop:All`,
     `JUMBF:All`) or re-copies specific named tags.
+  - Clearing a JPEG keeps its HDR gain map (Ultra HDR, ISO 21496-1, Apple or
+    JPEG-HDR). Set `WriteOptions::remove_gain_maps` to remove it too.
   - `TagSelector::qualified(Group::Jumbf, "All")` removes JUMBF/C2PA containers in
     JPEG, GIF, PNG, and WebP. `ReadOptions::extract_jumbf_blocks` exposes raw
     manifest bytes.

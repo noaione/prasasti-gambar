@@ -139,6 +139,9 @@ for item in results:
 | `has_foreign_icc(source)` / `has_foreign_icc_path(path)` | check for a non-sRGB embedded ICC profile without decoding pixels |
 | `create_sidecar(edits, format="xmp")` | build standalone `xmp`, `exif`, `exv`, `icc`, or `mie` sidecars in memory |
 
+Stripping a JPEG keeps its HDR gain map (Ultra HDR, ISO 21496-1, Apple or
+JPEG-HDR), so an HDR photo stays HDR. Pass `remove_gain_maps=True` to remove it.
+
 - **atomic on-disk writes:** `rewrite_path` and `strip_path` write through a
   sibling temporary file and replace the destination atomically, preserving
   permissions and keeping the original file untouched when an edit makes no

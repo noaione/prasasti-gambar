@@ -21,6 +21,7 @@ mod filesystem;
 mod fits_pfm;
 mod flir;
 mod fpx_documents;
+mod gain_maps;
 mod hasselblad_xml;
 mod icc;
 mod imaging_xml;

@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use crate::{Diagnostic, Error, Group, Metadata, ReadOptions, Tag, Value};
 mod app;
+mod gain_map;
 mod jumbf;
 pub(super) mod mie;
 mod mpf;

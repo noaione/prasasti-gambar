@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::{
-    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, Segment, XMP_EXTENSION_ID, XMP_ID, header, trailer,
-    verify_scan,
+    Density, EXIF_ID, ICC_ID, PHOTOSHOP_ID, Segment, XMP_EXTENSION_ID, XMP_ID, gain_map, header,
+    trailer, verify_scan,
 };
 use crate::{
     Edit, EditOutcome, Error, Group, TagSelector, Value, WriteOptions, WriteReport, exif, icc,
@@ -240,6 +240,10 @@ pub(crate) fn rewrite(
     // the first JFIF APP0 (index, data) and whether an Adobe APP14 exists
     let mut jfif_segment: Option<(usize, Vec<u8>)> = None;
     let mut adobe = false;
+    // the segments that lead to an HDR gain map after the image
+    let mut gain_index = None;
+    let mut gain_iso = Vec::new();
+    let mut gain_xmp = None;
     for (index, part) in segments.iter().enumerate() {
         let bytes = if matches!(part.marker, 0xe0..=0xef) {
             part.bytes(input)?
@@ -247,6 +251,18 @@ pub(crate) fn rewrite(
             Vec::new()
         };
         let seg_class = class(part.marker, &bytes);
+        match part.marker {
+            0xe1 => {
+                if let Some(version) = gain_map::version(&bytes) {
+                    gain_xmp.get_or_insert((index, version, bytes.clone()));
+                }
+            }
+            0xe2 if bytes.starts_with(b"MPF\0") => {
+                gain_index.get_or_insert(index);
+            }
+            0xe2 if bytes.starts_with(gain_map::ISO_ID) => gain_iso.push(index),
+            _ => {}
+        }
         if clear_pos.is_some() {
             let kept = match part.marker {
                 0xe0 => keep_block(crate::KeepBlock::Jfif),
@@ -255,7 +271,9 @@ pub(crate) fn rewrite(
                 }
                 0xe2 if bytes.starts_with(ICC_ID) => keep_block(crate::KeepBlock::Icc),
                 0xe2 if bytes.starts_with(b"MPF\0") => keep_block(crate::KeepBlock::Mpf),
-                0xeb => bytes.starts_with(b"HDR_RI ") || keep_block(crate::KeepBlock::Jumbf),
+                // the ratio image of JPEG-HDR, a gain map of its own
+                0xeb if bytes.starts_with(b"HDR_RI ") => !options.remove_gain_maps,
+                0xeb => keep_block(crate::KeepBlock::Jumbf),
                 0xed if bytes.starts_with(PHOTOSHOP_ID)
                     || bytes.starts_with(super::PHOTOSHOP_OLD_ID) =>
                 {
@@ -336,6 +354,61 @@ pub(crate) fn rewrite(
             .filter(move |(_, route)| **route == family)
             .map(|(edit, _)| edit)
     };
+    // clearing keeps HDR gain maps, unless told to remove them or one of the
+    // blocks that hold them is deleted by name
+    let keeps_gain_maps = clear_pos.is_some()
+        && !options.remove_gain_maps
+        && !routes
+            .iter()
+            .any(|route| matches!(route, Family::Trailer | Family::Mpf));
+    let mut gain_images = Vec::new();
+    let mut image_end = None;
+    if keeps_gain_maps && (gain_index.is_some() || gain_xmp.is_some()) {
+        let end = verify_scan(
+            input,
+            segments.last().expect("header ends at SOS or EOI"),
+            file_len,
+        )?;
+        image_end = Some(end);
+        gain_images = gain_map::find(
+            input,
+            gain_index.map(|index| &segments[index]),
+            end,
+            file_len,
+        )?;
+    }
+    // the minimal XMP and the MPF index that stand in for the cleared ones
+    let mut gain_packet = None;
+    let mut new_index = None;
+    if !gain_images.is_empty() {
+        for index in gain_iso {
+            cleared[index] = false;
+        }
+        // shortcut: kept XMP names the gain map's old size, which is too long
+        // once its EXIF or comments go; rewrite Item:Length when that matters
+        if let Some((index, version, old)) = gain_xmp
+            && !keep_block(crate::KeepBlock::Xmp)
+        {
+            cleared[index] = false;
+            let image = &gain_images[0];
+            // a kept trailer holds the gain map as it was
+            let length = if keep_block(crate::KeepBlock::Trailer) {
+                image.length
+            } else {
+                image.bytes.len() as u64
+            };
+            let segment = gain_map::xmp_segment(&version, length);
+            xmp_segments.push((index, segment[4..].to_vec()));
+            gain_packet = Some((index, segment, old));
+        }
+        // an index kept with all it points at is only moved
+        if let Some(index) = gain_index
+            && !(keep_block(crate::KeepBlock::Mpf) && keep_block(crate::KeepBlock::Trailer))
+        {
+            cleared[index] = false;
+            new_index = Some(index);
+        }
+    }
     let mut outcomes = Vec::with_capacity(active_edits.len());
     let mut warnings = Vec::new();
     // MIE trailers take their own tags and the unqualified names of others
@@ -597,8 +670,15 @@ pub(crate) fn rewrite(
         });
     }
     let mut full_outcomes = vec![EditOutcome::Absent; active_offset];
+    let replaces = gain_packet
+        .as_ref()
+        .is_some_and(|(_, segment, old)| segment[4..] != old[..])
+        || new_index.is_some_and(|index| {
+            let part = &segments[index];
+            part.data.end - part.start != gain_map::index_len(gain_images.len()) as u64
+        });
     if let Some(pos) = clear_pos
-        && cleared.iter().any(|&removed| removed)
+        && (replaces || cleared.iter().any(|&removed| removed))
     {
         full_outcomes[pos] = EditOutcome::Applied;
     }
@@ -623,13 +703,27 @@ pub(crate) fn rewrite(
         io::copy(input, output)?;
         return Ok(report);
     }
-    let image_end = verify_scan(
-        input,
-        segments.last().expect("header ends at SOS or EOI"),
-        file_len,
-    )?;
+    let image_end = match image_end {
+        Some(end) => end,
+        None => verify_scan(
+            input,
+            segments.last().expect("header ends at SOS or EOI"),
+            file_len,
+        )?,
+    };
     let trailer = image_end < file_len;
-    if trailer && clear_trailer {
+    // what clearing leaves after the image
+    let kept_tail: Vec<u8> = gain_images
+        .iter()
+        .flat_map(|image| image.bytes.iter().copied())
+        .collect();
+    let same_tail = clear_trailer && kept_tail.len() as u64 == file_len - image_end && {
+        input.seek(SeekFrom::Start(image_end))?;
+        let mut tail = Vec::new();
+        input.read_to_end(&mut tail)?;
+        tail == kept_tail
+    };
+    if trailer && clear_trailer && !same_tail {
         if let Some(pos) = clear_pos {
             report.outcomes[pos] = EditOutcome::Applied;
         }
@@ -675,6 +769,12 @@ pub(crate) fn rewrite(
             |(first, last)| (segments[first].start, segments[last].data.end),
         );
         splices.push((start, end, bytes));
+    }
+    if new_xmp.is_none()
+        && let Some((index, segment, old)) = gain_packet
+        && segment[4..] != old[..]
+    {
+        splices.push((segments[index].start, segments[index].data.end, segment));
     }
     for (range, bytes) in irb_changes {
         let (start, end) = if let Some((first, last)) = range {
@@ -886,7 +986,9 @@ pub(crate) fn rewrite(
     if blocked_oneplus {
         return Err(Error::UnsafeRewrite("Error rewriting OnePlus trailer"));
     }
-    if let Some(index) = mpf_segments.first().filter(|_| !clear_mpf)
+    if let Some(index) = mpf_segments
+        .first()
+        .filter(|_| !clear_mpf && new_index.is_none())
         && let Some(splice) = relocate_mpf(
             input,
             &segments[*index],
@@ -904,7 +1006,11 @@ pub(crate) fn rewrite(
     splices.sort_by_key(|(start, _, _)| *start);
 
     if trailer && clear_trailer {
-        splices.push((image_end, file_len, Vec::new()));
+        splices.push((image_end, file_len, kept_tail));
+    }
+    if let Some(index) = new_index {
+        let part = &segments[index];
+        write_index(&mut splices, part, image_end, &gain_images, clear_trailer)?;
     }
     input.rewind()?;
     let mut position = 0;
@@ -981,6 +1087,58 @@ fn relocate_mpf(
     segment.extend(size.to_be_bytes());
     segment.extend(data);
     Ok(Some((part.start, part.data.end, segment)))
+}
+
+/// Writes the MPF index of the image and the gain maps kept after it over the
+/// old index in `part`. The gain maps follow the image at once when the rest
+/// of the trailer goes, and stay where they are when it stays.
+fn write_index(
+    splices: &mut Vec<(u64, u64, Vec<u8>)>,
+    part: &Segment,
+    image_end: u64,
+    images: &[gain_map::Image],
+    clear_trailer: bool,
+) -> Result<(), Error> {
+    let own = splices.len();
+    splices.push((
+        part.start,
+        part.data.end,
+        vec![0; gain_map::index_len(images.len())],
+    ));
+    // where a byte that no splice replaces ends up
+    let moved_to = |at: u64| {
+        let shift: i64 = splices
+            .iter()
+            .filter(|(_, end, _)| *end <= at)
+            .map(|(start, end, bytes)| bytes.len() as i64 - (end - start) as i64)
+            .sum();
+        at.saturating_add_signed(shift)
+    };
+    let word = |value: u64| {
+        u32::try_from(value).map_err(|_| Error::UnsafeRewrite("a gain map out of reach"))
+    };
+    // the offsets count from the TIFF header after the marker, length and `MPF\0`
+    let header = moved_to(part.start) + 8;
+    let primary = moved_to(image_end);
+    let mut next = primary;
+    let mut entries = Vec::with_capacity(images.len());
+    for image in images {
+        let at = if clear_trailer {
+            next
+        } else {
+            moved_to(image.start)
+        };
+        let size = if clear_trailer {
+            image.bytes.len() as u64
+        } else {
+            image.length
+        };
+        next += size;
+        entries.push((image.attribute, word(size)?, word(at - header)?));
+    }
+    splices[own].2 = gain_map::index_segment(word(primary)?, &entries);
+    splices.sort_by_key(|(start, _, _)| *start);
+    Ok(())
 }
 
 /// Points Canon's OriginalDecisionDataOffset at its record again once the

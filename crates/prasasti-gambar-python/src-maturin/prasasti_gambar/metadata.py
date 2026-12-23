@@ -179,6 +179,8 @@ class WriteOptions:
     """Allow metadata edits to wrap a bare JPEG XL codestream in an ISO BMFF container."""
     iptc_time_offset_minutes: int | None = None
     """Fixed UTC offset in minutes (-1439..=1439) for IPTC times lacking a zone."""
+    remove_gain_maps: bool = False
+    """Let clearing and stripping remove HDR gain maps, which are kept otherwise."""
 
     def to_native(self) -> dict[str, Any]:
         """Converts the options into the dictionary the native module expects."""

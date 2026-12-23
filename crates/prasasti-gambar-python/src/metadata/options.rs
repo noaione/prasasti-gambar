@@ -26,6 +26,7 @@ const WRITE_KEYS: &[&str] = &[
     "new_exif_byte_order",
     "xmp_toolkit",
     "wrap_jxl_codestream",
+    "remove_gain_maps",
     "iptc_time_offset_minutes",
 ];
 
@@ -129,6 +130,9 @@ pub(crate) fn parse_write_options(options_dict: &Bound<'_, PyDict>) -> PyResult<
     }
     if let Some(toolkit) = options::str_opt(options_dict, "xmp_toolkit")? {
         parsed.xmp_toolkit = Some(toolkit);
+    }
+    if let Some(remove) = options::bool_opt(options_dict, "remove_gain_maps")? {
+        parsed.remove_gain_maps = remove;
     }
     if let Some(wrap) = options::bool_opt(options_dict, "wrap_jxl_codestream")? {
         parsed.wrap_jxl_codestream = wrap;

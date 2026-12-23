@@ -400,6 +400,16 @@ def test_has_foreign_icc_rules(tmp_path: Path) -> None:
         metadata.has_foreign_icc(metadata.read(plain), options=metadata.ReadOptions(), unknown_tags=True)
 
 
+def test_strip_keeps_the_jpeg_hdr_ratio_image() -> None:
+    ratio = b"HDR_RI ver=11~\x00\xff\xd8\xff\xd9"
+    segment = b"\xff\xeb" + struct.pack(">H", len(ratio) + 2) + ratio
+    plain = sample_jpeg()
+    data = plain[:2] + segment + plain[2:]
+
+    assert ratio in metadata.strip(data).data
+    assert ratio not in metadata.strip(data, remove_gain_maps=True).data
+
+
 def test_strip_and_strip_path(tmp_path: Path) -> None:
     srgb_jpg = metadata.rewrite(
         sample_jpeg(),

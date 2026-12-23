@@ -56,6 +56,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Clearing and stripping a JPEG, or a JPEG XL made from one, keeps its HDR gain
+  map: the Ultra HDR, ISO 21496-1 or Apple image after it, with only the index
+  and XMP that find it. EXIF, IPTC and comments inside the gain map go. Set
+  `WriteOptions::remove_gain_maps` (`remove_gain_maps=True` in Python) to
+  remove gain maps, including JPEG-HDR's ratio image.
 - Follows ExifTool 13.70 (was 13.64).
 - Writes no longer add or change XMP at a non-standard place: inside a MIE
   trailer on JPEG, TIFF or PSD files, or in a TIFF directory other than `IFD0`.
