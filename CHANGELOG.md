@@ -23,7 +23,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `OriginalDecisionDataOffset`, so it is no longer lost.
 - Reads the `[picture info]` text in the `APP12` segment of old compact
   cameras (Agfa, Epson, Olympus).
-- Reads the creative filter settings of Canon cameras (`ToyCameraFilter` and the\n  rest).\n- Reads the movie tracks of CR3 files: the full-size JPEG, the preview, the
+- Reads the creative filter settings of Canon cameras (`ToyCameraFilter` and the
+  rest).
+- Reads the movie tracks of CR3 files: the full-size JPEG, the preview, the
   sample layout and Canon's timed metadata (exposure, maker notes and lens
   correction curves).
 - Reads the AF tracking history of the EOS R1, R3, R5, R6, R10 and their
