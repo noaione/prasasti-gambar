@@ -41,7 +41,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
   ExifTool 13.70 does: the JPEG's comments, IPTC, extended XMP and trailers are
   read, edits keep the original JPEG rebuildable, and
   `JPEGReconstructionData` can be removed. Where ExifTool gets this wrong we do
-  not follow it; see `docs/exiftool-bugs.md`.
+  not follow it; see `docs/exiftool-bugs.md`. Files jixel writes, with the XMP
+  box after the image, work too.
 - Reads Photoshop notes from PSD and PSB files (`NoteCount`, `NoteAuthors`,
   `NoteTexts` and the rest), and `ClippingPathFlatness` and
   `ClippingPathFillRule` next to the clipping path name.
@@ -62,7 +63,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
   map: the Ultra HDR, ISO 21496-1 or Apple image after it, with only the index
   and XMP that find it. EXIF, IPTC and comments inside the gain map go. Set
   `WriteOptions::remove_gain_maps` (`remove_gain_maps=True` in Python) to
-  remove gain maps, including JPEG-HDR's ratio image.
+  remove gain maps, including JPEG-HDR's ratio image and the `jhgm` box of
+  JPEG XL.
+- Clearing or removing tags from a bare JPEG XL codestream leaves it as it is.
+  It was refused unless `wrap_jxl_codestream` was set.
 - Follows ExifTool 13.70 (was 13.64).
 - Writes no longer add or change XMP at a non-standard place: inside a MIE
   trailer on JPEG, TIFF or PSD files, or in a TIFF directory other than `IFD0`.

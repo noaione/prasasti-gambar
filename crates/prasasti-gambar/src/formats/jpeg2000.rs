@@ -811,6 +811,17 @@ impl<'a> ColorEdit<'a> {
     }
 }
 
+/// Whether the box is of `kind`, also when Brotli compressed.
+fn is_box(input: &mut (impl Read + Seek), item: &BoxHeader, kind: &[u8; 4]) -> Result<bool, Error> {
+    if &item.id == kind {
+        return Ok(true);
+    }
+    Ok(&item.id == b"brob"
+        && item.data.end - item.data.start >= 4
+        && blocks::bytes(input, item.data.start..item.data.start + 4, &mut 4)?
+            .eq_ignore_ascii_case(kind))
+}
+
 /// Whether the edit deletes a JXL file's JPEG reconstruction data, the only
 /// edit of the data itself.
 fn removes_reconstruction(edit: &Edit) -> bool {
@@ -828,6 +839,20 @@ pub(crate) fn rewrite(
     let (len, signature) = heading(input)?;
     if signature.starts_with(JXLC) {
         if !options.wrap_jxl_codestream {
+            // a bare codestream holds nothing to clear or remove
+            let only_removes = edits.iter().all(|edit| {
+                matches!(
+                    edit,
+                    Edit::Remove(_) | Edit::RemoveItems(..) | Edit::ClearExif
+                ) || edit.is_clear_all()
+            });
+            if only_removes {
+                boxes::copy(input, output, 0..len)?;
+                return Ok(WriteReport {
+                    outcomes: vec![EditOutcome::Absent; edits.len()],
+                    warnings: Vec::new(),
+                });
+            }
             return Err(Error::UnsafeRewrite(
                 "writing a JPEG XL codestream requires wrapping it in a container",
             ));
@@ -893,16 +918,12 @@ pub(crate) fn rewrite(
     let mut color = Vec::new();
     let mut exif_headers = vec![Vec::new(); list.len()];
     let mut is_jumb = vec![false; list.len()];
+    // the HDR gain maps of JPEG XL
+    let mut is_gain = vec![false; list.len()];
     for (index, item) in list.iter().enumerate() {
         let mut kind = lookup(input, item, jxl)?;
-        if &item.id == b"jumb" {
-            is_jumb[index] = true;
-        } else if &item.id == b"brob" && item.data.end - item.data.start >= 4 {
-            let brob_kind = blocks::bytes(input, item.data.start..item.data.start + 4, &mut 4)?;
-            if brob_kind.eq_ignore_ascii_case(b"jumb") {
-                is_jumb[index] = true;
-            }
-        }
+        is_jumb[index] = is_box(input, item, b"jumb")?;
+        is_gain[index] = jxl && is_box(input, item, b"jhgm")?;
         if kind == Some((Family::Exif, 16)) {
             let prefix = blocks::bytes(input, item.data.start..item.data.start + 16, &mut 16)?;
             if prefix == UUID_GEO {
@@ -937,8 +958,13 @@ pub(crate) fn rewrite(
     let have_xml = !jxl && list.iter().any(|item| &item.id == b"xml ");
     let have_jumb = is_jumb.iter().any(|&flag| flag);
     let mut remove_jumb = false;
+    let mut remove_gain = false;
     for (index, edit) in edits.iter().enumerate() {
         if edit.is_clear_all() {
+            if options.remove_gain_maps && is_gain.iter().any(|&flag| flag) {
+                remove_gain = true;
+                outcomes[index] = EditOutcome::Applied;
+            }
             if !jxl && !edit.keeps_block(crate::KeepBlock::Jp2Xml) {
                 if have_xml {
                     outcomes[index] = EditOutcome::Applied;
@@ -1155,11 +1181,9 @@ pub(crate) fn rewrite(
             additions = first;
         }
     }
-    if remove_jumb {
-        for (index, replacement) in replacements.iter_mut().enumerate() {
-            if is_jumb[index] {
-                *replacement = Some(Vec::new());
-            }
+    for (index, replacement) in replacements.iter_mut().enumerate() {
+        if remove_jumb && is_jumb[index] || remove_gain && is_gain[index] {
+            *replacement = Some(Vec::new());
         }
     }
     if let Some(data) = colr {

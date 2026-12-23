@@ -9,7 +9,7 @@
 use std::io::{Cursor, Read, Seek, Write};
 use std::ops::Range;
 
-use super::{BoxHeader, JXL, brotli, encode, lookup, metadata, removes_reconstruction};
+use super::{BoxHeader, JXL, brotli, encode, is_box, lookup, metadata, removes_reconstruction};
 use crate::formats::{
     blocks::{self, Family},
     boxes, jpeg, jumbf,
@@ -511,7 +511,8 @@ pub(super) struct Layout {
     /// The first box of the image.
     image: usize,
     jbrd: usize,
-    /// The metadata boxes before the image, which belong to the JPEG.
+    /// The metadata boxes of the JPEG: all those before the image, and after
+    /// it the first of a kind that has none before, as jixel writes XMP.
     deferred: Vec<usize>,
     exif: Option<usize>,
     xmp: Option<usize>,
@@ -527,33 +528,35 @@ impl Layout {
         if !list.iter().any(|item| &item.id == b"jbrd") {
             return Ok(None);
         }
-        let mut jbrd = None;
+        let (mut jbrd, mut image) = (None, None);
         let (mut deferred, mut exif, mut xmp) = (Vec::new(), None, None);
         for (index, item) in list.iter().enumerate() {
             let last_part = &item.id == b"jxlp"
                 && !item.data.is_empty()
                 && blocks::bytes(input, item.data.start..item.data.start + 1, &mut 1)?[0] & 0x80
                     != 0;
-            if &item.id == b"jxlc" || last_part {
-                return Ok(jbrd.map(|jbrd| Self {
-                    image: index,
-                    jbrd,
-                    deferred,
-                    exif,
-                    xmp,
-                }));
-            }
-            if &item.id == b"jbrd" {
+            if image.is_none() && (&item.id == b"jxlc" || last_part) {
+                image = Some(index);
+            } else if &item.id == b"jbrd" && image.is_none() {
                 jbrd = Some(index);
             } else if let Some((family, _)) = lookup(input, item, true)? {
-                deferred.push(index);
-                match family {
-                    Family::Exif => exif = Some(index),
-                    _ => xmp = Some(index),
+                let slot = match family {
+                    Family::Exif => &mut exif,
+                    _ => &mut xmp,
+                };
+                if image.is_none() || slot.is_none() {
+                    deferred.push(index);
+                    *slot = Some(index);
                 }
             }
         }
-        Ok(None)
+        Ok(image.zip(jbrd).map(|(image, jbrd)| Self {
+            image,
+            jbrd,
+            deferred,
+            exif,
+            xmp,
+        }))
     }
 
     pub(super) fn defers(&self, index: usize) -> bool {
@@ -660,10 +663,10 @@ pub(super) fn rewrite(
     edits: &[Edit],
     options: &WriteOptions,
 ) -> Result<WriteReport, Error> {
-    // shortcut: the reference also edits metadata boxes after the image on
-    // their own; no encoder writes them there
-    for item in &list[layout.image..] {
-        if lookup(input, item, true)?.is_some() {
+    // shortcut: the reference also edits a second box of a kind after the
+    // image on its own; no encoder writes one there
+    for (index, item) in list.iter().enumerate().skip(layout.image) {
+        if !layout.defers(index) && lookup(input, item, true)?.is_some() {
             return Err(Error::UnsafeRewrite(
                 "metadata after the image of a JPEG reconstruction",
             ));
@@ -675,13 +678,12 @@ pub(super) fn rewrite(
     let (mut kept, mut positions) = (Vec::new(), Vec::new());
     let mut removes_jumb = false;
     let mut has_jumb = vec![false; list.len()];
+    let mut has_gain = vec![false; list.len()];
     for (index, item) in list.iter().enumerate() {
-        has_jumb[index] = &item.id == b"jumb"
-            || &item.id == b"brob"
-                && item.data.end - item.data.start >= 4
-                && blocks::bytes(input, item.data.start..item.data.start + 4, &mut 4)?
-                    .eq_ignore_ascii_case(b"jumb");
+        has_jumb[index] = is_box(input, item, b"jumb")?;
+        has_gain[index] = is_box(input, item, b"jhgm")?;
     }
+    let mut removes_gain = false;
     for (index, edit) in edits.iter().enumerate() {
         // ICC is in the codestream, and JUMBF is left alone as elsewhere
         if jumbf::removes_all(edit)
@@ -695,6 +697,10 @@ pub(super) fn rewrite(
             if removes_jumb {
                 outcomes[index] = EditOutcome::Applied;
             }
+        }
+        if edit.is_clear_all() && options.remove_gain_maps && has_gain.contains(&true) {
+            removes_gain = true;
+            outcomes[index] = EditOutcome::Applied;
         }
         kept.push(edit.clone());
         positions.push(index);
@@ -738,7 +744,8 @@ pub(super) fn rewrite(
             output.write_all(&replaced)?;
         }
         let ours = changed && (index == layout.jbrd || layout.defers(index));
-        if !(ours || removes_jumb && has_jumb[index]) {
+        let dropped = removes_jumb && has_jumb[index] || removes_gain && has_gain[index];
+        if !(ours || dropped) {
             boxes::copy(input, output, item.span.clone())?;
         }
     }

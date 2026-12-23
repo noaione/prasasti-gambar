@@ -454,8 +454,8 @@ pub struct WriteOptions {
     /// on the supplied date, or the current local offset for a time alone.
     pub iptc_time_offset_minutes: Option<i16>,
     /// Lets clearing remove HDR gain maps too: the Ultra HDR, ISO 21496-1 or
-    /// Apple image after a JPEG, and JPEG-HDR's ratio image. They are kept
-    /// otherwise.
+    /// Apple image after a JPEG, JPEG-HDR's ratio image and the `jhgm` box of
+    /// JPEG XL. They are kept otherwise.
     pub remove_gain_maps: bool,
     /// Leaves JPEG XMP unpadded, for a packet that will be compressed.
     pub(crate) compact_xmp: bool,

@@ -1,6 +1,6 @@
 //! JPEG XL files made from a JPEG, which keep what rebuilds it in `jbrd`.
 //! `tools/mk_jbrd_fixtures.py` writes the fixtures: each `.jxl` is libjxl's
-//! transcode of the `.jpg` beside it, so editing one must read like editing the
+//! transcode of the `.jpg` beside it (jixel's for `jbrd-jixel`), so editing one must read like editing the
 //! other. The edits here were checked with `djxl` to rebuild the same bytes as
 //! the JPEG writer.
 
@@ -66,7 +66,7 @@ fn drop_reconstruction() -> Edit {
 
 #[test]
 fn reads_the_metadata_of_the_jpeg() {
-    for name in ["jbrd-mpf", "jbrd-afcp"] {
+    for name in ["jbrd-mpf", "jbrd-afcp", "jbrd-jixel"] {
         let jxl = data(&format!("{name}.jxl"));
         assert_eq!(
             value(&jxl, "JPEGReconstructionData").as_deref(),
@@ -83,7 +83,7 @@ fn reads_the_metadata_of_the_jpeg() {
 #[test]
 fn edits_like_the_jpeg() {
     // includes the offsets MPF and AFCP keep into the trailer, and new EXIF
-    for name in ["jbrd-mpf", "jbrd-afcp"] {
+    for name in ["jbrd-mpf", "jbrd-afcp", "jbrd-jixel"] {
         for edit in [
             artist(),
             Edit::set(TagSelector::qualified(Group::Xmp, "Subject"), "kw"),
@@ -155,4 +155,61 @@ fn rejects_truncated_reconstruction_data() {
     // removing it is the way out
     let (output, _) = write(&source, &[drop_reconstruction(), artist()]).unwrap();
     assert_eq!(value(&output, "Artist").as_deref(), Some("me"));
+}
+
+/// The boxes of a JPEG XL file, a compressed one by the type it holds.
+fn boxes(file: &[u8]) -> Vec<String> {
+    let mut at = 0;
+    let mut kinds = Vec::new();
+    while at < file.len() {
+        let size = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+        let mut kind = &file[at + 4..at + 8];
+        if kind == b"brob" {
+            kind = &file[at + 8..at + 12];
+        }
+        kinds.push(String::from_utf8_lossy(kind).into_owned());
+        at += size;
+    }
+    kinds
+}
+
+/// jixel writes the XMP box after the image, and the gain map in `jhgm`.
+#[test]
+fn clears_a_jixel_transcode_with_a_gain_map() {
+    let source = data("jbrd-jixel.jxl");
+    assert_eq!(boxes(&source).last().unwrap(), "xml ");
+    let (kept, report) = write(&source, &[Edit::ClearAll]).unwrap();
+    assert!(report.changed());
+    assert!(value(&kept, "Artist").is_none());
+    assert!(boxes(&kept).contains(&"jhgm".to_owned()));
+    // a second clearing has nothing left to take
+    let (again, report) = write(&kept, &[Edit::ClearAll]).unwrap();
+    assert!(!report.changed());
+    assert_eq!(again, kept);
+
+    let mut options = WriteOptions::default();
+    options.remove_gain_maps = true;
+    for reconstruction in [vec![], vec![drop_reconstruction()]] {
+        let plan = [reconstruction, vec![Edit::ClearAll]].concat();
+        let mut output = Vec::new();
+        let plan = plan.into_iter().collect::<EditPlan>();
+        rewrite(&mut Cursor::new(&source), &mut output, &plan, &options).unwrap();
+        assert!(!boxes(&output).contains(&"jhgm".to_owned()));
+    }
+}
+
+#[test]
+fn clearing_a_bare_codestream_leaves_it() {
+    // the codestream is not read to clear it
+    let mut source = [0; 32];
+    source[..2].copy_from_slice(&[0xff, 0x0a]);
+    let remove = Edit::remove(TagSelector::named("Artist"));
+    let (output, report) = write(&source, &[remove, Edit::ClearAll]).unwrap();
+    assert_eq!(output, source);
+    assert!(!report.changed());
+    // adding still needs the container
+    assert!(matches!(
+        write(&source, &[artist()]),
+        Err(Error::UnsafeRewrite(_))
+    ));
 }

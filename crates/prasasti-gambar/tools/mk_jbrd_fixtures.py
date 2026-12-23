@@ -71,6 +71,52 @@ def with_afcp() -> bytes:
     return jpeg + header + entry + b"hi" + footer
 
 
+# ISO 21496-1 gain map metadata, as jixel writes it for a two-stop map
+ISO_METADATA = bytes.fromhex(
+    "000000004000000000000000010000000200000001000000000000000100000002000000"
+    "01000000010000000100000001000000400000000100000040"
+)
+
+
+def with_gain_map() -> bytes:
+    """An ISO 21496-1 Ultra HDR file: EXIF, XMP, a comment, MPF and the gain
+    map after the image."""
+    base = (DATA.parents[3] / "sandbox/exiftool-13.70/t/images/Writer.jpg").read_bytes()
+    iso = b"urn:iso:std:iso:ts:21496:-1\0"
+    hdrgm = b"xmlns:hdrgm='http://ns.adobe.com/hdr-gain-map/1.0/' hdrgm:Version='1.0'"
+
+    def xmp(attributes: bytes) -> bytes:
+        return segment(
+            0xE1, b"http://ns.adobe.com/xap/1.0/\0" + RDF % (attributes, b"")
+        )
+
+    gain = (
+        base[:2]
+        + xmp(hdrgm + b" hdrgm:GainMapMax='2'")
+        + segment(0xE2, iso + ISO_METADATA)
+        + base[2:]
+    )
+
+    def mpf(primary: int, offset: int) -> bytes:
+        ifd = struct.pack("<IH", 8, 3)
+        ifd += struct.pack("<HHI4s", 0xB000, 7, 4, b"0100")
+        ifd += struct.pack("<HHII", 0xB001, 4, 1, 2)
+        ifd += struct.pack("<HHII", 0xB002, 7, 32, 50) + bytes(4)
+        ifd += struct.pack("<8I", 0x30000, primary, 0, 0, 0, len(gain), offset, 0)
+        return segment(0xE2, b"MPF\0II*\0" + ifd)
+
+    exif = segment(
+        0xE1, b"Exif\0\0II*\0\x08\0\0\0\x01\0\x3b\x01\x02\0\x04\0\0\0Ann\0" + bytes(4)
+    )
+    before = exif + xmp(hdrgm) + segment(0xFE, b"private note")
+    after = segment(0xE2, iso + bytes(4))
+    primary = len(base) + len(before) + len(mpf(0, 0)) + len(after)
+    # the offsets count from after the marker, length and `MPF\0`
+    header = 2 + len(before) + 8
+    index = mpf(primary, primary - header)
+    return base[:2] + before + index + after + base[2:] + gain
+
+
 def main() -> None:
     for name, jpeg, options in [
         ("jbrd-mpf", with_mpf(), []),
@@ -80,6 +126,9 @@ def main() -> None:
         source.write_bytes(jpeg)
         command = ["cjxl", "--quiet", "--lossless_jpeg=1", *options]
         subprocess.run([*command, source, DATA / f"{name}.jxl"], check=True)
+    # `jbrd-jixel.jxl` is this file as jixel 0.5.17 transcodes it, with a `jhgm`
+    # box and the XMP box after the image; Python cannot run jixel
+    (DATA / "jbrd-jixel.jpg").write_bytes(with_gain_map())
 
 
 if __name__ == "__main__":
