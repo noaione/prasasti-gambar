@@ -418,3 +418,24 @@ fn batch_read_and_rewrite_isolate_failures() {
 
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn rewrites_the_longest_file_name() {
+    use prasasti_gambar::{Edit, EditPlan, WriteOptions, rewrite_path};
+
+    let folder = temp_test_dir("long-name");
+    // 255 is the usual limit for one name, so the temporary file must not extend it.
+    let path = folder.join(format!("{}.jpg", "a".repeat(251)));
+    let jpeg = fixture!("../../sandbox/exiftool-13.70/t/images/GPS.jpg");
+    fs::write(&path, jpeg).unwrap();
+
+    let edits = EditPlan::from([Edit::set(
+        TagSelector::qualified(Group::Ifd0, "Artist"),
+        "Long",
+    )]);
+    let report = rewrite_path(&path, &path, &edits, &WriteOptions::default(), false).unwrap();
+    assert!(report.changed());
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+
+    fs::remove_dir_all(folder).unwrap();
+}

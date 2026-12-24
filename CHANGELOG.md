@@ -6,7 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Nothing yet!
+### Fixed
+
+- Writes files whose name is longer than about 225 bytes, instead of failing with
+  "File name too long". With a backup, the name still needs room for `_original`.
 
 ## [0.0.3] - 2026-12-23
 

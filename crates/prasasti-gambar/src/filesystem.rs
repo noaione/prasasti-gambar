@@ -633,10 +633,6 @@ fn open_temp_sibling(destination: &Path, in_place: bool) -> io::Result<(PathBuf,
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let stem = destination
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("output");
     let pid = std::process::id();
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -649,7 +645,8 @@ fn open_temp_sibling(destination: &Path, in_place: bool) -> io::Result<(PathBuf,
     }
     loop {
         let count = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let candidate = parent.join(format!(".{stem}.prasasti-gambar-{pid}-{count}.tmp"));
+        // Leave the destination name out: with it, long names exceed the file name limit.
+        let candidate = parent.join(format!(".prasasti-gambar-{pid}-{count}.tmp"));
         match options.open(&candidate) {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
